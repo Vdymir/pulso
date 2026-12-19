@@ -12,10 +12,6 @@ const focusables = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>
  */
 export function Dialog({ labelledBy, onClose, children }: { labelledBy: string; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  useLayoutEffect(() => {
-    close.current = onClose;
-  });
 
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -39,7 +35,7 @@ export function Dialog({ labelledBy, onClose, children }: { labelledBy: string; 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      close.current();
+      onClose();
       return;
     }
     if (e.key !== "Tab" || !panel.current) return;
@@ -60,7 +56,7 @@ export function Dialog({ labelledBy, onClose, children }: { labelledBy: string; 
   };
 
   return (
-    <div className="modal" onClick={(e) => e.target === e.currentTarget && close.current()} onKeyDown={onKeyDown}>
+    <div className="modal" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKeyDown}>
       <div ref={panel} className="card stack" role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1}>
         {children}
       </div>

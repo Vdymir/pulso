@@ -1,5 +1,6 @@
 import { tr } from "../locale.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Dialog } from "../Dialog.tsx";
 import { type TabProps, UserLink } from "../AppView.tsx";
 import { api, apiBlobUrl, type FeedbackItem } from "../api.ts";
 import { date } from "../format.ts";
@@ -14,6 +15,7 @@ const STATUS: Record<string, string> = {
 };
 
 const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
+  const titleId = useId();
   const [url, setUrl] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -31,15 +33,33 @@ const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
   if (!url) return null;
   return (
     <>
-      <img className="thumb" src={url} alt={tr("Attached screenshot", "Captura adjunta")} onClick={() => setOpen(true)} />
+      <button
+        className="thumb"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={tr("View screenshot", "Ver captura")}
+        onClick={() => setOpen(true)}
+      >
+        <img src={url} alt="" />
+      </button>
       {open && (
-        <div className="modal" onClick={() => setOpen(false)}>
-          <img
-            src={url}
-            alt={tr("Attached screenshot", "Captura adjunta")}
-            style={{ maxWidth: "90vw", maxHeight: "90vh", borderRadius: 8 }}
-          />
-        </div>
+        <Dialog labelledBy={titleId} onClose={() => setOpen(false)}>
+          <div className="row">
+            <h2 id={titleId}>{tr("Attached screenshot", "Captura adjunta")}</h2>
+            <span className="spacer" />
+            <button type="button" onClick={() => setOpen(false)}>
+              {tr("Close", "Cerrar")}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="screenshot"
+            onClick={() => setOpen(false)}
+            aria-label={tr("Shrink screenshot", "Reducir captura")}
+          >
+            <img src={url} alt={tr("Attached screenshot", "Captura adjunta")} />
+          </button>
+        </Dialog>
       )}
     </>
   );
@@ -61,7 +81,7 @@ export const FeedbackTab = ({ app }: TabProps) => {
   return (
     <section className={`card stack${loading ? " loading" : ""}`}>
       <div className="row">
-        <h2>Feedback</h2>
+        <h2>{tr("Inbox", "Bandeja de entrada")}</h2>
         <span className="spacer" />
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tr("Type", "Tipo")}>
           <option value="">{tr("All types", "Todos los tipos")}</option>
@@ -88,7 +108,7 @@ export const FeedbackTab = ({ app }: TabProps) => {
           style={{ alignItems: "flex-start", borderBottom: "1px solid var(--grid)", paddingBottom: 12 }}
         >
           {f.has_screenshot ? <Screenshot appId={app.id} id={f.id} /> : null}
-          <div className="stack" style={{ gap: 4, flex: 1, minWidth: 240 }}>
+          <div className="stack" style={{ gap: 4, flex: 1, minWidth: "min(240px, 100%)" }}>
             <div className="row small">
               <span className="badge">{KIND[f.kind] ?? f.kind}</span>
               <span className="muted">{date(f.created_at)}</span>
@@ -98,7 +118,7 @@ export const FeedbackTab = ({ app }: TabProps) => {
               <UserLink appId={app.id} userKey={f.user_key} />
               {f.email && <a href={`mailto:${f.email}`}>{f.email}</a>}
             </div>
-            <div style={{ whiteSpace: "pre-wrap" }}>{f.message}</div>
+            <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{f.message}</div>
             {Array.isArray(f.metadata?.recentErrors) && (f.metadata.recentErrors as unknown[]).length > 0 && (
               <details>
                 <summary className="muted small">{tr("Recent errors attached", "Errores recientes adjuntos")}</summary>
