@@ -1,3 +1,4 @@
+import { sdkHealth } from "./health.ts";
 import { gunzipSync } from "node:zlib";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -29,6 +30,7 @@ type AppRow = {
 
 export const createApp = (db: DB, config: Config) => {
   const app = new Hono();
+  const health=sdkHealth(db);
   const ingest = createIngest(db);
   const metrics = createMetrics(db);
   const rc = createRevenueCat(db);
@@ -72,6 +74,7 @@ export const createApp = (db: DB, config: Config) => {
     async (c) => {
       const a = sdkApp(c);
       if (!a) return c.json({ error: "invalid key" }, 401);
+      const start=performance.now();
       let body: unknown;
       if (c.req.query("gzip") === "1") {
         try {
@@ -83,7 +86,9 @@ export const createApp = (db: DB, config: Config) => {
       const parsed = batchSchema.safeParse(body);
       if (!parsed.success) return c.json({ error: "invalid batch" }, 400);
       // Los eventos inválidos se descartan uno a uno y el resto se acepta (200), sin ida y vuelta extra.
-      return c.json(ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events));
+      const counts=ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events);
+      health.record(a.id,body,parsed.data.events,counts.accepted,counts.rejected,start);
+      return c.json(counts);
     },
   );
 
@@ -217,6 +222,7 @@ export const createApp = (db: DB, config: Config) => {
     if (!name || !goal) return c.json({ error: "Specify a flag and a conversion event" }, 400);
     return c.json(experiment(db, a.id, name, goal, rangeOf(days(c))));
   });
+  scoped("sdk-health", (c,a)=>c.json(health.list(a.id)));
   scoped("live", (c, a) =>
     c.json(
       db

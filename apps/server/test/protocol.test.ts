@@ -19,5 +19,7 @@ it("accepts all event kinds and counts invalid rows independently",async()=>{
   batch.events.push(...fixture("invalid","batch").events);
   const resp=await app.request("/v1/ingest?key="+publicKey,{method:"POST",body:JSON.stringify(batch)});
   expect(await resp.json()).toEqual({accepted:8,rejected:3});
+  const rows=db.prepare("SELECT name,accepted,rejected FROM sdk_health").all();
+  expect(rows).toEqual([{name:"pulso-test",accepted:8,rejected:3}]);
   db.close();
 });

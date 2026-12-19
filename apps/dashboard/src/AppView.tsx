@@ -14,6 +14,7 @@ import { OverviewTab } from "./tabs/Overview.tsx";
 import { PerformanceTab } from "./tabs/Performance.tsx";
 import { RetentionTab } from "./tabs/Retention.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
+import { HealthTab } from "./tabs/Health.tsx";
 import { SettingsTab } from "./tabs/Settings.tsx";
 import { UsersTab } from "./tabs/Users.tsx";
 
@@ -50,6 +51,7 @@ const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProp
   { id: "feedback", label: "Feedback", ranged: false, Component: FeedbackTab },
   { id: "users", label: tr("Users", "Usuarios"), ranged: false, Component: UsersTab },
   { id: "flags", label: "Flags", ranged: false, Component: FlagsTab },
+  { id: "sdk-health", label:tr("SDK health","Salud del SDK"),ranged:false,Component:HealthTab },
   { id: "settings", label: tr("Settings", "Ajustes"), ranged: false, Component: SettingsTab },
 ];
 

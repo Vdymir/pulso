@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS apps (
 );
 
 -- Analítica: track y screen.
+CREATE TABLE IF NOT EXISTS sdk_health (
+ app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+ name TEXT, version TEXT, language TEXT, platform TEXT, compatibility TEXT, last_seen INTEGER,
+ accepted INTEGER, rejected INTEGER, batches INTEGER, total_ms REAL,
+ PRIMARY KEY(app_id,name,version,platform)
+);
+
 CREATE TABLE IF NOT EXISTS source_maps (
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   release TEXT NOT NULL, platform TEXT NOT NULL, file TEXT NOT NULL, payload TEXT NOT NULL,
