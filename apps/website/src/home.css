@@ -1,3 +1,19 @@
+/* Latin subset with rounded terminals (ROND 100) and optical sizing. */
+@font-face {
+  font-family: "Google Sans Flex";
+  font-weight: 400 750;
+  font-display: swap;
+  src: url("/fonts/google-sans-flex-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Google Sans Code";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/google-sans-code-latin.woff2") format("woff2");
+}
+html {
+  scroll-padding-top: 92px;
+}
 * {
   box-sizing: border-box;
 }
@@ -6,7 +22,7 @@
   --ink: #10182b;
   --line: #dde4ef;
   font:
-    16px "Instrument Sans Variable",
+    16px "Google Sans Flex",
     sans-serif;
   color: var(--ink);
 }
@@ -18,6 +34,7 @@ pre {
   margin: 0;
 }
 body {
+  padding-top: 18px;
   background: linear-gradient(#fff 80px, #f1f7ff 560px, #fff 1050px) no-repeat;
 }
 .wrap {
@@ -42,7 +59,6 @@ button {
 header,
 nav,
 .actions,
-footer,
 .cta,
 .switch {
   display: flex;
@@ -50,30 +66,55 @@ footer,
   gap: 30px;
 }
 header {
-  height: 84px;
+  position: sticky;
+  top: 16px;
+  z-index: 10;
+  width: min(846px, calc(100% - 32px));
+  margin: auto;
+  height: 58px;
+  padding: 0 9px 0 20px;
+  border-radius: 18px;
+  background: rgb(12 21 43 / 93%);
+  backdrop-filter: blur(16px);
+  color: #f6f9ff;
+  box-shadow:
+    inset 0 0 0 1px #ffffff18,
+    0 6px 16px -8px #06143355;
   justify-content: space-between;
-  position: relative;
-  z-index: 2;
+  font-size: 15px;
+  gap: 12px;
 }
 .brand {
-  font-size: 27px;
-  letter-spacing: -1.4px;
-  font-weight: 720;
+  font-size: 20px;
+  letter-spacing: -0.045em;
+  font-weight: 630;
+  gap: 6px;
 }
-.brand svg,
+.brand svg {
+  color: #8cb6ff;
+}
 h1 span,
 .split a,
 .row svg {
   color: var(--blue);
 }
-nav a {
-  gap: 3px;
+nav {
+  gap: 26px;
+}
+nav a,
+.language {
+  gap: 4px;
+  color: #dbe4f6;
+  font-weight: 450;
+  min-height: 40px;
 }
 .actions {
-  gap: 22px;
+  gap: 14px;
 }
 .language {
+  gap: 6px;
   font-size: 14px;
+  padding: 0 4px;
 }
 .button {
   background: var(--blue);
@@ -90,7 +131,8 @@ nav a {
     background 0.16s;
 }
 .small {
-  background: var(--ink);
+  background: #f7faff;
+  color: var(--ink);
   height: 40px;
   padding: 0 17px;
   font-size: 15px;
@@ -102,8 +144,7 @@ nav a {
 #menu {
   display: none;
 }
-.hero,
-.end {
+.hero {
   text-align: center;
   position: relative;
   isolation: isolate;
@@ -126,18 +167,17 @@ nav a {
 }
 h1 {
   font-size: clamp(54px, 6.65vw, 108px);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.024em;
   line-height: 1;
-  font-weight: 610;
+  font-weight: 600;
 }
 p {
   color: #505e74;
-  font-size: clamp(18px, 1.5vw, 22px);
+  font-size: clamp(17px, 1.45vw, 20px);
   line-height: 1.5;
   text-wrap: pretty;
 }
-.hero p,
-.end p {
+.hero p {
   max-width: 590px;
   margin: 24px auto 30px;
   text-wrap: balance;
@@ -205,7 +245,7 @@ pre {
 h2 {
   font-size: clamp(36px, 3.6vw, 60px);
   font-weight: 580;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.022em;
   line-height: 1.09;
   text-wrap: balance;
 }
@@ -232,7 +272,7 @@ pre {
   background: #19243c;
   overflow: auto;
   font:
-    clamp(12px, 1.2vw, 17px)/1.9 "JetBrains Mono Variable",
+    clamp(12px, 1.2vw, 17px)/1.9 "Google Sans Code",
     monospace;
 }
 pre em {
@@ -262,16 +302,6 @@ pre em {
   margin-left: auto;
   flex-shrink: 0;
 }
-.end {
-  padding: 95px 20px;
-  background: #eff5ff;
-}
-footer {
-  padding: 38px 0;
-}
-footer strong {
-  margin-right: auto;
-}
 :focus-visible {
   outline: 3px solid #f19523;
   outline-offset: 3px;
@@ -280,7 +310,19 @@ footer strong {
   a:hover {
     color: var(--blue);
   }
-  .button:hover {
+  header a:hover {
+    color: white;
+  }
+  nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-color: #93baff;
+  }
+  .small:hover {
+    background: #dbe8ff;
+    color: var(--ink);
+  }
+  .button:not(.small):hover {
     background: #1246c1;
     color: white;
     transform: translateY(-2px);
@@ -329,7 +371,9 @@ button:active {
 }
 @media (max-width: 800px) {
   header {
-    height: 68px;
+    height: 54px;
+    padding: 0 8px 0 16px;
+    top: 12px;
   }
   #menu {
     display: flex;
@@ -346,10 +390,11 @@ button:active {
   header:has([aria-expanded="true"]) nav {
     display: grid;
     position: absolute;
-    top: 100%;
-    background: white;
-    padding: 24px;
-    gap: 22px;
+    top: calc(100% + 8px);
+    left: 0;
+    background: #111c33;
+    padding: 12px 22px;
+    gap: 4px;
     width: 100%;
     border-radius: 12px;
     box-shadow: 0 12px 35px #22345d22;
@@ -392,13 +437,26 @@ button:active {
     padding: 6%;
   }
 }
+@media (max-width: 385px) {
+  header .small {
+    display: none;
+  }
+}
 @media (max-width: 530px) {
-  .small,
+  .actions {
+    gap: 6px;
+  }
+  .small {
+    padding: 0 12px;
+    font-size: 14px;
+    height: 38px;
+  }
+
   .switch svg {
     display: none;
   }
   h1 {
-    font-size: 10.9vw;
+    font-size: 10.7vw;
   }
   .hero p {
     font-size: 17px;
@@ -421,9 +479,6 @@ button:active {
   }
   .viewer {
     border-radius: 13px;
-  }
-  footer {
-    gap: 16px;
   }
   small {
     font-size: 12px;
