@@ -1,4 +1,4 @@
-import { it, expect, vi } from "vitest";
+import { it, expect, vi } from "bun:test";
 import { createPulso, createTypedPulso, memoryStorage, mmkvStorage, forEnvironment } from "../src/index.js";
 import { commerce, revenueCat } from "../src/revenuecat.js";
 import { options, fakeServer } from "./helpers.js";

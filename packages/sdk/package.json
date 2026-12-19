@@ -44,7 +44,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bench": "bun run build && node --expose-gc bench.mjs",
-    "test": "vitest run"
+    "test": "bun test"
   },
   "peerDependencies": {
     "react": ">=18"
@@ -56,13 +56,13 @@
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
     "react": ">=18",
     "react-dom": "^19.3.1",
-    "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "typescript": "^7.1.2"
   }
 }

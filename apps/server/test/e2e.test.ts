@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { createPulso, memoryStorage } from "../../../packages/sdk/src/index.ts";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";

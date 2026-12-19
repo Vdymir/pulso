@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { contracts } from "../src/protocol.ts";
 import { createApp } from "../src/app.ts";

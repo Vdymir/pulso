@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { createPulso } from "../src/index.js";
 import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen } from "../src/react.js";
 import { useExperiment } from "../src/experiments.js";

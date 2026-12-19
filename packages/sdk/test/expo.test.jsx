@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { render, act } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "bun:test";
 import { fakeServer, options } from "./helpers.js";
 import { createExpoPulso, PulsoProvider } from "../../expo/index.js";
 

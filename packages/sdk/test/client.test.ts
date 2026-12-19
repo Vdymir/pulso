@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { createPulso, memoryStorage, normalizeUrl } from "../src/index.js";
 import { fakeServer, options } from "./helpers.js";
 
