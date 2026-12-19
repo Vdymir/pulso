@@ -219,7 +219,7 @@ export const createApp = (db: DB, config: Config) => {
   app.delete("/api/apps/:appId/users/:userKey", async c => {
     const a=requireApp(c), key=c.req.param("userKey");
     if (!a) return c.json({error:"not found"},404);
-    const confirmation=await c.req.json().catch(()=>null);
+    const confirmation=await c.req.json<{confirm?:string}>().catch(()=>null);
     if (!key || confirmation?.confirm !== key) return c.json({error:"Confirma el identificador"},400);
     eraseUser(db,a.id,key);
     return c.body(null,204);
