@@ -250,13 +250,14 @@ h3 {
 
 .tabs {
   display: flex;
-  gap: 2px;
+  /* Wrap instead of scrolling: overlay scrollbars hide the last tabs with no hint they exist. */
+  flex-wrap: wrap;
+  gap: 0 2px;
   border-bottom: 1px solid var(--border);
   margin: 12px 0 16px;
-  overflow-x: auto;
 }
 .tabs a {
-  padding: 8px 12px;
+  padding: 8px 10px;
   text-decoration: none;
   color: var(--text-secondary);
   border-bottom: 2px solid transparent;
