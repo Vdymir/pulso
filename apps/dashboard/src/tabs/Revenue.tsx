@@ -1,3 +1,4 @@
+import "./metrics.css";
 import { tr } from "../locale.ts";
 import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
@@ -5,6 +6,7 @@ import type { Revenue } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable, Tile } from "../charts.tsx";
 import { date, int, money, moneyCompact, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
+import { MetricList } from "./MetricList.tsx";
 
 const TYPE: Record<string, string> = {
   INITIAL_PURCHASE: tr("Initial purchase", "Compra inicial"),
@@ -56,76 +58,94 @@ export const RevenueTab = ({ app, days }: TabProps) => {
     <BarList rows={rows} label={(r) => r.key} value={(r) => r.revenue ?? 0} format={money} />
   );
   return (
-    <div className={`stack${loading ? " loading" : ""}`}>
+    <div className={`stack metrics${loading ? " loading" : ""}`}>
       <div className="row">
-        <span className="muted small">
-          {tr("RevenueCat webhook data · prices in USD", "Datos de los webhooks de RevenueCat · precios en USD")}
-        </span>
+        <span className="muted small">{tr("RevenueCat · Prices in USD", "RevenueCat · Precios en USD")}</span>
         <span className="spacer" />
         {sandboxToggle}
       </div>
-      <div className="grid tiles">
+      <section className="metrics-kpis" aria-label={tr("Summary", "Resumen")}>
         <Tile
           label={tr("Net revenue", "Ingresos netos")}
           value={moneyCompact(k.netRevenue)}
           hint={`${tr("Gross ", "Brutos ")}${money(k.grossRevenue)}${tr(" · refunds ", " · reembolsos ")}${money(k.refunds)}`}
         />
         <Tile
-          label={tr("Estimated proceeds", "Proceeds (estimado)")}
-          value={moneyCompact(k.proceeds)}
-          hint={tr("after store fees and taxes", "tras comisión de la tienda e impuestos")}
+          label={tr("Recurring revenue (MRR)", "Ingreso recurrente (MRR)")}
+          value={moneyCompact(k.mrr)}
+          hint={`ARR ${moneyCompact(k.arr)}`}
         />
-        <Tile label="MRR" value={moneyCompact(k.mrr)} hint={`ARR ${moneyCompact(k.arr)}`} />
         <Tile
           label={tr("Active subscriptions", "Suscripciones activas")}
           value={int(k.activeSubscriptions)}
-          hint={`${int(k.activeTrials)}${tr(" active trials", " trials activos")}`}
+          hint={`${int(k.activeTrials)}${tr(" active trials", " pruebas gratuitas activas")}`}
         />
         <Tile
           label={tr("MRR at risk", "MRR en riesgo")}
           value={moneyCompact(k.atRiskMrr)}
           hint={`${int(k.billingIssues)}${tr(" with billing issues · ", " con problema de cobro · ")}${int(k.cancelledButActive)}${tr(" canceled but still active", " canceladas aún activas")}`}
         />
-        <Tile
-          label={tr("New paid subscriptions", "Nuevas de pago")}
-          value={int(k.newPaidSubscriptions)}
-          hint={`${int(k.churned)}${tr(" churned", " bajas (churn)")}`}
-        />
-        <Tile
-          label="Trials"
-          value={int(k.trialsStarted)}
-          hint={`${int(k.trialConversions)}${tr(" conversions", " conversiones")}`}
-        />
-        <Tile
-          label="ARPU / ARPPU"
-          value={`${money(k.arpu)} / ${money(k.arppu)}`}
-          hint={`${int(k.payingUsers)}${tr(" paying users", " pagadores")}`}
-        />
-        <Tile
-          label={tr("Paid conversion", "Conversión a pago")}
-          value={pct(k.payerConversion)}
-          hint={tr("paying users / active users", "pagadores / usuarios activos")}
-        />
-        <Tile
-          label={tr("Paying users with crashes", "Pagadores con crashes")}
-          value={int(k.payersWithCrashes)}
-          hint={tr("active subscribers who experienced a crash", "suscriptores activos con una sesión fallida")}
-        />
+      </section>
+      <div className="metrics-lead">
+        <ChartCard
+          title={tr("Daily revenue", "Ingresos por día")}
+          subtitle={tr("gross sales", "ventas brutas")}
+          table={{
+            rows: data.daily,
+            columns: [
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
+              { key: "r", label: tr("Sales", "Ventas"), num: true, render: (r) => money(r.revenue) },
+              { key: "f", label: tr("Refunds", "Reembolsos"), num: true, render: (r) => money(r.refunds) },
+            ],
+          }}
+        >
+          <ColumnChart data={data.daily} valueKey="revenue" label={tr("Sales", "Ventas")} format={money} height={372} />
+        </ChartCard>
+        <section className="card">
+          <div className="card-head">
+            <h2>{tr("More indicators", "Más indicadores")}</h2>
+          </div>
+          <MetricList
+            items={[
+              {
+                label: tr("Estimated proceeds", "Ganancia estimada"),
+                value: moneyCompact(k.proceeds),
+                hint: tr("After store fees and taxes", "Tras comisión de la tienda e impuestos"),
+              },
+              {
+                label: tr("New paid subscriptions", "Nuevas suscripciones de pago"),
+                value: int(k.newPaidSubscriptions),
+                hint: `${int(k.churned)}${tr(" churned", " bajas")}`,
+              },
+              {
+                label: tr("Trials started", "Pruebas gratuitas iniciadas"),
+                value: int(k.trialsStarted),
+                hint: `${int(k.trialConversions)}${tr(" converted to paid", " pasaron a pago")}`,
+              },
+              {
+                label: tr("Paid conversion", "Conversión a pago"),
+                value: pct(k.payerConversion),
+                hint: tr("Paying users / active users", "Pagadores / usuarios activos"),
+              },
+              {
+                label: tr("Revenue per active user (ARPU)", "Ingreso por usuario activo (ARPU)"),
+                value: money(k.arpu),
+                hint: tr("Net revenue / active users", "Ingresos netos / usuarios activos"),
+              },
+              {
+                label: tr("Revenue per paying user (ARPPU)", "Ingreso por pagador (ARPPU)"),
+                value: money(k.arppu),
+                hint: `${tr("Net revenue / ", "Ingresos netos / ")}${int(k.payingUsers)}${tr(" paying users", " pagadores")}`,
+              },
+              {
+                label: tr("Paying users with crashes", "Pagadores con fallos"),
+                value: int(k.payersWithCrashes),
+                hint: tr("Active subscribers who experienced a crash", "Suscriptores activos con una sesión fallida"),
+              },
+            ]}
+          />
+        </section>
       </div>
-      <ChartCard
-        title={tr("Daily revenue", "Ingresos por día")}
-        subtitle={tr("gross sales", "ventas brutas")}
-        table={{
-          rows: data.daily,
-          columns: [
-            { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-            { key: "r", label: tr("Sales", "Ventas"), num: true, render: (r) => money(r.revenue) },
-            { key: "f", label: tr("Refunds", "Reembolsos"), num: true, render: (r) => money(r.refunds) },
-          ],
-        }}
-      >
-        <ColumnChart data={data.daily} valueKey="revenue" label={tr("Sales", "Ventas")} format={money} />
-      </ChartCard>
       <div className="grid cols-2">
         <ChartCard title={tr("By product", "Por producto")}>
           <BarList

@@ -181,14 +181,7 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
         <h2>{tr("Issues", "Incidencias")}</h2>
-        {alerts.data?.map((a) => (
-          <a key={a.id} className="badge" href={`#/apps/${app.id}/errors/${a.id}`}>
-            ⚠ {a.type} · {a.users} {tr("paying users", "con compras")}
-          </a>
-        ))}
-        <span className="sub">
-          {tr("Grouped errors sorted by fatal events and affected users", "errores agrupados · ordenadas por fatales y usuarios")}
-        </span>
+        <span className="sub">{tr("Sorted by fatal events and affected users", "Por eventos fatales y usuarios afectados")}</span>
         <span className="spacer" />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tr("Status", "Estado")}>
           <option value="">{tr("All statuses", "Todos los estados")}</option>
@@ -199,6 +192,20 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
           ))}
         </select>
       </div>
+      {alerts.data && alerts.data.length > 0 && (
+        <div className="payer-alerts">
+          <h3>{tr("Paying users affected", "Usuarios de pago afectados")}</h3>
+          <ul>
+            {alerts.data.map((a) => (
+              <li key={a.id}>
+                <a href={`#/apps/${app.id}/errors/${a.id}`}>
+                  {a.type} <strong>{int(a.users)}</strong>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!data ? (
         <div className="empty">{tr("Loading…", "Cargando…")}</div>
       ) : (
@@ -210,7 +217,7 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
               key: "m",
               label: "Error",
               render: (i) => (
-                <div style={{ maxWidth: 520 }}>
+                <div className="issue-description">
                   <strong>{i.type}</strong>: {i.message.slice(0, 140)}
                   {i.culprit && <div className="muted small">{i.culprit}</div>}
                 </div>

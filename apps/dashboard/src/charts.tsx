@@ -1,5 +1,5 @@
 import { tr, locale, decimal } from "./locale.ts";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { shortDay } from "./format.ts";
 
 /** Ranuras categóricas en orden fijo (nunca cíclico): la app N siempre tiene el mismo color. */
@@ -44,6 +44,36 @@ const isPartialDay = (day: string) => day === new Date().toISOString().slice(0, 
 const dayTitle = (day: string) =>
   isPartialDay(day) ? `${shortDay(day)}${tr(" · today, in progress", " · hoy, en curso")}` : shortDay(day);
 
+/** Hidden from sight, still read by screen readers. Inline so charts need no extra stylesheet rule. */
+const srOnly: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
+
+const keyHint = () =>
+  tr("Use the left and right arrow keys to read each day.", "Usa las flechas izquierda y derecha para leer cada día.");
+
+/**
+ * Arrow-key navigation over the days of a chart, which is a single Tab stop. Returns the next index,
+ * `null` to clear the selection, or `undefined` when the key is not handled.
+ */
+const stepDay = (key: string, current: number | null, count: number): number | null | undefined => {
+  if (count === 0) return undefined;
+  if (key === "ArrowRight") return current === null ? 0 : Math.min(current + 1, count - 1);
+  if (key === "ArrowLeft") return current === null ? count - 1 : Math.max(current - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (key === "Escape") return null;
+  return undefined;
+};
+
 // ───────── Tarjeta con "Ver tabla" ─────────
 
 export interface Column<T> {
@@ -53,10 +83,31 @@ export interface Column<T> {
   render: (row: T) => ReactNode;
 }
 
+/** Only add a Tab stop when the table needs horizontal scrolling. */
+export function TableViewport({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  useLayoutEffect(() => {
+    const viewport = ref.current;
+    if (!viewport) return;
+    const measure = () => setScrollable(viewport.scrollWidth > viewport.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="table-wrap" ref={ref} tabIndex={scrollable ? 0 : undefined}>
+      {children}
+    </div>
+  );
+}
+
 export function DataTable<T>({ rows, columns, onRowClick }: { rows: T[]; columns: Column<T>[]; onRowClick?: (row: T) => void }) {
   if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
   return (
-    <div className="table-wrap">
+    <TableViewport>
       <table>
         <thead>
           <tr>
@@ -85,7 +136,7 @@ export function DataTable<T>({ rows, columns, onRowClick }: { rows: T[]; columns
           ))}
         </tbody>
       </table>
-    </div>
+    </TableViewport>
   );
 }
 
@@ -138,6 +189,12 @@ export const Legend = ({ items, kind = "line" }: { items: { label: string; color
 
 // ───────── Líneas (crosshair + tooltip con todas las series) ─────────
 
+// Anchor to the roomier side of the cursor. On narrow charts the tooltip may span the plot.
+const tooltipPosition = (x: number, width: number) => {
+  if (width < 440) return x > width / 2 ? { left: 0 } : { right: 0 };
+  return x > width / 2 ? { right: width - x + 12 } : { left: x + 12 };
+};
+
 export interface Series {
   key: string;
   label: string;
@@ -148,7 +205,7 @@ export function LineChart<T extends { day: string }>({
   data,
   series,
   format,
-  height = 200,
+  height: requestedHeight = 200,
   area = false,
 }: {
   data: T[];
@@ -158,7 +215,9 @@ export function LineChart<T extends { day: string }>({
   area?: boolean;
 }) {
   const [ref, width] = useWidth();
+  const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState("");
   const h = height - 8 - 24;
   const val = (row: T, key: string) => {
     const v = (row as Record<string, unknown>)[key];
@@ -174,7 +233,8 @@ export function LineChart<T extends { day: string }>({
   const partial = data.length >= 2 && isPartialDay((data[data.length - 1] as T).day);
   const lastFull = partial ? data.length - 2 : data.length - 1;
   const endLabels = useMemo(() => {
-    if (series.length < 2 || series.length > 4 || data.length === 0) return [];
+    if (width < 440 || series.length < 2 || series.length > 4 || data.length === 0 || series.some((s) => s.label.length > 13))
+      return [];
     const last = data[lastFull] as T;
     const ends = series
       .map((s) => ({ s, v: val(last, s.key) }))
@@ -185,7 +245,7 @@ export function LineChart<T extends { day: string }>({
     return apart ? ends : [];
     // val and y are recreated on every render from exactly these inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, lo, hi, h, lastFull]);
+  }, [data, series, lo, hi, h, lastFull, width]);
   const margin = { top: 8, right: endLabels.length > 0 ? 96 : 16, bottom: 24, left: 48 };
   const w = Math.max(width - margin.left - margin.right, 50);
   const x = (i: number) => (data.length <= 1 ? w / 2 : (i / (data.length - 1)) * w);
@@ -239,14 +299,23 @@ export function LineChart<T extends { day: string }>({
         width={width}
         height={height}
         role="img"
-        aria-label={`${tr("Chart of ", "Gráfico de ")}${series.map((s) => s.label).join(", ")}`}
+        aria-label={`${tr("Chart of ", "Gráfico de ")}${series.map((s) => s.label).join(", ")}. ${keyHint()}`}
         tabIndex={0}
         onPointerMove={(e) => onMove(e.clientX)}
         onPointerLeave={() => setHover(null)}
-        onBlur={() => setHover(null)}
+        onBlur={() => {
+          setHover(null);
+          setAnnounce("");
+        }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight") setHover((h0) => Math.min((h0 ?? -1) + 1, data.length - 1));
-          if (e.key === "ArrowLeft") setHover((h0) => Math.max((h0 ?? data.length) - 1, 0));
+          const next = stepDay(e.key, hover, data.length);
+          if (next === undefined) return;
+          e.preventDefault();
+          setHover(next);
+          const row = next === null ? undefined : data[next];
+          setAnnounce(
+            row ? `${dayTitle(row.day)}: ${series.map((s) => `${s.label} ${format(val(row, s.key))}`).join(", ")}` : "",
+          );
         }}
       >
         <g transform={`translate(${margin.left},${margin.top})`}>
@@ -333,15 +402,11 @@ export function LineChart<T extends { day: string }>({
           )}
         </g>
       </svg>
+      <div aria-live="polite" style={srOnly}>
+        {announce}
+      </div>
       {hover !== null && hoverRow && (
-        <div
-          className="tooltip"
-          style={{
-            top: 24,
-            left: tooltipLeft > width / 2 ? undefined : tooltipLeft + 12,
-            right: tooltipLeft > width / 2 ? width - tooltipLeft + 12 : undefined,
-          }}
-        >
+        <div className="tooltip" style={{ top: 24, ...tooltipPosition(tooltipLeft, width) }}>
           <div className="t-title">{dayTitle(hoverRow.day)}</div>
           {series.map((s) => (
             <div className="t-row" key={s.key}>
@@ -363,7 +428,7 @@ export function ColumnChart<T extends { day: string }>({
   valueKey,
   label,
   format,
-  height = 180,
+  height: requestedHeight = 180,
   color = "var(--series-1)",
 }: {
   data: T[];
@@ -374,7 +439,9 @@ export function ColumnChart<T extends { day: string }>({
   color?: string;
 }) {
   const [ref, width] = useWidth();
+  const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState("");
   const margin = { top: 8, right: 8, bottom: 24, left: 48 };
   const w = Math.max(width - margin.left - margin.right, 50);
   const h = height - margin.top - margin.bottom;
@@ -406,7 +473,26 @@ export function ColumnChart<T extends { day: string }>({
 
   return (
     <div className="chart" ref={ref}>
-      <svg width={width} height={height} role="img" aria-label={`${tr("Column chart of ", "Gráfico de columnas: ")}${label}`}>
+      {/* One Tab stop for the whole chart: arrows move between days and the live region reads date and value. */}
+      <svg
+        width={width}
+        height={height}
+        role="img"
+        aria-label={`${tr("Column chart of ", "Gráfico de columnas: ")}${label}. ${keyHint()}`}
+        tabIndex={0}
+        onBlur={() => {
+          setHover(null);
+          setAnnounce("");
+        }}
+        onKeyDown={(e) => {
+          const next = stepDay(e.key, hover, data.length);
+          if (next === undefined) return;
+          e.preventDefault();
+          setHover(next);
+          const row = next === null ? undefined : data[next];
+          setAnnounce(row ? `${dayTitle(row.day)}: ${format(num(row))} ${label}` : "");
+        }}
+      >
         <g transform={`translate(${margin.left},${margin.top})`}>
           {ticks.map((t) => (
             <g key={t}>
@@ -432,12 +518,8 @@ export function ColumnChart<T extends { day: string }>({
                   width={band}
                   height={h}
                   fill="transparent"
-                  tabIndex={0}
-                  aria-label={`${dayTitle(d.day)}: ${format(num(d))}`}
                   onPointerEnter={() => setHover(i)}
                   onPointerLeave={() => setHover(null)}
-                  onFocus={() => setHover(i)}
-                  onBlur={() => setHover(null)}
                 />
                 {i % xLabelEvery === 0 && (
                   <text className="axis-text" x={cx} y={h + 16} textAnchor="middle">
@@ -450,11 +532,11 @@ export function ColumnChart<T extends { day: string }>({
           <line x1={0} x2={w} y1={y(0)} y2={y(0)} stroke="var(--baseline)" strokeWidth={1} shapeRendering="crispEdges" />
         </g>
       </svg>
+      <div aria-live="polite" style={srOnly}>
+        {announce}
+      </div>
       {hoverRow && (
-        <div
-          className="tooltip"
-          style={{ top: 8, left: hx > width / 2 ? undefined : hx + 12, right: hx > width / 2 ? width - hx + 12 : undefined }}
-        >
+        <div className="tooltip" style={{ top: 8, ...tooltipPosition(hx, width) }}>
           <div className="t-title">{dayTitle(hoverRow.day)}</div>
           <div className="t-row">
             <i className="swatch" style={{ background: color }} />
@@ -583,7 +665,7 @@ const RAMP = [
 ];
 export const rampCell = (ratio: number) => {
   const i = Math.min(RAMP.length - 1, Math.max(0, Math.round(ratio * (RAMP.length - 1))));
-  return { background: RAMP[i], color: i >= 6 ? "#ffffff" : "#0b0b0b" };
+  return { background: RAMP[i], color: i >= 8 ? "#ffffff" : "#0b0b0b" };
 };
 
 export const useCopy = () => {
