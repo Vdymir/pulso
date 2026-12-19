@@ -8,7 +8,7 @@ Gracias por ayudar a mejorar Pulso. Esta guía explica cómo proponer un cambio 
 
 - **Arreglos pequeños**, como erratas, enlaces rotos o un test que falla, pueden ir directamente a un pull request.
 - **Funcionalidades y cambios de comportamiento** necesitan antes un issue. Describe el problema y las plataformas afectadas, para acordar el diseño antes de escribir código para cinco SDK.
-- **Los problemas de seguridad** no se reportan en un issue público, un pull request ni una discusión.
+- **Los problemas de seguridad** no se reportan en un issue público, un pull request ni una discusión. Sigue la [política de seguridad](SECURITY.es.md).
 
 ## Preparar el entorno
 

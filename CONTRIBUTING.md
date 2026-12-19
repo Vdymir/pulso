@@ -8,7 +8,7 @@ Thanks for helping improve Pulso. This guide explains how to propose a change an
 
 - **Small fixes** such as typos, broken links or a failing test can go straight to a pull request.
 - **Features and behavior changes** need an issue first. Describe the problem and the platforms it affects, so the design can be agreed on before you write code for five SDKs.
-- **Security problems** must not be reported in a public issue, a pull request or a discussion.
+- **Security problems** must not be reported in a public issue, a pull request or a discussion. Follow the [security policy](SECURITY.md).
 
 ## Set up
 
