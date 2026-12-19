@@ -138,6 +138,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     anon: `${ns}:anon`,
     feedback: `${ns}:feedback`,
     session: `${ns}:session`,
+    owner: `${ns}:owner`,
   };
 
   // ───────── Contexto ─────────
@@ -292,10 +293,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   const ready: Promise<void> = (async () => {
     await Promise.resolve();
-    const [cachedFlags, storedSession, anon] = await Promise.all([read(keys.flags), read(keys.session), loadAnonymousId()]);
-    anonymousId = anon;
+    const [cachedFlags, storedSession, anon, owner] = await Promise.all([
+      read(keys.flags), read(keys.session), loadAnonymousId(), read(keys.owner)
+    ]);
+    const switched = typeof owner === "string" && owner !== userId;
+    anonymousId = switched && useAnonymousId ? randomId() : anon;
+    if (switched && anonymousId) void writer.raw(keys.anon,anonymousId);
+    void writer.json(keys.owner,()=>userId);
     flagStore.load(cachedFlags);
-    const provisional = sessions.load(storedSession);
+    const provisional = sessions.load(switched ? null : storedSession);
     // Los eventos creados antes de cargar no tenían anonymousId y quizá un sessionId provisional.
     queue.patch((e) => ({
       ...e,
@@ -480,6 +486,22 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       return route && !options.excludeScreens?.includes(route) ? route : null;
     } catch { return null; }
   };
+  let identityRevision=0;
+  const rotateIdentity = () => {
+    userId = null;
+    history = [];
+    breadcrumbs.clear();
+    recentErrors = [];
+    lastError = null;
+    superProps = {};
+    if (useAnonymousId) {
+      anonymousId = randomId();
+      void writer.raw(keys.anon, anonymousId);
+    }
+    void writer.json(keys.owner,()=>userId);
+    sessions.rotate();
+    flagStore.resetEtag();
+  };
   const client: PulsoClient<F> = {
     enabled: true,
     ...(options.debug ? {
@@ -495,32 +517,31 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
     identify: async (id, traits) => {
       const next = clipOptional(id, LIMITS.userId) ?? null;
-      if (userId && next !== userId) await client.reset();
+      const revision=++identityRevision;
+      if (userId && next !== userId) {
+        await ready;
+        if (closed || revision!==identityRevision) return;
+        rotateIdentity();
+        if (!next) return flagStore.refresh();
+      }
       const changed = next !== userId;
       userId = next;
+      if (changed) flagStore.resetEtag();
       const safeTraits = safeRecord(traits);
       if (next && (changed || safeTraits)) {
         await ready;
+        if (closed || revision!==identityRevision) return;
+        void writer.json(keys.owner,()=>userId);
         emit({ ...base(), kind: "identify", ...(safeTraits ? { traits: safeTraits } : {}) });
       }
       if (!changed) return;
-      flagStore.resetEtag();
       return flagStore.refresh();
     },
     reset: async () => {
+      const revision=++identityRevision;
       await ready;
-      userId = null;
-      history = [];
-      breadcrumbs.clear();
-      recentErrors = [];
-      lastError = null;
-      superProps = {};
-      if (useAnonymousId) {
-        anonymousId = randomId();
-        void writer.raw(keys.anon, anonymousId);
-      }
-      sessions.rotate();
-      flagStore.resetEtag();
+      if (closed || revision!==identityRevision) return;
+      rotateIdentity();
       return flagStore.refresh();
     },
     getAnonymousId: () => anonymousId,
