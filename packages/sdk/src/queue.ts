@@ -97,7 +97,10 @@ export class PersistentQueue<T extends { id: string }> {
       return;
     }
     this.schedulePersist();
-    this.schedule();
+    if (!this.paused && !this.inflight && !this.retries && this.items.length >= this.o.batchSize) {
+      this.clearFlushTimer();
+      this.schedule(0);
+    } else this.schedule();
   }
 
   /** Modifica en memoria los elementos que cumplan `match` (p. ej. asignar sessionId). */
@@ -123,7 +126,10 @@ export class PersistentQueue<T extends { id: string }> {
 
   flush(keepalive = false): Promise<void> {
     this.clearFlushTimer();
-    if (this.closed || this.paused) return Promise.resolve();
+    if (this.closed || this.paused) {
+      if (keepalive && !this.closed) this.persistNow();
+      return Promise.resolve();
+    }
     // Al cerrar la página no se espera a nada: se guarda ya y se envía lo que no esté en vuelo.
     if (keepalive) {
       this.persistNow();
@@ -207,7 +213,7 @@ export class PersistentQueue<T extends { id: string }> {
   }
 
   private schedule(delay = this.o.flushDelayMs): void {
-    if (this.flushTimer || this.closed) return;
+    if (this.flushTimer || this.closed || this.paused) return;
     this.flushTimer = unref(
       setTimeout(() => {
         this.flushTimer = null;
@@ -266,6 +272,7 @@ export class PersistentQueue<T extends { id: string }> {
       }
       for (const item of batch) {
         if (!active()) return true;
+        if (!this.items.includes(item)) continue;
         if ((await this.post([item], keepalive)) === "retry") return false;
         this.forget([item]);
       }
