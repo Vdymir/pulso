@@ -499,8 +499,12 @@ export const createMetrics = (db: DB) => {
       }
       byDay.set(day, d);
       if (e.type === "INITIAL_PURCHASE" && e.period_type === "TRIAL") trialsStarted++;
+      // A new paid subscription is a direct purchase or a trial's first paid period.
       if (e.type === "INITIAL_PURCHASE" && e.period_type !== "TRIAL") newPaid++;
-      if (e.type === "RENEWAL" && e.is_trial_conversion === 1) trialConversions++;
+      if (e.type === "RENEWAL" && e.is_trial_conversion === 1) {
+        trialConversions++;
+        newPaid++;
+      }
       if (e.type === "EXPIRATION" && e.period_type !== "TRIAL") churned++;
     }
 

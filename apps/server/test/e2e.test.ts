@@ -327,6 +327,7 @@ describe("RevenueCat", () => {
       activeSubscriptions: 1,
       trialsStarted: 1,
       trialConversions: 1,
+      newPaidSubscriptions: 2, // maria bought directly, luis converted from a trial
       payersWithCrashes: 1,
     });
     expect(r.kpis.mrr).toBeCloseTo(10.14, 1); // 9.99 por un periodo de 30 días → mensual
