@@ -34,6 +34,14 @@ type RcEvent = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/** The webhook as stored for reference, without subscriber attributes (email, phone, name, IP). */
+const minimize = (payload: unknown): unknown => {
+  const event = (payload as { event?: Record<string, unknown> } | null)?.event;
+  if (!event || typeof event !== "object" || !("subscriber_attributes" in event)) return payload;
+  const { subscriber_attributes: _dropped, ...rest } = event;
+  return { ...(payload as object), event: rest };
+};
+
 export const createRevenueCat = (db: DB) => {
   const q = {
     alias: db.prepare("SELECT user_key FROM rc_aliases WHERE app_id = ? AND rc_app_user_id = ?"),
@@ -97,7 +105,7 @@ export const createRevenueCat = (db: DB) => {
       s(e.cancel_reason),
       s(e.expiration_reason),
       s(e.country_code),
-      json(payload) ?? "{}",
+      json(minimize(payload)) ?? "{}",
       Date.now(),
     );
     return { stored: result.changes > 0, type };

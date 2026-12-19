@@ -84,7 +84,17 @@ export const feedbackSchema = z.object({
 
 // ───────── Procesado ─────────
 
-export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
+type Scrubber = <T>(value: T) => T;
+const keep: Scrubber = (value) => value;
+
+export const createIngest = (
+  db: DB,
+  opts: {
+    maxAgeMs?: number;
+    /** Returns the app's scrubber for personal data (see privacy.ts). Defaults to storing data as sent. */
+    scrubberFor?: (appId: string) => Scrubber;
+  } = {},
+) => {
   /** Eventos con fecha absurda (reloj del móvil mal) se acotan a [ahora - 30 días, ahora + 1 h]. */
   const maxAge = opts.maxAgeMs ?? 30 * DAY;
   const clampTs = (ts: number, now: number) => Math.min(Math.max(ts, now - maxAge), now + 3_600_000);
@@ -180,11 +190,14 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
     let accepted = 0;
     let rejected = 0;
     const events: IngestEvent[] = [];
+    // Scrubbing runs after validation and keeps IDs, so it never changes which events are accepted.
+    const clean = opts.scrubberFor?.(appId) ?? keep;
     for (const item of raw) {
       const parsed = eventSchema.safeParse(item);
-      if (parsed.success) events.push(parsed.data);
+      if (parsed.success) events.push(clean(parsed.data));
       else rejected++;
     }
+    const deviceInfo = device && clean(device);
     // Primero las identidades: así los eventos del mismo lote ya cuentan para el usuario.
     events.sort((a, b) => (a.kind === "identify" ? -1 : 0) - (b.kind === "identify" ? -1 : 0) || a.ts - b.ts);
 
@@ -281,7 +294,7 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
               json({ ...e.tags, updateId: e.ctx?.updateId, build: e.ctx?.buildNumber }),
               json(e.extra),
               json(e.breadcrumbs),
-              json(device),
+              json(deviceInfo),
             );
             if (inserted.changes > 0) q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
             if (e.fatal && e.sessionId) q.crashSession.run(appId, e.sessionId);
@@ -296,6 +309,8 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
 
   const ingestFeedback = (appId: string, f: z.infer<typeof feedbackSchema>) => {
     const now = Date.now();
+    // The message and contact email are what the person chose to send; only the metadata is scrubbed.
+    const clean = opts.scrubberFor?.(appId) ?? keep;
     q.insertFeedback.run(
       f.id,
       appId,
@@ -307,7 +322,7 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
       f.sessionId ?? null,
       f.platform ?? null,
       f.appVersion ?? null,
-      json(f.metadata),
+      json(clean(f.metadata)),
       now,
     );
     return { id: f.id };

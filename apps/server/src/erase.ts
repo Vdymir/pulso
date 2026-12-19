@@ -1,14 +1,18 @@
 import { tx, type DB } from "./db.ts";
 
+/** Every user_key a user's data can be stored under: the user ID and each linked anonymous ID. */
+export const userKeys = (db: DB, app: string, user: string) =>
+  new Set([
+    user,
+    ...db
+      .prepare("SELECT anonymous_id FROM identities WHERE app_id=? AND user_id=?")
+      .all(app, user)
+      .map((r) => "anon:" + String(r.anonymous_id)),
+  ]);
+
 export function eraseUser(db: DB, app: string, user: string) {
   tx(db, () => {
-    const keys = new Set([
-      user,
-      ...db
-        .prepare("SELECT anonymous_id FROM identities WHERE app_id=? AND user_id=?")
-        .all(app, user)
-        .map((r) => "anon:" + String(r.anonymous_id)),
-    ]);
+    const keys = userKeys(db, app, user);
     const affected = new Set<string>();
     for (const key of keys) {
       for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app, key))
