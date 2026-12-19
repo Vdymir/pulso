@@ -193,6 +193,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   // Analítica y sesiones
   /** `false` no envía eventos de analítica, sesiones ni rendimiento (consentimiento). */
   analytics?: boolean;
+  consent?: Partial<Consent>;
   /** Inactividad tras la que empieza otra sesión. Por defecto 30 min. */
   sessionTimeoutMs?: number;
   /** React Native: pasa `AppState` para cerrar/abrir sesiones al ir a segundo plano. */
@@ -238,6 +239,8 @@ export type FeedbackResult = { queued: false; id: string } | { queued: true; id?
 
 // ───────────────────────── Cliente ─────────────────────────
 
+export interface Consent { analytics: boolean; crashes: boolean; performance: boolean }
+
 export interface Span {
   /** Termina la medición y la envía. Devuelve la duración en ms. */
   end(attrs?: Attrs): number;
@@ -273,6 +276,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   screen: (name: string, props?: Props) => void;
   /** Propiedades que se añaden a todos los `track`/`screen`. */
   setSuperProperties: (props: Props) => void;
+  setConsent: (changes: Partial<Consent>) => void;
   setAnalytics: (enabled: boolean) => void;
 
   // Errores

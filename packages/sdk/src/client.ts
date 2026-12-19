@@ -77,6 +77,7 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     track: noop,
     screen: noop,
     setSuperProperties: noop,
+    setConsent: noop,
     setAnalytics: noop,
     captureException: noop,
     captureMessage: noop,
@@ -153,8 +154,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   let userId: string | null = clipOptional(options.user?.id, LIMITS.userId) ?? null;
   let anonymousId: string | null = null;
-  let analytics = options.analytics !== false;
-  let reporting = options.reportErrors !== false;
+  let analytics = options.consent?.analytics ?? (options.analytics !== false);
+  let performanceAllowed = options.consent?.performance ?? true;
+  let reporting = options.consent?.crashes ?? (options.reportErrors !== false);
   let superProps: Props = {};
   let recentErrors: { type: string; message: string; ts: number }[] = [];
   let lastError: { type: string; message: string; stack?: string; ts: number } | null = null;
@@ -182,11 +184,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     retryMaxMs: RETRY_MAX_MS,
     keepaliveMaxBytes: KEEPALIVE_MAX_BYTES,
     priority,
+    restore: (e) => allowedKind(e) ? e : null,
     send: async (events, keepalive) => classify(await transport.post("/v1/ingest", { device, events }, { keepalive })),
     log,
   });
 
-  const allowedKind = (e: PulsoEvent) => (e.kind === "error" ? reporting : analytics);
+  const allowedKind = (e: PulsoEvent) => (e.kind === "error" ? reporting : analytics && (e.kind !== "perf" || performanceAllowed));
 
   const emit = (event: PulsoEvent, opts: { urgent?: boolean } = {}) => {
     if (closed || !allowedKind(event)) return;
@@ -357,7 +360,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   // ───────── Rendimiento ─────────
   const recordMetric = (name: string, value: number, unit: "ms" | "score" | "bytes" | "count" = "ms", attrs?: Attrs) => {
-    if (!analytics || closed || !Number.isFinite(value)) return;
+    if (!analytics || !performanceAllowed || closed || !Number.isFinite(value)) return;
     if (Math.random() >= perfSampleRate) return;
     const safe = safeAttrs(attrs);
     emit({ ...base(), kind: "perf", name: clip(name, LIMITS.name), value: Math.round(value * 1000) / 1000, unit, ...(safe ? { attrs: safe } : {}) });
@@ -384,6 +387,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   if (options.performance?.instrumentFetch) {
     cleanups.push(
       instrumentFetch(endpoint, (info) => {
+        if (!analytics || !performanceAllowed) return;
         recordMetric("http.request", info.durationMs, "ms", {
           method: info.method,
           host: info.host,
@@ -488,6 +492,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     },
     setSuperProperties: (props) => {
       superProps = { ...superProps, ...props };
+    },
+    setConsent: (changes) => {
+      if (changes.analytics !== undefined) client.setAnalytics(changes.analytics);
+      if (changes.crashes !== undefined) client.setErrorReporting(changes.crashes);
+      if (changes.performance !== undefined) performanceAllowed = changes.performance;
+      queue.clear(e => !allowedKind(e));
+      breadcrumbs.clear();
     },
     setAnalytics: (enabled) => {
       if (enabled === analytics) return;
