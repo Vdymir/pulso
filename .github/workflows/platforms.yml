@@ -1,42 +1,207 @@
 name: Platform checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  sdk:
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [swift, kotlin, flutter, kmp]
-    runs-on: ${{ (matrix.platform == 'swift' || matrix.platform == 'kmp') && 'macos-latest' || 'ubuntu-latest' }}
-    env:
-      PULSO_CAPTURE: ${{ github.workspace }}/${{ matrix.platform }}.json
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      swift: ${{ steps.plan.outputs.swift }}
+      kotlin: ${{ steps.plan.outputs.kotlin }}
+      flutter: ${{ steps.plan.outputs.flutter }}
+      kmp: ${{ steps.plan.outputs.kmp }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      dashboard: ${{ steps.plan.outputs.dashboard }}
+      server: ${{ steps.plan.outputs.server }}
+      sdk: ${{ steps.plan.outputs.sdk }}
+      mcp: ${{ steps.plan.outputs.mcp }}
+      website: ${{ steps.plan.outputs.website }}
+      protocol: ${{ steps.plan.outputs.protocol }}
+      quality: ${{ steps.plan.outputs.quality }}
     steps:
       - uses: actions/checkout@v7
-      - if: matrix.platform == 'swift'
-        run: |
+        with: { fetch-depth: 0 }
+      - &bun
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
+      - run: bun test ./.github/ci/changes.test.mjs
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bun .github/ci/changes.mjs
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+      - *bun
+      - run: bun run fmt:check
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.quality == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - &install
+        run: bun install --frozen-lockfile
+      - run: |
+          bun run lint
+
+  typecheck:
+    needs: changes
+    if: needs.changes.outputs.quality == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run typecheck
+
+  dashboard:
+    needs: changes
+    if: needs.changes.outputs.dashboard == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run --filter @pulso/dashboard build
+          bun run --filter @pulso/dashboard test
+
+  website:
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run --filter @pulso/website build
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run --filter @pulso/server test
+
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run --filter @pulso/sdk build
+          bun run --filter @pulso/sdk test
+          bun protocol/conformance/parity.mjs
+
+  mcp:
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun run --filter @pulso/mcp test
+
+  protocol:
+    needs: changes
+    if: needs.changes.outputs.protocol == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: |
+          bun protocol/generate.mjs --check
+          bun protocol/events.mjs --check
+          bun test protocol/events.test.mjs
+          bun check --strict --skipLibCheck examples/generated/events.ts
+
+  swift:
+    name: sdk (swift)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: macos-latest
+    env:
+      PULSO_CAPTURE: ${{ github.workspace }}/swift.json
+    steps:
+      - *checkout
+      - run: |
           cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
           swift test --package-path sdks/swift && swift build --package-path examples/swiftui
-      - if: matrix.platform != 'swift'
-        uses: actions/setup-java@v6
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capture-swift
+          path: |
+            ${{ env.PULSO_CAPTURE }}
+            ${{ env.PULSO_CAPTURE }}.parity
+          if-no-files-found: error
+
+  kotlin:
+    name: sdk (kotlin)
+    needs: changes
+    if: needs.changes.outputs.kotlin == 'true'
+    runs-on: ubuntu-latest
+    env:
+      PULSO_CAPTURE: ${{ github.workspace }}/kotlin.json
+    steps:
+      - *checkout
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
-      - if: matrix.platform == 'kotlin'
-        uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: "9.4.1" }
-      - if: matrix.platform == 'kotlin'
-        run: |
+      - run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
           cp examples/generated/Events.kt examples/android-compose/src/main/java/
           gradle -p examples/android-compose assembleDebug
-      - if: matrix.platform == 'kmp'
-        run: |
-          cp examples/generated/SharedEvents.kt sdks/kotlin-multiplatform/src/commonMain/kotlin/
-          sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
-      - if: matrix.platform == 'flutter'
-        uses: subosito/flutter-action@v2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capture-kotlin
+          path: |
+            ${{ env.PULSO_CAPTURE }}
+            ${{ env.PULSO_CAPTURE }}.parity
+          if-no-files-found: error
+
+  flutter:
+    name: sdk (flutter)
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: ubuntu-latest
+    env:
+      PULSO_CAPTURE: ${{ github.workspace }}/flutter.json
+    steps:
+      - *checkout
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
         with: { channel: stable }
-      - if: matrix.platform == 'flutter'
-        run: |
+      - run: |
           cp examples/generated/events.dart examples/flutter/lib/
           cd sdks/flutter
           flutter pub get
@@ -50,37 +215,66 @@ jobs:
           flutter build apk --debug
       - uses: actions/upload-artifact@v7
         with:
-          name: capture-${{ matrix.platform }}
+          name: capture-flutter
           path: |
             ${{ env.PULSO_CAPTURE }}
             ${{ env.PULSO_CAPTURE }}.parity
           if-no-files-found: error
-  verify:
-    needs: sdk
-    runs-on: ubuntu-latest
+
+  kmp:
+    name: sdk (kmp)
+    needs: changes
+    if: needs.changes.outputs.kmp == 'true'
+    runs-on: macos-latest
+    env:
+      PULSO_CAPTURE: ${{ github.workspace }}/kmp.json
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: "1.5.0" }
+      - *checkout
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
       - run: |
-          bun install --frozen-lockfile
-          bun run build
-          bun run typecheck
-          bun run lint
-          bun run fmt:check
-          bun run test
-          bun protocol/generate.mjs --check
-          bun protocol/events.mjs --check
-          bun test protocol/events.test.mjs
-          bun check --strict --skipLibCheck examples/generated/events.ts
-      - uses: actions/download-artifact@v8
+          cp examples/generated/SharedEvents.kt sdks/kotlin-multiplatform/src/commonMain/kotlin/
+          sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capture-kmp
+          path: |
+            ${{ env.PULSO_CAPTURE }}
+            ${{ env.PULSO_CAPTURE }}.parity
+          if-no-files-found: error
+
+  # Required even on documentation-only PRs. A failed prerequisite must never skip this gate.
+  verify:
+    needs: [changes, format, lint, typecheck, dashboard, website, server, sdk, mcp, protocol, swift, kotlin, flutter, kmp]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      PLATFORMS: ${{ needs.changes.outputs.platforms }}
+    steps:
+      - name: Require all selected checks to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'all(.[]; .result == "success" or .result == "skipped") and .changes.result == "success" and .format.result == "success"' <<< "$RESULTS"
+      - if: env.PLATFORMS != ''
+        uses: actions/checkout@v7
+      - if: env.PLATFORMS != ''
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
+      - if: env.PLATFORMS != ''
+        uses: actions/download-artifact@v8
         with:
           pattern: capture-*
           merge-multiple: true
           path: captures
-      - run: |
-          bun protocol/conformance/check.mjs captures/*.json
-          bun protocol/conformance/parity.mjs captures/{swift,kotlin,flutter,kmp}.json.parity
+      - if: env.PLATFORMS != ''
+        run: |
+          bun install --frozen-lockfile
+          bun run --filter @pulso/sdk build
+          for platform in $PLATFORMS; do
+            bun protocol/conformance/check.mjs "captures/$platform.json"
+            bun protocol/conformance/parity.mjs "captures/$platform.json.parity"
+          done
       - if: startsWith(github.ref, 'refs/tags/v')
         run: |
           mkdir release

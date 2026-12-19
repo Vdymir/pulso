@@ -1,0 +1,22 @@
+import { expect, test } from "bun:test";
+import { select } from "./changes.mjs";
+test.each([
+  ["README.es.md", []],
+  ["packages/sdk/src/index.ts", ["sdk", "quality"]],
+  ["packages/mcp/src/server.ts", ["mcp", "quality"]],
+  ["docs/brand/github-social-preview.png", []],
+  ["docs/sdk.es.md", ["website", "quality"]],
+  ["apps/dashboard/src/App.tsx", ["dashboard", "quality"]],
+  ["apps/website/src/Home.astro", ["website", "quality"]],
+  ["apps/server/src/metrics.ts", ["server", "protocol", "quality"]],
+  ["sdks/kotlin/gradlew", ["kotlin", "kmp"]],
+  ["examples/generated/SharedEvents.kt", ["kmp"]],
+  ["examples/generated/Events.swift", ["swift"]],
+  ["examples/flutter/lib/main.dart", ["flutter"]],
+])("%s selects only related jobs", (path, expected) => expect([...select([path])]).toEqual(expected));
+test("changes across components accumulate", () =>
+  expect(select(["sdks/swift/A.swift", "sdks/flutter/a.dart"])).toEqual(new Set(["swift", "flutter"])));
+test.each(["protocol/events.json", "apps/server/src/protocol.ts", "bun.lock", ".github/workflows/platforms.yml", "unknown"])(
+  "%s runs the full suite",
+  (path) => expect(select([path])).toEqual(select([], true)),
+);
