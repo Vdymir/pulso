@@ -93,6 +93,7 @@ Store the admin token securely for future restarts. The container serves the API
 | `packages/expo`, `packages/native` | Expo Router tracking and OS crash diagnostics |
 | `packages/cli` | Project setup and source map uploads |
 | `packages/mcp` | [MCP server](docs/mcp.md) that helps AI agents integrate Pulso and read app metrics |
+| `skills/pulso-integration` | [Agent Skill](skills/README.md) that guides AI coding agents through SDK integration |
 | `apps/server` | Effect 4 HTTP API, embedded SQLite, webhooks and metrics |
 | `apps/dashboard` | React and Vite dashboard |
 

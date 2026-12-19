@@ -1,0 +1,157 @@
+# Android (Kotlin / Java)
+
+Artifact `dev.pulso:pulso-kotlin:0.1.0` built from `sdks/kotlin` in the Pulso checkout (plain JVM
+library, JDK 17 toolchain; it uses Android's bundled `org.json`). Package `dev.pulso`. Most calls are
+fire-and-forget on a single background worker; getters return `java.util.concurrent.Future`.
+
+## Install (Gradle composite build)
+
+```kotlin
+// settings.gradle.kts
+includeBuild("../pulso/sdks/kotlin")  // path to the Pulso checkout
+
+// app/build.gradle.kts
+dependencies {
+    implementation("dev.pulso:pulso-kotlin:0.1.0")
+}
+```
+
+```xml
+<!-- AndroidManifest.xml -->
+<uses-permission android:name="android.permission.INTERNET"/>
+```
+
+## Initialize once (Application class)
+
+```kotlin
+import android.app.Application
+import dev.pulso.Pulso
+import dev.pulso.collectNativeCrashes   // extension function: import it explicitly
+
+class App : Application() {
+    lateinit var pulso: Pulso
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        pulso = Pulso(
+            publicKey = "pk_demo",
+            endpoint = "https://example.invalid",
+            directory = filesDir,              // persistence + crash file; required for installCrashHandler
+            version = BuildConfig.VERSION_NAME,
+            debug = BuildConfig.DEBUG,
+        )
+        pulso.installCrashHandler()             // returns an uninstaller () -> Unit
+        pulso.collectNativeCrashes(this)        // ApplicationExitInfo on Android 11+
+    }
+}
+```
+
+Register `android:name=".App"` on `<application>`. Constructor:
+`Pulso(publicKey: String, endpoint: String, directory: File? = null, platform: String = "android",
+version: String? = null, debug: Boolean = false, excludeScreens: Set<String> = emptySet(),
+eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JSONObject) -> Boolean = { true }, send: Sender = ::post)`.
+It throws `IllegalArgumentException` unless the key starts with `pk_` and the endpoint is https
+(http only for `localhost`, `127.0.0.1`, `10.0.2.2`). Without `directory` nothing is persisted.
+`BuildConfig` requires `buildFeatures { buildConfig = true }`; otherwise pass the version string.
+
+Single-activity minimal form (from the sample app):
+
+```kotlin
+class MainActivity : ComponentActivity() {
+    private val client by lazy { Pulso("pk_demo", "https://example.invalid", filesDir) }
+    private var uninstall: () -> Unit = {}
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        uninstall = client.installCrashHandler()
+        client.collectNativeCrashes(this)
+        client.screen("Home")
+        setContent { Button(onClick = { client.track("demo_tap"); client.flush() }) { Text("Send demo event") } }
+    }
+    override fun onStop() { client.background(); super.onStop() }
+    override fun onDestroy() { uninstall(); client.close(); super.onDestroy() }
+}
+```
+
+## Flush on background
+
+Events drain every 15 s. Call `pulso.background()` when the app goes to background: it records
+`session_end`, rotates the session and drains the queue. App-wide with
+`androidx.lifecycle:lifecycle-process`:
+
+```kotlin
+ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+    override fun onStop(owner: LifecycleOwner) { pulso.background() }
+})
+```
+
+`pulso.flush()` returns `Future<Boolean>`; never call `.get()` on the main thread.
+`close()` shuts the worker down — only at the very end of the client's lifetime.
+
+## Screens and events
+
+```kotlin
+pulso.screen("Settings")
+pulso.track("purchase_tapped", mapOf("variant" to "v2"))
+pulso.setSuperProperties(mapOf("theme" to "dark"))
+pulso.screenDuration("Settings", 5200.0)
+pulso.markAppReady()
+```
+
+Compose Navigation: track in a `NavController.OnDestinationChangedListener` using
+`destination.route` (route templates such as `user/{id}` keep IDs out of names). Typed helpers:
+`import dev.pulso.events.*` then `pulso.track_purchase_completed(p_product = "premium", p_price = 9.99)`.
+
+## Consent
+
+```kotlin
+pulso.configureConsent(analytics = false, crashes = true, performance = false)
+pulso.setConsent(true)                  // all three
+val current = pulso.consent().get()     // Future<Map<String, Boolean>> — off the main thread
+```
+
+Consent persists in the `directory` file. Revoking analytics clears queued analytics events,
+pending feedback and identity.
+
+## Identity and flags
+
+```kotlin
+pulso.identify(user.id, mapOf("plan" to "pro"))
+pulso.refreshFlags()                    // identify does not fetch flags; Future<Boolean>
+val variant = pulso.flag("new-paywall").get() as? String ?: "control"   // background thread
+val arm = pulso.experiment("paywall_v2").get()   // tracks experiment_exposure
+pulso.reset()                           // logout
+```
+
+## Errors and performance
+
+```kotlin
+pulso.addBreadcrumb("ui", "Tapped pay", mapOf("step" to 2))
+pulso.captureException(error)
+pulso.captureMessage("Unexpected state")
+val end = pulso.startSpan("load_feed"); end()
+val items = pulso.measure("sync") { api.syncBlocking() }
+pulso.metric("feed.items", 42.0, "count")
+```
+
+## Crashes
+
+- `installCrashHandler()` writes uncaught JVM exceptions (with stack) to `pulso-<key>.crash` in
+  `directory`, chains to the previous handler (so the app still crashes normally) and sends the
+  report on the next launch. Install it after other crash SDKs if you want both to run.
+- `collectNativeCrashes(context)` (extension in `dev.pulso`) reads ApplicationExitInfo on
+  Android 11+ via reflection: native crashes (`AndroidNativeCrash`) and, only when the handler is
+  not installed, Java crashes (`AndroidCrash`). No stacks; each exit is forwarded once; needs crash
+  consent; not attributed to a user/session. Returns `Future<Int>`.
+- Call both once at startup.
+
+## RevenueCat and feedback
+
+See `revenuecat.md`. Feedback: `pulso.reportBug("Button does nothing")`,
+`pulso.requestFeature("Dark mode")`, `pulso.feedback(message, kind = "other", email = null)`;
+queued offline and retried.
+
+## Debugging
+
+`debug = true` enables `pulso.inspect().get()` (session, user, sent, pending, events) and
+`pulso.simulateFlag("key", "v2")`.

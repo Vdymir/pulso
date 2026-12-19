@@ -1,0 +1,139 @@
+# Swift (iOS 15+, macOS 12+, tvOS 15+, watchOS 8+)
+
+`Pulso` is an `actor`: every call from outside it needs `await`. Library product `Pulso` in the
+local package `sdks/swift` of the Pulso checkout (source integration, no remote package URL).
+
+## Install
+
+Xcode: **File → Add Package Dependencies… → Add Local…** → select `<PULSO_REPO>/sdks/swift`, then add
+the `Pulso` library to the app target. SwiftPM:
+
+```swift
+// Package.swift
+dependencies: [.package(name: "Pulso", path: "../pulso/sdks/swift")],
+targets: [.executableTarget(name: "App", dependencies: [.product(name: "Pulso", package: "Pulso")])]
+```
+
+## Initialize once
+
+```swift
+import Pulso
+
+// init throws unless publicKey starts with "pk_" and the endpoint is https
+// (http is accepted only for localhost / 127.0.0.1).
+let pulso = try Pulso(
+  publicKey: "pk_demo",
+  endpoint: URL(string: "https://example.invalid")!,
+  debug: false,
+  excludeScreens: ["Checkout/Card"],
+  eventSampleRates: ["scroll": 0.05],
+  beforeSend: { event in event["name"] as? String != "noisy_event" }  // return false to drop
+)
+```
+
+Full signature: `init(publicKey: String, endpoint: URL, platform: String = Pulso.system,
+suite: String? = nil, debug: Bool = false, excludeScreens: Set<String> = [],
+eventSampleRates: [String: Double] = [:], beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
+transport: Transport? = nil) throws`. State (anonymous ID, queue, consent) persists in
+`UserDefaults` (`suite` selects an app-group suite). App version comes from `CFBundleShortVersionString`.
+
+Create it once and share it (a `static let`, an app-level property, or the SwiftUI `App` struct).
+Avoid `try!` in production; fall back to not tracking if init throws.
+
+## SwiftUI lifecycle
+
+```swift
+import SwiftUI
+import Pulso
+
+@main struct MyApp: App {
+  let pulso = try! Pulso(publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!)
+  @Environment(\.scenePhase) var phase
+
+  var body: some Scene {
+    WindowGroup {
+      ContentView()
+        .task {
+          await pulso.collectNativeCrashes()  // MetricKit, iOS 14+/macOS 12+
+          await pulso.screen("Home")
+          await pulso.markAppReady()
+        }
+    }
+    .onChange(of: phase) { value in
+      if value == .background { Task { await pulso.background() } }  // ends session + flushes
+    }
+  }
+}
+```
+
+Pass the client to views explicitly or through your own `EnvironmentKey`; the SDK does not ship one.
+
+## Screens and events
+
+```swift
+.onAppear { Task { await pulso.screen("Settings") } }
+
+Button("Subscribe") { Task { await pulso.track("purchase_tapped", ["variant": "v2"]) } }
+await pulso.setSuperProperties(["theme": "dark"])
+await pulso.screenDuration("Settings", 5200)  // ms
+```
+
+Numeric and UUID path segments in screen names become `[id]`. Typed helpers from the tracking
+plan: `await pulso.track_purchase_completed(p_product: "premium", p_price: 9.99)` (see
+`tracking-plan.md`).
+
+## Consent
+
+Default is all granted (persisted bitmask). Gate it before the first event:
+
+```swift
+await pulso.configureConsent(analytics: false, crashes: true, performance: false)
+// later, after the user opts in
+await pulso.setConsent(true)  // analytics + crashes + performance
+let current = await pulso.consent  // ["analytics": …, "crashes": …, "performance": …]
+```
+
+Revoking analytics clears queued analytics events, pending feedback and identity.
+
+## Identity and flags
+
+```swift
+await pulso.identify(user.id, traits: ["plan": "pro"])
+try? await pulso.refreshFlags()  // identify does NOT fetch flags in Swift
+let variant: String = await pulso.flag("new-paywall", fallback: "control")
+let arm = await pulso.experiment("paywall_v2")  // tracks experiment_exposure once per variant
+// logout
+await pulso.reset()
+```
+
+## Errors, breadcrumbs, performance, feedback
+
+```swift
+await pulso.addBreadcrumb("ui", "Tapped pay", data: ["step": 2])
+await pulso.captureException(error)
+await pulso.captureMessage("Unexpected state")
+await pulso.metric("feed.items", 42, unit: "count")
+let end = await pulso.startSpan("load_feed"); _ = await end()
+let items = try await pulso.measure("sync") { try await api.sync() }
+try await pulso.reportBug("Button does nothing", screenshot: nil)
+```
+
+## Crashes
+
+There is no in-process crash handler in Swift. `await pulso.collectNativeCrashes()` subscribes to
+MetricKit and forwards crash diagnostics delivered since the previous launch (returns the count;
+0 on other platforms or without crash consent). Call it once at startup. Reports arrive late (often
+the next day), are dated at the end of the MetricKit interval, carry a call-stack tree JSON as
+stack, and are not attributed to the current user/session. Each report is forwarded once.
+
+## Flush and lifecycle
+
+Events batch and flush every ~5 s while pending. Call `await pulso.background()` when the scene goes
+to background (records `session_end`, rotates the session, flushes). `await pulso.flush()` sends now.
+UIKit: call `background()` from `sceneDidEnterBackground` / `applicationDidEnterBackground`.
+
+## Debugging
+
+With `debug: true`, `await pulso.inspect()` returns `session`, `user`, `sent`, `pending` and recent
+events; `await pulso.simulateFlag("key", value: "v2")` overrides flags locally. `await pulso.pending`
+shows the queue length. Swift has no visual debugger panel.

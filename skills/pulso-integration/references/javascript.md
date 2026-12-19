@@ -1,0 +1,174 @@
+# JavaScript, React (web) and Node.js
+
+Package: `@pulso/sdk` (zero runtime dependencies). Subpath exports: `@pulso/sdk/react`,
+`@pulso/sdk/performance`, `@pulso/sdk/revenuecat`, `@pulso/sdk/devtools`, `@pulso/sdk/experiments`.
+`@pulso/react`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/experiments` and `@pulso/devtools`
+are thin re-exports of those subpaths. For React Native/Expo use `expo-react-native.md` instead.
+
+## Install
+
+The packages are built from a local Pulso checkout (not from the npm registry). With `PULSO_REPO`
+pointing at the checkout:
+
+```sh
+# once, in the Pulso checkout
+pnpm install --frozen-lockfile
+pnpm --filter @pulso/sdk build
+mkdir -p dist/packages
+pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+
+# in the app directory: detects the package manager, installs, writes pulso.ts or pulso.mjs
+node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" \
+  --endpoint https://example.invalid --key pk_demo --test
+```
+
+CLI flags: `--dry-run` (preview), `--skip-install`, `--lang es`, `--test` (sends a real `pulso_test`
+event). It refuses to overwrite an existing `pulso.ts`/`pulso.mjs`. Manual alternative:
+`npm install "$PULSO_REPO/dist/packages/pulso-sdk-0.1.0.tgz"`.
+
+## Initialize once
+
+```ts
+// src/pulso.ts — import this module once at startup
+import { createPulso } from "@pulso/sdk";
+
+export const pulso = createPulso({
+  endpoint: import.meta.env.VITE_PULSO_ENDPOINT, // e.g. https://example.invalid
+  publicKey: import.meta.env.VITE_PULSO_PUBLIC_KEY, // pk_… (never the admin token)
+  app: { version: "1.4.0" },
+  debug: import.meta.env.DEV,
+  defaults: { "new-paywall": "control" }, // local flag defaults
+  performance: { instrumentFetch: true, sampleRate: 0.2 },
+  consent: { analytics: false, performance: false, crashes: true }, // until the user opts in
+});
+```
+
+A missing endpoint/key, a secret `sk_` key, or `enabled: false` returns a disabled client (no
+requests, flags return local defaults) — useful for tests. Unhandled errors are captured by default
+(`captureUnhandled` defaults to on). For separate environments register one Pulso app per
+environment and use `forEnvironment(env, { dev: "pk_demo", staging: "pk_demo", prod: "pk_demo" }, { endpoint })`.
+
+## React provider, screens, events, flags, errors
+
+```tsx
+import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@pulso/sdk/react";
+import { pulso } from "./pulso";
+
+function Paywall() {
+  useScreen("Paywall");
+  const variant = useFlag("new-paywall", "control");
+  const track = useTrack();
+  return <button onClick={() => track("purchase_tapped", { variant })}>Subscribe</button>;
+}
+
+export function Root() {
+  return (
+    <PulsoProvider client={pulso}>
+      <PulsoErrorBoundary fallback={({ reset }) => <button onClick={reset}>Retry</button>}>
+        <Paywall />
+      </PulsoErrorBoundary>
+    </PulsoProvider>
+  );
+}
+```
+
+Router-driven screens (React Router example). IDs and UUIDs in paths become `[id]` automatically;
+use `normalizeScreen` / `excludeScreens` in options for anything else identifying.
+
+```tsx
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { pulso } from "./pulso";
+
+export function ScreenTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => pulso.screen(pathname), [pathname]);
+  return null;
+}
+```
+
+Other hooks: `usePulso`, `useFlags`, `useFeedback`, `useFeatureRequest`, `useBugReport`.
+Experiments: `useExperiment("paywall_v2")` from `@pulso/sdk/experiments` at the point of exposure
+(tracks `experiment_exposure`).
+
+Typed flags:
+
+```ts
+import "@pulso/sdk";
+declare module "@pulso/sdk" {
+  interface Register {
+    flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
+  }
+}
+```
+
+## Consent
+
+```ts
+pulso.setConsent({ analytics: true, performance: true }); // partial update
+pulso.getConsent(); // { analytics, crashes, performance }
+pulso.onConsentChange((c) => saveConsent(c));
+```
+
+Persist the user's choice yourself and pass it as `consent` at creation. Revoking a category drops
+its queued events. Performance requires analytics. To send nothing at all before consent, defer
+`createPulso` until the user agrees.
+
+## Identity
+
+```ts
+await pulso.identify(user.id, { plan: "pro" }); // opaque internal ID; refreshes flags
+// ...
+await pulso.reset(); // on logout: new anonymous ID and session
+```
+
+Await `identify()` before recording activity for a newly signed-in account.
+
+## Errors, breadcrumbs, performance
+
+```ts
+pulso.captureException(error, { tags: { feature: "checkout" }, extra: { step: 2 } });
+pulso.addBreadcrumb({ category: "ui", message: "Tapped pay" });
+const span = pulso.startSpan("load_feed");
+span.end();
+await pulso.measure("sync", () => syncAll());
+pulso.markAppReady(); // records app.start once
+```
+
+Web Vitals (LCP, INP, CLS, FCP, TTFB) are collected in browsers. Use `beforeSend(event)` to drop
+(`return null`) or scrub events; default redaction already masks common secret keys, emails and
+bearer tokens.
+
+## Flush
+
+Browsers: the SDK flushes with `keepalive` when the document becomes hidden — nothing to add.
+Node.js / scripts / serverless:
+
+```ts
+import { createPulso } from "@pulso/sdk";
+const pulso = createPulso({ endpoint, publicKey, app: { version, platform: "node" } });
+pulso.captureException(error, { tags: { job: "sync" } });
+await pulso.flush();
+pulso.close();
+```
+
+Node uses `uncaughtExceptionMonitor`, so the process keeps its normal exit behaviour. Provide
+synchronous disk storage (`storage` option, `getItem`/`setItem`/`removeItem`) to keep fatal errors
+across restarts.
+
+## Debugging and source maps
+
+With `debug: true`, mount `<Debugger client={pulso} />` from `@pulso/sdk/devtools` (pass
+`language="es"` for Spanish). Disable debug in production.
+
+Upload flat v3 source maps from CI only — `PULSO_ADMIN_TOKEN` lives in the CI environment, never in
+the bundle:
+
+```sh
+node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \
+  --app APP_ID --release VERSION --platform web --file index-3f9a1c.js --map ./dist/assets/index-3f9a1c.js.map
+```
+
+`--file` is a bare filename (no `/`) that must match the last path segment in stack traces;
+`--release` must equal the reported app version (`app.version`) and `--platform` the reported
+platform. `APP_ID` is the app's ID in the dashboard URL/Settings.
