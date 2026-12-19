@@ -1,5 +1,6 @@
 # Integrar Pulso en una app
 
+[English](integrations.md) · Español
 ## Instalar desde este repositorio
 
 Los paquetes de este árbol son locales. Desde la raíz, con Node 22.13 o superior y pnpm, ejecuta lo siguiente.
@@ -18,7 +19,7 @@ Cambia al directorio de la app destino. Conserva la variable PULSO_REPO y ejecut
 node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" --test
 ```
 
-La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.md). El endpoint de una app física debe ser accesible desde el teléfono.
+La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa `--lang es` para ver la CLI en español, --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.es.md). El endpoint de una app física debe ser accesible desde el teléfono.
 
 ## Expo Router
 
@@ -98,7 +99,7 @@ En Flags configura un flag de texto con valor de control y reparto gradual del 5
 
 En Experimentos elige la clave y el evento objetivo. Se cuenta una conversión por usuario desde su primera exposición, limitada a cohortes que entraron en el período. Los ingresos incluyen reembolsos y excluyen sandbox. Los intervalos de Wilson y la diferencia de Newcombe entre dos variantes son aproximaciones a horizonte fijo. Define de antemano el período, el objetivo y el tamaño de muestra. No hay corrección por consultas repetidas o comparaciones múltiples.
 
-Con debug activo monta `<Debugger client={pulso} />` de @pulso/sdk/devtools en web o `<PulsoDebugger client={pulso} />` de @pulso/expo/debugger.js en móvil. El historial local conserva 50 eventos. Limpiarlo no altera la cola. Mantén debug desactivado en producción. En vivo consulta los últimos 50 eventos y vistas cada tres segundos mientras la pestaña esté visible. Errores muestra alertas en el panel cuando una incidencia abierta afecta a usuarios con compras de producción, además de la versión y OTA.
+Con debug activo monta `<Debugger client={pulso} />` de @pulso/sdk/devtools en web o `<PulsoDebugger client={pulso} />` de @pulso/expo/debugger.js en móvil. Pasa `language="es"` al inspector para verlo en español. El historial local conserva 50 eventos. Limpiarlo no altera la cola. Mantén debug desactivado en producción. En vivo consulta los últimos 50 eventos y vistas cada tres segundos mientras la pestaña esté visible. Errores muestra alertas en el panel cuando una incidencia abierta afecta a usuarios con compras de producción, además de la versión y OTA.
 
 ## Diagnóstico nativo y mapas
 

@@ -1,5 +1,6 @@
 {
   "name": "@pulso/native",
+  "description": "Native crash diagnostics for Expo on iOS and Android.",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",

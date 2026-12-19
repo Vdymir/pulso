@@ -1,7 +1,7 @@
 {
   "name": "@pulso/sdk",
   "version": "0.1.0",
-  "description": "Pulso SDK: analytics, sessions, performance, errors, feature flags and feedback for web, React Native/Expo and Node",
+  "description": "Dependency-free analytics, performance and error tracking SDK for web, React Native, Expo and Node.js.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -25,6 +25,7 @@
   "files": [
     "dist",
     "README.md",
+    "README.es.md",
     "LICENSE"
   ],
   "scripts": {

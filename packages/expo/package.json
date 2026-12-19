@@ -1,5 +1,6 @@
 {
   "name": "@pulso/expo",
+  "description": "Automatic screen, session and device tracking for Expo Router.",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",

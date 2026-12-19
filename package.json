@@ -1,5 +1,6 @@
 {
   "name": "pulso",
+  "description": "Self-hosted app analytics, crash reporting, feature flags, experiments and RevenueCat revenue tracking.",
   "private": true,
   "license": "MIT",
   "type": "module",

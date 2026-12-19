@@ -1,59 +1,59 @@
-# SDK de Pulso
+# Pulso SDK
 
-Ver también [instalación local, automatización de Expo, privacidad e integraciones](integraciones.md).
+English · [Español](sdk.es.md) · [Installation and integrations](integrations.md)
 
-`@pulso/sdk` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
-bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, con una clave
-secreta `sk_…` o con `enabled: false`, devuelve un cliente desactivado con la misma API (no hace
-red, y los flags salen de `defaults`).
+`@pulso/sdk` works in browsers, React Native, Expo and Node.js. Create the client once outside your UI. A missing endpoint or public key, a secret key starting with `sk_`, or `enabled: false` returns a disabled client with local flag defaults. Disabled clients do not make requests or install handlers.
 
-## Web / React
+## React on the web
 
 ```tsx
 import { createPulso } from "@pulso/sdk";
-import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack, useBugReport } from "@pulso/sdk/react";
+import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@pulso/sdk/react";
 
-export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+const pulso = createPulso({
+  endpoint: "https://pulso.example.com",
   publicKey: "pk_…",
-  app: { version: import.meta.env.VITE_APP_VERSION },
   defaults: { "new-paywall": "control" },
-  performance: { instrumentFetch: true },   // mide las llamadas fetch de tu app
+  performance: { instrumentFetch: true },
 });
-
-<PulsoProvider client={pulso}>
-  <PulsoErrorBoundary fallback={({ reset }) => <button onClick={reset}>Reintentar</button>}>
-    <App />
-  </PulsoErrorBoundary>
-</PulsoProvider>;
 
 function Paywall() {
   useScreen("Paywall");
   const variant = useFlag("new-paywall", "control");
   const track = useTrack();
-  return <button onClick={() => track("purchase_tapped", { variant })}>Suscribirme</button>;
+  return <button onClick={() => track("purchase_tapped", { variant })}>Subscribe</button>;
+}
+
+export function Root() {
+  return (
+    <PulsoProvider client={pulso}>
+      <PulsoErrorBoundary fallback={({ reset }) => <button onClick={reset}>Retry</button>}>
+        <Paywall />
+      </PulsoErrorBoundary>
+    </PulsoProvider>
+  );
 }
 ```
 
-En navegador, Web Vitals (LCP, INP, CLS, FCP, TTFB) se recogen solos. Las sesiones se cierran al
-ocultar la pestaña y la cola se envía con `keepalive` al salir.
+The browser integration collects available Web Vitals, including LCP, INP, CLS, FCP and TTFB. It records session progress and attempts a keepalive flush when the document becomes hidden.
 
-## React Native / Expo
+## React Native and Expo
 
-```tsx
+For Expo Router, see [automatic instrumentation](integrations.md#expo-router). For manual setup, provide the storage adapter, app lifecycle and build information.
+
+```ts
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as Updates from "expo-updates";
 import { AppState, Platform } from "react-native";
-import Purchases from "react-native-purchases";
 import { createPulso } from "@pulso/sdk";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.com",
   publicKey: "pk_…",
-  storage: AsyncStorage,   // cola offline y caché de flags persistentes
-  appState: AppState,      // sesiones: segundo plano / primer plano
+  storage: AsyncStorage,
+  appState: AppState,
   app: {
     version: Application.nativeApplicationVersion,
     buildNumber: Application.nativeBuildVersion,
@@ -64,58 +64,49 @@ export const pulso = createPulso({
   },
   device: { model: Device.modelName, os: Platform.Version },
 });
-
-// Al iniciar sesión: mismo id en RevenueCat y en Pulso.
-await Purchases.logIn(user.id);
-await pulso.identify(user.id, { plan: "free" });
-
-// Pantallas con Expo Router:
-const pathname = usePathname();
-useEffect(() => pulso.screen(pathname), [pathname]);
-
-// Cuando la primera pantalla útil está lista:
-pulso.markAppReady();
 ```
 
-Los crashes de JS (`ErrorUtils`) y las promesas rechazadas en Hermes se capturan solos. Un crash
-fatal intenta persistirse de inmediato. AsyncStorage puede perder la escritura si el proceso termina antes de completarla. Usa un adaptador síncrono como MMKV para reducir ese riesgo.
+Call `pulso.screen("Home")` on navigation and `pulso.markAppReady()` when the first useful screen is ready. Use template routes to avoid including personal information.
 
-## Node
+Pulso captures unhandled JavaScript errors through ErrorUtils and supports unhandled promise rejections in Hermes. AsyncStorage may lose a pending write if the process exits immediately. A synchronous adapter such as `mmkvStorage(store)` reduces that risk.
+
+## Node.js
 
 ```ts
-const pulso = createPulso({ endpoint, publicKey, app: { version: pkg.version, platform: "node" } });
-pulso.captureException(err, { tags: { job: "sync" } });
-await pulso.flush();   // antes de terminar un script o una función serverless
+const pulso = createPulso({ endpoint, publicKey, app: { version, platform: "node" } });
+pulso.captureException(error, { tags: { job: "sync" } });
+await pulso.flush();
+pulso.close();
 ```
 
-Usa `uncaughtExceptionMonitor`, así que no cambia el comportamiento de Node: el proceso sigue
-terminando ante un error no capturado.
+Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavior. Provide synchronous disk storage to preserve fatal errors across restarts.
 
-## API
+## Client API
 
-| Método | Qué hace |
+| Method | Purpose |
 |---|---|
-| `track(name, props?)` / `screen(name, props?)` | Evento o vista de pantalla |
-| `setSuperProperties(props)` | Propiedades que se añaden a todos los eventos |
-| `identify(userId \| null, traits?)` | Asocia el usuario (lo anónimo previo pasa a ser suyo) y reevalúa los flags |
-| `reset()` | Cierre de sesión: nuevo id anónimo y nueva sesión |
-| `linkRevenueCat(appUserId)` | Une con RevenueCat si su id no coincide con el tuyo |
-| `getFlag(key, fallback?)` / `isEnabled(key)` / `subscribe(fn)` | Feature flags |
-| `captureException(err, { fatal, tags, extra, fingerprint })` / `captureMessage` | Errores |
-| `addBreadcrumb({ category, message, data })` | Contexto para el próximo error |
-| `startSpan(name).end()` / `measure(name, fn)` / `recordMetric(name, value, unit)` | Rendimiento |
-| `markAppReady({ startedAt? })` | Tiempo de arranque (`app.start`) |
-| `sendFeedback` / `requestFeature` / `reportBug` | Feedback; sin red queda en cola y devuelve `{ queued: true }` |
-| `setAnalytics(bool)` / `setErrorReporting(bool)` | Consentimiento en caliente (al desactivar, se borra lo pendiente) |
-| `flush({ keepalive? })` / `close()` | Enviar ya / liberar |
+| `track(name, props?)`, `screen(name, props?)` | Record a product event or screen view |
+| `screenDuration(name, ms)` | Record foreground time without another screen view |
+| `setSuperProperties(props)` | Add properties to subsequent events and views |
+| `identify(userId, traits?)` | Associate prior anonymous activity with the user and refresh flags |
+| `reset()` | Sign out, rotate the anonymous ID and start a new session |
+| `linkRevenueCat(appUserId)` | Link a RevenueCat customer ID |
+| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)` | Read feature flags or observe changes |
+| `captureException(error, options?)`, `captureMessage(message)` | Report errors with optional tags, extra context or grouping fingerprints |
+| `addBreadcrumb({ category, message, data })` | Attach context to subsequent errors |
+| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)` | Record performance measurements |
+| `markAppReady({ startedAt })` | Record `app.start` once. The argument is optional. |
+| `sendFeedback`, `requestFeature`, `reportBug` | Submit feedback. Offline submissions return `{ queued: true }`. |
+| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)` | Read, update or observe collection preferences |
+| `setAnalytics(bool)`, `setErrorReporting(bool)` | Toggle analytics and error reporting individually |
+| `flush({ keepalive })`, `close()` | Attempt delivery or release resources. Await flush before closing. |
 
-Hooks de React: `PulsoProvider`, `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`,
-`useFeedback`, `useFeatureRequest`, `useBugReport` (`send` nunca rechaza; `state`:
-`idle | sending | sent | queued | error`) y `PulsoErrorBoundary`.
+React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`, `useFeedback`, `useFeatureRequest` and `useBugReport`. Feedback hooks expose the states `idle`, `sending`, `sent`, `queued` and `error`.
 
-### Tipar los flags
+### Typed flags
 
 ```ts
+import "@pulso/sdk";
 declare module "@pulso/sdk" {
   interface Register {
     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
@@ -123,39 +114,35 @@ declare module "@pulso/sdk" {
 }
 ```
 
-## Privacidad y control de volumen
+## Privacy and sampling
 
 ```ts
 createPulso({
-  // …
-  analytics: userConsented,                 // false: solo errores
-  anonymousId: false,                       // sin id anónimo persistido
-  errorSampleRate: 0.5,                     // la mitad de los errores no fatales
-  maxErrorsPerMinute: 30,                   // por defecto
-  ignoreErrors: [/ResizeObserver loop/],    // "Script error." ya se ignora
+  endpoint, publicKey,
+  consent: { analytics: false, performance: false, crashes: true },
+  anonymousId: false,
+  errorSampleRate: 0.5,
+  maxErrorsPerMinute: 30,
+  eventSampleRates: { scroll: 0.05 },
+  ignoreErrors: [/ResizeObserver loop/],
   performance: { sampleRate: 0.2 },
-  beforeSend: (event) => {
-    if (event.kind === "track" && event.props?.email) delete event.props.email;
-    return event;                           // o null para descartarlo
+  beforeSend(event) {
+    if (event.kind === "track" && event.props) delete event.props.email;
+    return event;
   },
 });
 ```
 
-No mandes datos personales en `props`, `traits` ni `device`. El `userId` debe ser un id interno,
-no un email.
+Return `null` from `beforeSend` to discard an event. Use opaque internal identifiers instead of email addresses. See [collection controls](integrations.md#privacy-and-environments) for consent boundaries.
 
-## Contrato de red
+## Network contract
 
-Con la configuración predeterminada todas las peticiones son `POST {endpoint}{ruta}?key=pk_…` con `content-type: text/plain` y cuerpo
-JSON. Así son *simple requests*: el navegador no hace preflight CORS.
+All SDK requests use POST with `?key=pk_…`. The default body is JSON sent as `text/plain`. User IDs travel in the body. Enable `compression: true` only after updating the server. Eligible ingestion batches may use `&gzip=1` and a gzip body.
 
-Con `compression: true` la ingesta puede añadir `&gzip=1` y enviar bytes gzip. Actualiza primero el servidor.
-
-| Ruta | Cuerpo | Respuesta |
+| Path | Request body | Response |
 |---|---|---|
-| `/v1/ingest` | `{ device?, events: PulsoEvent[] }` (≤ 200, ≤ 1 MB) | `{ accepted, rejected }` |
-| `/v1/flags` | `{ context, etag? }` | `{ flags, etag }` o `{ notModified: true }` |
-| `/v1/feedback` | `{ id, kind, message, … }` | `{ id }` o `422 { message }` |
+| `/v1/ingest` | `{ device?, events: PulsoEvent[] }` up to 200 events and 1 MB | `{ accepted, rejected }` |
+| `/v1/flags` | `{ context, etag? }` | `{ flags, etag }` or `{ notModified: true }` |
+| `/v1/feedback` | `{ id, kind, message, … }` | `{ id }` or HTTP 422 with a message |
 
-Los eventos llevan un `id` único: los reintentos no duplican. Un 2xx que no sea JSON (un portal
-cautivo, por ejemplo) se trata como fallo de red.
+Event IDs allow the server to deduplicate retries. The SDK treats unexpected HTML responses from captive portals as delivery failures.

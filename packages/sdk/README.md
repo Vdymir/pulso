@@ -1,13 +1,17 @@
 # @pulso/sdk
 
-SDK sin dependencias para Pulso: analítica, sesiones, rendimiento, errores, feature flags y
-feedback. Funciona en web, React Native/Expo y Node.
+English · [Español](README.es.md)
+
+Dependency-free analytics, sessions, performance monitoring, error reporting, feature flags and feedback for web, React Native, Expo and Node.js.
 
 ```ts
 import { createPulso } from "@pulso/sdk";
 
-const pulso = createPulso({ endpoint: "https://pulso.midominio.com", publicKey: "pk_…" });
+const pulso = createPulso({
+  endpoint: "https://pulso.example.com",
+  publicKey: "pk_…",
+});
 pulso.track("signup_completed");
 ```
 
-Guía completa en [`docs/sdk.md`](../../docs/sdk.md).
+[SDK reference](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md) · [Installation and integrations](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)

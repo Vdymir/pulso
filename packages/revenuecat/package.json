@@ -1,5 +1,6 @@
 {
   "name": "@pulso/revenuecat",
+  "description": "Connect RevenueCat customer identities and purchase flows to Pulso.",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",

@@ -1,5 +1,6 @@
 {
   "name": "@pulso/experiments",
+  "description": "Track feature flag exposures for Pulso A/B experiments.",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",

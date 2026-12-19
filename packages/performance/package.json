@@ -1,5 +1,6 @@
 {
   "name": "@pulso/performance",
+  "description": "Measure web performance, HTTP requests and JavaScript stalls with Pulso.",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
