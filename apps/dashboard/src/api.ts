@@ -1,13 +1,24 @@
 import { tr } from "./locale.ts";
-const TOKEN_KEY = "pulso:admin-token";
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+/** Sent on every request. The server refuses cookie-authenticated writes without it (CSRF guard). */
+const CSRF_HEADERS = { "x-requested-with": "pulso" };
+/** Where dashboards before cookie sessions kept the ADMIN_TOKEN. */
+const LEGACY_TOKEN_KEY = "pulso:admin-token";
 
-export class UnauthorizedError extends Error {}
+/** A failed API call. `status` is the HTTP status and `retryAfter` the seconds a 429 asks to wait. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+export class UnauthorizedError extends ApiError {}
 
 const listeners = new Set<() => void>();
-/** Se avisa cuando la API responde 401 (token inválido): la app vuelve al login. */
+/** Called when the API answers 401 (the session ended): the app goes back to the sign-in screen. */
 export const onUnauthorized = (fn: () => void) => {
   listeners.add(fn);
   return () => void listeners.delete(fn);
@@ -26,36 +37,131 @@ const messages: Record<string, string> = {
     "Invalid key (letters, numbers, _ . : -)",
     "Clave no válida (letras, números, _ . : -)",
   ),
+  "Confirm the user ID": tr("Confirm the user ID", "Confirma el identificador del usuario"),
   "not found": tr("Not found", "No encontrado"),
+  unauthorized: tr("Your session has ended. Sign in again.", "Tu sesión ha terminado. Vuelve a entrar."),
+  forbidden: tr("You do not have permission to do that.", "No tienes permiso para hacer eso."),
+  "Invalid credentials": tr("Invalid credentials", "Credenciales no válidas"),
+  "Too many attempts. Try again later.": tr("Too many attempts. Try again later.", "Demasiados intentos. Inténtalo más tarde."),
+  "Enter your email and password": tr("Enter your email and password", "Introduce tu email y tu contraseña"),
+  "This invitation is invalid or has expired": tr(
+    "This invitation is invalid or has expired",
+    "Esta invitación no es válida o ha caducado",
+  ),
+  "Use at least 12 characters": tr("Use at least 12 characters", "Usa al menos 12 caracteres"),
+  "Use at most 256 characters": tr("Use at most 256 characters", "Usa como máximo 256 caracteres"),
+  "That email already has access": tr("That email already has access", "Ese email ya tiene acceso"),
+  "You cannot change your own access": tr("You cannot change your own access", "No puedes cambiar tu propio acceso"),
+  "Enter a name, a valid email and a role": tr(
+    "Enter a name, a valid email and a role",
+    "Introduce un nombre, un email válido y un rol",
+  ),
+  "Enter a name and at least one scope": tr("Enter a name and at least one scope", "Introduce un nombre y al menos un permiso"),
+  "Unknown app": tr("One of the selected apps no longer exists", "Una de las apps elegidas ya no existe"),
 };
 
+/**
+ * Calls the dashboard API with the session cookie. A 401 outside /api/auth/ ends the session in the UI;
+ * /api/auth/ calls report it to their caller instead (wrong password, expired invite, signed out).
+ */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(path, {
     method: init.method ?? "GET",
+    credentials: "same-origin",
     headers: {
-      authorization: `Bearer ${getToken() ?? ""}`,
+      ...CSRF_HEADERS,
       ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
-  if (res.status === 401) {
-    for (const l of listeners) l();
-    throw new UnauthorizedError(tr("Unauthorized", "No autorizado"));
-  }
   if (res.status === 204) return null as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const message = data?.error ?? data?.message ?? `HTTP ${res.status}`;
-    throw new Error(Object.hasOwn(messages, message) ? messages[message] : message);
+    const raw: string = data?.error ?? data?.message ?? `HTTP ${res.status}`;
+    const message = Object.hasOwn(messages, raw) ? (messages[raw] as string) : raw;
+    if (res.status === 401) {
+      if (!path.startsWith("/api/auth/")) for (const l of listeners) l();
+      throw new UnauthorizedError(message, 401);
+    }
+    const retryAfter = Number(res.headers.get("retry-after"));
+    throw new ApiError(message, res.status, retryAfter > 0 ? retryAfter : undefined);
   }
   return data as T;
 }
 
-/** Descarga un binario autenticado (capturas) y devuelve una URL blob. */
+/** Downloads an authenticated binary (screenshots) and returns a blob URL. */
 export async function apiBlobUrl(path: string): Promise<string> {
-  const res = await fetch(path, { headers: { authorization: `Bearer ${getToken() ?? ""}` } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(path, { credentials: "same-origin", headers: CSRF_HEADERS });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
   return URL.createObjectURL(await res.blob());
+}
+
+let restoring: Promise<Principal | null> | undefined;
+/**
+ * Finds out who is signed in, or null. A token saved by dashboards older than cookie sessions is
+ * removed and exchanged once for a session, so the upgrade does not sign the owner out.
+ * Concurrent calls (React StrictMode runs effects twice) share one request.
+ */
+export const restoreSession = () =>
+  (restoring ??= (async () => {
+    const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+    if (legacy) {
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+      try {
+        return await api<Principal>("/api/auth/login", { method: "POST", body: { token: legacy } });
+      } catch {
+        // The saved token no longer works: fall back to the current session, if any.
+      }
+    }
+    try {
+      return await api<Principal>("/api/auth/me");
+    } catch (e) {
+      if (e instanceof UnauthorizedError) return null;
+      throw e;
+    }
+  })().finally(() => {
+    restoring = undefined;
+  }));
+
+// ───────── Access (apps/server/src/access.ts) ─────────
+
+export type Permission = "read" | "write" | "sourcemaps" | "manage" | "admin";
+export type TokenScope = Exclude<Permission, "admin">;
+export type Role = "admin" | "editor" | "viewer";
+
+/** Who is signed in, as /api/auth/me returns it. */
+export interface Principal {
+  kind: "owner" | "member" | "token";
+  id: string;
+  name: string;
+  email?: string;
+  role: Role | "owner" | "token";
+  permissions: Permission[];
+  /** Apps this principal can open, or null for every app. */
+  appIds: string[] | null;
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  appIds: string[] | null;
+  status: "active" | "invited";
+  inviteExpiresAt: number | null;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: TokenScope[];
+  appIds: string[] | null;
+  createdAt: number;
+  expiresAt: number | null;
+  lastUsedAt: number | null;
 }
 
 // ───────── Tipos (apps/server/src/app.ts + metrics.ts) ─────────
@@ -65,7 +171,12 @@ export interface AppInfo {
   name: string;
   publicKey: string;
   createdAt: number;
-  revenueCat: { webhookUrl: string; authorizationHeader: string; signingSecretConfigured: boolean };
+  revenueCat: {
+    webhookUrl: string;
+    /** Null unless the signed-in principal can manage apps. */
+    authorizationHeader: string | null;
+    signingSecretConfigured: boolean;
+  };
 }
 
 export interface Portfolio {

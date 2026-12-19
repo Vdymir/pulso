@@ -5,6 +5,7 @@ import { api, type Issue, type IssueDetail } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
 import { ago, date, int } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
+import { useAccess } from "../session.tsx";
 
 const STATUS: Record<string, string> = {
   open: tr("Open", "Abierta"),
@@ -25,6 +26,7 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
     `/api/apps/${appId}/issues/${encodeURIComponent(issueId)}?days=${days}`,
   );
   const [busy, setBusy] = useState(false);
+  const canWrite = useAccess().can("write");
   if (error) return <div className="error-box">{error}</div>;
   if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const setStatus = async (status: string) => {
@@ -43,17 +45,17 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
         <button onClick={() => go(`/apps/${appId}/errors`)}>{tr("← Errors", "← Errores")}</button>
         <span className="badge">{STATUS[issue.status] ?? issue.status}</span>
         <span className="spacer" />
-        {issue.status !== "resolved" && (
+        {canWrite && issue.status !== "resolved" && (
           <button disabled={busy} onClick={() => setStatus("resolved")}>
             {tr("Resolve", "Resolver")}
           </button>
         )}
-        {issue.status !== "ignored" && (
+        {canWrite && issue.status !== "ignored" && (
           <button disabled={busy} onClick={() => setStatus("ignored")}>
             {tr("Ignore", "Ignorar")}
           </button>
         )}
-        {issue.status !== "open" && (
+        {canWrite && issue.status !== "open" && (
           <button disabled={busy} onClick={() => setStatus("open")}>
             {tr("Reopen", "Reabrir")}
           </button>

@@ -6,6 +6,7 @@ import { compact, int, money, moneyCompact } from "./format.ts";
 import { go, useApi } from "./hooks.ts";
 import { Dialog } from "./Dialog.tsx";
 import { RangeFilter } from "./RangeFilter.tsx";
+import { useAccess } from "./session.tsx";
 
 /** Form and result of one creation; it mounts with the dialog, so reopening starts clean. */
 const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreated: () => void; onClose: () => void }) => {
@@ -36,10 +37,12 @@ const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreate
       </h2>
       <CopyField label={tr("Public key (SDK)", "Clave pública (SDK)")} value={created.publicKey} />
       <CopyField label={tr("RevenueCat webhook", "Webhook de RevenueCat")} value={created.revenueCat.webhookUrl} />
-      <CopyField
-        label={tr("Webhook authorization header", "Authorization header del webhook")}
-        value={created.revenueCat.authorizationHeader}
-      />
+      {created.revenueCat.authorizationHeader && (
+        <CopyField
+          label={tr("Webhook authorization header", "Authorization header del webhook")}
+          value={created.revenueCat.authorizationHeader}
+        />
+      )}
       <div className="row">
         <button type="button" className="primary" onClick={() => go(`/apps/${created.id}/settings`)}>
           {tr("View setup instructions", "Ver instrucciones de instalación")}
@@ -96,6 +99,7 @@ const NewApp = ({ onCreated }: { onCreated: () => void }) => {
 };
 
 export const Portfolio = () => {
+  const { canCreateApps } = useAccess();
   const [days, setDays] = useState(30);
   const { data, error, loading, reload } = useApi<PortfolioData>(`/api/portfolio?days=${days}`);
   const apps = data?.apps ?? [];
@@ -118,15 +122,20 @@ export const Portfolio = () => {
         <span className="muted">{tr("Revenue by app", "Lo que genera cada app")}</span>
         <span className="spacer" />
         <RangeFilter days={days} onChange={setDays} />
-        <NewApp onCreated={reload} />
+        {canCreateApps && <NewApp onCreated={reload} />}
       </div>
       {error && <div className="error-box">{error}</div>}
       {data && apps.length === 0 && (
         <div className="card empty">
-          {tr(
-            "No apps yet. Select “New app” and connect the SDK using its public key.",
-            "Aún no hay apps. Crea la primera con «Nueva app» y conecta el SDK con su clave pública.",
-          )}
+          {canCreateApps
+            ? tr(
+                "No apps yet. Select “New app” and connect the SDK using its public key.",
+                "Aún no hay apps. Crea la primera con «Nueva app» y conecta el SDK con su clave pública.",
+              )
+            : tr(
+                "You do not have access to any app yet. Ask an admin to add you to one.",
+                "Aún no tienes acceso a ninguna app. Pide a un administrador que te dé acceso.",
+              )}
         </div>
       )}
       {data && apps.length > 0 && (

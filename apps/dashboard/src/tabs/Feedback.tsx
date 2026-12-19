@@ -5,6 +5,7 @@ import { type TabProps, UserLink } from "../AppView.tsx";
 import { api, apiBlobUrl, type FeedbackItem } from "../api.ts";
 import { date } from "../format.ts";
 import { useApi } from "../hooks.ts";
+import { useAccess } from "../session.tsx";
 
 const KIND: Record<string, string> = { bug: "Bug", idea: tr("Feature request", "Mejora"), other: tr("Other", "Otro") };
 const STATUS: Record<string, string> = {
@@ -66,6 +67,7 @@ const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
 };
 
 export const FeedbackTab = ({ app }: TabProps) => {
+  const { can } = useAccess();
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
   const { data, error, loading, setData } = useApi<FeedbackItem[]>(
@@ -126,17 +128,21 @@ export const FeedbackTab = ({ app }: TabProps) => {
               </details>
             )}
           </div>
-          <select
-            value={f.status}
-            onChange={(e) => void update(f, e.target.value)}
-            aria-label={tr("Feedback status", "Estado del feedback")}
-          >
-            {Object.entries(STATUS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          {can("write") ? (
+            <select
+              value={f.status}
+              onChange={(e) => void update(f, e.target.value)}
+              aria-label={tr("Feedback status", "Estado del feedback")}
+            >
+              {Object.entries(STATUS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="badge">{STATUS[f.status] ?? f.status}</span>
+          )}
         </article>
       ))}
     </section>

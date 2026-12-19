@@ -15,11 +15,12 @@ it.each([
   ["es", "es", "Entrar", "Idioma", "12,5 %"],
 ] as const)("uses the saved language or falls back to English (%s)", async (saved, lang, signIn, selector, percent) => {
   if (saved) localStorage.setItem("pulso:language", saved);
+  vi.stubGlobal("fetch", async () => Response.json({ error: "unauthorized" }, { status: 401 }));
   const { App } = await import("../src/App.tsx");
   const { pct } = await import("../src/format.ts");
   render(<App />);
   expect(document.documentElement.lang).toBe(lang);
-  expect(screen.getByRole("button", { name: signIn })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: signIn })).toBeTruthy();
   expect((screen.getByRole("combobox", { name: selector }) as HTMLSelectElement).value).toBe(lang);
   expect(pct(0.125)).toBe(percent);
 });

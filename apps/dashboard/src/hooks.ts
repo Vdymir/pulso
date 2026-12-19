@@ -47,6 +47,12 @@ export const go = (path: string) => {
   window.location.hash = path;
 };
 
+/** Replaces the hash without a history entry, so a secret in it leaves the address bar and the back button. */
+export const replaceHash = (path: string) => {
+  history.replaceState(history.state, "", `${location.pathname}${location.search}#${path}`);
+  window.dispatchEvent(new Event("hashchange"));
+};
+
 export const useStored = <T>(key: string, initial: T) => {
   const [value, setValue] = useState<T>(() => {
     try {
