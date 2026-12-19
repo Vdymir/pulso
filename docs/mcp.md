@@ -14,7 +14,7 @@ An MCP server fixes this with tools that agents discover automatically and call 
 
 - **Accurate integration code.** Guides are maintained next to the SDKs and cover installation, initialization, tracking, consent, crash collection and lifecycle for each platform.
 - **One source of truth for event names.** Validation and code generation reuse `protocol/events.mjs`, so agent output matches what CI checks.
-- **A closed feedback loop.** The agent sends a real test event with the public key and, with an admin token, confirms it in Live and SDK Health.
+- **A closed feedback loop.** The agent sends a real test event with the public key and, with a read-only API token, confirms it in Live and SDK Health.
 - **Grounded questions about production.** Read-only tools answer questions such as "which issues regressed in the last 7 days?" from real data instead of guesses.
 
 ### Alternatives considered
@@ -32,18 +32,20 @@ Build the MCP server and keep the other pieces as complements. The MCP server is
 
 ## Security model
 
-- **Two credentials, never mixed.** The public key (`pk_…`) is the only credential an app ever contains. `pulso_send_test_event` accepts only values that start with `pk_`, so a secret or the admin token cannot be sent through it. The admin token (`ADMIN_TOKEN` on the server, `PULSO_ADMIN_TOKEN` here) grants full dashboard access and must never be embedded in an app.
-- **Admin tools are opt-in and read-only.** They are registered only when `PULSO_ADMIN_TOKEN` is set, and they issue only `GET` requests to a fixed allowlist of routes. Creating, rotating, updating or deleting apps, flags, issues, feedback or users is not exposed.
+- **Two credentials, never mixed.** The public key (`pk_…`) is the only credential an app ever contains. `pulso_send_test_event` accepts only values that start with `pk_`, so a secret or an API token cannot be sent through it. The API token (`pat_…`, `PULSO_API_TOKEN` here) reads dashboard data and must never be embedded in an app.
+- **Least privilege on the server.** Use an API token with only the `read` scope, limited to the apps the agent needs. The server enforces both: write routes answer 403 and other apps answer 404, whatever the client sends. Tokens expire (90 days by default), show when they were last used and can be revoked under **Access**. `PULSO_ADMIN_TOKEN` (the server's `ADMIN_TOKEN`) still works when `PULSO_API_TOKEN` is unset, but it is deprecated because it grants full access, so `pulso-mcp` prints a warning on stderr.
+- **Data tools are opt-in and read-only.** They are registered only when a token is set, and they issue only `GET` requests to a fixed allowlist of routes. Creating, rotating, updating or deleting apps, flags, issues, feedback or users is not exposed.
 - **The token stays out of the conversation.** It comes from the process environment, travels only in the `Authorization` header and never appears in tool arguments. Tool output and error messages are scrubbed of the token. Redirects are refused so the header cannot be forwarded to another host. `pulso_list_apps` omits the RevenueCat webhook authorization header.
 - **Transport checks.** `PULSO_URL` must use HTTPS. Plain HTTP is accepted only for `localhost`, `127.0.0.1` and `[::1]`. URLs with embedded credentials are rejected.
-- **Data exposure.** Live events and issues can contain whatever properties your apps send. Follow the SDK privacy guidance (opaque user IDs, no sensitive properties) and only connect the admin token to agents you trust with that data. Prefer a non-production server for experimentation.
+- **Data exposure.** Live events and issues can contain whatever properties your apps send. Follow the SDK privacy guidance (opaque user IDs, no sensitive properties) and only connect a token to agents you trust with that data. Prefer a non-production server for experimentation.
 
 ## Configuration
 
-| Variable            | Default                 | Purpose                           |
-| ------------------- | ----------------------- | --------------------------------- |
-| `PULSO_URL`         | `http://localhost:4318` | Pulso server base URL             |
-| `PULSO_ADMIN_TOKEN` | unset                   | Enables the read-only admin tools |
+| Variable            | Default                 | Purpose                                                                     |
+| ------------------- | ----------------------- | --------------------------------------------------------------------------- |
+| `PULSO_URL`         | `http://localhost:4318` | Pulso server base URL                                                       |
+| `PULSO_API_TOKEN`   | unset                   | API token (`pat_…`) with the `read` scope. Enables the read-only data tools |
+| `PULSO_ADMIN_TOKEN` | unset                   | Deprecated fallback used only when `PULSO_API_TOKEN` is unset               |
 
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
@@ -54,6 +56,16 @@ PULSO_URL=https://pulso.example.com bun packages/mcp/src/index.ts
 
 The server reads `protocol/events.mjs` and the docs from the repository, so run it from a checkout of this repository.
 
+Create the token in the dashboard under **Access** with only the `read` scope and only the apps the agent needs. An admin can also create it through the API. The response shows the `secret` once:
+
+```sh
+curl -X POST https://pulso.example.com/api/access/tokens \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
+  -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
+```
+
+When a data tool fails, HTTP 401 means the token is wrong, expired or revoked, HTTP 403 means it lacks the `read` scope, and HTTP 404 means an unknown app or one outside the token's apps.
+
 ## Tool reference
 
 | Tool                           | Arguments                                                                          | Result                                                                                                             |
@@ -63,16 +75,16 @@ The server reads `protocol/events.mjs` and the docs from the repository, so run 
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`               | File name and usage, then the exact source `bun protocol/events.mjs` writes                                        |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                                | `{ accepted, status, counts, event }`. Sends one protocol v1 `track` event to `POST /v1/ingest` as SDK `pulso-mcp` |
 
-Admin tools, registered only with `PULSO_ADMIN_TOKEN`:
+Data tools, registered only with a token:
 
-| Tool                 | Arguments                                                                 | Admin route                                       |
-| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
-| `pulso_list_apps`    | none                                                                      | `GET /api/apps` without webhook secrets           |
-| `pulso_app_overview` | `appId`, `days?` (1–365, default 30)                                      | `GET /api/apps/:appId/overview`                   |
-| `pulso_live_events`  | `appId`                                                                   | `GET /api/apps/:appId/live`, the latest 50 events |
-| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues`                     |
-| `pulso_sdk_health`   | `appId`                                                                   | `GET /api/apps/:appId/sdk-health`                 |
-| `pulso_list_flags`   | `appId`                                                                   | `GET /api/apps/:appId/flags`                      |
+| Tool                 | Arguments                                                                 | Dashboard API route                                             |
+| -------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `pulso_list_apps`    | none                                                                      | `GET /api/apps`, only the token's apps, without webhook secrets |
+| `pulso_app_overview` | `appId`, `days?` (1–365, default 30)                                      | `GET /api/apps/:appId/overview`                                 |
+| `pulso_live_events`  | `appId`                                                                   | `GET /api/apps/:appId/live`, the latest 50 events               |
+| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues`                                   |
+| `pulso_sdk_health`   | `appId`                                                                   | `GET /api/apps/:appId/sdk-health`                               |
+| `pulso_list_flags`   | `appId`                                                                   | `GET /api/apps/:appId/flags`                                    |
 
 Resources: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan` and `pulso://docs/mcp`.
 
@@ -80,18 +92,18 @@ A typical agent session: call `pulso_integration_guide`, write the plan and run 
 
 ## Client setup
 
-Replace `/path/to/pulso` with the absolute path of your checkout. Omit `PULSO_ADMIN_TOKEN` to expose only the integration tools.
+Replace `/path/to/pulso` with the absolute path of your checkout. Omit `PULSO_API_TOKEN` to expose only the integration tools.
 
 ### Claude Code
 
 ```sh
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
-  --env PULSO_ADMIN_TOKEN="$PULSO_ADMIN_TOKEN" \
+  --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
   -- bun /path/to/pulso/packages/mcp/src/index.ts
 ```
 
-The default scope is local to the current project. For a shared `.mcp.json`, reference the token as `${PULSO_ADMIN_TOKEN}` instead of committing it:
+The default scope is local to the current project. For a shared `.mcp.json`, reference the token as `${PULSO_API_TOKEN}` instead of committing it:
 
 ```json
 {
@@ -99,7 +111,7 @@ The default scope is local to the current project. For a shared `.mcp.json`, ref
     "pulso": {
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${PULSO_ADMIN_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
 }
@@ -115,7 +127,7 @@ Add to `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`:
     "pulso": {
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${env:PULSO_ADMIN_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
 }
@@ -127,13 +139,15 @@ Add to `.vscode/mcp.json`. VS Code prompts for the token once and stores it secu
 
 ```json
 {
-  "inputs": [{ "type": "promptString", "id": "pulso-admin-token", "description": "Pulso admin token", "password": true }],
+  "inputs": [
+    { "type": "promptString", "id": "pulso-api-token", "description": "Pulso API token (read scope)", "password": true }
+  ],
   "servers": {
     "pulso": {
       "type": "stdio",
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${input:pulso-admin-token}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
 }
@@ -148,10 +162,10 @@ Add to `~/.codex/config.toml`:
 command = "bun"
 args = ["/path/to/pulso/packages/mcp/src/index.ts"]
 env = { PULSO_URL = "https://pulso.example.com" }
-env_vars = ["PULSO_ADMIN_TOKEN"]
+env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` forwards `PULSO_ADMIN_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
+`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
 
 ## Development
 

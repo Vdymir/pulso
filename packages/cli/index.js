@@ -30,7 +30,11 @@ if (values.lang && !["en", "es"].includes(values.lang)) {
 }
 if (!["init", "upload-map"].includes(positionals[0])) {
   console.log(
-    "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\npulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map",
+    "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\npulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map\n  " +
+      tr(
+        "upload-map reads PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
+        "upload-map lee PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
+      ),
   );
   process.exit(positionals[0] ? 1 : 0);
 }
@@ -53,17 +57,41 @@ try {
   const endpoint = url.href.replace(/\/+$/, "");
   if (positionals[0] === "upload-map") {
     const { app, release, platform, file, map } = values;
-    if (!app || !release || !platform || !file || !map || !process.env.PULSO_ADMIN_TOKEN)
-      throw Error(tr("Missing source map parameters or PULSO_ADMIN_TOKEN", "Faltan datos del mapa o PULSO_ADMIN_TOKEN"));
+    // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.
+    const apiToken = process.env.PULSO_API_TOKEN?.trim();
+    const token = apiToken || process.env.PULSO_ADMIN_TOKEN?.trim();
+    const tokenEnv = apiToken ? "PULSO_API_TOKEN" : "PULSO_ADMIN_TOKEN";
+    if (token && !apiToken)
+      console.error(
+        tr(
+          "PULSO_ADMIN_TOKEN is deprecated and grants full access. Create an API token with only the sourcemaps scope (dashboard → Access) and set it as PULSO_API_TOKEN.",
+          "PULSO_ADMIN_TOKEN está obsoleto y da acceso completo. Crea un token de API solo con el alcance sourcemaps (panel → Acceso) y defínelo como PULSO_API_TOKEN.",
+        ),
+      );
+    if (!app || !release || !platform || !file || !map || !token)
+      throw Error(tr("Missing source map parameters or PULSO_API_TOKEN", "Faltan datos del mapa o PULSO_API_TOKEN"));
     const body = JSON.stringify({ release, platform, file, map: JSON.parse(readFileSync(map, "utf8")) });
     if (!values["dry-run"]) {
       const response = await fetch(endpoint + "/api/apps/" + encodeURIComponent(app) + "/maps", {
         method: "PUT",
         redirect: "error",
-        headers: { authorization: "Bearer " + process.env.PULSO_ADMIN_TOKEN, "content-type": "application/json" },
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
         body,
       });
-      if (!response.ok) throw Error(tr("Source map rejected: ", "Mapa rechazado: ") + response.status);
+      if (!response.ok) {
+        const reason = {
+          401: tr(
+            `check ${tokenEnv}: the token is wrong, expired or revoked`,
+            `revisa ${tokenEnv}: el token es incorrecto, caducó o fue revocado`,
+          ),
+          403: tr("the token lacks the sourcemaps scope", "al token le falta el alcance sourcemaps"),
+          404: tr(
+            "unknown app ID, or the token is limited to other apps",
+            "ID de app desconocido, o el token está limitado a otras apps",
+          ),
+        }[response.status];
+        throw Error(tr("Source map rejected: ", "Mapa rechazado: ") + response.status + (reason ? ` (${reason})` : ""));
+      }
       console.log(tr("Source map saved", "Mapa guardado"));
     }
   } else {

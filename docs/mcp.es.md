@@ -14,7 +14,7 @@ Un servidor MCP lo resuelve con herramientas que los agentes descubren automáti
 
 - **Código de integración preciso.** Las guías se mantienen junto a los SDK y cubren instalación, inicialización, seguimiento, consentimiento, recogida de fallos y ciclo de vida en cada plataforma.
 - **Una única fuente de verdad para los nombres de eventos.** La validación y la generación de código reutilizan `protocol/events.mjs`, así que lo que produce el agente coincide con lo que comprueba la CI.
-- **Un ciclo de verificación cerrado.** El agente envía un evento de prueba real con la clave pública y, con un token de administrador, lo confirma en Live y en SDK Health.
+- **Un ciclo de verificación cerrado.** El agente envía un evento de prueba real con la clave pública y, con un token de API de solo lectura, lo confirma en Live y en SDK Health.
 - **Preguntas sobre producción con datos reales.** Las herramientas de solo lectura responden a preguntas como «¿qué incidencias volvieron a aparecer en los últimos 7 días?» con datos reales en lugar de suposiciones.
 
 ### Alternativas consideradas
@@ -32,18 +32,20 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 
 ## Modelo de seguridad
 
-- **Dos credenciales que nunca se mezclan.** La clave pública (`pk_…`) es la única credencial que contiene una app. `pulso_send_test_event` solo acepta valores que empiezan por `pk_`, así que no puede enviarse por ahí un secreto ni el token de administrador. El token de administrador (`ADMIN_TOKEN` en el servidor, `PULSO_ADMIN_TOKEN` aquí) da acceso completo al panel y nunca debe incluirse en una app.
-- **Las herramientas de administración son opcionales y de solo lectura.** Solo se registran cuando `PULSO_ADMIN_TOKEN` está definido y solo hacen peticiones `GET` a una lista fija de rutas. No se expone la creación, rotación, modificación ni el borrado de apps, flags, incidencias, comentarios o usuarios.
+- **Dos credenciales que nunca se mezclan.** La clave pública (`pk_…`) es la única credencial que contiene una app. `pulso_send_test_event` solo acepta valores que empiezan por `pk_`, así que no puede enviarse por ahí un secreto ni un token de API. El token de API (`pat_…`, `PULSO_API_TOKEN` aquí) lee datos del panel y nunca debe incluirse en una app.
+- **Mínimo privilegio en el servidor.** Usa un token de API solo con el alcance `read`, limitado a las apps que necesita el agente. El servidor aplica ambas restricciones: las rutas de escritura responden 403 y las demás apps responden 404, envíe lo que envíe el cliente. Los tokens caducan (a los 90 días por defecto), muestran su último uso y se revocan en **Acceso**. `PULSO_ADMIN_TOKEN` (el `ADMIN_TOKEN` del servidor) sigue funcionando si `PULSO_API_TOKEN` no está definido, pero está obsoleto porque da acceso completo, así que `pulso-mcp` muestra un aviso en stderr.
+- **Las herramientas de datos son opcionales y de solo lectura.** Solo se registran cuando hay un token definido y solo hacen peticiones `GET` a una lista fija de rutas. No se expone la creación, rotación, modificación ni el borrado de apps, flags, incidencias, comentarios o usuarios.
 - **El token no entra en la conversación.** Se lee del entorno del proceso, viaja solo en la cabecera `Authorization` y nunca aparece en los argumentos de las herramientas. Se elimina de la salida y de los mensajes de error. Se rechazan las redirecciones para que la cabecera no se reenvíe a otro host. `pulso_list_apps` omite la cabecera de autorización del webhook de RevenueCat.
 - **Comprobaciones de transporte.** `PULSO_URL` debe usar HTTPS. HTTP sin cifrar solo se acepta para `localhost`, `127.0.0.1` y `[::1]`. Se rechazan las URL con credenciales incrustadas.
-- **Exposición de datos.** Los eventos en vivo y las incidencias pueden contener cualquier propiedad que envíen tus apps. Sigue las recomendaciones de privacidad del SDK (ID de usuario opacos, sin propiedades sensibles) y conecta el token de administrador solo a agentes a los que confiarías esos datos. Para experimentar, usa preferiblemente un servidor que no sea de producción.
+- **Exposición de datos.** Los eventos en vivo y las incidencias pueden contener cualquier propiedad que envíen tus apps. Sigue las recomendaciones de privacidad del SDK (ID de usuario opacos, sin propiedades sensibles) y conecta un token solo a agentes a los que confiarías esos datos. Para experimentar, usa preferiblemente un servidor que no sea de producción.
 
 ## Configuración
 
-| Variable            | Valor por defecto       | Uso                                                       |
-| ------------------- | ----------------------- | --------------------------------------------------------- |
-| `PULSO_URL`         | `http://localhost:4318` | URL base del servidor de Pulso                            |
-| `PULSO_ADMIN_TOKEN` | sin definir             | Activa las herramientas de administración de solo lectura |
+| Variable            | Valor por defecto       | Uso                                                                                            |
+| ------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `PULSO_URL`         | `http://localhost:4318` | URL base del servidor de Pulso                                                                 |
+| `PULSO_API_TOKEN`   | sin definir             | Token de API (`pat_…`) con el alcance `read`. Activa las herramientas de datos de solo lectura |
+| `PULSO_ADMIN_TOKEN` | sin definir             | Alternativa obsoleta que solo se usa si `PULSO_API_TOKEN` no está definido                     |
 
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
@@ -54,6 +56,16 @@ PULSO_URL=https://pulso.example.com bun packages/mcp/src/index.ts
 
 El servidor lee `protocol/events.mjs` y la documentación del repositorio, así que ejecútalo desde una copia de este repositorio.
 
+Crea el token en el panel, en **Acceso**, solo con el alcance `read` y solo con las apps que necesita el agente. Un administrador también puede crearlo con la API. La respuesta muestra el `secret` una sola vez:
+
+```sh
+curl -X POST https://pulso.example.com/api/access/tokens \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
+  -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
+```
+
+Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, caducó o fue revocado; HTTP 403, que le falta el alcance `read`; y HTTP 404, que la app no existe o no está entre las apps del token.
+
 ## Referencia de herramientas
 
 | Herramienta                    | Argumentos                                                                            | Resultado                                                                                                                                 |
@@ -63,16 +75,16 @@ El servidor lee `protocol/events.mjs` y la documentación del repositorio, así 
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart`                   | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `bun protocol/events.mjs`                                      |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (por defecto `pulso_test`)                               | `{ accepted, status, counts, event }`. Envía un evento `track` del protocolo v1 a `POST /v1/ingest` como SDK `pulso-mcp`                  |
 
-Herramientas de administración, registradas solo con `PULSO_ADMIN_TOKEN`:
+Herramientas de datos, registradas solo con un token:
 
-| Herramienta          | Argumentos                                                               | Ruta de administración                              |
-| -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
-| `pulso_list_apps`    | ninguno                                                                  | `GET /api/apps` sin secretos de webhook             |
-| `pulso_app_overview` | `appId`, `days?` (1–365, por defecto 30)                                 | `GET /api/apps/:appId/overview`                     |
-| `pulso_live_events`  | `appId`                                                                  | `GET /api/apps/:appId/live`, los últimos 50 eventos |
-| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues`                       |
-| `pulso_sdk_health`   | `appId`                                                                  | `GET /api/apps/:appId/sdk-health`                   |
-| `pulso_list_flags`   | `appId`                                                                  | `GET /api/apps/:appId/flags`                        |
+| Herramienta          | Argumentos                                                               | Ruta de la API del panel                                          |
+| -------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `pulso_list_apps`    | ninguno                                                                  | `GET /api/apps`, solo las apps del token, sin secretos de webhook |
+| `pulso_app_overview` | `appId`, `days?` (1–365, por defecto 30)                                 | `GET /api/apps/:appId/overview`                                   |
+| `pulso_live_events`  | `appId`                                                                  | `GET /api/apps/:appId/live`, los últimos 50 eventos               |
+| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues`                                     |
+| `pulso_sdk_health`   | `appId`                                                                  | `GET /api/apps/:appId/sdk-health`                                 |
+| `pulso_list_flags`   | `appId`                                                                  | `GET /api/apps/:appId/flags`                                      |
 
 Recursos: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan` y `pulso://docs/mcp`.
 
@@ -80,18 +92,18 @@ Una sesión típica de un agente: llama a `pulso_integration_guide`, escribe el 
 
 ## Configuración de clientes
 
-Sustituye `/path/to/pulso` por la ruta absoluta de tu copia. Omite `PULSO_ADMIN_TOKEN` para exponer solo las herramientas de integración.
+Sustituye `/path/to/pulso` por la ruta absoluta de tu copia. Omite `PULSO_API_TOKEN` para exponer solo las herramientas de integración.
 
 ### Claude Code
 
 ```sh
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
-  --env PULSO_ADMIN_TOKEN="$PULSO_ADMIN_TOKEN" \
+  --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
   -- bun /path/to/pulso/packages/mcp/src/index.ts
 ```
 
-El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido, referencia el token como `${PULSO_ADMIN_TOKEN}` en lugar de guardarlo en el repositorio:
+El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido, referencia el token como `${PULSO_API_TOKEN}` en lugar de guardarlo en el repositorio:
 
 ```json
 {
@@ -99,7 +111,7 @@ El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido
     "pulso": {
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${PULSO_ADMIN_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
 }
@@ -115,7 +127,7 @@ Añade a `.cursor/mcp.json` en el proyecto o a `~/.cursor/mcp.json`:
     "pulso": {
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${env:PULSO_ADMIN_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
 }
@@ -127,13 +139,15 @@ Añade a `.vscode/mcp.json`. VS Code pide el token una vez y lo guarda de forma 
 
 ```json
 {
-  "inputs": [{ "type": "promptString", "id": "pulso-admin-token", "description": "Pulso admin token", "password": true }],
+  "inputs": [
+    { "type": "promptString", "id": "pulso-api-token", "description": "Pulso API token (read scope)", "password": true }
+  ],
   "servers": {
     "pulso": {
       "type": "stdio",
       "command": "bun",
       "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${input:pulso-admin-token}" }
+      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
 }
@@ -148,10 +162,10 @@ Añade a `~/.codex/config.toml`:
 command = "bun"
 args = ["/path/to/pulso/packages/mcp/src/index.ts"]
 env = { PULSO_URL = "https://pulso.example.com" }
-env_vars = ["PULSO_ADMIN_TOKEN"]
+env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` reenvía `PULSO_ADMIN_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
+`env_vars` reenvía `PULSO_API_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
 
 ## Desarrollo
 

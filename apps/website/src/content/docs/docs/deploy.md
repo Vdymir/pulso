@@ -30,7 +30,25 @@ The file is mounted at `/run/secrets/admin_token` via `ADMIN_TOKEN_FILE`. Use bo
 
 ## Verify the deployment
 
-Put HTTPS in front of port 4318. Sign in to the dashboard with the admin token. Create an app and check that its webhook URL uses your public hostname. Only the public app key belongs in the SDK.
+Put HTTPS in front of port 4318. Sign in to the dashboard with the admin token, then invite your team as described below. Create an app and check that its webhook URL uses your public hostname. Only the public app key belongs in the SDK.
+
+## Team access
+
+`ADMIN_TOKEN` is the owner credential. Use it to set Pulso up and as break-glass access, then give everyone else their own account so you can limit and revoke access per person.
+
+An admin invites people under **Access** with an email, a name, a role and, optionally, the apps they may see. Pulso shows a one-time invite link that is valid for 7 days. Send it privately. The person opens it, chooses a password of at least 12 characters and then signs in with email and password. A new invite also works as a password reset: the old password stops working.
+
+| Role     | Access                                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `viewer` | Reads metrics, events, issues, feedback and flags                                                         |
+| `editor` | Everything a viewer can, plus editing flags, changing issue and feedback status and uploading source maps |
+| `admin`  | Everything, including apps, keys, user data erasure, members and API tokens. Admins always see every app  |
+
+The dashboard session is an `HttpOnly`, `SameSite=Strict` cookie. It ends after 12 hours without activity, 7 days after sign-in at the latest, and as soon as an admin changes the member's role or apps, resets the password or removes the member. After 5 failed sign-ins for one account, or 30 from one client, within 15 minutes, Pulso refuses new attempts for a while. Rotating `ADMIN_TOKEN` signs out every session opened with it.
+
+Session cookies are marked `Secure` only when Pulso knows the connection uses HTTPS. Set `PUBLIC_URL=https://…`, or have your proxy send `X-Forwarded-Proto: https`.
+
+For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_TOKEN`: the `read` scope for the [MCP server](/docs/reference/mcp/) and the `sourcemaps` scope for source map uploads, each limited to the apps it needs. The secret is shown once, and tokens expire after 90 days by default. Never put a token in an app.
 
 ## Preserve the database
 

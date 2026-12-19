@@ -642,8 +642,11 @@ export const createMetrics = (db: DB) => {
     };
   };
 
-  const portfolio = (r: Range) => {
-    const apps = all("SELECT id, name, created_at FROM apps ORDER BY created_at");
+  /** Totals across apps. `appIds` limits it to the apps a principal can reach (null = every app). */
+  const portfolio = (r: Range, appIds: readonly string[] | null = null) => {
+    const apps = all("SELECT id, name, created_at FROM apps ORDER BY created_at").filter(
+      (a) => appIds === null || appIds.includes(a.id as string),
+    );
     const rows = apps.map((a) => {
       const u = usage(a.id, r);
       const rev = revenue(a.id, r);

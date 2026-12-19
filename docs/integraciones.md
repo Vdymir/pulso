@@ -111,7 +111,7 @@ Con debug activo monta `<Debugger client={pulso} />` de @pulso/sdk/devtools en w
 
 Instala el tarball @pulso/native, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
 
-Sube mapas JavaScript v3 planos desde CI con PULSO_ADMIN_TOKEN en el entorno del proceso, nunca en la app. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
+Sube mapas JavaScript v3 planos desde CI con `PULSO_API_TOKEN` en el entorno del proceso, nunca en la app: un token de API creado en **Acceso** solo con el alcance `sourcemaps` y limitado a la app. `PULSO_ADMIN_TOKEN` está obsoleto, pero sigue funcionando con un aviso. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
 
 ```sh
 node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \

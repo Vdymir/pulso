@@ -120,7 +120,7 @@ With `debug` enabled, mount `<Debugger client={pulso} />` from `@pulso/sdk/devto
 
 Install the `@pulso/native` tarball, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
 
-Upload flat v3 source maps from CI with `PULSO_ADMIN_TOKEN` in the process environment. Never embed it in the app. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
+Upload flat v3 source maps from CI with `PULSO_API_TOKEN` in the process environment: an API token created under **Access** with only the `sourcemaps` scope, limited to the app. Never embed it in the app. The deprecated `PULSO_ADMIN_TOKEN` still works with a warning. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
 
 ```sh
 node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \

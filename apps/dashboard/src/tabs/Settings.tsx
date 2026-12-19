@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
+import { useAccess } from "../session.tsx";
 
 const Snippet = ({ code }: { code: string }) => {
   const { copied, copy } = useCopy();
@@ -17,6 +18,7 @@ const Snippet = ({ code }: { code: string }) => {
 };
 
 export const SettingsTab = ({ app, reloadApp }: TabProps) => {
+  const canManage = useAccess().can("manage");
   const [secret, setSecret] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const endpoint = window.location.origin;
@@ -106,15 +108,17 @@ useScreen("Paywall");`;
         <CopyField value={app.publicKey} />
         <p className="muted small" style={{ margin: 0 }}>
           {tr(
-            "Embed this key in your app to send data and read flags. Keep the dashboard’s ADMIN_TOKEN out of your app.",
-            "Es pública (va dentro de la app) y solo permite enviar datos y leer flags. El dashboard usa el ADMIN_TOKEN, que nunca va en la app.",
+            "Embed this key in your app to send data and read flags. Never put the ADMIN_TOKEN, a password or an API token (pat_…) in your app.",
+            "Es pública (va dentro de la app) y solo permite enviar datos y leer flags. Nunca pongas en la app el ADMIN_TOKEN, una contraseña ni un token de API (pat_…).",
           )}
         </p>
-        <div>
-          <button className="danger" onClick={rotate}>
-            {tr("Rotate key", "Rotar clave")}
-          </button>
-        </div>
+        {canManage && (
+          <div>
+            <button className="danger" onClick={rotate}>
+              {tr("Rotate key", "Rotar clave")}
+            </button>
+          </div>
+        )}
       </section>
       <section className="card stack">
         <h2>Web / Node</h2>
@@ -147,7 +151,16 @@ useScreen("Paywall");`;
           </li>
         </ol>
         <CopyField label="Webhook URL" value={app.revenueCat.webhookUrl} />
-        <CopyField label="Authorization header" value={app.revenueCat.authorizationHeader} />
+        {app.revenueCat.authorizationHeader ? (
+          <CopyField label="Authorization header" value={app.revenueCat.authorizationHeader} />
+        ) : (
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr(
+              "Only people who can manage apps see the authorization header. Ask an admin to set up the webhook.",
+              "Solo quien puede gestionar apps ve el authorization header. Pide a un administrador que configure el webhook.",
+            )}
+          </p>
+        )}
         <div className="stack" style={{ gap: 4 }}>
           <span className="muted small">
             {tr("HMAC signature (optional):", "Firma HMAC (opcional):")}{" "}
@@ -155,21 +168,23 @@ useScreen("Paywall");`;
               ? tr("configured ✓", "configurada ✓")
               : tr("not configured", "sin configurar")}
           </span>
-          <div className="row">
-            <input
-              type="password"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder={tr("RevenueCat signing secret", "Signing secret de RevenueCat")}
-              aria-label="Signing secret"
-            />
-            <button disabled={!secret} onClick={() => void saveSecret(secret)}>
-              {tr("Save", "Guardar")}
-            </button>
-            {app.revenueCat.signingSecretConfigured && (
-              <button onClick={() => void saveSecret(null)}>{tr("Remove", "Quitar")}</button>
-            )}
-          </div>
+          {canManage && (
+            <div className="row">
+              <input
+                type="password"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                placeholder={tr("RevenueCat signing secret", "Signing secret de RevenueCat")}
+                aria-label="Signing secret"
+              />
+              <button disabled={!secret} onClick={() => void saveSecret(secret)}>
+                {tr("Save", "Guardar")}
+              </button>
+              {app.revenueCat.signingSecretConfigured && (
+                <button onClick={() => void saveSecret(null)}>{tr("Remove", "Quitar")}</button>
+              )}
+            </div>
+          )}
           {msg && <span className="small">{msg}</span>}
         </div>
       </section>

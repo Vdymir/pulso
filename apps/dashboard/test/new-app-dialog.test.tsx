@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
+import type { Principal } from "../src/api.ts";
 
 afterEach(() => {
   cleanup();
@@ -15,12 +16,26 @@ const created = {
   revenueCat: { webhookUrl: "https://example.invalid/webhook", authorizationHeader: "Bearer demo" },
 };
 
+const owner: Principal = {
+  kind: "owner",
+  id: "owner",
+  name: "Owner",
+  role: "owner",
+  permissions: ["read", "write", "sourcemaps", "manage", "admin"],
+  appIds: null,
+};
+
 const setup = async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     Response.json(String(url).startsWith("/api/apps") && init?.method === "POST" ? created : portfolio),
   );
   const { Portfolio } = await import("../src/Portfolio.tsx");
-  render(<Portfolio />);
+  const { AccessProvider } = await import("../src/session.tsx");
+  render(
+    <AccessProvider principal={owner}>
+      <Portfolio />
+    </AccessProvider>,
+  );
   const opener = screen.getByRole("button", { name: "New app" });
   opener.focus();
   fireEvent.click(opener);

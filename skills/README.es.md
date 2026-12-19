@@ -20,7 +20,7 @@ Pulso a esta app" o "configura el reporte de crashes con Pulso".
   instala desde esa copia.
 - Node.js 18 o posterior para `scripts/detect_platform.mjs` y el generador de eventos tipados.
 
-Nunca pongas el token de administrador en la app. La skill solo escribe la clave pública en el código de la app.
+Nunca pongas el token de administrador ni un token de API en la app. La skill solo escribe la clave pública en el código de la app.
 
 ## Instalar en Claude Code
 

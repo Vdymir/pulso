@@ -215,6 +215,45 @@ CREATE TABLE IF NOT EXISTS revenue_events (
 );
 CREATE INDEX IF NOT EXISTS revenue_app_ts ON revenue_events(app_id, ts);
 CREATE INDEX IF NOT EXISTS revenue_app_user ON revenue_events(app_id, app_user_id);
+
+-- Dashboard access: members, sessions and API tokens. Secrets are stored only as hashes.
+CREATE TABLE IF NOT EXISTS members (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+  app_ids TEXT,
+  password_hash TEXT,
+  invite_hash TEXT UNIQUE,
+  invite_expires_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  last_login_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id_hash TEXT PRIMARY KEY,
+  member_id TEXT REFERENCES members(id) ON DELETE CASCADE,
+  owner_hash TEXT,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_sessions_member ON auth_sessions(member_id);
+
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  prefix TEXT NOT NULL,
+  scopes TEXT NOT NULL,
+  app_ids TEXT,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER,
+  last_used_at INTEGER,
+  revoked_at INTEGER
+);
 `;
 
 export const openDb = (path: string): DB => {

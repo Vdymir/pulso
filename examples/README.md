@@ -1,6 +1,6 @@
 # Run the samples
 
-Replace pk_demo and https://example.invalid with a test app public key and reachable HTTPS endpoint. Tap the button and check Live for demo_tap. Never put an administrator token in a client.
+Replace pk_demo and https://example.invalid with a test app public key and reachable HTTPS endpoint. Tap the button and check Live for demo_tap. Never put an administrator or API token in a client.
 
 - SwiftUI on macOS: run `swift run --package-path examples/swiftui`.
 - Android Compose: from examples/android-compose use Gradle 9.4.1, Android SDK 36 and JDK 17 to run `gradle assembleDebug`. The included build resolves the local Kotlin SDK.
