@@ -4,17 +4,18 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { describe, expect, it } from "bun:test";
-import { createServer, resolveBaseUrl, type ServerOptions } from "../src/server.ts";
+import { createServer, credentialsFromEnv, resolveBaseUrl, type ServerOptions } from "../src/server.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-const TOKEN = "admin-secret-token-123";
+const TOKEN = "pat_test-read-token-123";
+const ADMIN = "admin-secret-token-123";
 const PUBLIC_TOOLS = [
   "pulso_generate_typed_events",
   "pulso_integration_guide",
   "pulso_send_test_event",
   "pulso_validate_tracking_plan",
 ];
-const ADMIN_TOOLS = [
+const DATA_TOOLS = [
   "pulso_app_overview",
   "pulso_list_apps",
   "pulso_list_flags",
@@ -62,12 +63,31 @@ describe("configuration", () => {
     expect(() => createServer({ url: "http://10.0.0.2:4318" })).toThrow();
   });
 
-  it("registers admin tools only with an admin token", async () => {
+  it("registers data tools only with a token", async () => {
     const names = async (options: ServerOptions) =>
       (await (await connect(options)).client.listTools()).tools.map((t) => t.name).sort();
     expect(await names({})).toEqual(PUBLIC_TOOLS);
-    expect(await names({ adminToken: "  " })).toEqual(PUBLIC_TOOLS);
-    expect(await names({ adminToken: TOKEN })).toEqual([...PUBLIC_TOOLS, ...ADMIN_TOOLS].sort());
+    expect(await names({ apiToken: "  ", adminToken: " " })).toEqual(PUBLIC_TOOLS);
+    expect(await names({ apiToken: TOKEN })).toEqual([...PUBLIC_TOOLS, ...DATA_TOOLS].sort());
+    expect(await names({ adminToken: ADMIN })).toEqual([...PUBLIC_TOOLS, ...DATA_TOOLS].sort());
+  });
+
+  it("prefers PULSO_API_TOKEN and warns about PULSO_ADMIN_TOKEN", () => {
+    expect(credentialsFromEnv({})).toEqual({});
+    expect(credentialsFromEnv({ PULSO_API_TOKEN: ` ${TOKEN} ` })).toEqual({ apiToken: TOKEN });
+    const legacy = credentialsFromEnv({ PULSO_ADMIN_TOKEN: ADMIN });
+    expect(legacy).toMatchObject({ adminToken: ADMIN });
+    expect(legacy.warning).toContain("deprecated");
+    expect(legacy.warning).toContain("PULSO_API_TOKEN");
+    expect(legacy.warning).toContain("read scope");
+    const both = credentialsFromEnv({ PULSO_API_TOKEN: TOKEN, PULSO_ADMIN_TOKEN: ADMIN });
+    expect(both).toMatchObject({ apiToken: TOKEN });
+    expect(both.adminToken).toBeUndefined();
+    expect(both.warning).toContain("ignored");
+    for (const result of [legacy, both]) {
+      expect(result.warning).not.toContain(ADMIN);
+      expect(result.warning).not.toContain(TOKEN);
+    }
   });
 });
 
@@ -193,7 +213,7 @@ describe("pulso_send_test_event", () => {
   });
 });
 
-describe("admin tools", () => {
+describe("data tools", () => {
   const apps = [
     {
       id: "app1",
@@ -210,7 +230,7 @@ describe("admin tools", () => {
 
   it("uses GET with the bearer token and strips webhook secrets", async () => {
     const { calls, fetch } = fakeFetch(({ url }) => reply(url.endsWith("/api/apps") ? apps : { url }));
-    const { call } = await connect({ url: "https://pulso.example.com", adminToken: TOKEN, fetch });
+    const { call } = await connect({ url: "https://pulso.example.com", apiToken: TOKEN, fetch });
     const listed = await call("pulso_list_apps");
     expect(listed.text).not.toContain("rcw_secret");
     expect(JSON.parse(listed.text)[0]).toMatchObject({
@@ -239,24 +259,46 @@ describe("admin tools", () => {
     }
   });
 
-  it("never returns the admin token in output or errors", async () => {
-    const responses = [
-      () => reply({ echoed: `Bearer ${TOKEN}` }),
-      () => reply({ error: "unauthorized" }, 401),
-      () => {
-        throw new Error(`connect failed with ${TOKEN}`);
-      },
-    ];
-    for (const respond of responses) {
-      const { call } = await connect({ adminToken: TOKEN, fetch: fakeFetch(respond).fetch });
-      const { text } = await call("pulso_live_events", { appId: "app1" });
-      expect(text).not.toContain(TOKEN);
+  it("never returns the token in output or errors", async () => {
+    for (const [options, secret] of [
+      [{ apiToken: TOKEN }, TOKEN],
+      [{ adminToken: ADMIN }, ADMIN],
+    ] as const) {
+      const responses = [
+        () => reply({ echoed: `Bearer ${secret}` }),
+        () => reply({ error: "unauthorized" }, 401),
+        () => {
+          throw new Error(`connect failed with ${secret}`);
+        },
+      ];
+      for (const respond of responses) {
+        const { call } = await connect({ ...options, fetch: fakeFetch(respond).fetch });
+        const { text } = await call("pulso_live_events", { appId: "app1" });
+        expect(text).not.toContain(secret);
+      }
     }
-    const { call } = await connect({ adminToken: TOKEN, fetch: fakeFetch(() => reply({}, 401)).fetch });
-    const { text, result } = await call("pulso_list_flags", { appId: "app1" });
-    expect(result.isError).toBe(true);
-    expect(text).toContain("HTTP 401");
-    expect(text).toContain("PULSO_ADMIN_TOKEN");
+  });
+
+  it("explains auth failures with the variable in use", async () => {
+    const status = async (options: ServerOptions, code: number) => {
+      const { call } = await connect({ ...options, fetch: fakeFetch(() => reply({}, code)).fetch });
+      const { text, result } = await call("pulso_list_flags", { appId: "app1" });
+      expect(result.isError).toBe(true);
+      expect(text).toContain(`HTTP ${code}`);
+      return text;
+    };
+    expect(await status({ apiToken: TOKEN }, 401)).toContain("PULSO_API_TOKEN");
+    expect(await status({ apiToken: TOKEN, adminToken: ADMIN }, 401)).toContain("PULSO_API_TOKEN");
+    expect(await status({ adminToken: ADMIN }, 401)).toContain("PULSO_ADMIN_TOKEN");
+    expect(await status({ apiToken: TOKEN }, 403)).toContain("lacks the read scope");
+    expect(await status({ apiToken: TOKEN }, 404)).toContain("limited to other apps");
+  });
+
+  it("sends the API token instead of the admin token when both are given", async () => {
+    const { calls, fetch } = fakeFetch(() => reply([]));
+    const { call } = await connect({ apiToken: TOKEN, adminToken: ADMIN, fetch });
+    await call("pulso_list_apps");
+    expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
   });
 });
 

@@ -12,10 +12,38 @@ export const DEFAULT_URL = "http://localhost:4318";
 export interface ServerOptions {
   /** Pulso server base URL. https, or http for localhost only. Defaults to http://localhost:4318. */
   url?: string;
-  /** Optional ADMIN_TOKEN. When set, the read-only admin tools are registered. */
+  /** Optional API token (pat_…) with the read scope. When set, the read-only data tools are registered. */
+  apiToken?: string;
+  /** @deprecated Use apiToken with a read-scoped token. ADMIN_TOKEN still works but grants full access. */
   adminToken?: string;
   /** Injected for tests. Defaults to the global fetch. */
   fetch?: typeof fetch;
+}
+
+export const TOKEN_ENV = "PULSO_API_TOKEN";
+export const LEGACY_TOKEN_ENV = "PULSO_ADMIN_TOKEN";
+
+/**
+ * Picks the credential from the environment: PULSO_API_TOKEN, or the deprecated PULSO_ADMIN_TOKEN.
+ * Returns a warning for stderr when the deprecated variable is used or ignored.
+ */
+export function credentialsFromEnv(env: Record<string, string | undefined>): Pick<ServerOptions, "apiToken" | "adminToken"> & {
+  warning?: string;
+} {
+  const apiToken = env[TOKEN_ENV]?.trim() || undefined;
+  const adminToken = env[LEGACY_TOKEN_ENV]?.trim() || undefined;
+  if (apiToken)
+    return adminToken
+      ? { apiToken, warning: `${LEGACY_TOKEN_ENV} is ignored because ${TOKEN_ENV} is set. Remove it.` }
+      : { apiToken };
+  if (adminToken)
+    return {
+      adminToken,
+      warning:
+        `${LEGACY_TOKEN_ENV} is deprecated and grants full access. Create an API token with only the read scope ` +
+        `(dashboard → Access) and set it as ${TOKEN_ENV}.`,
+    };
+  return {};
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -50,7 +78,9 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 export function createServer(options: ServerOptions = {}): McpServer {
   const base = resolveBaseUrl(options.url || DEFAULT_URL);
-  const token = options.adminToken?.trim() || undefined;
+  const apiToken = options.apiToken?.trim() || undefined;
+  const token = apiToken ?? (options.adminToken?.trim() || undefined);
+  const tokenEnv = apiToken ? TOKEN_ENV : LEGACY_TOKEN_ENV;
   const doFetch = options.fetch ?? fetch;
   // Defense in depth: the token only travels in a header, but never let it reach tool output.
   const redact = (value: string) => (token ? value.split(token).join("[redacted]") : value);
@@ -61,8 +91,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
       instructions:
         "Pulso is self-hosted app analytics. To instrument an app: pulso_integration_guide for the platform, " +
         "pulso_validate_tracking_plan and pulso_generate_typed_events for typed events, then pulso_send_test_event " +
-        "with the app's public key (pk_…). Apps only ever receive the public key, never the admin token." +
-        (token ? " Read-only admin tools (pulso_list_apps and friends) inspect live data." : ""),
+        "with the app's public key (pk_…). Apps only ever receive the public key, never an API token or the admin token." +
+        (token ? " Read-only data tools (pulso_list_apps and friends) inspect live data." : ""),
     },
   );
 
@@ -126,7 +156,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       title: "Send a test event",
       description:
         "Sends one protocol v1 track event to POST /v1/ingest with the app's public key and reports whether the server accepted " +
-        "it. The event appears in Live. Only uses the public key, never the admin token.",
+        "it. The event appears in Live. Only uses the public key, never an API token.",
       inputSchema: {
         publicKey: z
           .string()
@@ -185,7 +215,12 @@ export function createServer(options: ServerOptions = {}): McpServer {
 
   if (!token) return server;
 
-  // Read-only admin API. Only GET endpoints are reachable; write and delete routes are never exposed.
+  // Read-only dashboard API. Only GET endpoints are reachable; write and delete routes are never exposed.
+  const hints: Record<number, string> = {
+    401: ` (check ${tokenEnv}: the token is wrong, expired or revoked)`,
+    403: " (the token lacks the read scope)",
+    404: " (unknown app ID, or the token is limited to other apps)",
+  };
   const get = async (path: string, query: Record<string, string | number | undefined> = {}, map = (data: unknown) => data) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
@@ -197,8 +232,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) {
-        const hint = res.status === 401 ? " (check PULSO_ADMIN_TOKEN)" : res.status === 404 ? " (unknown app ID?)" : "";
-        return text(redact(`Pulso returned HTTP ${res.status} for GET /api${path}${hint}`), true);
+        return text(redact(`Pulso returned HTTP ${res.status} for GET /api${path}${hints[res.status] ?? ""}`), true);
       }
       return text(redact(JSON.stringify(map(await res.json()), null, 2)));
     } catch (error) {
@@ -214,7 +248,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
     "pulso_list_apps",
     {
       title: "List Pulso apps",
-      description: "Lists apps with their ID, name, public key and RevenueCat webhook URL. Webhook secrets are omitted.",
+      description:
+        "Lists the apps the token can read with their ID, name, public key and RevenueCat webhook URL. Webhook secrets are omitted.",
       annotations: readOnly,
     },
     () =>

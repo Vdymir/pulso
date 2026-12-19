@@ -75,7 +75,7 @@ export const Root = () => (
       },
       {
         title: "Errors and crashes",
-        text: "Unhandled errors and rejections are captured by default (captureUnhandled). Report handled errors explicitly. Upload flat v3 source maps from CI with the CLI upload-map command.",
+        text: "Unhandled errors and rejections are captured by default (captureUnhandled). Report handled errors explicitly. Upload flat v3 source maps from CI with the CLI upload-map command and PULSO_API_TOKEN, an API token with only the sourcemaps scope.",
         code: `try { await sync(); } catch (error) { pulso.captureException(error, { tags: { job: "sync" } }); }`,
         lang: "ts",
       },
@@ -184,7 +184,7 @@ export default function Layout() {
       },
       {
         title: "Errors and crashes",
-        text: "JS errors are captured automatically. Install the @pulso/native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps with the CLI using updateId as the release for OTA bundles.",
+        text: "JS errors are captured automatically. Install the @pulso/native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps from CI with the CLI and PULSO_API_TOKEN (sourcemaps scope only), using updateId as the release for OTA bundles.",
         code: `node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \\
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map`,
         lang: "sh",
@@ -413,7 +413,7 @@ pulso.close()`,
 };
 
 const common = `## Rules for every platform
-- Use only the public key (pk_…) in apps. Never embed the admin token.
+- Use only the public key (pk_…) in apps. Never embed an API token (pat_…) or the admin token.
 - Use HTTPS endpoints reachable from the device, and separate apps/keys per environment.
 - Use opaque internal user IDs, template screen names and no sensitive properties.
 - Obtain required consent before tracking. Call reset() on sign-out.
