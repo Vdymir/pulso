@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Pulso · GitHub social preview</title>
+  <style>
+    @font-face {
+      font-family: Pulso;
+      src: url("../../apps/website/public/fonts/google-sans-flex-latin.woff2");
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      width: 1280px;
+      height: 640px;
+      margin: 0;
+      overflow: hidden;
+      background: linear-gradient(115deg, #fff 10%, #f2f7ff 55%, #d0e2ff);
+      font: 500 26px Pulso;
+      color: #10182b;
+      position: relative;
+    }
+    main {
+      position: absolute;
+      left: 72px;
+      top: 73px;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header {
+      font-weight: 650;
+      font-size: 56px;
+      letter-spacing: -2px;
+    }
+    h1 {
+      font-size: 78px;
+      line-height: 1.01;
+      letter-spacing: -3px;
+      font-weight: 620;
+      margin: 58px 0 26px;
+    }
+    span {
+      color: #1858ec;
+    }
+    p {
+      font-size: 29px;
+      color: #45546c;
+      margin: 0;
+      letter-spacing: -0.5px;
+    }
+    footer {
+      position: absolute;
+      bottom: 58px;
+      left: 74px;
+      font-size: 23px;
+      color: #354560;
+    }
+    #wave {
+      position: absolute;
+      inset: 0;
+    }
+    aside {
+      position: absolute;
+      top: 103px;
+      left: 674px;
+      width: 540px;
+      border-radius: 30px;
+      background: #13161d;
+      color: white;
+      box-shadow:
+        0 30px 60px -20px #113d8560,
+        0 0 0 8px #ffffffaa,
+        0 0 0 9px #bdd0ec;
+      padding: 34px 36px 26px;
+    }
+    section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #bec8da;
+      font-size: 22px;
+    }
+    strong {
+      font-size: 56px;
+      display: block;
+      margin: 9px 0 24px;
+      letter-spacing: -1.6px;
+    }
+    #trend {
+      display: block;
+      overflow: visible;
+    }
+    .labels {
+      display: flex;
+      justify-content: space-between;
+      color: #b8c3d6;
+      font-size: 18px;
+      margin-top: 12px;
+    }
+    .apps {
+      display: flex;
+      gap: 24px;
+      font-size: 19px;
+      margin-top: 27px;
+    }
+    b {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-weight: 500;
+    }
+    b:before {
+      content: "";
+      width: 18px;
+      height: 4px;
+      background: var(--color);
+      border-radius: 3px;
+    }
+  </style>
+  <svg id="wave" viewBox="0 0 1280 640" fill="none" stroke="#478dff" stroke-opacity=".34"></svg>
+  <main>
+    <header>
+      <svg
+        width="62"
+        height="62"
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="#1858ec"
+        stroke-width="3.4"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      >
+        <path d="M2 16h7l5-13 5 26 5-13h6" /></svg
+      >Pulso
+    </header>
+    <h1>Self-hosted<br /><span>app analytics.</span></h1>
+    <p>Usage, crashes and revenue.</p>
+  </main>
+  <aside>
+    <section>Net revenue <small>Last 30 days</small></section>
+    <strong>$6,378.80</strong>
+    <svg id="trend" width="468" height="175" viewBox="0 0 468 175" fill="none"></svg>
+    <div class="labels">
+      Nov 20
+      <div>Dec 5</div>
+      Dec 19
+    </div>
+    <div class="apps">
+      <b style="--color: #539fff">FitTrack</b><b style="--color: #ff8950">Other apps</b
+      ><small style="margin-left: auto; color: #bec8da">Demo data</small>
+    </div>
+  </aside>
+  <footer>
+    <svg width="26" height="26" viewBox="0 0 16 16">
+      <path
+        fill="currentColor"
+        d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07C4.77 11.33 2.9 10.64 2.9 7.58c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
+      /></svg
+    >Vdymir/pulso
+  </footer>
+  <script>
+    const wave = document.querySelector("#wave"),
+      chart = document.querySelector("#trend");
+    for (let i = 0; i < 38; i++)
+      wave.innerHTML += `<path d="M290 ${700 + i * 4} C540 ${660 - i * 4} 550 ${435 + i * 4} 760 ${435 + i * 6} S1130 ${65 + i * 5} 1320 ${80 + i * 6}"/>`;
+    for (let i = 0; i < 5; i++) chart.innerHTML += `<path stroke="#303644" d="M0 ${i * 43.75}h468"/>`;
+    const series = [
+      [
+        131.94, 23.97, 57.98, 31.96, 81.95, 23.97, 65.97, 123.95, 123.95, 7.99, 123.95, 105.92, 131.94, 147.92, 89.94, 89.94,
+        139.93, 131.94, 297.89, 163.9, 123.95, 73.96, 105.92, 81.95, 63.92, 89.94, 139.93, 105.92, 65.97, 97.93,
+      ],
+      [
+        33.96, 107.96, 3.99, 33.96, 103.97, 33.96, 13.98, 9.99, 13.98, 295.92, 115.94, 199.93, 11.97, 205.93, 113.96, 187.96,
+        103.97, 15.96, 115.94, 137.9, 121.94, 125.93, 297.93, 183.97, 129.92, 45.93, 27.96, 295.92, 133.91, 135.92,
+      ],
+    ];
+    series.forEach((values, i) => {
+      const pts = values.map((v, j) => [(j * 468) / 29, 175 - (v / 360) * 175].join(","));
+      const color = ["#539fff", "#ff8950", "#28d8ae"][i];
+      chart.innerHTML += `<g stroke="${color}" stroke-width="3" stroke-linejoin="round"><polyline points="${pts.slice(0, -1).join(" ")}"/><polyline points="${pts.slice(-2).join(" ")}" stroke-dasharray="4 4"/></g>`;
+    });
+  </script>
+</html>
