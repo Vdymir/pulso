@@ -166,6 +166,9 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
     q.backfillEvents.run(userId, appId, anonymousId, anonKey);
     q.backfillSessions.run(userId, appId, anonymousId, anonKey);
     q.backfillRevenue.run(userId, appId, anonKey);
+    for (const table of ["rc_aliases","errors","perf","feedback"]) {
+      db.prepare(`UPDATE ${table} SET user_key=? WHERE app_id=? AND user_key=?`).run(userId,appId,anonKey);
+    }
   };
 
   const ingestEvents = (appId: string, device: Record<string, unknown> | undefined, raw: unknown[]) => {
