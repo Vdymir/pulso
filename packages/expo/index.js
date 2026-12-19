@@ -11,6 +11,7 @@ import { createPulso, PulsoProvider as Provider } from "@pulso/sdk/react";
 export function createExpoPulso(options) {
   const { autoTrack = true, storage = AsyncStorage, ...config } = options;
   const enabled = key => autoTrack !== false && autoTrack[key] !== false;
+  let current;
   const client = createPulso({
     ...config,
     storage,
@@ -26,18 +27,27 @@ export function createExpoPulso(options) {
     },
     device: { ...(enabled("device") && {model:Device.modelName,os:Platform.Version}), ...config.device },
     connectivity: config.connectivity ?? (enabled("network") ? notify => NetInfo.addEventListener(state=>{
-      if (state.isConnected != null) notify(state.isConnected && state.isInternetReachable !== false);
+      if (state.isConnected == null) return;
+      const online=state.isConnected && state.isInternetReachable !== false;
+      notify(online);
+      if (current!==undefined && online!==current) queueMicrotask(()=>client.track("connectivity_changed",{online}));
+      current=online;
     }) : undefined),
     integrations: [...(config.integrations ?? []), sdk => {
       let live = true;
       const key = "pulso:install:" + config.publicKey;
-      if (enabled("install") && config.analytics !== false && config.consent?.analytics !== false) {
+      let checking=false;
+      const install=()=>{
+        if (!enabled("install") || checking || !sdk.getConsent().analytics) return;
+        checking=true;
         void Promise.resolve().then(()=>storage.getItem(key)).then(seen=>{
-          if (!live || seen) return;
+          if (!live || seen || !sdk.getConsent().analytics) return;
           sdk.track("first_open");
           return storage.setItem(key,"1");
-        }).catch(()=>{});
-      }
+        }).catch(()=>{}).finally(()=>{checking=false;});
+      };
+      install();
+      const stop=sdk.onConsentChange(install);
       if (enabled("opens")) sdk.track("app_open");
       let background = false;
       const sub = AppState.addEventListener("change",state=>{
@@ -47,7 +57,7 @@ export function createExpoPulso(options) {
           if (enabled("opens")) sdk.track("app_open");
         }
       });
-      return ()=>{live=false;sub.remove();};
+      return ()=>{live=false;stop();sub.remove();};
     }],
   });
   tracking.set(client,autoTrack);
