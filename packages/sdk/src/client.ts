@@ -5,6 +5,7 @@ import { installGlobalHandlers } from "./handlers.js";
 import { instrumentFetch, observeWebVitals } from "./perf.js";
 import { PersistentQueue } from "./queue.js";
 import { clip, clipOptional, LIMITS, safeAttrs, safeRecord } from "./sanitize.js";
+import { redact } from "./privacy.js";
 import { createSessions } from "./session.js";
 import { createWriter, defaultStorage, readJson } from "./storage.js";
 import { classify, createTransport, PulsoClosedError, PulsoDisabledError } from "./transport.js";
@@ -149,7 +150,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     const value = clipOptional(v, LIMITS.context);
     if (value) ctx[k as keyof EventContext] = value;
   }
-  const device = safeRecord(options.device);
+  const device = options.redact === false ? safeRecord(options.device) : redact(safeRecord(options.device) ?? {});
   const useAnonymousId = options.anonymousId !== false;
 
   let userId: string | null = clipOptional(options.user?.id, LIMITS.userId) ?? null;
@@ -198,10 +199,14 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       try {
         final = options.beforeSend(event);
       } catch (e) {
-        log("beforeSend lanzó un error; se envía el evento sin modificar", e);
+        log("beforeSend falló; evento descartado", e);
+        return;
       }
     }
-    if (final) queue.push(final, opts);
+    if (final) {
+      try { queue.push(options.redact === false ? final : redact(final), opts); }
+      catch { log("evento no serializable"); }
+    }
   };
 
   const base = () => ({
@@ -413,7 +418,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         appVersion: ctx.appVersion,
         platform: ctx.platform,
       },
-      { ...extra, ...(device ? { device } : {}), ctx },
+      { ...(options.redact === false ? extra : redact(extra)), ...(device ? { device } : {}), ctx },
     );
     return feedback.submit(body);
   };
