@@ -9,7 +9,7 @@ type Guide = { name: string; summary: string; steps: Step[] };
 
 const localPackages = `# In the Pulso repository (Bun 1.5+)
 bun install --frozen-lockfile
-bun run --filter @pulso/sdk build
+bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
@@ -31,7 +31,7 @@ pulso.setConsent({ analytics: true, performance: true, crashes: true });`;
 const guides: Record<Platform, Guide> = {
   web: {
     name: "Web (browser, React)",
-    summary: "@pulso/sdk has no runtime dependencies. Create one client per app outside your UI.",
+    summary: "@vdymirlabs/pulso has no runtime dependencies. Create one client per app outside your UI.",
     steps: [
       {
         title: "Install",
@@ -41,9 +41,9 @@ const guides: Record<Platform, Guide> = {
       },
       {
         title: "Initialize",
-        text: "A missing endpoint or public key, a secret instead of the public key (sk_, pat_, rcw_ or Bearer …) or enabled: false returns a disabled client. Use React bindings from @pulso/sdk/react.",
-        code: `import { createPulso } from "@pulso/sdk";
-import { PulsoErrorBoundary, PulsoProvider } from "@pulso/sdk/react";
+        text: "A missing endpoint or public key, a secret instead of the public key (sk_, pat_, rcw_ or Bearer …) or enabled: false returns a disabled client. Use React bindings from @vdymirlabs/pulso/react.",
+        code: `import { createPulso } from "@vdymirlabs/pulso";
+import { PulsoErrorBoundary, PulsoProvider } from "@vdymirlabs/pulso/react";
 
 export const pulso = createPulso({
   endpoint: "https://example.invalid",
@@ -89,7 +89,7 @@ export const Root = () => (
   },
   "react-native": {
     name: "React Native (without Expo Router)",
-    summary: "Use @pulso/sdk with explicit storage, AppState and build information.",
+    summary: "Use @vdymirlabs/pulso with explicit storage, AppState and build information.",
     steps: [
       {
         title: "Install",
@@ -102,8 +102,8 @@ export const Root = () => (
         text: "Pass appState so sessions follow foreground and background transitions.",
         code: `import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
-import { createPulso } from "@pulso/sdk";
-import { nativeCrashes } from "@pulso/native";
+import { createPulso } from "@vdymirlabs/pulso";
+import { nativeCrashes } from "@vdymirlabs/pulso-native";
 
 export const pulso = createPulso({
   endpoint: "https://example.invalid",
@@ -124,7 +124,7 @@ export const pulso = createPulso({
       { title: "Consent", text: "Persist consent in your app and pass it at initialization.", code: jsConsent, lang: "ts" },
       {
         title: "Errors and crashes",
-        text: "Unhandled JS errors are captured through ErrorUtils, and promise rejections on Hermes. nativeCrashes() from @pulso/native forwards Android 11+ exit reasons and iOS MetricKit reports once, with crash consent, outside the current session. Not available in Expo Go.",
+        text: "Unhandled JS errors are captured through ErrorUtils, and promise rejections on Hermes. nativeCrashes() from @vdymirlabs/pulso-native forwards Android 11+ exit reasons and iOS MetricKit reports once, with crash consent, outside the current session. Not available in Expo Go.",
         code: `pulso.captureException(error, { tags: { screen: "checkout" } });`,
         lang: "ts",
       },
@@ -138,7 +138,8 @@ export const pulso = createPulso({
   },
   expo: {
     name: "Expo Router",
-    summary: "@pulso/expo adds automatic screens, startup, network, install and open tracking on top of @pulso/sdk.",
+    summary:
+      "@vdymirlabs/pulso-expo adds automatic screens, startup, network, install and open tracking on top of @vdymirlabs/pulso.",
     steps: [
       {
         title: "Install",
@@ -150,8 +151,8 @@ export const pulso = createPulso({
         title: "Initialize",
         text: "Mount exactly one root provider so screens are not tracked twice.",
         code: `// pulso.ts
-import { createExpoPulso } from "@pulso/expo";
-import { nativeCrashes } from "@pulso/native";
+import { createExpoPulso } from "@vdymirlabs/pulso-expo";
+import { nativeCrashes } from "@vdymirlabs/pulso-native";
 
 export const pulso = createExpoPulso({
   endpoint: "https://example.invalid",
@@ -162,7 +163,7 @@ export const pulso = createExpoPulso({
 
 // app/_layout.tsx
 import { Stack } from "expo-router";
-import { PulsoProvider } from "@pulso/expo";
+import { PulsoProvider } from "@vdymirlabs/pulso-expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
@@ -184,14 +185,14 @@ export default function Layout() {
       },
       {
         title: "Errors and crashes",
-        text: "JS errors are captured automatically. Install the @pulso/native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps from CI with the CLI and PULSO_API_TOKEN (sourcemaps scope only), using updateId as the release for OTA bundles.",
+        text: "JS errors are captured automatically. Install the @vdymirlabs/pulso-native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps from CI with the CLI and PULSO_API_TOKEN (sourcemaps scope only), using updateId as the release for OTA bundles.",
         code: `node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \\
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map`,
         lang: "sh",
       },
       {
         title: "Flush and lifecycle",
-        text: "The provider wires AppState; backgrounding ends the session and flushes. Mount <PulsoDebugger client={pulso} /> from @pulso/expo/debugger.js only in debug builds.",
+        text: "The provider wires AppState; backgrounding ends the session and flushes. Mount <PulsoDebugger client={pulso} /> from @vdymirlabs/pulso-expo/debugger.js only in debug builds.",
         code: `await pulso.flush();`,
         lang: "ts",
       },

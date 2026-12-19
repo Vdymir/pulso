@@ -1,1 +1,1 @@
-export * from "@pulso/sdk/performance";
+export * from "@vdymirlabs/pulso/performance";

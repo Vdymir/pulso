@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/revenuecat",
+  "name": "@vdymirlabs/pulso-revenuecat",
   "description": "Connect RevenueCat customer identities and purchase flows to Pulso.",
   "version": "0.1.0",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {},
   "peerDependenciesMeta": {}

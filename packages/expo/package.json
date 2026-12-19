@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/expo",
+  "name": "@vdymirlabs/pulso-expo",
   "description": "Automatic screen, session and device tracking for Expo Router.",
   "version": "0.1.0",
   "license": "MIT",
@@ -27,7 +27,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {
     "@react-native-async-storage/async-storage": "*",

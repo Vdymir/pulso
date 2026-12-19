@@ -16,7 +16,7 @@ Use Bun 1.5 or later.
 
 ```sh
 bun install
-bun run --filter @pulso/server seed   # optional simulated demo data
+bun run --filter @vdymirlabs/pulso-server seed   # optional simulated demo data
 bun run dev                            # API and built dashboard on http://localhost:4318
 bun run dev:dashboard                  # dashboard with hot reload
 ```
@@ -71,13 +71,13 @@ Keep each pull request focused on one change. Large changes are easier to review
 
 ## Dependencies and workflows
 
-Every runtime dependency ships to users, so the release audit only accepts the dependencies listed for each package in `ALLOWED_DEPENDENCIES` in `.github/ci/release.mjs`. Packages from `@pulso/` are always allowed. To add a runtime dependency (`dependencies` or `optionalDependencies`) to a published package:
+Every runtime dependency ships to users, so the release audit only accepts the dependencies listed for each package in `ALLOWED_DEPENDENCIES` in `.github/ci/release.mjs`. Pulso's own packages (`@vdymirlabs/pulso*`) are always allowed. To add a runtime dependency (`dependencies` or `optionalDependencies`) to a published package:
 
 1. Prefer the platform or a small amount of code over a new dependency.
 2. Review the package: who maintains it, how recently and how often it is released, its own dependencies, its install scripts and its size.
 3. Add it with `bun add` in the package folder. `bunfig.toml` only lets Bun pick versions published at least three days ago.
 4. Add its name to the package's entry in `ALLOWED_DEPENDENCIES`, in the same pull request, and explain in the pull request why it is needed.
-5. Run `bun run --filter @pulso/sdk build`, then `bun .github/ci/release.mjs pack "$(mktemp -d)"` to audit the packages as a release would.
+5. Run `bun run --filter @vdymirlabs/pulso build`, then `bun .github/ci/release.mjs pack "$(mktemp -d)"` to audit the packages as a release would.
 
 Development dependencies don't ship and don't need an entry.
 
@@ -95,7 +95,7 @@ Maintainers release Pulso by tagging a commit on `main`. The `release` job in `.
 
    ```sh
    bun .github/ci/release.mjs check --tag v1.2.3
-   bun run --filter @pulso/sdk build
+   bun run --filter @vdymirlabs/pulso build
    bun .github/ci/release.mjs pack "$(mktemp -d)"
    ```
 
@@ -118,7 +118,7 @@ If the workflow fails before anything is published, delete the tag (`git push or
 
 - **Restrict who can create release tags.** In **Settings → Rules → Rulesets**, add a tag ruleset that targets `v*` and enables **Restrict creations**, **Restrict updates** and **Restrict deletions**, with only the maintainers in the bypass list.
 - **Protect the `release` and `npm` environments.** In **Settings → Environments**, give each one **Required reviewers** and limit its deployment branches and tags to the tag pattern `v*`.
-- **Configure npm trusted publishing.** npm publishing is off until you enable it. On npmjs.com, add a trusted publisher in the settings of each `@pulso/*` package: `@pulso/sdk`, `@pulso/react`, `@pulso/expo`, `@pulso/native`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/devtools`, `@pulso/experiments`, `@pulso/cli` and `@pulso/mcp`. Choose GitHub Actions with the user `Vdymir`, the repository `pulso`, the workflow `platforms.yml` and the environment `npm`, and allow `npm publish`, which the workflow uses. Then set each package to require two-factor authentication and disallow tokens. npm adds trusted publishers from the settings of a package that exists; for a package that has never been published, follow npm's [trusted publishing guide](https://docs.npmjs.com/trusted-publishers). Never store an npm token in the repository.
+- **Configure npm trusted publishing.** npm publishing is off until you enable it. On npmjs.com, add a trusted publisher in the settings of each `@vdymirlabs/pulso*` package: `@vdymirlabs/pulso`, `@vdymirlabs/pulso-react`, `@vdymirlabs/pulso-expo`, `@vdymirlabs/pulso-native`, `@vdymirlabs/pulso-revenuecat`, `@vdymirlabs/pulso-performance`, `@vdymirlabs/pulso-devtools`, `@vdymirlabs/pulso-experiments`, `@vdymirlabs/pulso-cli` and `@vdymirlabs/pulso-mcp`. Choose GitHub Actions with the user `Vdymir`, the repository `pulso`, the workflow `platforms.yml` and the environment `npm`, and allow `npm publish`, which the workflow uses. Then set each package to require two-factor authentication and disallow tokens. npm adds trusted publishers from the settings of a package that exists; for a package that has never been published, follow npm's [trusted publishing guide](https://docs.npmjs.com/trusted-publishers). Never store an npm token in the repository.
 - **Enable npm publishing** by setting the repository variable `NPM_PUBLISH` to `true`:
 
   ```sh

@@ -14,11 +14,11 @@ const tarball = (files, manifest = {}) => {
     LICENSE: "MIT",
     "index.js": "export {};",
     "package.json": JSON.stringify({
-      name: "@pulso/react",
+      name: "@vdymirlabs/pulso-react",
       license: "MIT",
       repository: { type: "git", url: `git+${REPOSITORY}.git` },
       publishConfig: { access: "public", provenance: true },
-      dependencies: { "@pulso/sdk": "^0.1.0" },
+      dependencies: { "@vdymirlabs/pulso": "^0.1.0" },
       ...manifest,
     }),
     ...files,
@@ -30,10 +30,12 @@ const tarball = (files, manifest = {}) => {
   return dir;
 };
 
-test("a clean package passes", () => expect(auditPackage(tarball({}), "@pulso/react")).toEqual([]));
+test("a clean package passes", () => expect(auditPackage(tarball({}), "@vdymirlabs/pulso-react")).toEqual([]));
 
 test("placeholders in docs are not secrets", () =>
-  expect(auditPackage(tarball({ "index.js": "// PULSO_API_TOKEN=pat_… publicKey: 'pk_demo'" }), "@pulso/react")).toEqual([]));
+  expect(
+    auditPackage(tarball({ "index.js": "// PULSO_API_TOKEN=pat_… publicKey: 'pk_demo'" }), "@vdymirlabs/pulso-react"),
+  ).toEqual([]));
 
 test("tests, local files, credentials and keys fail", () => {
   const problems = auditPackage(
@@ -46,7 +48,7 @@ test("tests, local files, credentials and keys fail", () => {
       "keys/release.p12": "",
       "index.js": `const token = "pat_${"a".repeat(32)}"; // -----BEGIN RSA PRIVATE KEY-----`,
     }),
-    "@pulso/react",
+    "@vdymirlabs/pulso-react",
   );
   for (const expected of [
     "test/client.test.js must not ship (test or dependency folder)",
@@ -58,7 +60,7 @@ test("tests, local files, credentials and keys fail", () => {
     "index.js contains a Pulso secret token",
     "index.js contains a private key",
   ])
-    expect(problems).toContain(`@pulso/react: ${expected}`);
+    expect(problems).toContain(`@vdymirlabs/pulso-react: ${expected}`);
 });
 
 test("install scripts, unexpected dependencies and workspace ranges fail", () =>
@@ -68,24 +70,27 @@ test("install scripts, unexpected dependencies and workspace ranges fail", () =>
         {},
         {
           scripts: { postinstall: "node steal.js", test: "bun test" },
-          dependencies: { "@pulso/sdk": "workspace:^", "left-pad": "^1.0.0" },
+          dependencies: { "@vdymirlabs/pulso": "workspace:^", "left-pad": "^1.0.0" },
         },
       ),
-      "@pulso/react",
+      "@vdymirlabs/pulso-react",
     ),
   ).toEqual([
-    "@pulso/react: the postinstall script would run on users' machines",
-    "@pulso/react: @pulso/sdk still uses workspace:^",
-    "@pulso/react: unexpected dependency left-pad; add it to ALLOWED_DEPENDENCIES after review",
+    "@vdymirlabs/pulso-react: the postinstall script would run on users' machines",
+    "@vdymirlabs/pulso-react: @vdymirlabs/pulso still uses workspace:^",
+    "@vdymirlabs/pulso-react: unexpected dependency left-pad; add it to ALLOWED_DEPENDENCIES after review",
   ]));
 
 test("missing provenance, repository and license fail", () =>
   expect(
-    auditPackage(tarball({}, { publishConfig: { access: "public" }, repository: undefined, license: "ISC" }), "@pulso/react"),
+    auditPackage(
+      tarball({}, { publishConfig: { access: "public" }, repository: undefined, license: "ISC" }),
+      "@vdymirlabs/pulso-react",
+    ),
   ).toEqual([
-    "@pulso/react: license must be MIT",
-    `@pulso/react: repository.url must be git+${REPOSITORY}.git`,
-    '@pulso/react: publishConfig must set access "public" and provenance true',
+    "@vdymirlabs/pulso-react: license must be MIT",
+    `@vdymirlabs/pulso-react: repository.url must be git+${REPOSITORY}.git`,
+    '@vdymirlabs/pulso-react: publishConfig must set access "public" and provenance true',
   ]));
 
 test("the repository declares one version, and tags must match it", () => {

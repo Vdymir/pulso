@@ -1,9 +1,9 @@
 # Expo and React Native
 
-Packages: `@pulso/sdk` (core + `@pulso/sdk/react`), `@pulso/expo` (Expo Router auto-tracking,
+Packages: `@vdymirlabs/pulso` (core + `@vdymirlabs/pulso/react`), `@vdymirlabs/pulso-expo` (Expo Router auto-tracking,
 peer deps `expo`, `expo-router`, `expo-application`, `expo-device`, `expo-updates`,
 `@react-native-async-storage/async-storage`, `@react-native-community/netinfo`), and optionally
-`@pulso/native` (OS crash reports, needs Expo Modules and a development/production build — not Expo Go).
+`@vdymirlabs/pulso-native` (OS crash reports, needs Expo Modules and a development/production build — not Expo Go).
 
 ## Install
 
@@ -14,7 +14,7 @@ node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages
   --endpoint https://example.invalid --key pk_demo --test
 ```
 
-When `package.json` has both `expo` and `expo-router`, the CLI installs `@pulso/sdk` + `@pulso/expo`,
+When `package.json` has both `expo` and `expo-router`, the CLI installs `@vdymirlabs/pulso` + `@vdymirlabs/pulso-expo`,
 runs `npx expo install expo-application expo-device expo-updates @react-native-async-storage/async-storage @react-native-community/netinfo`
 and writes `pulso.ts` with `createExpoPulso`. For a physical device the endpoint must be HTTPS
 and reachable from the device (`localhost` points at the device itself; the iOS simulator reaches
@@ -24,7 +24,7 @@ HTTP by default — prefer an HTTPS URL or tunnel).
 Native crash module (optional):
 
 ```sh
-npm install "$PULSO_REPO/dist/packages/pulso-native-0.1.0.tgz"
+npm install "$PULSO_REPO/dist/packages/vdymirlabs-pulso-native-0.1.0.tgz"
 npx expo prebuild   # or rebuild your dev client / EAS build
 ```
 
@@ -32,9 +32,9 @@ npx expo prebuild   # or rebuild your dev client / EAS build
 
 ```ts
 // pulso.ts
-import { createExpoPulso } from "@pulso/expo";
-import { nativeCrashes } from "@pulso/native"; // optional, needs a native rebuild
-import { stalls } from "@pulso/sdk/performance";
+import { createExpoPulso } from "@vdymirlabs/pulso-expo";
+import { nativeCrashes } from "@vdymirlabs/pulso-native"; // optional, needs a native rebuild
+import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
@@ -51,7 +51,7 @@ export const pulso = createExpoPulso({
 ```tsx
 // app/_layout.tsx — mount exactly one provider at the root
 import { Stack } from "expo-router";
-import { PulsoProvider } from "@pulso/expo";
+import { PulsoProvider } from "@vdymirlabs/pulso-expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
@@ -64,17 +64,17 @@ export default function Layout() {
 ```
 
 `createExpoPulso` wires AsyncStorage, `AppState` (sessions + flush on background), app version/build,
-`expo-updates` IDs and NetInfo. `PulsoProvider` from `@pulso/expo` tracks screens from route
+`expo-updates` IDs and NetInfo. `PulsoProvider` from `@vdymirlabs/pulso-expo` tracks screens from route
 templates (`/users/[id]`), `screen.duration`, and `app.start` on mount. Automatic events:
 `first_open`, `app_open`, `connectivity_changed`. Do not also call `pulso.screen()` for the same
 routes (double counting). Set `autoTrack.startup: false` and call `pulso.markAppReady()` later if the
 first useful screen appears after data loads.
 
-Inside components use hooks from `@pulso/sdk/react`:
+Inside components use hooks from `@vdymirlabs/pulso/react`:
 
 ```tsx
 import { Button } from "react-native";
-import { usePulso, useFlag } from "@pulso/sdk/react";
+import { usePulso, useFlag } from "@vdymirlabs/pulso/react";
 
 export default function Home() {
   const client = usePulso();
@@ -99,7 +99,7 @@ import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as Updates from "expo-updates";
 import { AppState, Platform } from "react-native";
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "https://example.invalid",
@@ -119,7 +119,7 @@ export const pulso = createPulso({
 ```
 
 In bare React Native without Expo modules, drop the `expo-*` imports and pass `app.version` from
-your own build config. Wrap the tree in `PulsoProvider` from `@pulso/sdk/react`.
+your own build config. Wrap the tree in `PulsoProvider` from `@vdymirlabs/pulso/react`.
 
 Screens with React Navigation (`useNavigationContainerRef` and `getCurrentRoute` are React
 Navigation APIs):
@@ -141,7 +141,7 @@ Call `pulso.markAppReady()` when the first useful screen renders.
 ## Storage, consent, identity
 
 - AsyncStorage can lose the last write if the process dies immediately (fatal crash). Prefer a
-  synchronous adapter: `storage: mmkvStorage(mmkv)` (`import { mmkvStorage } from "@pulso/sdk"`,
+  synchronous adapter: `storage: mmkvStorage(mmkv)` (`import { mmkvStorage } from "@vdymirlabs/pulso"`,
   MMKV instance with `getString`, `set`, `remove`). With `createExpoPulso`, pass `storage` too.
 - Consent: `consent: { analytics: false, performance: false, crashes: false }` at creation, then
   `pulso.setConsent({ analytics: true, performance: true })`. Persist the choice yourself.
@@ -151,7 +151,7 @@ Call `pulso.markAppReady()` when the first useful screen renders.
 
 - JS: unhandled errors via `ErrorUtils` and Hermes unhandled promise rejections — automatic.
   Use `pulso.captureException(error, { tags })` for handled errors.
-- Native/OS: `nativeCrashes()` from `@pulso/native` in `integrations` reads Android 11+
+- Native/OS: `nativeCrashes()` from `@vdymirlabs/pulso-native` in `integrations` reads Android 11+
   ApplicationExitInfo (Java and native crashes, no stack) and iOS MetricKit reports (delivered
   late, dated at the end of the reporting interval). Reports are not attributed to a user or session
   and need crash consent. Expo Go ignores the module silently.
@@ -165,5 +165,5 @@ node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.i
 
 ## Debugger
 
-With `debug: __DEV__`, mount `<PulsoDebugger client={pulso} />` from `@pulso/expo/debugger.js`
+With `debug: __DEV__`, mount `<PulsoDebugger client={pulso} />` from `@vdymirlabs/pulso-expo/debugger.js`
 (`language="es"` for Spanish). It shows the last 50 events; clearing it does not clear the queue.

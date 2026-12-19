@@ -23,10 +23,10 @@ export const SettingsTab = ({ app, reloadApp }: TabProps) => {
   const [msg, setMsg] = useState<string | null>(null);
   const endpoint = window.location.origin;
 
-  const web = `pnpm add @pulso/sdk
+  const web = `pnpm add @vdymirlabs/pulso
 
 // pulso.ts — ${tr("create once outside React", "créalo una vez, fuera de React")}
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "${endpoint}",
@@ -44,8 +44,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
 import * as Updates from "expo-updates";
 import Purchases from "react-native-purchases";
-import { createPulso } from "@pulso/sdk";
-import { PulsoErrorBoundary, PulsoProvider, useScreen } from "@pulso/sdk/react";
+import { createPulso } from "@vdymirlabs/pulso";
+import { PulsoErrorBoundary, PulsoProvider, useScreen } from "@vdymirlabs/pulso/react";
 
 export const pulso = createPulso({
   endpoint: "${endpoint}",

@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/server",
+  "name": "@vdymirlabs/pulso-server",
   "description": "Pulso API for telemetry, feature flags and RevenueCat webhooks.",
   "version": "0.1.0",
   "private": true,

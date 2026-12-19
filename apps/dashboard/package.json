@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/dashboard",
+  "name": "@vdymirlabs/pulso-dashboard",
   "description": "Pulso dashboard for product analytics, app health and subscription revenue.",
   "version": "0.1.0",
   "private": true,

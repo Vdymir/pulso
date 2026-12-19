@@ -6,7 +6,7 @@ import * as Device from "expo-device";
 import * as Updates from "expo-updates";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
-import { createPulso, PulsoProvider as Provider } from "@pulso/sdk/react";
+import { createPulso, PulsoProvider as Provider } from "@vdymirlabs/pulso/react";
 
 export function createExpoPulso(options) {
   const { autoTrack = true, storage = AsyncStorage, ...config } = options;

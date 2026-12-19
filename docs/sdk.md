@@ -2,13 +2,13 @@
 
 English · [Español](sdk.es.md) · [Installation and integrations](integrations.md)
 
-`@pulso/sdk` works in browsers, React Native, Expo and Node.js. Create the client once outside your UI. A missing endpoint or public key, or `enabled: false`, returns a disabled client with local flag defaults. Disabled clients do not make requests or install handlers. Use only the app's public key (`pk_…`): the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer `, logs `[pulso] disabled:` with only the prefix and stays disabled. See [Keys in apps](../SECURITY.md#keys-in-apps).
+`@vdymirlabs/pulso` works in browsers, React Native, Expo and Node.js. Create the client once outside your UI. A missing endpoint or public key, or `enabled: false`, returns a disabled client with local flag defaults. Disabled clients do not make requests or install handlers. Use only the app's public key (`pk_…`): the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer `, logs `[pulso] disabled:` with only the prefix and stays disabled. See [Keys in apps](../SECURITY.md#keys-in-apps).
 
 ## React on the web
 
 ```tsx
-import { createPulso } from "@pulso/sdk";
-import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@pulso/sdk/react";
+import { createPulso } from "@vdymirlabs/pulso";
+import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@vdymirlabs/pulso/react";
 
 const pulso = createPulso({
   endpoint: "https://pulso.example.com",
@@ -47,7 +47,7 @@ import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as Updates from "expo-updates";
 import { AppState, Platform } from "react-native";
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "https://pulso.example.com",
@@ -106,8 +106,8 @@ React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`
 ### Typed flags
 
 ```ts
-import "@pulso/sdk";
-declare module "@pulso/sdk" {
+import "@vdymirlabs/pulso";
+declare module "@vdymirlabs/pulso" {
   interface Register {
     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
   }

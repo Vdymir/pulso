@@ -1,5 +1,5 @@
 import { Button } from "react-native";
-import { usePulso } from "@pulso/sdk/react";
+import { usePulso } from "@vdymirlabs/pulso/react";
 export default function Home() {
   const client = usePulso();
   return (

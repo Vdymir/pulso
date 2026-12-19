@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { View, ScrollView, Text, Button, TextInput } from "react-native";
-import { useInspector } from "@pulso/sdk/devtools";
+import { useInspector } from "@vdymirlabs/pulso/devtools";
 
 export function PulsoDebugger({ client, language = "en" }) {
   const tr = (en, es) => (language === "es" ? es : en);

@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/cli",
+  "name": "@vdymirlabs/pulso-cli",
   "description": "Set up Pulso and upload JavaScript source maps.",
   "version": "0.1.0",
   "license": "MIT",

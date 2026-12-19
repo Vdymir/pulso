@@ -36,8 +36,8 @@ Configure Purchases **before** creating/attaching the Pulso integration.
 ```ts
 import Purchases from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
-import { createExpoPulso } from "@pulso/expo"; // or createPulso from @pulso/sdk
-import { revenueCat, commerce } from "@pulso/sdk/revenuecat";
+import { createExpoPulso } from "@vdymirlabs/pulso-expo"; // or createPulso from @vdymirlabs/pulso
+import { revenueCat, commerce } from "@vdymirlabs/pulso/revenuecat";
 
 Purchases.configure({ apiKey: REVENUECAT_PUBLIC_SDK_KEY });
 

@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/mcp",
+  "name": "@vdymirlabs/pulso-mcp",
   "description": "Model Context Protocol server that helps AI agents integrate Pulso and read app metrics.",
   "version": "0.1.0",
   "license": "MIT",

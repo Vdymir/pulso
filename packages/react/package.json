@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/react",
+  "name": "@vdymirlabs/pulso-react",
   "description": "React hooks, provider and error boundary for Pulso.",
   "version": "0.1.0",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {
     "react": "*"

@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/devtools",
+  "name": "@vdymirlabs/pulso-devtools",
   "description": "Inspect Pulso events and simulate feature flags in development.",
   "version": "0.1.0",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {
     "react": "*"

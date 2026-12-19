@@ -1,2 +1,2 @@
-import type { Integration } from "@pulso/sdk";
+import type { Integration } from "@vdymirlabs/pulso";
 export function nativeCrashes(): Integration;

@@ -8,7 +8,7 @@ From the repository root, run these commands with Bun 1.5 or newer.
 
 ```sh
 bun install --frozen-lockfile
-bun run --filter @pulso/sdk build
+bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
@@ -28,7 +28,7 @@ The CLI installs native dependencies through Expo. If you use React Native witho
 
 ```tsx
 import { Stack } from "expo-router";
-import { PulsoProvider } from "@pulso/expo";
+import { PulsoProvider } from "@vdymirlabs/pulso-expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
@@ -43,8 +43,8 @@ export default function Layout() {
 Alternatively, pass `apiKey` and `endpoint` directly to the provider. Mount one root provider and avoid tracking screen views twice. Customize the generated client as needed.
 
 ```ts
-import { createExpoPulso } from "@pulso/expo";
-import { stalls } from "@pulso/sdk/performance";
+import { createExpoPulso } from "@vdymirlabs/pulso-expo";
+import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
@@ -70,7 +70,7 @@ export const pulso = createExpoPulso({
 ## Privacy and environments
 
 ```ts
-import { createTypedPulso, mmkvStorage } from "@pulso/sdk";
+import { createTypedPulso, mmkvStorage } from "@vdymirlabs/pulso";
 type Events = { paywall_viewed: { source: "home" | "settings" } };
 const client = createTypedPulso<Events>({
   endpoint,
@@ -84,7 +84,7 @@ client.setConsent({ analytics: true, performance: true });
 client.track("paywall_viewed", { source: "home" });
 ```
 
-Use an MMKV instance with `getString`, `set` and `remove`, or supply AsyncStorage directly. For isolated environments, register separate apps with distinct public keys and use `forEnvironment(env, { dev, staging, prod }, { endpoint })` from `@pulso/sdk`. Never pass an API token, the admin token or the RevenueCat webhook authorization as `publicKey`: the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer ` and stays disabled.
+Use an MMKV instance with `getString`, `set` and `remove`, or supply AsyncStorage directly. For isolated environments, register separate apps with distinct public keys and use `forEnvironment(env, { dev, staging, prod }, { endpoint })` from `@vdymirlabs/pulso`. Never pass an API token, the admin token or the RevenueCat webhook authorization as `publicKey`: the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer ` and stays disabled.
 
 Persist consent in your app and pass it at initialization. Revoking a category removes its queued events. Requests already sent cannot be recalled. Performance requires analytics. Flags, session identifiers and explicit feedback are separate. To prevent all activity before consent, defer client creation. Call `reset()` at sign-out and await `identify()` before recording activity for a new account.
 
@@ -94,7 +94,7 @@ Under **Users**, confirm the user ID to delete linked records. The administrativ
 
 ## RevenueCat
 
-Configure Purchases first. Add `revenueCat({ purchases: Purchases, entitlement: "pro" })` to the client's `integrations` array. Import `revenueCat` and `commerce` from `@pulso/sdk/revenuecat`. Keep the same internal ID in both systems.
+Configure Purchases first. Add `revenueCat({ purchases: Purchases, entitlement: "pro" })` to the client's `integrations` array. Import `revenueCat` and `commerce` from `@vdymirlabs/pulso/revenuecat`. Keep the same internal ID in both systems.
 
 ```ts
 const shop = commerce(pulso);
@@ -108,17 +108,17 @@ The listener syncs the customer alias, premium status and entitlement changes. W
 
 ## Experiments and debugging
 
-In **Flags**, create a string flag with a control value and a 50% rollout for the alternative. Give each experiment a new key. Use `useExperiment("paywall_v2")` from `@pulso/sdk/experiments` inside the provider at the point of exposure. Wait for an assignment and avoid defining the experiment as a local default. Simulated flags do not count as exposures.
+In **Flags**, create a string flag with a control value and a 50% rollout for the alternative. Give each experiment a new key. Use `useExperiment("paywall_v2")` from `@vdymirlabs/pulso/experiments` inside the provider at the point of exposure. Wait for an assignment and avoid defining the experiment as a local default. Simulated flags do not count as exposures.
 
 In **Experiments**, enter the key and conversion event. Pulso counts one conversion per user after their first exposure for users first exposed in the selected interval. Revenue includes refunds and excludes sandbox transactions. Wilson intervals and the Newcombe difference for two variants assume a fixed analysis horizon. Choose the duration, goal and sample size in advance. There is no adjustment for repeated looks or multiple comparisons.
 
-With `debug` enabled, mount `<Debugger client={pulso} />` from `@pulso/sdk/devtools` on the web or `<PulsoDebugger client={pulso} />` from `@pulso/expo/debugger.js` on mobile. Pass `language="es"` for Spanish. Clearing the 50-event local history leaves the delivery queue intact. Disable debug mode in production.
+With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/pulso/devtools` on the web or `<PulsoDebugger client={pulso} />` from `@vdymirlabs/pulso-expo/debugger.js` on mobile. Pass `language="es"` for Spanish. Clearing the 50-event local history leaves the delivery queue intact. Disable debug mode in production.
 
 **Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting production purchasers and shows version and OTA release details.
 
 ## Native diagnostics and JavaScript source maps
 
-Install the `@pulso/native` tarball, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
+Install the `@vdymirlabs/pulso-native` tarball, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
 
 Upload flat v3 source maps from CI with `PULSO_API_TOKEN` in the process environment: an API token created under **Access** with only the `sourcemaps` scope, limited to the app. Never embed it in the app. The deprecated `PULSO_ADMIN_TOKEN` still works with a warning. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
 
@@ -131,4 +131,4 @@ The server strips `sourcesContent` and retains the original stack. JavaScript so
 
 ## Performance checks
 
-Run `bun run --filter @pulso/sdk bench` followed by `bun run --filter @pulso/dashboard bench:sdk`. The first uses Node.js (installed alongside Bun) with memory storage and simulated requests. The second measures all initially required gzip files with Vite and reports deferred modules separately. Heap estimates depend on garbage collection. Validate cold starts, memory and network traffic in production builds on target devices.
+Run `bun run --filter @vdymirlabs/pulso bench` followed by `bun run --filter @vdymirlabs/pulso-dashboard bench:sdk`. The first uses Node.js (installed alongside Bun) with memory storage and simulated requests. The second measures all initially required gzip files with Vite and reports deferred modules separately. Heap estimates depend on garbage collection. Validate cold starts, memory and network traffic in production builds on target devices.
