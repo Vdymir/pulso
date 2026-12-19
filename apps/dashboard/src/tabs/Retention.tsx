@@ -1,7 +1,7 @@
 import { tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Cohort } from "../api.ts";
-import { DataTable, rampCell } from "../charts.tsx";
+import { DataTable, rampCell, TableViewport } from "../charts.tsx";
 import { int, pct, shortDay } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 
@@ -51,7 +51,7 @@ export const RetentionTab = ({ app }: TabProps) => {
           ]}
         />
       ) : (
-        <div className="table-wrap">
+        <TableViewport>
           <table className="cohort">
             <thead>
               <tr>
@@ -85,7 +85,7 @@ export const RetentionTab = ({ app }: TabProps) => {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableViewport>
       )}
     </section>
   );
