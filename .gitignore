@@ -12,3 +12,8 @@ build/
 .dart_tool/
 .flutter-plugins-dependencies
 local.properties
+.env.*
+!.env.example
+/secrets/
+*.sqlite
+*.sqlite-*

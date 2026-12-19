@@ -1,9 +1,10 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
+import { resolveAdminToken } from "./admin-token.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 import { token } from "./util.ts";
@@ -11,10 +12,12 @@ import { token } from "./util.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 4318);
 const dbPath = process.env.DATABASE_PATH ?? join(here, "..", "pulso.db");
-let adminToken = process.env.ADMIN_TOKEN;
-if (!adminToken) {
-  if (process.env.NODE_ENV === "production") throw new Error("Missing ADMIN_TOKEN");
-  adminToken = token("adm_");
+const { token: adminToken, source: adminTokenSource } = resolveAdminToken({
+  env: process.env,
+  readFile: (path) => readFileSync(path, "utf8"),
+  generate: () => token("adm_"),
+});
+if (adminTokenSource === "temporary") {
   console.warn(`⚠️  ADMIN_TOKEN is unset. Using a temporary token for this run:\n   ${adminToken}`);
 }
 

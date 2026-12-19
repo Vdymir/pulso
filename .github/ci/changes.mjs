@@ -2,12 +2,22 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 const native = ["swift", "kotlin", "flutter", "kmp"];
-const all = [...native, "dashboard", "website", "server", "sdk", "mcp", "protocol", "quality"];
+const all = [...native, "container", "dependencies", "dashboard", "website", "server", "sdk", "mcp", "protocol", "quality"];
 
 // Unknown paths run everything. Classify generated documentation before generic Markdown.
 export function select(paths, full = false) {
   const jobs = new Set(full ? all : []);
   for (const path of paths) {
+    if (/^(Dockerfile|\.dockerignore|docker-compose\.yml|compose\.secrets\.yml|\.github\/ci\/container\.sh)$/.test(path)) {
+      jobs.add("container");
+      continue;
+    }
+    if (
+      /(^|\/)(package\.json|bun\.lock|pubspec\.(yaml|lock)|Package\.(swift|resolved)|[^/]+\.gradle(\.kts)?|libs\.versions\.toml)$/.test(
+        path,
+      )
+    )
+      jobs.add("dependencies");
     if (/^(docs\/(sdk|integrations|integraciones|mcp)|skills\/README|SECURITY)(\.es)?\.md$/.test(path)) jobs.add("website");
     else if (path.startsWith("apps/website/")) jobs.add("website");
     else if (path.endsWith(".md") || /^(docs\/|LICENSE$|\.github\/ISSUE_TEMPLATE\/)/.test(path)) continue;
@@ -26,6 +36,7 @@ export function select(paths, full = false) {
     else return new Set(all);
   }
   if (["dashboard", "server", "website", "sdk", "mcp"].some((key) => jobs.has(key))) jobs.add("quality");
+  if (jobs.has("dashboard") || jobs.has("server")) jobs.add("container");
   return jobs;
 }
 

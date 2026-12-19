@@ -2,13 +2,15 @@ import { expect, test } from "bun:test";
 import { select } from "./changes.mjs";
 test.each([
   ["README.es.md", []],
+  ["Dockerfile", ["container"]],
+  ["sdks/flutter/pubspec.yaml", ["dependencies", "flutter"]],
   ["packages/sdk/src/index.ts", ["sdk", "quality"]],
   ["packages/mcp/src/server.ts", ["mcp", "quality"]],
   ["docs/brand/github-social-preview.png", []],
   ["docs/sdk.es.md", ["website", "quality"]],
-  ["apps/dashboard/src/App.tsx", ["dashboard", "quality"]],
+  ["apps/dashboard/src/App.tsx", ["dashboard", "quality", "container"]],
   ["apps/website/src/Home.astro", ["website", "quality"]],
-  ["apps/server/src/metrics.ts", ["server", "protocol", "quality"]],
+  ["apps/server/src/metrics.ts", ["server", "protocol", "quality", "container"]],
   ["sdks/kotlin/gradlew", ["kotlin", "kmp"]],
   ["examples/generated/SharedEvents.kt", ["kmp"]],
   ["examples/generated/Events.swift", ["swift"]],
