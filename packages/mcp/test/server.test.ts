@@ -1,0 +1,231 @@
+import { readFileSync } from "node:fs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { describe, expect, it } from "vitest";
+import { createServer, resolveBaseUrl, type ServerOptions } from "../src/server.ts";
+
+const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const TOKEN = "admin-secret-token-123";
+const PUBLIC_TOOLS = ["pulso_generate_typed_events", "pulso_integration_guide", "pulso_send_test_event", "pulso_validate_tracking_plan"];
+const ADMIN_TOOLS = ["pulso_app_overview", "pulso_list_apps", "pulso_list_flags", "pulso_list_issues", "pulso_live_events", "pulso_sdk_health"];
+
+type Call = { url: string; init: RequestInit };
+function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
+  const calls: Call[] = [];
+  const fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+    const call = { url: String(input), init };
+    calls.push(call);
+    return respond(call);
+  }) as typeof globalThis.fetch;
+  return { calls, fetch };
+}
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+async function connect(options: ServerOptions = {}) {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await createServer(options).connect(serverTransport);
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(clientTransport);
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+    const texts = result.content.map((c) => (c.type === "text" ? c.text : ""));
+    return { result, texts, text: texts.join("\n") };
+  };
+  return { client, call };
+}
+
+describe("configuration", () => {
+  it("accepts https and localhost http only", () => {
+    expect(resolveBaseUrl()).toBe("http://localhost:4318");
+    expect(resolveBaseUrl("https://pulso.example.com/")).toBe("https://pulso.example.com");
+    expect(resolveBaseUrl("http://127.0.0.1:4318")).toBe("http://127.0.0.1:4318");
+    expect(resolveBaseUrl("http://[::1]:4318")).toBe("http://[::1]:4318");
+    expect(() => resolveBaseUrl("http://pulso.example.com")).toThrow(/https/);
+    expect(() => resolveBaseUrl("ftp://localhost")).toThrow(/https/);
+    expect(() => resolveBaseUrl("https://user:pass@pulso.example.com")).toThrow(/credentials/);
+    expect(() => resolveBaseUrl("not a url")).toThrow(/valid URL/);
+    expect(() => createServer({ url: "http://10.0.0.2:4318" })).toThrow();
+  });
+
+  it("registers admin tools only with an admin token", async () => {
+    const names = async (options: ServerOptions) => (await (await connect(options)).client.listTools()).tools.map((t) => t.name).sort();
+    expect(await names({})).toEqual(PUBLIC_TOOLS);
+    expect(await names({ adminToken: "  " })).toEqual(PUBLIC_TOOLS);
+    expect(await names({ adminToken: TOKEN })).toEqual([...PUBLIC_TOOLS, ...ADMIN_TOOLS].sort());
+  });
+});
+
+describe("pulso_integration_guide", () => {
+  const expected: Record<string, string[]> = {
+    web: ["createPulso(", "setConsent(", "captureException(", "flush()"],
+    "react-native": ["appState: AppState", "nativeCrashes()", "markAppReady()"],
+    expo: ["createExpoPulso(", "PulsoProvider", "nativeCrashes()", "upload-map"],
+    swift: ["try Pulso(publicKey:", "await client.collectNativeCrashes()", "configureConsent(analytics:", "await client.background()"],
+    android: ["includeBuild(", "client.installCrashHandler()", "client.collectNativeCrashes(this)", "client.close()"],
+    flutter: ["await Pulso.create(", "captureUnhandled: true", "await client.collectNativeCrashes()", "navigatorObserver"],
+    kmp: ["dev.pulso.shared.Pulso(", "installCrashHandler()", "collectNativeCrashes(context)", "pulso.flush()"],
+  };
+  it.each(Object.entries(expected))("covers %s", async (platform, snippets) => {
+    const { call } = await connect();
+    const { text, result } = await call("pulso_integration_guide", { platform });
+    expect(result.isError).toBeFalsy();
+    for (const step of ["Install", "Initialize", "Track", "Consent", "Errors and crashes", "Flush and lifecycle"]) expect(text).toContain(step);
+    for (const snippet of snippets) expect(text).toContain(snippet);
+  });
+
+  it("rejects unknown platforms", async () => {
+    const { call } = await connect();
+    expect((await call("pulso_integration_guide", { platform: "cobol" })).result.isError).toBe(true);
+  });
+});
+
+describe("tracking plans", () => {
+  it("validates the repository plan as a string or object", async () => {
+    const { call } = await connect();
+    const plan = repo("protocol/events.json");
+    for (const input of [plan, JSON.parse(plan)]) {
+      const { text, result } = await call("pulso_validate_tracking_plan", { plan: input });
+      expect(result.isError).toBeFalsy();
+      expect(JSON.parse(text)).toEqual({ valid: true, events: ["purchase_completed", "trial_started", "demo_tap"] });
+    }
+  });
+
+  it("reports every invalid event with the protocol/events.mjs rules", async () => {
+    const { call } = await connect();
+    const plan = { ok: { a: "string" }, "Bad-Name": {}, bad_type: { x: "object" }, bad_prop: { 'x"': "number" }, not_object: [] };
+    const { text, result } = await call("pulso_validate_tracking_plan", { plan });
+    expect(result.isError).toBe(true);
+    const { valid, errors } = JSON.parse(text);
+    expect(valid).toBe(false);
+    expect(errors).toEqual([
+      "Bad-Name: Invalid identifier: Bad-Name",
+      "bad_type: Invalid type for x",
+      'bad_prop: Invalid identifier: x"',
+      "not_object: Expected an object",
+    ]);
+    expect(JSON.parse((await call("pulso_validate_tracking_plan", { plan: "{oops" })).text).errors[0]).toMatch(/^Invalid JSON/);
+    expect(JSON.parse((await call("pulso_validate_tracking_plan", { plan: "[]" })).text).errors).toEqual(["Expected an object"]);
+  });
+
+  it("generates the same files as node protocol/events.mjs", async () => {
+    const { call } = await connect();
+    const plan = repo("protocol/events.json");
+    const files = { typescript: "events.ts", swift: "Events.swift", kotlin: "Events.kt", kmp: "SharedEvents.kt", dart: "events.dart" };
+    for (const [language, file] of Object.entries(files)) {
+      const { texts } = await call("pulso_generate_typed_events", { plan, language });
+      expect(texts[0]).toContain(file);
+      expect(texts[1]).toBe(repo(`examples/generated/${file}`));
+    }
+    expect((await call("pulso_generate_typed_events", { plan: { "1x": {} }, language: "swift" })).result.isError).toBe(true);
+  });
+});
+
+describe("pulso_send_test_event", () => {
+  it("posts a valid protocol v1 batch with the public key", async () => {
+    const { calls, fetch } = fakeFetch(() => reply({ accepted: 1, rejected: 0 }));
+    const { call } = await connect({ url: "https://pulso.example.com", fetch });
+    const { text, result } = await call("pulso_send_test_event", { publicKey: "pk_abc-123", name: "checkout_test" });
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(text)).toMatchObject({ accepted: true, status: 200, counts: { accepted: 1, rejected: 0 }, event: { name: "checkout_test" } });
+
+    const [{ url, init }] = calls as [Call];
+    expect(url).toBe("https://pulso.example.com/v1/ingest?key=pk_abc-123");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("authorization")).toBeNull();
+    const body = JSON.parse(String(init.body));
+    const { $schema, ...schema } = JSON.parse(repo("protocol/schemas/batch.json"));
+    const check = new AjvJsonSchemaValidator().getValidator(schema)(body);
+    expect(check.errorMessage).toBeUndefined();
+    expect(check.valid).toBe(true);
+    expect(body.events).toHaveLength(1);
+    expect(body.events[0]).toMatchObject({ kind: "track", name: "checkout_test" });
+  });
+
+  it("reports rejected keys and events", async () => {
+    const { call } = await connect({ fetch: fakeFetch(() => reply({ error: "invalid key" }, 401)).fetch });
+    const denied = await call("pulso_send_test_event", { publicKey: "pk_wrong" });
+    expect(denied.result.isError).toBe(true);
+    expect(JSON.parse(denied.text)).toMatchObject({ accepted: false, status: 401, error: "invalid key" });
+
+    const { call: call2 } = await connect({ fetch: fakeFetch(() => reply({ accepted: 0, rejected: 1 })).fetch });
+    expect((await call2("pulso_send_test_event", { publicKey: "pk_ok" })).result.isError).toBe(true);
+  });
+
+  it("refuses anything that is not a public key", async () => {
+    const { calls, fetch } = fakeFetch(() => reply({ accepted: 1, rejected: 0 }));
+    const { call } = await connect({ fetch });
+    for (const publicKey of ["sk_secret", TOKEN, "pk_"]) expect((await call("pulso_send_test_event", { publicKey })).result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("admin tools", () => {
+  const apps = [
+    {
+      id: "app1",
+      name: "Demo",
+      publicKey: "pk_demo",
+      createdAt: 1,
+      revenueCat: { webhookUrl: "https://pulso.example.com/v1/integrations/revenuecat/app1", authorizationHeader: "rcw_secret", signingSecretConfigured: false },
+    },
+  ];
+
+  it("uses GET with the bearer token and strips webhook secrets", async () => {
+    const { calls, fetch } = fakeFetch(({ url }) => reply(url.endsWith("/api/apps") ? apps : { url }));
+    const { call } = await connect({ url: "https://pulso.example.com", adminToken: TOKEN, fetch });
+    const listed = await call("pulso_list_apps");
+    expect(listed.text).not.toContain("rcw_secret");
+    expect(JSON.parse(listed.text)[0]).toMatchObject({ id: "app1", publicKey: "pk_demo", revenueCat: { signingSecretConfigured: false } });
+
+    await call("pulso_app_overview", { appId: "app1", days: 7 });
+    await call("pulso_live_events", { appId: "app/1" });
+    await call("pulso_list_issues", { appId: "app1", status: "open" });
+    await call("pulso_sdk_health", { appId: "app1" });
+    await call("pulso_list_flags", { appId: "app1" });
+    expect(calls.map((c) => c.url.replace("https://pulso.example.com", ""))).toEqual([
+      "/api/apps",
+      "/api/apps/app1/overview?days=7",
+      "/api/apps/app%2F1/live",
+      "/api/apps/app1/issues?status=open",
+      "/api/apps/app1/sdk-health",
+      "/api/apps/app1/flags",
+    ]);
+    for (const { init } of calls) {
+      expect(init.method ?? "GET").toBe("GET");
+      expect(init.redirect).toBe("error");
+      expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+    }
+  });
+
+  it("never returns the admin token in output or errors", async () => {
+    const responses = [
+      () => reply({ echoed: `Bearer ${TOKEN}` }),
+      () => reply({ error: "unauthorized" }, 401),
+      () => {
+        throw new Error(`connect failed with ${TOKEN}`);
+      },
+    ];
+    for (const respond of responses) {
+      const { call } = await connect({ adminToken: TOKEN, fetch: fakeFetch(respond).fetch });
+      const { text } = await call("pulso_live_events", { appId: "app1" });
+      expect(text).not.toContain(TOKEN);
+    }
+    const { call } = await connect({ adminToken: TOKEN, fetch: fakeFetch(() => reply({}, 401)).fetch });
+    const { text, result } = await call("pulso_list_flags", { appId: "app1" });
+    expect(result.isError).toBe(true);
+    expect(text).toContain("HTTP 401");
+    expect(text).toContain("PULSO_ADMIN_TOKEN");
+  });
+});
+
+describe("resources", () => {
+  it("serves repository docs", async () => {
+    const { client } = await connect();
+    const { resources } = await client.listResources();
+    expect(resources.map((r) => r.uri)).toContain("pulso://docs/platforms");
+    const { contents } = await client.readResource({ uri: "pulso://docs/platforms" });
+    expect(contents[0]).toMatchObject({ mimeType: "text/markdown", text: repo("docs/platforms.md") });
+  });
+});

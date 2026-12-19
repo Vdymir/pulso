@@ -77,6 +77,8 @@ await pulso.reportBug({ message, screenshot });
 
 Guía completa (React, Expo/React Native, Node, privacidad): [`docs/sdk.es.md`](docs/sdk.es.md).
 
+Para que los agentes de IA integren Pulso y consulten métricas, usa el [servidor MCP](docs/mcp.es.md) de `packages/mcp`.
+
 ## Conectar RevenueCat
 
 1. En el panel: **App → Ajustes** copia la *URL del webhook* y el *Authorization header*.
