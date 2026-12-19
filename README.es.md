@@ -11,7 +11,7 @@ feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada 
 
 ```
 packages/sdk      SDK sin dependencias (web, React Native/Expo, Node) + bindings de React
-apps/server       API (Hono + SQLite embebido): ingesta, flags, webhook de RevenueCat, métricas
+apps/server       API (Effect 4 + SQLite embebido): ingesta, flags, webhook de RevenueCat, métricas
 apps/dashboard    Panel (React + Vite): portafolio de apps y detalle por app
 ```
 

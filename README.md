@@ -92,7 +92,7 @@ Store the admin token securely for future restarts. The container serves the API
 | `packages/sdk` | TypeScript client, React bindings and optional integrations |
 | `packages/expo`, `packages/native` | Expo Router tracking and OS crash diagnostics |
 | `packages/cli` | Project setup and source map uploads |
-| `apps/server` | Hono API, embedded SQLite, webhooks and metrics |
+| `apps/server` | Effect 4 HTTP API, embedded SQLite, webhooks and metrics |
 | `apps/dashboard` | React and Vite dashboard |
 
 ```sh
