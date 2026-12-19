@@ -232,6 +232,58 @@ export interface PrivacySaved extends PrivacyState {
   deleted: PrivacyDeleted;
 }
 
+// ───────── Security Center and audit log (apps/server/src/security.ts, audit.ts) ─────────
+
+export type CheckLevel = "risk" | "warn" | "info" | "ok";
+
+/** One Security Center check. The server reports facts; the dashboard writes the words. */
+export interface SecurityCheck {
+  /** Such as "https" or "tokens_no_expiry". A newer server may send ids this dashboard does not know. */
+  id: string;
+  level: CheckLevel;
+  /** How many things the check found, when it counts something. */
+  count?: number;
+  /** Apps the check is about. */
+  apps?: { id: string; name: string }[];
+  /** Extra facts, never secrets. */
+  data?: Record<string, string | number | boolean | null>;
+}
+
+/** What GET /api/security returns. Checks come sorted from risk to ok. */
+export interface SecurityReport {
+  checkedAt: number;
+  checks: SecurityCheck[];
+}
+
+export interface AuditActor {
+  kind: "owner" | "member" | "token";
+  id: string | null;
+  /** The member's email, the token's name or the owner. */
+  name: string | null;
+  /** "bearer" when the request came from the API instead of a dashboard session. */
+  via: "session" | "bearer" | null;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: number;
+  appId: string | null;
+  /** Null when nobody was signed in, such as a failed sign-in. */
+  actor: AuditActor | null;
+  /** Such as "flag.update". A newer server may record actions this dashboard does not know. */
+  action: string;
+  target: string | null;
+  details: Record<string, unknown> | null;
+  /** Client address, when the server knows it. */
+  client: string | null;
+}
+
+/** What GET /api/audit returns, newest first. Pass `next` as `before` to get the following page. */
+export interface AuditPage {
+  entries: AuditEntry[];
+  next: number | null;
+}
+
 // ───────── Tipos (apps/server/src/app.ts + metrics.ts) ─────────
 
 export interface AppInfo {

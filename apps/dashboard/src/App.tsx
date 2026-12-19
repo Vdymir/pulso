@@ -1,5 +1,5 @@
 import { tr } from "./locale.ts";
-import { Activity, LogOut, ShieldCheck } from "lucide-react";
+import { Activity, LogOut, ShieldCheck, ShieldHalf } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AccessScreen } from "./Access.tsx";
 import { api, onUnauthorized, type Principal, restoreSession } from "./api.ts";
@@ -8,6 +8,7 @@ import { replaceHash, useHash } from "./hooks.ts";
 import { AcceptInvite } from "./Invite.tsx";
 import { Language } from "./Language.tsx";
 import { Portfolio } from "./Portfolio.tsx";
+import { SecurityScreen } from "./Security.tsx";
 import { AccessProvider, roleLabel } from "./session.tsx";
 import { SignIn } from "./SignIn.tsx";
 
@@ -101,14 +102,20 @@ export const App = () => {
       <header className="topbar">
         <div className="topbar-inner">
           <a className="brand" href="#/">
-            <Activity size={24} strokeWidth={2.5} />
-            Pulso
+            <Activity size={24} strokeWidth={2.5} aria-hidden="true" />
+            <span className="brand-name">Pulso</span>
           </a>
           <span className="spacer" />
           {isAdmin && (
             <a className="topbar-link" href="#/access" aria-current={parts[0] === "access" ? "page" : undefined}>
               <ShieldCheck size={16} aria-hidden="true" />
               {tr("Access", "Acceso")}
+            </a>
+          )}
+          {isAdmin && (
+            <a className="topbar-link" href="#/security" aria-current={parts[0] === "security" ? "page" : undefined}>
+              <ShieldHalf size={16} aria-hidden="true" />
+              {tr("Security", "Seguridad")}
             </a>
           )}
           <span className="topbar-break" aria-hidden="true" />
@@ -129,6 +136,10 @@ export const App = () => {
         ) : parts[0] === "access" ? (
           <div className="portfolio">
             <AccessScreen />
+          </div>
+        ) : parts[0] === "security" ? (
+          <div className="portfolio">
+            <SecurityScreen view={parts[1]} sub={parts.slice(2)} />
           </div>
         ) : (
           <div className="portfolio">
