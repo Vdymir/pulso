@@ -191,20 +191,34 @@ export function LineChart<T extends { day: string }>({
   const x = (i: number) => (data.length <= 1 ? w / 2 : (i / (data.length - 1)) * w);
   const xLabelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(w / 70))));
 
-  const path = (key: string) => {
-    let d = "";
-    let pen = false;
+  /** Runs of consecutive points with a value, up to the last full day. Gaps (null) split the line. */
+  const runs = (key: string) => {
+    const out: [number, number][][] = [];
+    let run: [number, number][] = [];
     data.forEach((row, i) => {
-      if (i > lastFull) return;
-      const v = val(row, key);
+      const v = i > lastFull ? null : val(row, key);
       if (v === null) {
-        pen = false;
-        return;
-      }
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-      pen = true;
+        if (run.length > 0) out.push(run);
+        run = [];
+      } else run.push([x(i), y(v)]);
     });
-    return d;
+    if (run.length > 0) out.push(run);
+    return out;
+  };
+  const pt = ([px, py]: [number, number]) => `${px.toFixed(1)},${py.toFixed(1)}`;
+  const path = (key: string) =>
+    runs(key)
+      .map((r) => "M" + r.map(pt).join("L"))
+      .join("");
+  // Each run closes on its own first and last x, so today (partial) and gaps never pull the fill down to zero.
+  const areaPath = (key: string) => {
+    const base = y(Math.max(lo, 0));
+    return runs(key)
+      .map(
+        (r) =>
+          `M${r.map(pt).join("L")}L${pt([(r[r.length - 1] as [number, number])[0], base])}L${pt([(r[0] as [number, number])[0], base])}Z`,
+      )
+      .join("");
   };
 
   const onMove = (clientX: number) => {
@@ -263,15 +277,9 @@ export function LineChart<T extends { day: string }>({
             series.length === 1 &&
             (() => {
               const s = series[0] as Series;
-              const p = path(s.key);
-              if (!p || data.length < 2) return null;
-              return (
-                <path
-                  d={`${p}L${x(data.length - 1)},${y(Math.max(lo, 0))}L${x(0)},${y(Math.max(lo, 0))}Z`}
-                  fill={s.color}
-                  opacity={0.1}
-                />
-              );
+              const d = areaPath(s.key);
+              if (!d || data.length < 2) return null;
+              return <path d={d} fill={s.color} opacity={0.1} />;
             })()}
           {series.map((s) => (
             <path
