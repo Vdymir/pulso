@@ -1,0 +1,16 @@
+{
+  "name": "@pulso/website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lucide/astro": "^1.94.0",
+    "astro": "^7.5.2"
+  }
+}

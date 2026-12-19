@@ -1,0 +1,255 @@
+---
+import "@fontsource-variable/instrument-sans/index.css";
+import "@fontsource-variable/jetbrains-mono/index.css";
+import "./home.css";
+import { Activity, ArrowRight, ArrowUpRight, Globe, Menu, X, ChartNoAxesCombined, Bug, Wallet, Layers } from "@lucide/astro";
+import portfolio from "../../../docs/screenshots/01-portfolio.png";
+import revenue from "../../../docs/screenshots/11-revenue.png";
+import ingresos from "../../../docs/screenshots/18-revenue-es.png";
+import errors from "../../../docs/screenshots/08-errors.png";
+import analytics from "../../../docs/screenshots/02-overview.png";
+import detail from "../../../docs/screenshots/09-error-detail.png";
+const { es = false } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const repo = "https://github.com/Vdymir/pulso";
+const docs = es ? "/es/docs/" : "/docs/";
+const start = t("Get started", "Empezar");
+const nav = [
+  [t("Product", "Producto"), "#product"],
+  [t("Docs", "Guías"), docs],
+  [t("AI agents", "Agentes IA"), "#agents"],
+  ["GitHub", repo],
+];
+const views = [
+  [Layers, t("Portfolio", "Portafolio"), portfolio],
+  [ChartNoAxesCombined, t("Usage", "Uso"), analytics],
+  [Bug, t("Errors", "Errores"), errors],
+  [Wallet, t("Revenue", "Ingresos"), es ? ingresos : revenue],
+] as const;
+const description = t(
+  "Track usage, crashes, and subscription revenue across all your apps in one self-hosted dashboard.",
+  "Mide el uso, los errores y los ingresos por suscripciones de todas tus apps en un panel alojado en tu servidor.",
+);
+---
+
+<!doctype html>
+<html lang={t("en", "es")}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{t("Pulso — Self-hosted app analytics","Pulso — Analítica de apps en tu servidor")}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="brand" href={es ? "/es/" : "/"}>
+        <Activity size={35} stroke-width={2.8} />
+        Pulso
+      </a>
+      <nav id="links">
+        {nav.map(([label, href]) => (
+          <a href={href}>
+            {label}
+            {href === repo && <ArrowUpRight size={15} />}
+          </a>
+        ))}
+      </nav>
+      <div class="actions">
+        <a class="language" href={es ? "/" : "/es/"} aria-label={es ? "English" : "Español"}>
+          <Globe size={17} />
+          {es ? "EN" : "ES"}
+        </a>
+        <a class="button small" href={docs}>
+          {start}
+        </a>
+        <button id="menu" aria-expanded="false" aria-controls="links" aria-label={t("Menu", "Menú")}>
+          <Menu />
+          <X />
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <svg class="wave" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="none">
+          {Array.from({ length: 48 }, (_, i) => {
+            const y = i * 3;
+            return (
+              <path
+                d={`M-20 ${130 + y} C 180 ${-180 + y * 2.5} 275 ${450 - y} 620 268 S 920 ${400 - y} 1140 ${200 + y * 0.7} S 1350 ${-15 + y * 1.7} 1490 ${100 + y}`}
+              />
+            );
+          })}
+        </svg>
+        <h1>
+          {t("One pulse across", "El pulso de")}
+          <br />
+          <span>{t("all your apps.", "todas tus apps.")}</span>
+        </h1>
+        <p>{description}</p>
+        <div class="cta">
+          <a class="button" href={docs}>
+            {start}
+            <ArrowRight size={18} />
+          </a>
+          <a class="button secondary" href={repo}>
+            <svg viewBox="0 0 16 16" width="19" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07C4.77 11.33 2.9 10.64 2.9 7.58c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
+              />
+            </svg>
+            {t("View on GitHub", "Ver en GitHub")}
+          </a>
+        </div>
+      </section>
+      <section id="product" class="wrap">
+        <div class="viewer">
+          <div class="switch">
+            {views.map(([Icon, label], i) => (
+              <button aria-pressed={i === 0 ? "true" : "false"}>
+                <Icon size={17} />
+                {label}
+              </button>
+            ))}
+          </div>
+          {views.map(([, label, img], i) => (
+            <a class="shot" hidden={i !== 0} href={img.src}>
+              <img
+                src={img.src}
+                width={img.width}
+                height={img.height}
+                loading={i ? "lazy" : "eager"}
+                alt={`Pulso · ${label} · ${t("Sample data, open full size", "Datos de ejemplo, abrir a tamaño completo")}`}
+              />
+            </a>
+          ))}
+        </div>
+        <small>
+          {t("Sample data · Select a screenshot to enlarge", "Datos de ejemplo · Selecciona una captura para ampliarla")}
+        </small>
+      </section>
+      <section class="wrap split">
+        <div>
+          <h2>{t("Which crashes affect paying users?", "¿Qué errores afectan a quienes pagan?")}</h2>
+          <p>
+            {t(
+              "Connect RevenueCat to see which issues reach subscribers. Open an issue to trace it back to a release and inspect the stack trace.",
+              "Conecta RevenueCat para ver qué errores afectan a tus suscriptores. Abre un error para identificar la versión y revisar la traza.",
+            )}
+          </p>
+          <a href={repo + "#connect-revenuecat"}>
+            {t("Connect RevenueCat", "Conectar RevenueCat")} <ArrowUpRight />
+          </a>
+        </div>
+        <a href={detail.src}>
+          <img
+            src={detail.src}
+            width={detail.width}
+            height={detail.height}
+            loading="lazy"
+            alt={t("Example issue report", "Informe de error de ejemplo")}
+          />
+        </a>
+      </section>
+      <section class="dark">
+        <div class="wrap split">
+          <div>
+            <h2>{t("Follow the same event on every platform.", "Sigue el mismo evento en cada plataforma.")}</h2>
+            <p>
+              {t(
+                "Share a tracking plan across JavaScript, Swift, Kotlin, Flutter and Kotlin Multiplatform.",
+                "Comparte un plan de eventos entre JavaScript, Swift, Kotlin, Flutter y Kotlin Multiplatform.",
+              )}
+            </p>
+            <a href={repo + "/tree/main/examples"}>
+              {t("Explore examples", "Explorar ejemplos")} <ArrowUpRight />
+            </a>
+          </div>
+          <pre><code is:raw><em>// JavaScript</em>
+pulso.track(<b>"workout_completed"</b>, {
+  minutes: <strong>32</strong>
+});</code></pre>
+        </div>
+      </section>
+      <section class="wrap" id="agents">
+        <h2>{t("Work with your AI agent.", "Trabaja con tu agente de IA.")}</h2>
+        {[
+          [
+            "Agent Skill",
+            t(
+              "Guide your agent through SDK setup and event tracking.",
+              "Guía a tu agente al instalar el SDK y registrar eventos.",
+            ),
+            "/tree/main/skills",
+          ],
+          [
+            "MCP",
+            t(
+              "Ask your agent which errors appeared in the latest release.",
+              "Pregunta qué errores aparecieron en la última versión.",
+            ),
+            "/blob/main/docs/mcp" + (es ? ".es" : "") + ".md",
+          ],
+        ].map(([name, copy, path]) => (
+          <a class="row" href={repo + path}>
+            <strong>{name}</strong>
+            <span>{copy}</span>
+            <ArrowUpRight />
+          </a>
+        ))}
+      </section>
+      <section class="wrap split privacy">
+        <h2>{t("Your server, your data.", "Tus datos en tu servidor.")}</h2>
+        <div>
+          <p>
+            {t(
+              "Run Pulso with SQLite on your own infrastructure. Manage consent separately for analytics, crashes and performance.",
+              "Ejecuta Pulso con SQLite en tu infraestructura. Gestiona por separado el consentimiento para analítica, errores y rendimiento.",
+            )}
+          </p>
+          <a href={repo + "/blob/main/SECURITY" + (es ? ".es" : "") + ".md"}>
+            {t("Security", "Seguridad")} <ArrowUpRight />
+          </a>
+        </div>
+      </section>
+      <section class="end">
+        <h2>{t("Try Pulso locally.", "Prueba Pulso en local.")}</h2>
+        <p>
+          {t("Explore three sample apps with 60 days of activity.", "Explora tres apps de ejemplo con 60 días de actividad.")}
+        </p>
+        <a class="button" href={docs}>
+          {start}
+          <ArrowRight size={18} />
+        </a>
+      </section>
+    </main>
+    <footer class="wrap">
+      <strong>Pulso</strong>
+      <a href={repo + "/blob/main/LICENSE"}>MIT</a>
+      <a href={docs}>{t("Docs", "Guías")}</a>
+      <a href={repo}>GitHub</a>
+    </footer>
+    <script>
+      const menu = document.querySelector("#menu")!;
+      const close = () => menu.setAttribute("aria-expanded", "false");
+      menu.addEventListener("click", () =>
+        menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true")),
+      );
+      document.querySelector("nav")!.addEventListener("click", close);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+          close();
+          (menu as HTMLElement).focus();
+        }
+      });
+      const buttons = document.querySelectorAll(".switch button");
+      const shots = document.querySelectorAll<HTMLElement>(".shot");
+      buttons.forEach((button, i) =>
+        button.addEventListener("click", () => {
+          buttons.forEach((item, j) => item.setAttribute("aria-pressed", String(i === j)));
+          shots.forEach((shot, j) => (shot.hidden = i !== j));
+        }),
+      );
+    </script>
+  </body>
+</html>
