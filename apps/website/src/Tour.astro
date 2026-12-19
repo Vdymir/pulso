@@ -103,13 +103,19 @@ const steps = [
 <script>
   const chapters = [...document.querySelectorAll<HTMLElement>(".chapter")];
   const desktop = matchMedia("(min-width: 901px) and (min-height: 600px)");
+  let active = 0;
   const update = () => {
     if (!desktop.matches) return;
     const center = innerHeight / 2;
-    const current = chapters.findLastIndex((item) => item.children[0]!.getBoundingClientRect().top <= center);
-    chapters.forEach((item, i) => item.classList.toggle("current", i === Math.max(current, 0)));
+    // Leave a small dead zone around the boundary for trackpad bounce.
+    const next = chapters.findLastIndex((item, index) =>
+      item.querySelector(".narrative")!.getBoundingClientRect().top <= center + (index <= active ? 12 : -12)
+    );
+    if (next < 0 || next === active) return;
+    chapters[active]!.classList.remove("current");
+    chapters[next]!.classList.add("current");
+    active = next;
   };
-  // Use the viewport midpoint even on wide displays where percentage margins depend on width.
   let pending = false;
   function schedule() {
     if (pending) return;
@@ -236,32 +242,31 @@ const steps = [
       top: calc(50vh - 240px);
       visibility: hidden;
       opacity: 0;
-      transform: translateY(12px);
+
     }
     .current .chart {
       opacity: 1;
-      transform: none;
+      z-index: 1;
       visibility: visible;
     }
+    .paper {
+      min-height: 476px;
+    }
     @media (prefers-reduced-motion: no-preference) {
+      /* Keep the outgoing report painted until its replacement covers it. */
       .chart {
-        transition:
-          opacity 0.22s,
-          transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition: visibility 0s 200ms, opacity 0s 200ms;
+      }
+      .current .chart {
+        transition: opacity 200ms ease-out;
+      }
+      .track div {
+        transform: scaleX(.78);
+        transition: transform 0s 200ms;
       }
       .current .track div {
-        animation: fill 0.52s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-      }
-      .current .bars > div:nth-child(2) .track div {
-        animation-delay: 55ms;
-      }
-      .current .bars > div:nth-child(3) .track div {
-        animation-delay: 110ms;
-      }
-      @keyframes fill {
-        from {
-          transform: scaleX(0);
-        }
+        transform: scaleX(1);
+        transition: transform 380ms cubic-bezier(.2,.8,.2,1);
       }
     }
   }

@@ -476,6 +476,22 @@ details a {
   html {
     scroll-behavior: smooth;
   }
+  /* The first frame is set by scroll position, even after a deep link or a fast jump. */
+  @supports (animation-timeline: view()) {
+    @keyframes enter {
+      from {
+        transform: translateY(16px);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
+    :is(.intro, .narrative, .split > *, #agents h2, .row, .faq h2) {
+      animation: enter linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
   @supports (animation-timeline: scroll()) {
     @keyframes retreat {
       to {
