@@ -1,5 +1,17 @@
 import type { StorageAdapter } from "./types.js";
 
+export function mmkvStorage(store: {
+  getString(key: string): string | undefined;
+  set(key: string, value: string): unknown;
+  remove(key: string): unknown;
+}): StorageAdapter {
+  return {
+    getItem: key => store.getString(key) ?? null,
+    setItem: (key,value) => { store.set(key,value); },
+    removeItem: key => { store.remove(key); },
+  };
+}
+
 export const memoryStorage = (): StorageAdapter => {
   const map = new Map<string, string>();
   return {
