@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple","android"],
+  "apple": {"modules": ["PulsoNativeModule"]},
+  "android": {"modules": ["com.pulso.nativecrash.PulsoNativeModule"]}
+}
