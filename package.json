@@ -1,6 +1,7 @@
 {
   "name": "pulso",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "pnpm -r build",
@@ -9,5 +10,7 @@
     "dev": "pnpm --filter @pulso/server dev",
     "dev:dashboard": "pnpm --filter @pulso/dashboard dev"
   },
-  "engines": { "node": ">=22.13" }
+  "engines": {
+    "node": ">=22.13"
+  }
 }

@@ -138,3 +138,7 @@ pnpm typecheck
   rellenar el pasado, importa desde la API REST v2 de RevenueCat o desde un export CSV.
 - En Node, un crash fatal solo sobrevive al reinicio si pasas un `storage` que escriba en disco de
   forma síncrona.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Vladimir Castañeda
