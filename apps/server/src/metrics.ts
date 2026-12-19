@@ -82,7 +82,7 @@ export const createMetrics = (db: DB) => {
 
   const breakdown = (appId: string, r: Range, column: "platform" | "app_version") =>
     all(
-      `SELECT COALESCE(${column}, 'desconocido') value, COUNT(*) sessions, COUNT(DISTINCT user_key) users,
+      `SELECT COALESCE(${column}, 'unknown') value, COUNT(*) sessions, COUNT(DISTINCT user_key) users,
               1.0 - CAST(SUM(crashed) AS REAL) / COUNT(*) crash_free
        FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?
        GROUP BY value ORDER BY sessions DESC LIMIT 15`,
@@ -110,7 +110,7 @@ export const createMetrics = (db: DB) => {
     ).map((x) => String(x.key));
     const values = prop
       ? all(
-          `SELECT COALESCE(json_extract(props, '$."' || ? || '"'), '(vacío)') value, COUNT(*) count, COUNT(DISTINCT user_key) users
+          `SELECT COALESCE(json_extract(props, '$."' || ? || '"'), '(empty)') value, COUNT(*) count, COUNT(DISTINCT user_key) users
            FROM events WHERE app_id = ? AND name = ? AND ts BETWEEN ? AND ? GROUP BY value ORDER BY count DESC LIMIT 20`,
           JSON.stringify(prop).slice(1, -1), appId, name, r.from, r.to,
         )
@@ -221,7 +221,7 @@ export const createMetrics = (db: DB) => {
     );
     const by = (col: string) =>
       all(
-        `SELECT COALESCE(${col}, 'desconocido') value, COUNT(*) events FROM errors WHERE issue_id = ? GROUP BY value ORDER BY events DESC LIMIT 10`,
+        `SELECT COALESCE(${col}, 'unknown') value, COUNT(*) events FROM errors WHERE issue_id = ? GROUP BY value ORDER BY events DESC LIMIT 10`,
         issueId,
       );
     const payers = get(
@@ -421,7 +421,7 @@ export const createMetrics = (db: DB) => {
     const byPlatform = new Map<string, number>();
     for (const e of inRange) {
       if (!(e.price_usd > 0)) continue;
-      const platform = e.user_key ? ((platformOf.get(appId, e.user_key) as Row | undefined)?.platform ?? "sin datos de uso") : "sin datos de uso";
+      const platform = e.user_key ? ((platformOf.get(appId, e.user_key) as Row | undefined)?.platform ?? "No usage data") : "No usage data";
       byPlatform.set(platform, (byPlatform.get(platform) ?? 0) + e.price_usd);
     }
     const activeKeys = active.map((s) => s.userKey).filter((k): k is string => !!k);

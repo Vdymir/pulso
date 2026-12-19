@@ -50,10 +50,10 @@ const priority = (e: PulsoEvent): number => {
 
 const disabledReason = (o: PulsoOptions<Flags>): string | null => {
   if (o.enabled === false) return "enabled: false";
-  if (!o.endpoint?.trim()) return "falta endpoint";
+  if (!o.endpoint?.trim()) return "missing endpoint";
   const key = o.publicKey?.trim();
-  if (!key) return "falta publicKey";
-  if (key.startsWith("sk_")) return "publicKey es una clave secreta (sk_…); usa una pk_…";
+  if (!key) return "missing publicKey";
+  if (key.startsWith("sk_")) return "publicKey contains a secret key (sk_…). Use a public key (pk_…) instead";
   return null;
 };
 
@@ -104,19 +104,19 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
 };
 
 /**
- * Crea un cliente de Pulso. Nunca bloquea el arranque:
- *  - Flags: `defaults` al instante, luego la caché offline, luego la red (en segundo plano).
- *  - Eventos (analítica, sesiones, rendimiento, errores) en una cola persistente que se envía en
- *    lotes, sobrevive a reinicios y crashes, y reintenta con backoff.
- *  - Errores no controlados capturados solos (web, React Native y Node).
- *  - Sin configuración válida devuelve un cliente desactivado (`enabled: false`).
+ * Create a Pulso client without blocking startup.
+ * Flags use defaults first, then cached values and a background network refresh.
+ * Analytics, sessions, performance and errors share a persistent batch queue.
+ * Failed deliveries retry with exponential backoff.
+ * Global handlers capture unhandled errors on the web, React Native and Node.js.
+ * Invalid configuration returns a disabled client with the same API.
  */
 export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOptions<F>): PulsoClient<F> {
   const defaults = { ...options.defaults } as Flags;
   const reason = disabledReason(options as PulsoOptions<Flags>);
   if (reason) {
-    if (options.publicKey?.trim().startsWith("sk_")) console.error(`[pulso] desactivado: ${reason}`);
-    else if (options.debug) console.log(`[pulso] desactivado: ${reason}`);
+    if (options.publicKey?.trim().startsWith("sk_")) console.error(`[pulso] disabled: ${reason}`);
+    else if (options.debug) console.log(`[pulso] disabled: ${reason}`);
     return createDisabledClient<F>(defaults);
   }
 
@@ -220,7 +220,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       try {
         final = options.beforeSend(event);
       } catch (e) {
-        log("beforeSend falló; evento descartado", e);
+        log("beforeSend failed. Event dropped", e);
         return;
       }
     }
@@ -230,7 +230,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         queue.push(safe, opts);
         if (options.debug) history = [...history.slice(-49), redact(safe)];
       } catch {
-        log("evento no serializable");
+        log("event cannot be serialized");
       }
     }
   };
@@ -348,7 +348,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         undefined,
       );
     }
-  })().catch((e) => log("no se pudo leer la caché", e));
+  })().catch((e) => log("could not read the cache", e));
 
   const network = (connected: boolean) => {
     if (closed) return;
@@ -441,7 +441,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       breadcrumbs.add("error", `${fields.type}: ${fields.message}`);
       emit(event, { urgent: fields.fatal });
     } catch (e) {
-      log("no se pudo capturar el error", e);
+      log("could not capture the error", e);
     }
   };
 
@@ -498,7 +498,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
           );
         }
       })
-      .catch((e) => log("instrumentación no disponible", e));
+      .catch((e) => log("instrumentation unavailable", e));
   }
 
   // ───────── Feedback ─────────
@@ -552,7 +552,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       try {
         listener(client.getConsent());
       } catch (e) {
-        log("listener de consentimiento", e);
+        log("consent listener failed", e);
       }
     }
   };
@@ -763,7 +763,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         try {
           c();
         } catch (e) {
-          log("error de cierre", e);
+          log("cleanup failed", e);
         }
       queue.close();
       feedback?.close();
@@ -784,7 +784,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
           else cleanups.push(dispose);
         }
       })
-      .catch((e) => log("integración no disponible", e));
+      .catch((e) => log("integration unavailable", e));
   }
   return client;
 }

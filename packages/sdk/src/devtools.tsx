@@ -11,39 +11,44 @@ export function useInspector(client: PulsoClient<any>) {
   return client.inspect?.();
 }
 
-export function Debugger({ client }: { client: PulsoClient<any> }) {
+export function Debugger({ client, language = "en" }: { client: PulsoClient<any>; language?: "en" | "es" }) {
+  const tr = (en: string, es: string) => (language === "es" ? es : en);
   const info = useInspector(client);
   if (!info) return null;
   return (
     <details style={{ font: "13px monospace", padding: 12 }}>
       <summary>
-        Pulso · {info.online ? "En línea" : "Sin conexión"} · {info.pending} en cola · {info.sent} enviados
+        Pulso · {info.online ? tr("Online", "En línea") : tr("Offline", "Sin conexión")} · {info.pending}{" "}
+        {tr("queued", "en cola")} · {info.sent} {tr("sent", "enviados")}
       </summary>
-      <p>{info.user ?? "Anónimo"} · {info.version} · Sesión {info.session} {info.premium && "· Premium"}</p>
-      <button onClick={() => void client.flush()}>Enviar ahora</button>
-      <button onClick={() => client.clearInspector?.()}>Limpiar historial</button>
+      <p>
+        {info.user ?? tr("Anonymous", "Anónimo")} · {info.version} · {tr("Session", "Sesión")} {info.session}{" "}
+        {info.premium && "· Premium"}
+      </p>
+      <button onClick={() => void client.flush()}>{tr("Send now", "Enviar ahora")}</button>
+      <button onClick={() => client.clearInspector?.()}>{tr("Clear history", "Limpiar historial")}</button>
       {Object.entries(client.getFlags()).map(([k, v]) => (
         <div key={k}>
           {k} = {JSON.stringify(v)}
           <button
             onClick={() => {
               try {
-                const next = JSON.parse(prompt("Valor JSON", JSON.stringify(v)) ?? "null");
+                const next = JSON.parse(prompt(tr("JSON value", "Valor JSON"), JSON.stringify(v)) ?? "null");
                 if (typeof next === typeof v) client.simulateFlag?.(k, next);
               } catch {
                 /* Cancelado o valor inválido */
               }
             }}
           >
-            Simular
+            {tr("Simulate", "Simular")}
           </button>
-          <button onClick={() => client.simulateFlag?.(k)}>Restablecer</button>
+          <button onClick={() => client.simulateFlag?.(k)}>{tr("Reset", "Restablecer")}</button>
         </div>
       ))}
       {[...info.events].reverse().map((e) => (
         <details key={e.id}>
           <summary>
-            {new Date(e.ts).toLocaleTimeString()} · {e.kind} {"name" in e && e.name}
+            {new Date(e.ts).toLocaleTimeString(language)} · {e.kind} {"name" in e && e.name}
           </summary>
           <pre>{JSON.stringify(e, null, 2)}</pre>
         </details>

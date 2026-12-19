@@ -79,11 +79,11 @@ const APPS: AppSpec[] = [
     ],
   },
   {
-    name: "Recetas+",
+    name: "Recipes+",
     users: 650,
     platforms: [{ name: "ios", weight: 0.45 }, { name: "android", weight: 0.55 }],
     versions: [{ v: "1.8.2", day: 0 }, { v: "1.9.0", day: 30 }],
-    screens: ["Inicio", "Receta", "Buscar", "Favoritos", "ListaCompra"],
+    screens: ["Home", "Recipe", "Search", "Favorites", "ShoppingList"],
     actions: ["recipe_viewed", "recipe_saved", "search", "shopping_list_add"],
     products: [{ id: "recetas_premium_monthly", price: 3.99, periodDays: 30, trialDays: 3, weight: 1 }],
     store: (p) => (p === "ios" ? "APP_STORE" : "PLAY_STORE"),
@@ -100,7 +100,7 @@ const APPS: AppSpec[] = [
     ],
   },
   {
-    name: "Notas Pro",
+    name: "Notes Pro",
     users: 420,
     platforms: [{ name: "web", weight: 1 }],
     versions: [{ v: "2026.11.3", day: 0 }, { v: "2026.12.1", day: 40 }],
@@ -136,15 +136,16 @@ const insertFlag = db.prepare(
 );
 
 for (const spec of APPS) {
-  if (db.prepare("SELECT 1 FROM apps WHERE name = ?").get(spec.name)) {
-    console.log(`· ${spec.name} ya existe, se omite`);
+  const previousName = spec.name === "Recipes+" ? "Recetas+" : spec.name === "Notes Pro" ? "Notas Pro" : spec.name;
+  if (db.prepare("SELECT 1 FROM apps WHERE name IN (?, ?)").get(spec.name,previousName)) {
+    console.log(`· ${spec.name} already exists, skipping`);
     continue;
   }
   const appId = token("", 6);
   const publicKey = token("pk_");
   insertApp.run(appId, spec.name, publicKey, token("rcw_", 24), start - DAY);
-  insertFlag.run(appId, "new-paywall", "string", JSON.stringify("control"), JSON.stringify([]), JSON.stringify({ percentage: 50, value: "v2" }), "Test A/B del paywall", NOW);
-  insertFlag.run(appId, "offline-mode", "boolean", "false", JSON.stringify([{ conditions: [{ attr: "platform", op: "eq", value: spec.platforms[0]?.name }], value: true }]), null, "Modo offline por plataforma", NOW);
+  insertFlag.run(appId, "new-paywall", "string", JSON.stringify("control"), JSON.stringify([]), JSON.stringify({ percentage: 50, value: "v2" }), "Paywall A/B test", NOW);
+  insertFlag.run(appId, "offline-mode", "boolean", "false", JSON.stringify([{ conditions: [{ attr: "platform", op: "eq", value: spec.platforms[0]?.name }], value: true }]), null, "Offline mode by platform", NOW);
 
   const events: IngestEvent[] = [];
   const revenue: Record<string, unknown>[] = [];
@@ -273,11 +274,11 @@ for (const spec of APPS) {
   });
 
   const fb = [
-    ["bug", "La app se cierra al abrir mi progreso semanal"],
-    ["idea", "Me gustaría exportar mis datos a CSV"],
-    ["idea", "Modo oscuro en la pantalla de inicio, por favor"],
-    ["bug", "No me llegan las notificaciones desde la última actualización"],
-    ["other", "¡Me encanta la app! Gracias"],
+    ["bug", "The app crashes when I open my weekly progress"],
+    ["idea", "I would like to export my data as CSV"],
+    ["idea", "Please add dark mode to the home screen"],
+    ["bug", "I stopped receiving notifications after the latest update"],
+    ["other", "I love the app! Thank you"],
   ] as const;
   for (const [kind, message] of fb) {
     ingest.ingestFeedback(appId, {
@@ -285,7 +286,7 @@ for (const spec of APPS) {
       platform: spec.platforms[0]?.name, appVersion: spec.versions.at(-1)?.v, metadata: { device: { model: "demo" } },
     });
   }
-  if (rejected > 0) throw new Error(`${spec.name}: el servidor rechazó ${rejected} eventos simulados`);
-  console.log(`✓ ${spec.name}: appId=${appId} publicKey=${publicKey} · ${revenue.length} eventos de RevenueCat`);
+  if (rejected > 0) throw new Error(`${spec.name}: the server rejected ${rejected} simulated events`);
+  console.log(`✓ ${spec.name}: appId=${appId} publicKey=${publicKey} · ${revenue.length} RevenueCat events`);
 }
-console.log("Datos de demostración listos (simulados).");
+console.log("Simulated demo data is ready.");

@@ -13,8 +13,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("configuración", () => {
-  it("se desactiva sin endpoint, sin clave o con una clave secreta", async () => {
+describe("Configuration", () => {
+  it("disables the client for a missing endpoint, missing key or secret key", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const server = fakeServer();
     for (const extra of [{ endpoint: "" }, { publicKey: null }, { publicKey: "sk_live_x" }, { enabled: false }]) {
@@ -30,8 +30,8 @@ describe("configuración", () => {
   });
 });
 
-describe("eventos", () => {
-  it("envía analítica en lotes sin preflight de CORS y con el contexto", async () => {
+describe("Events", () => {
+  it("sends batched contextual events without CORS preflight", async () => {
     const server = fakeServer((path) => (path === "/v1/flags" ? { json: { flags: {} } } : { json: { accepted: 1 } }));
     const c = make(options({ fetch: server.fetch, device: { model: "iPhone15" } }));
     c.identify("user-1");
@@ -58,7 +58,7 @@ describe("eventos", () => {
     expect(server.calls.every((x) => !x.url.includes("user-1"))).toBe(true);
   });
 
-  it("sin red guarda los eventos y otro arranque los envía", async () => {
+  it("persists offline events and sends them on restart", async () => {
     const storage = memoryStorage();
     let online = false;
     const server = fakeServer(() => (online ? { json: { ok: true } } : "network-error"));
@@ -75,7 +75,7 @@ describe("eventos", () => {
     expect(server.events().map((e: any) => e.name)).toContain("offline_event");
   });
 
-  it("un 2xx con HTML (portal cautivo) no cuenta como entregado", async () => {
+  it("treats captive portal HTML as a failed delivery", async () => {
     let portal = true;
     const server = fakeServer((path) =>
       path === "/v1/ingest" && portal ? { text: "<html>login wifi</html>" } : { json: { ok: true } },
@@ -89,7 +89,7 @@ describe("eventos", () => {
     expect(server.events().map((e: any) => e.name)).toContain("x");
   });
 
-  it("si el servidor rechaza un lote (400) reintenta uno a uno y solo descarta el inválido", async () => {
+  it("retries a rejected batch individually and drops only invalid events", async () => {
     const server = fakeServer((path, body) => {
       if (path !== "/v1/ingest") return { json: { flags: {} } };
       const bad = body.events.some((e: any) => e.name === "bad");
@@ -106,7 +106,7 @@ describe("eventos", () => {
     expect(delivered).toEqual(expect.arrayContaining(["good1", "good2"]));
   });
 
-  it("setAnalytics(false) descarta la analítica pero conserva los errores", async () => {
+  it("setAnalytics(false) drops analytics and keeps errors", async () => {
     const server = fakeServer(() => "network-error");
     const c = make(options({ fetch: server.fetch }));
     await c.ready;
@@ -120,7 +120,7 @@ describe("eventos", () => {
     expect(kinds).toEqual(["error"]);
   });
 
-  it("beforeSend puede modificar o descartar eventos", async () => {
+  it("beforeSend can modify or drop events", async () => {
     const server = fakeServer();
     const c = make(
       options({
@@ -136,8 +136,8 @@ describe("eventos", () => {
   });
 });
 
-describe("errores", () => {
-  it("deduplica repeticiones, ignora patrones y limita la tasa", async () => {
+describe("Errors", () => {
+  it("deduplicates errors, ignores matching patterns and limits the rate", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch, ignoreErrors: [/ResizeObserver/], maxErrorsPerMinute: 3 }));
     for (let i = 0; i < 10; i++) c.captureException(new Error("same"));
@@ -149,7 +149,7 @@ describe("errores", () => {
     expect(errors.map((e: any) => e.message)).toEqual(["same", "distinct 0", "distinct 1"]);
   });
 
-  it("adjunta breadcrumbs y nunca lanza con valores raros", async () => {
+  it("attaches breadcrumbs and tolerates unusual values", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch }));
     const evil = { get message(): string { throw new Error("getter") } };
@@ -166,7 +166,7 @@ describe("errores", () => {
     expect(withExtra.breadcrumbs.map((b: any) => b.message)).toEqual(expect.arrayContaining(["Home", "tap_buy"]));
   });
 
-  it("un error fatal se guarda de inmediato (aunque el proceso muera)", async () => {
+  it("persists fatal errors immediately", async () => {
     const storage = memoryStorage();
     const server = fakeServer(() => "network-error");
     const c = make(options({ fetch: server.fetch, storage }));
@@ -176,8 +176,8 @@ describe("errores", () => {
   });
 });
 
-describe("flags", () => {
-  it("usa defaults, luego la red, y el fallback si el tipo no coincide", async () => {
+describe("Flags", () => {
+  it("uses defaults before fetching flags and falls back on type mismatches", async () => {
     const server = fakeServer((path) =>
       path === "/v1/flags" ? { json: { flags: { paywall: "b", limit: "oops" }, etag: "v1" } } : { json: {} },
     );
@@ -193,7 +193,7 @@ describe("flags", () => {
     expect(req.body.context).toMatchObject({ platform: "ios", appVersion: "1.2.0" });
   });
 
-  it("identify vuelve a evaluar con el nuevo usuario", async () => {
+  it("identify refreshes flags for the new user", async () => {
     const server = fakeServer((path, body) =>
       path === "/v1/flags" ? { json: { flags: { beta: body.context.userId === "vip" } } } : { json: {} },
     );
@@ -205,8 +205,8 @@ describe("flags", () => {
   });
 });
 
-describe("sesiones", () => {
-  it("retoma la sesión guardada si no ha caducado y empieza otra si sí", async () => {
+describe("Sessions", () => {
+  it("resumes valid sessions and replaces expired ones", async () => {
     const storage = memoryStorage();
     const server = fakeServer();
     const a = make(options({ fetch: server.fetch, storage }));
@@ -227,8 +227,8 @@ describe("sesiones", () => {
   });
 });
 
-describe("rendimiento", () => {
-  it("mide spans y normaliza rutas HTTP", async () => {
+describe("Performance", () => {
+  it("measures spans and normalizes HTTP paths", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch }));
     const span = c.startSpan("checkout.load", { step: "cart" });
@@ -247,7 +247,7 @@ describe("rendimiento", () => {
 });
 
 describe("RevenueCat", () => {
-  it("linkRevenueCat envía un alias con el appUserID", async () => {
+  it("linkRevenueCat sends an alias with the appUserID", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch }));
     c.linkRevenueCat("$RCAnonymousID:abc");
@@ -260,8 +260,8 @@ describe("RevenueCat", () => {
   });
 });
 
-describe("feedback", () => {
-  it("sin red queda en cola y se reintenta al volver la conexión", async () => {
+describe("Feedback", () => {
+  it("queues offline submissions and retries after reconnection", async () => {
     let online = false;
     const server = fakeServer((path) =>
       path === "/v1/feedback" ? (online ? { json: { id: "fb_1" } } : "network-error") : { json: {} },
@@ -277,7 +277,7 @@ describe("feedback", () => {
     expect(sent).toMatchObject({ kind: "bug", message: "no carga", platform: "ios" });
   });
 
-  it("un 4xx del servidor rechaza con su mensaje", async () => {
+  it("rejects with the server message on a 4xx response", async () => {
     const server = fakeServer((path) => (path === "/v1/feedback" ? { status: 422, json: { message: "mensaje vacío" } } : { json: {} }));
     const c = make(options({ fetch: server.fetch }));
     await expect(c.requestFeature({ message: "" })).rejects.toThrow("mensaje vacío");

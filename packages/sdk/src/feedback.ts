@@ -62,11 +62,11 @@ export const createFeedback = (opts: {
     });
     if (reply.status === 408 || reply.status === 429 || reply.status >= 500)
       throw new RetryableError(`HTTP ${reply.status}`);
-    if (reply.ok && !delivered(reply)) throw new RetryableError("respuesta 2xx que no es de Pulso");
+    if (reply.ok && !delivered(reply)) throw new RetryableError("unexpected 2xx response from outside Pulso");
     const data = reply.data as { id?: unknown; message?: unknown } | null;
     if (!reply.ok) {
       throw new Error(
-        (typeof data?.message === "string" && data.message) || `No se pudo enviar el feedback (HTTP ${reply.status})`,
+        (typeof data?.message === "string" && data.message) || `Could not send feedback (HTTP ${reply.status})`,
       );
     }
     return { id: typeof data?.id === "string" ? data.id : "" };
@@ -106,7 +106,7 @@ export const createFeedback = (opts: {
             schedule();
             return;
           }
-          opts.log("feedback rechazado por el servidor; se descarta", e);
+          opts.log("server rejected feedback, dropping it", e);
         }
         queue = queue.filter((x) => x !== item);
         await persist();
@@ -148,7 +148,7 @@ export const createFeedback = (opts: {
         return { queued: false, id };
       } catch (e) {
         if (!(e instanceof RetryableError)) throw e;
-        opts.log("feedback sin enviar; queda en cola", e);
+        opts.log("feedback queued for retry", e);
         const tooBig = body.screenshot !== undefined && JSON.stringify(body).length > MAX_QUEUED_BYTES;
         queue = [...queue, tooBig ? withoutScreenshot(body) : body].slice(-MAX_QUEUE);
         await persist();

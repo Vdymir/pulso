@@ -59,7 +59,7 @@ export const createFlagStore = (opts: {
       try {
         listener();
       } catch (e) {
-        opts.log("un listener de flags lanzó un error", e);
+        opts.log("flag listener failed", e);
       }
     }
   };
@@ -70,16 +70,16 @@ export const createFlagStore = (opts: {
       if (ctxKey() !== ctx || opts.isClosed()) return;
       if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
       const body = reply.data;
-      if (!isRecord(body)) throw new Error("respuesta de flags no válida");
+      if (!isRecord(body)) throw new Error("invalid flag response");
       if (body.notModified === true) return;
-      if (!isRecord(body.flags)) throw new Error("respuesta de flags no válida");
+      if (!isRecord(body.flags)) throw new Error("invalid flag response");
       const remote = body.flags as Flags;
       etag = typeof body.etag === "string" ? body.etag : undefined;
       assigned = remote;
       set(remote);
       await opts.writer.json(opts.key, () => ({ flags: remote, etag, fetchedAt: Date.now(), ctx }));
     } catch (e) {
-      opts.log("no se pudieron refrescar los flags; se usa la caché", e);
+      opts.log("could not refresh flags, using cache", e);
     }
   };
 

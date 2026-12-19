@@ -100,12 +100,12 @@ export const createApp = (db: DB, config: Config) => {
 
   app.post(
     "/v1/feedback",
-    bodyLimit({ maxSize: 10_000_000, onError: (c) => c.json({ message: "La captura es demasiado grande" }, 413) }),
+    bodyLimit({ maxSize: 10_000_000, onError: (c) => c.json({ message: "Screenshot is too large" }, 413) }),
     async (c) => {
       const a = sdkApp(c);
       if (!a) return c.json({ message: "invalid key" }, 401);
       const parsed = feedbackSchema.safeParse(await readBody(c));
-      if (!parsed.success) return c.json({ message: parsed.error.issues[0]?.message ?? "feedback no válido" }, 422);
+      if (!parsed.success) return c.json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
       return c.json(ingest.ingestFeedback(a.id, parsed.data));
     },
   );
@@ -158,7 +158,7 @@ export const createApp = (db: DB, config: Config) => {
 
   app.post("/api/apps", async (c) => {
     const body = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(await readBody(c));
-    if (!body.success) return c.json({ error: "name requerido" }, 400);
+    if (!body.success) return c.json({ error: "Name is required" }, 400);
     const row: AppRow = {
       id: shortId(),
       name: body.data.name,
@@ -184,7 +184,7 @@ export const createApp = (db: DB, config: Config) => {
     const body = z
       .object({ name: z.string().trim().min(1).max(80).optional(), rcSigningSecret: z.string().max(200).nullable().optional() })
       .safeParse(await readBody(c));
-    if (!body.success) return c.json({ error: "datos no válidos" }, 400);
+    if (!body.success) return c.json({ error: "Invalid data" }, 400);
     if (body.data.name) db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(body.data.name, a.id);
     if (body.data.rcSigningSecret !== undefined)
       db.prepare("UPDATE apps SET rc_signing_secret = ? WHERE id = ?").run(body.data.rcSigningSecret || null, a.id);
@@ -214,7 +214,7 @@ export const createApp = (db: DB, config: Config) => {
   scoped("experiments", (c, a) => {
     const name = c.req.query("key"),
       goal = c.req.query("goal");
-    if (!name || !goal) return c.json({ error: "Indica el flag y el evento de conversión" }, 400);
+    if (!name || !goal) return c.json({ error: "Specify a flag and a conversion event" }, 400);
     return c.json(experiment(db, a.id, name, goal, rangeOf(days(c))));
   });
   scoped("live", (c, a) =>
@@ -243,7 +243,7 @@ export const createApp = (db: DB, config: Config) => {
       }),
     });
     const result = schema.safeParse(await c.req.json().catch(() => null));
-    if (!result.success) return c.json({ error: "Se requiere un mapa v3 plano" }, 400);
+    if (!result.success) return c.json({ error: "A flat v3 source map is required" }, 400);
     const { release, platform, file, map } = result.data;
     db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(a.id, release, platform, file, JSON.stringify(map));
     return c.body(null, 204);
@@ -284,7 +284,7 @@ export const createApp = (db: DB, config: Config) => {
       key = c.req.param("userKey");
     if (!a) return c.json({ error: "not found" }, 404);
     const confirmation = await c.req.json<{ confirm?: string }>().catch(() => null);
-    if (!key || confirmation?.confirm !== key) return c.json({ error: "Confirma el identificador" }, 400);
+    if (!key || confirmation?.confirm !== key) return c.json({ error: "Confirm the user ID" }, 400);
     eraseUser(db, a.id, key);
     return c.body(null, 204);
   });
@@ -323,13 +323,13 @@ export const createApp = (db: DB, config: Config) => {
           .default(24),
       })
       .safeParse(await readBody(c));
-    if (!body.success) return c.json({ error: "steps: entre 2 y 10 eventos" }, 400);
+    if (!body.success) return c.json({ error: "Choose between 2 and 10 funnel steps" }, 400);
     return c.json(metrics.funnel(a.id, body.data.steps, rangeOf(body.data.days), body.data.windowHours * 3_600_000));
   });
 
   app.patch("/api/apps/:appId/issues/:issueId", async (c) => {
     const body = z.object({ status: z.enum(["open", "resolved", "ignored"]) }).safeParse(await readBody(c));
-    if (!body.success) return c.json({ error: "status no válido" }, 400);
+    if (!body.success) return c.json({ error: "Invalid status" }, 400);
     const res = db
       .prepare("UPDATE issues SET status = ? WHERE app_id = ? AND id = ?")
       .run(body.data.status, c.req.param("appId"), c.req.param("issueId"));
@@ -338,7 +338,7 @@ export const createApp = (db: DB, config: Config) => {
 
   app.patch("/api/apps/:appId/feedback/:id", async (c) => {
     const body = z.object({ status: z.enum(["new", "planned", "done", "dismissed"]) }).safeParse(await readBody(c));
-    if (!body.success) return c.json({ error: "status no válido" }, 400);
+    if (!body.success) return c.json({ error: "Invalid status" }, 400);
     const res = db
       .prepare("UPDATE feedback SET status = ? WHERE app_id = ? AND id = ?")
       .run(body.data.status, c.req.param("appId"), c.req.param("id"));
@@ -349,9 +349,9 @@ export const createApp = (db: DB, config: Config) => {
     const a = requireApp(c);
     if (!a) return c.json({ error: "not found" }, 404);
     const key = c.req.param("key");
-    if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) return c.json({ error: "clave no válida (letras, números, _ . : -)" }, 400);
+    if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) return c.json({ error: "Invalid key (letters, numbers, _ . : -)" }, 400);
     const parsed = flagSchema.safeParse(await readBody(c));
-    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "flag no válido" }, 400);
+    if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid flag" }, 400);
     const f = parsed.data;
     db.prepare(
       `INSERT INTO flags (app_id, key, type, default_value, enabled, rules, rollout, description, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

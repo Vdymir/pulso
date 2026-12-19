@@ -8,7 +8,7 @@ import { fakeServer, options } from "./helpers.js";
 
 afterEach(() => vi.restoreAllMocks());
 
-it("registra una exposición real aunque coincida con el default y excluye simulaciones", async () => {
+it("records real exposures matching defaults and excludes simulations", async () => {
   const server = fakeServer(() => ({ json: { flags: { offer: "a" } } }));
   const client = createPulso(options({ debug: true, fetch: server.fetch, defaults: { offer: "a" } }));
   function Offer() {
@@ -32,7 +32,7 @@ it("registra una exposición real aunque coincida con el default y excluye simul
   client.close();
 });
 
-it("useFlag se actualiza cuando llegan los flags y useScreen registra la vista", async () => {
+it("useFlag updates after refresh and useScreen records the view", async () => {
   const server = fakeServer((path) => (path === "/v1/flags" ? { json: { flags: { paywall: "v2" } } } : { json: {} }));
   const client = createPulso(options({ fetch: server.fetch, defaults: { paywall: "control" } }));
   const View = () => {
@@ -52,7 +52,7 @@ it("useFlag se actualiza cuando llegan los flags y useScreen registra la vista",
   client.close();
 });
 
-it("PulsoErrorBoundary muestra el fallback y envía el error con el component stack", async () => {
+it("PulsoErrorBoundary shows the fallback and reports the component stack", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const server = fakeServer();
   const client = createPulso(options({ fetch: server.fetch }));

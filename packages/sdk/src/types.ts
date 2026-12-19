@@ -4,7 +4,7 @@ export type FlagValue = boolean | string | number;
 export type Flags = Record<string, FlagValue>;
 
 /**
- * Registro de tipos de la app. Decláralo una vez para tipar `getFlag` / `useFlag`:
+ * Extend this interface once to type `getFlag` and `useFlag` throughout the app.
  *
  * @example
  * declare module "@pulso/sdk" {
@@ -34,23 +34,23 @@ export interface GetFlag<F extends Flags> {
 
 // ───────────────────────── Storage / plataforma ─────────────────────────
 
-/** Compatible con localStorage (web) y AsyncStorage (React Native). */
+/** Compatible with browser localStorage and React Native AsyncStorage. */
 export interface StorageAdapter {
   getItem(key: string): string | null | Promise<string | null>;
   setItem(key: string, value: string): void | Promise<void>;
   removeItem?(key: string): void | Promise<void>;
 }
 
-/** Subconjunto de `AppState` de React Native: pásalo para medir sesiones en móvil. */
+/** React Native AppState subset used to track mobile sessions. */
 export interface AppStateLike {
   currentState?: string | null;
   addEventListener(type: "change", listener: (state: string) => void): { remove(): void } | undefined;
 }
 
 export interface AppInfo {
-  /** Versión visible (p. ej. expo-application `nativeApplicationVersion`). */
+  /** User-visible version, for example nativeApplicationVersion from expo-application. */
   version?: string | null;
-  /** "ios" | "android" | "web" | "node"… Si falta se detecta. */
+  /** Detected automatically when omitted. Common values include ios, android, web and node. */
   platform?: string | null;
   buildNumber?: string | null;
   /** expo-updates */
@@ -81,7 +81,7 @@ export interface EventContext {
 }
 
 interface BaseEvent {
-  /** Único: el servidor descarta reintentos con el mismo id. */
+  /** Unique event ID used to deduplicate retries. */
   id: string;
   ts: number;
   sessionId?: string;
@@ -130,7 +130,7 @@ export interface IdentifyEvent extends BaseEvent {
   kind: "identify";
   traits?: Props;
 }
-/** Une la identidad de Pulso con la de un proveedor externo (RevenueCat). */
+/** Links a Pulso identity to an external provider such as RevenueCat. */
 export interface AliasEvent extends BaseEvent {
   kind: "alias";
   provider: "revenuecat";
@@ -146,33 +146,33 @@ export type EventKind = PulsoEvent["kind"];
 
 export interface CaptureOptions {
   fatal?: boolean;
-  /** `false` para errores que llegaron a un handler global (no controlados). */
+  /** Set to false for unhandled errors captured by a global handler. */
   handled?: boolean;
   tags?: Record<string, string>;
   extra?: Props;
-  /** Agrupa los errores con el mismo fingerprint en una sola incidencia. */
+  /** Group errors with this fingerprint into a single issue. */
   fingerprint?: string;
 }
 
 export interface PerformanceOptions {
-  /** Web Vitals (LCP, FCP, CLS, INP, TTFB) en navegador. Por defecto true. */
+  /** Collect browser Web Vitals (LCP, FCP, CLS, INP and TTFB). Defaults to true. */
   webVitals?: boolean;
-  /** Mide las llamadas `fetch` de la app (no las del SDK). Por defecto false. */
+  /** Measure application fetch requests, excluding SDK traffic. Defaults to false. */
   instrumentFetch?: boolean;
-  /** Fracción [0-1] de métricas de rendimiento que se envían. Por defecto 1. */
+  /** Fraction of performance samples to send, from 0 to 1. Defaults to 1. */
   sampleRate?: number;
 }
 
 export interface PulsoOptions<F extends Flags = RegisteredFlags> {
-  /** Clave pública `pk_…`. Sin ella (o con una `sk_…`) el cliente queda desactivado. */
+  /** Public key (pk_…). A missing or secret key disables the client. */
   publicKey?: string | null;
-  /** URL del servidor de Pulso. Sin ella el cliente queda desactivado. */
+  /** Pulso server URL. A missing URL disables the client. */
   endpoint?: string | null;
-  /** `false` desactiva el cliente (tests, builds locales). */
+  /** Set to false to disable the client in tests or local builds. */
   enabled?: boolean;
   app?: AppInfo;
   user?: { id?: string | null };
-  /** Modelo, SO… Evita datos personales. */
+  /** Device model and OS. Avoid personal data. */
   device?: Props;
   storage?: StorageAdapter;
   fetch?: typeof fetch;
@@ -185,31 +185,31 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
 
   // Flags
   defaults?: Partial<F>;
-  /** Intervalo de refresco de flags en ms (0 = nunca). Por defecto 5 min. */
+  /** Flag refresh interval in milliseconds. Defaults to five minutes. Zero disables polling. */
   refreshIntervalMs?: number;
 
   // Analítica y sesiones
-  /** `false` no envía eventos de analítica, sesiones ni rendimiento (consentimiento). */
+  /** Set to false to disable analytics, sessions and performance. */
   analytics?: boolean;
   excludeScreens?: readonly string[];
   normalizeScreen?: (name: string) => string | null;
   eventSampleRates?: Record<string, number>;
   consent?: Partial<Consent>;
-  /** Inactividad tras la que empieza otra sesión. Por defecto 30 min. */
+  /** Inactivity threshold for a new session. Defaults to 30 minutes. */
   sessionTimeoutMs?: number;
-  /** React Native: pasa `AppState` para cerrar/abrir sesiones al ir a segundo plano. */
+  /** Pass React Native AppState to track foreground and background transitions. */
   appState?: AppStateLike;
-  /** `false` no crea el id anónimo persistido. */
+  /** Set to false to avoid persisting an anonymous ID. */
   anonymousId?: boolean;
 
   // Errores
   reportErrors?: boolean;
   captureUnhandled?: boolean;
-  /** Fracción [0-1] de errores no fatales que se envían. Por defecto 1. */
+  /** Fraction of nonfatal errors to send, from 0 to 1. Defaults to 1. */
   errorSampleRate?: number;
-  /** Tope de errores por minuto y cliente (protege de bucles). Por defecto 30. */
+  /** Maximum number of nonfatal errors per minute per client. Defaults to 30. */
   maxErrorsPerMinute?: number;
-  /** Mensajes (o regex) que no se reportan. */
+  /** Error messages or regular expressions to ignore. */
   ignoreErrors?: (string | RegExp)[];
   maxBreadcrumbs?: number;
 
@@ -217,8 +217,8 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   performance?: PerformanceOptions;
 
   /**
-   * Último filtro antes de encolar cualquier evento: devuelve el evento (puedes modificarlo,
-   * p. ej. para quitar datos personales) o `null` para descartarlo.
+   * Filter events before they enter the queue. Return the original event,
+   * a modified copy or null to drop it.
    */
   beforeSend?: (event: PulsoEvent) => PulsoEvent | null;
 }
@@ -232,7 +232,7 @@ export interface FeedbackPayload {
   message: string;
   email?: string;
   metadata?: Props;
-  /** data URL (data:image/png;base64,…) o base64. */
+  /** A data URL (data:image/png;base64,…) or Base64 string. */
   screenshot?: string;
 }
 
@@ -248,7 +248,7 @@ export interface Consent {
 }
 
 export interface Span {
-  /** Termina la medición y la envía. Devuelve la duración en ms. */
+  /** Record the measurement and return its duration in milliseconds. */
   end(attrs?: Attrs): number;
 }
 
@@ -257,7 +257,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   clearInspector?: () => void;
   inspect?: () => { session:string; user:string|null; version?:string; premium?:boolean; pending: number; sent: number; events: readonly PulsoEvent[]; online: boolean };
   simulateFlag?: (key: string, value?: FlagValue) => void;
-  /** Se resuelve cuando la caché offline está cargada. No espera a la red y nunca falla. */
+  /** Resolves when the local cache is loaded, without waiting for the network. */
   readonly ready: Promise<void>;
 
   // Flags
@@ -269,15 +269,15 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   refreshFlags: () => Promise<void>;
 
   // Identidad
-  /** Asigna el usuario (null al cerrar sesión) y reevalúa los flags. */
+  /** Set the user ID and refresh flags. Pass null to sign out. */
   identify: (userId: string | null, traits?: Props) => Promise<void>;
-  /** Cierra sesión: olvida el usuario, rota el id anónimo y empieza otra sesión. */
+  /** Sign out, rotate the anonymous ID and start a new session. */
   reset: () => Promise<void>;
   getAnonymousId: () => string | null;
   getSessionId: () => string;
   /**
-   * Une este usuario con su `appUserID` de RevenueCat para cruzar ingresos con uso.
-   * Si usas `Purchases.logIn(userId)` con el mismo id que `identify`, no hace falta.
+   * Link the RevenueCat appUserID to this user for revenue attribution.
+   * Optional when Purchases.logIn and identify use the same ID.
    */
   linkRevenueCat: (appUserId: string) => void;
 
@@ -285,7 +285,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   track: (name: string, props?: Props) => void;
   screenDuration: (name: string, ms: number) => void;
   screen: (name: string, props?: Props) => void;
-  /** Propiedades que se añaden a todos los `track`/`screen`. */
+  /** Properties added to every track and screen event. */
   setSuperProperties: (props: Props) => void;
   getConsent: () => Consent;
   onConsentChange: (listener: (consent: Consent) => void) => () => void;
@@ -303,7 +303,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   // Rendimiento
   startSpan: (name: string, attrs?: Attrs) => Span;
   measure: <T>(name: string, fn: () => T | Promise<T>, attrs?: Attrs) => Promise<T>;
-  /** Marca la app como lista para usar: envía `app_start` (ms desde el arranque). */
+  /** Record app.start in milliseconds when the app is ready. */
   markAppReady: (opts?: { startedAt?: number }) => void;
   recordMetric: (name: string, value: number, unit?: PerfEvent["unit"], attrs?: Attrs) => void;
 
@@ -313,7 +313,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   reportBug: (payload: Omit<FeedbackPayload, "kind">) => Promise<FeedbackResult>;
   pendingFeedback: () => number;
 
-  /** Envía ya lo pendiente. `keepalive` (web) sobrevive al cierre de la página. */
+  /** Send pending events. Browser keepalive requests may outlive the page. */
   flush: (opts?: { keepalive?: boolean }) => Promise<void>;
   close: () => void;
 }

@@ -1,1 +1,1 @@
-throw new Error("Falta simular el módulo móvil");
+throw new Error("Missing mock for a mobile module");

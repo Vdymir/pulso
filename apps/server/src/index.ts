@@ -12,9 +12,9 @@ const port = Number(process.env.PORT ?? 4318);
 const dbPath = process.env.DATABASE_PATH ?? join(here, "..", "pulso.db");
 let adminToken = process.env.ADMIN_TOKEN;
 if (!adminToken) {
-  if (process.env.NODE_ENV === "production") throw new Error("Falta ADMIN_TOKEN");
+  if (process.env.NODE_ENV === "production") throw new Error("Missing ADMIN_TOKEN");
   adminToken = token("adm_");
-  console.warn(`⚠️  ADMIN_TOKEN no definido: usando uno temporal para esta ejecución:\n   ${adminToken}`);
+  console.warn(`⚠️  ADMIN_TOKEN is unset. Using a temporary token for this run:\n   ${adminToken}`);
 }
 
 const db = openDb(dbPath);
@@ -28,4 +28,4 @@ if (existsSync(join(dashboard, "index.html"))) {
   app.get("*", (c) => c.html(readFileSync(join(dashboard, "index.html"), "utf8")));
 }
 
-serve({ fetch: app.fetch, port }, () => console.log(`Pulso en http://localhost:${port}  (db: ${dbPath})`));
+serve({ fetch: app.fetch, port }, () => console.log(`Pulso running at http://localhost:${port}  (db: ${dbPath})`));

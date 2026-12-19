@@ -307,7 +307,7 @@ export class PersistentQueue<T extends { id: string }> {
     try {
       return await this.o.send(batch, keepalive);
     } catch (e) {
-      this.o.log("envío fallido; se reintentará", e);
+      this.o.log("send failed, retrying later", e);
       return "retry";
     } finally {
       for (const e of batch) this.sending.delete(e);
@@ -325,7 +325,7 @@ export class PersistentQueue<T extends { id: string }> {
       const result = await this.post(batch, keepalive);
       if (result === "retry") return false;
       if (result !== "invalid" || batch.length === 1) {
-        if (result !== "sent") this.o.log(`el servidor rechazó ${batch.length} evento(s); se descartan`);
+        if (result !== "sent") this.o.log(`server rejected ${batch.length} event(s), dropping them`);
         this.forget(batch);
         continue;
       }

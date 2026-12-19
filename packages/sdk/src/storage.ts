@@ -56,7 +56,7 @@ export const readJson = async (storage: StorageAdapter, key: string): Promise<un
 export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) => void) => {
   let chain: Promise<void> = Promise.resolve();
   const enqueue = (key: string, run: () => void | Promise<void>): Promise<void> => {
-    chain = chain.then(run).catch((e) => log("no se pudo escribir en el storage", key, e));
+    chain = chain.then(run).catch((e) => log("could not write to storage", key, e));
     return chain;
   };
   return {
@@ -70,7 +70,7 @@ export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) 
         const pending = storage.setItem(key, JSON.stringify(value));
         void Promise.resolve(pending).catch(() => undefined);
       } catch (e) {
-        log("no se pudo escribir en el storage", key, e);
+        log("could not write to storage", key, e);
       }
     },
   };

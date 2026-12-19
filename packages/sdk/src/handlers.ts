@@ -8,12 +8,12 @@ const hermesClients = new Set<Client>();
 let hermesTrackerEnabled = false;
 
 /**
- * Captura de errores no controlados:
- *  - React Native: ErrorUtils (crashes JS) + promesas rechazadas en Hermes.
- *  - Web: `error` y `unhandledrejection`; envía la cola en `pagehide` y al ocultar la pestaña.
- *  - Node: `uncaughtExceptionMonitor` (observa sin cambiar el comportamiento de Node: el proceso
- *    sigue muriendo como siempre, y con el modo por defecto también cubre los rechazos no manejados).
- * Idempotente por cliente. Devuelve la función para desinstalar.
+ * Install global error handlers once per client.
+ * React Native uses ErrorUtils and the Hermes rejection tracker.
+ * Browsers listen for errors and unhandled rejections and flush on page hide.
+ * Node.js uses uncaughtExceptionMonitor to observe errors without changing
+ * the default process exit behavior.
+ * Returns a cleanup function.
  */
 export const installGlobalHandlers = (client: Client): (() => void) => {
   const existing = installed.get(client);

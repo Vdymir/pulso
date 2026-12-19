@@ -27,8 +27,8 @@ export * from "./index.js";
 const PulsoContext = createContext<PulsoClient<any> | null>(null);
 
 /**
- * Crea el cliente fuera de React (para capturar errores también fuera del árbol) y pásalo aquí.
- * Funciona igual en web y React Native: no usa el DOM.
+ * Create a client outside React to capture errors outside the component tree.
+ * Works on the web and in React Native without DOM access.
  */
 export const PulsoProvider = ({ client, children }: { client: PulsoClient<any>; children?: ReactNode }) => (
   <PulsoContext.Provider value={client}>{children}</PulsoContext.Provider>
@@ -36,17 +36,17 @@ export const PulsoProvider = ({ client, children }: { client: PulsoClient<any>; 
 
 export const usePulso = <F extends Flags = RegisteredFlags>(): PulsoClient<F> => {
   const client = useContext(PulsoContext);
-  if (!client) throw new Error("usePulso debe usarse dentro de <PulsoProvider>");
+  if (!client) throw new Error("usePulso must be used inside <PulsoProvider>");
   return client as PulsoClient<F>;
 };
 
-/** Todos los flags; re-renderiza cuando cambian. */
+/** Subscribe to all feature flags. */
 export const useFlags = (): Readonly<Flags> => {
   const client = usePulso();
   return useSyncExternalStore(client.subscribe, client.getFlags, client.getFlags);
 };
 
-/** Valor de un flag; solo re-renderiza cuando cambia ese flag. */
+/** Subscribe to a single flag and rerender only when its value changes. */
 export function useFlag<K extends Extract<keyof RegisteredFlags, string>>(key: K): RegisteredFlags[K];
 export function useFlag<T extends FlagValue>(key: string, fallback: T): T extends boolean ? boolean : T extends number ? number : string;
 export function useFlag(key: string, fallback?: FlagValue): FlagValue | undefined {
@@ -58,7 +58,7 @@ export function useFlag(key: string, fallback?: FlagValue): FlagValue | undefine
   return useSyncExternalStore(client.subscribe, get, get);
 }
 
-/** Registra una vista de pantalla al montar (y cuando cambia `name`). */
+/** Record a screen view on mount and whenever the name changes. */
 export const useScreen = (name: string, props?: Props): void => {
   const client = usePulso();
   const propsRef = useRef(props);
@@ -68,7 +68,7 @@ export const useScreen = (name: string, props?: Props): void => {
   }, [client, name]);
 };
 
-/** `track` estable para usar en handlers. */
+/** Stable track callback for event handlers. */
 export const useTrack = () => {
   const client = usePulso();
   return useCallback((name: string, props?: Props) => client.track(name, props), [client]);
@@ -122,9 +122,9 @@ const requestFeature = (c: PulsoClient<any>, p: Omit<FeedbackPayload, "kind" | "
 const reportBug = (c: PulsoClient<any>, p: Omit<FeedbackPayload, "kind">) => c.reportBug(p);
 
 export const useFeedback = () => useSubmission(sendFeedback);
-/** "Sugerir una función" (kind "idea"). `send` nunca rechaza. */
+/** Submit a feature request. The send function handles rejections internally. */
 export const useFeatureRequest = () => useSubmission(requestFeature);
-/** "Reportar un error" (kind "bug"): adjunta los últimos errores y breadcrumbs. */
+/** Submit a bug report with recent errors and breadcrumbs. */
 export const useBugReport = () => useSubmission(reportBug);
 
 interface BoundaryProps {
@@ -133,7 +133,7 @@ interface BoundaryProps {
   captureOptions?: CaptureOptions;
 }
 
-/** Captura errores de render y los envía con el component stack. */
+/** Report render errors with the React component stack. */
 export class PulsoErrorBoundary extends Component<BoundaryProps, { failed: boolean; error: unknown }> {
   static override contextType = PulsoContext;
   declare context: PulsoClient<any> | null;

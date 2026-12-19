@@ -24,7 +24,7 @@ export const flagSchema = z
   .superRefine((f, ctx) => {
     const values = [f.defaultValue, ...f.rules.map((r) => r.value), ...(f.rollout ? [f.rollout.value] : [])];
     if (values.some((v) => typeof v !== f.type))
-      ctx.addIssue({ code: "custom", message: `todos los valores deben ser de tipo ${f.type}` });
+      ctx.addIssue({ code: "custom", message: `All values must have type ${f.type}` });
   });
 
 export type FlagDef = z.infer<typeof flagSchema> & { key: string };

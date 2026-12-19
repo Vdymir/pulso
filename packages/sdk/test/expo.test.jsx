@@ -23,7 +23,7 @@ vi.mock("react-native", () => ({
   },
 }));
 
-it("registra segmentos, ignora el fondo y elimina los listeners", async () => {
+it("records route segments, excludes background time and removes listeners", async () => {
   const server = fakeServer();
   const c = createExpoPulso(options({ app: {}, fetch: server.fetch }));
   await c.ready;

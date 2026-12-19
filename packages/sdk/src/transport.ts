@@ -112,7 +112,7 @@ export const createTransport = (opts: {
         const data = res.status === 204 ? null : parseJson(await res.text());
         return { status: res.status, ok: res.ok, data };
       } catch (e) {
-        if (timedOut) throw new TimeoutError(`timeout en ${path}`);
+        if (timedOut) throw new TimeoutError(`request timed out at ${path}`);
         throw e;
       } finally {
         clearTimeout(timer);

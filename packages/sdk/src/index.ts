@@ -7,7 +7,7 @@ export function forEnvironment<T extends Record<string, string>>(
   keys: T,
   options: Omit<PulsoOptions, "publicKey">,
 ) {
-  if (new Set(Object.values(keys)).size !== Object.keys(keys).length) throw new Error("Usa una clave distinta por entorno");
+  if (new Set(Object.values(keys)).size !== Object.keys(keys).length) throw new Error("Use a different key for each environment");
   return createPulso({ ...options, publicKey: keys[environment], namespace: environment });
 }
 

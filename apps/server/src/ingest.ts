@@ -71,7 +71,7 @@ export const batchSchema = z.object({
 export const feedbackSchema = z.object({
   id,
   kind: z.enum(["bug", "idea", "other"]),
-  message: z.string().trim().min(1, "El mensaje no puede estar vacío").max(10_000),
+  message: z.string().trim().min(1, "Message cannot be empty").max(10_000),
   email: str(200).optional(),
   screenshot: z.string().max(8_000_000).optional(),
   userId: str(200).optional(),

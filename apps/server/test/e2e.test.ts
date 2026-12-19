@@ -41,7 +41,7 @@ beforeEach(async () => {
   created = (await api("/api/apps", { method: "POST", body: { name: "Mi App" } })).body;
 });
 
-it("atribuye sólo conversiones posteriores, deduplica variantes y elimina por app", async () => {
+it("attributes conversions after exposure, deduplicates variants and scopes deletion to one app", async () => {
   const other = (await api("/api/apps", { method: "POST", body: { name: "Otra" } })).body;
   for (const app of [created, other]) {
     const c = sdk(app.publicKey, { compression: true, user: { id: "buyer" } });
@@ -68,12 +68,12 @@ it("atribuye sólo conversiones posteriores, deduplica variantes y elimina por a
   expect((await api("/api/apps/" + other.id + "/live")).body).toHaveLength(14);
 });
 
-it("rechaza gzip inválido", async () => {
+it("rejects invalid gzip", async () => {
   const r = await app.request("/v1/ingest?gzip=1&key=" + created.publicKey, { method: "POST", body: "bad" });
   expect(r.status).toBe(400);
 });
 
-it("simboliza por OTA y mantiene la traza recibida", async () => {
+it("symbolicates by OTA update and keeps the original stack", async () => {
   const c = sdk(created.publicKey, { app: { version: "1", platform: "ios", updateId: "ota1" } });
   await c.ready;
   c.captureException({ name: "Error", message: "Oops", stack: "at run (main.js:1:1)" });
@@ -94,22 +94,22 @@ it("simboliza por OTA y mantiene la traza recibida", async () => {
   expect(detail.releases[0].ota).toBe("ota1");
 });
 
-describe("admin", () => {
-  it("exige el token de administrador", async () => {
+describe("Administration", () => {
+  it("requires an admin token", async () => {
     expect((await app.request("/api/apps")).status).toBe(401);
     expect((await app.request("/api/apps", { headers: { authorization: "Bearer nope" } })).status).toBe(401);
     expect(created.publicKey).toMatch(/^pk_/);
     expect(created.revenueCat.webhookUrl).toBe(`https://pulso.example.com/v1/integrations/revenuecat/${created.id}`);
   });
 
-  it("rechaza ingesta con una clave desconocida", async () => {
+  it("rejects ingestion with an unknown key", async () => {
     const res = await app.request("/v1/ingest?key=pk_nope", { method: "POST", body: JSON.stringify({ events: [] }) });
     expect(res.status).toBe(401);
   });
 });
 
-describe("del SDK al dashboard", () => {
-  it("analítica, sesiones, identidades y embudo", async () => {
+describe("SDK to dashboard", () => {
+  it("analytics, sessions, identities and funnels", async () => {
     const a = sdk(created.publicKey, { app: { version: "2.0.0", platform: "ios" } });
     a.track("app_opened"); // anónimo todavía
     await a.identify("ana", { plan: "free" });
@@ -155,7 +155,7 @@ describe("del SDK al dashboard", () => {
     b.close();
   });
 
-  it("flags con reglas y rollout", async () => {
+  it("flag rules and rollout", async () => {
     const put = await api(`/api/apps/${created.id}/flags/new-paywall`, {
       method: "PUT",
       body: {
@@ -186,9 +186,9 @@ describe("del SDK al dashboard", () => {
     old.close();
   });
 
-  it("feedback con captura", async () => {
+  it("feedback with a screenshot", async () => {
     const c = sdk(created.publicKey);
-    await expect(c.reportBug({ message: "  " })).rejects.toThrow(/vacío/);
+    await expect(c.reportBug({ message: "  " })).rejects.toThrow(/Message cannot be empty/);
     const png = "data:image/png;base64," + Buffer.from("fake-png").toString("base64");
     const res = await c.reportBug({ message: "No carga el perfil", screenshot: png });
     expect(res.queued).toBe(false);
@@ -204,7 +204,7 @@ describe("del SDK al dashboard", () => {
 });
 
 describe("RevenueCat", () => {
-  it("valida la autorización, deduplica y calcula ingresos, MRR y conversión de trials", async () => {
+  it("checks authorization, deduplicates events and calculates revenue, MRR and trial conversion", async () => {
     const auth = created.revenueCat.authorizationHeader;
     const now = Date.now();
     expect((await rcEvent(created.id, "wrong", { id: "x", type: "TEST" })).status).toBe(401);
@@ -312,7 +312,7 @@ describe("RevenueCat", () => {
     c.close();
   });
 
-  it("verifica la firma HMAC si hay secreto configurado", async () => {
+  it("verifies HMAC signatures when a secret is configured", async () => {
     await api(`/api/apps/${created.id}`, { method: "PATCH", body: { rcSigningSecret: "whsec_1" } });
     const auth = created.revenueCat.authorizationHeader;
     const body = JSON.stringify({

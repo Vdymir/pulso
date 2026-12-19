@@ -2,7 +2,8 @@ import { createElement as h } from "react";
 import { View, ScrollView, Text, Button, TextInput } from "react-native";
 import { useInspector } from "@pulso/sdk/devtools";
 
-export function PulsoDebugger({ client }) {
+export function PulsoDebugger({ client, language = "en" }) {
+  const tr = (en, es) => (language === "es" ? es : en);
   const state = useInspector(client);
   if (!state || !__DEV__) return null;
   return h(
@@ -11,11 +12,17 @@ export function PulsoDebugger({ client }) {
     h(
       Text,
       { style: { color: "white" } },
-      `Pulso · ${state.online ? "En línea" : "Offline"} · Cola ${state.pending} · Enviados ${state.sent}`,
+      `Pulso · ${state.online ? tr("Online", "En línea") : "Offline"} · ${tr("Queued", "Cola")} ${state.pending} · ${tr("Sent", "Enviados")} ${state.sent}`,
     ),
-    h(Text, {style:{color:"white"}}, [state.user ?? "Anónimo",state.version,state.session,state.premium && "Premium"].filter(Boolean).join(" · ")),
-    h(Button, { title: "Limpiar historial", onPress: () => client.clearInspector() }),
-    h(Button, { title: "Enviar ahora", onPress: () => void client.flush() }),
+    h(
+      Text,
+      { style: { color: "white" } },
+      [state.user ?? tr("Anonymous", "Anónimo"), state.version, state.session, state.premium && "Premium"]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    h(Button, { title: tr("Clear history", "Limpiar historial"), onPress: () => client.clearInspector() }),
+    h(Button, { title: tr("Send now", "Enviar ahora"), onPress: () => void client.flush() }),
     ...Object.entries(client.getFlags()).map(([key, value]) =>
       h(
         View,
@@ -32,7 +39,7 @@ export function PulsoDebugger({ client }) {
             } catch {}
           },
         }),
-        h(Button, { title: "Restablecer", onPress: () => client.simulateFlag(key) }),
+        h(Button, { title: tr("Reset", "Restablecer"), onPress: () => client.simulateFlag(key) }),
       ),
     ),
     ...[...state.events]

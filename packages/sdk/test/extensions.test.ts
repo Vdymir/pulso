@@ -3,7 +3,7 @@ import { createPulso, createTypedPulso, memoryStorage, mmkvStorage, forEnvironme
 import { commerce, revenueCat } from "../src/revenuecat.js";
 import { options, fakeServer } from "./helpers.js";
 
-it("tipa eventos y separa entornos", () => {
+it("checks event types and separates environments", () => {
   const c = createTypedPulso<{ buy: { source: "home" } }>({ enabled: false });
   c.track("buy", { source: "home" });
   // @ts-expect-error contrato de propiedades
@@ -13,7 +13,7 @@ it("tipa eventos y separa entornos", () => {
   expect(() => forEnvironment("prod", { prod: "pk_x", dev: "pk_x" }, {})).toThrow();
 });
 
-it("filtra, normaliza y revoca categorías pendientes", async () => {
+it("filters sensitive data and removes revoked categories", async () => {
   const server = fakeServer();
   const c = createPulso(
     options({ fetch: server.fetch, debug: true, eventSampleRates: { noise: 0 }, excludeScreens: ["/private"] }),
@@ -35,7 +35,7 @@ it("filtra, normaliza y revoca categorías pendientes", async () => {
   c.close();
 });
 
-it("restaura bloques sin duplicar y elimina eventos revocados durante el arranque", async () => {
+it("restores blocks without duplicates and drops revoked events on startup", async () => {
   const storage = memoryStorage(),
     server = fakeServer();
   const cfg = options({
@@ -62,7 +62,7 @@ it("restaura bloques sin duplicar y elimina eventos revocados durante el arranqu
   next.close();
 });
 
-it("no comparte flags, sesión ni propiedades entre cuentas", async () => {
+it("isolates flags, sessions and properties between accounts", async () => {
   const storage = memoryStorage();
   const server = fakeServer(() => ({ json: { flags: { vip: true } } }));
   const first = createPulso(options({ storage, fetch: server.fetch, user: { id: "a" } }));
@@ -79,7 +79,7 @@ it("no comparte flags, sesión ni propiedades entre cuentas", async () => {
   next.close();
 });
 
-it("sincroniza premium y conserva cancelaciones sin duplicar dinero", async () => {
+it("syncs premium status and preserves cancellations without double counting revenue", async () => {
   const server = fakeServer(),
     remove = vi.fn();
   const purchases = {
@@ -102,7 +102,7 @@ it("sincroniza premium y conserva cancelaciones sin duplicar dinero", async () =
   expect(remove).toHaveBeenCalledOnce();
 });
 
-it("MMKV persiste el crash inmediatamente y el inspector sólo se activa con debug", async () => {
+it("persists crashes immediately with MMKV and gates inspection on debug mode", async () => {
   const store = new Map<string, string>();
   const storage = mmkvStorage({ getString: (k) => store.get(k), set: (k, v) => store.set(k, v), remove: (k) => store.delete(k) });
   const c = createPulso(options({ storage, fetch: fakeServer().fetch }));
