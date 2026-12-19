@@ -46,9 +46,13 @@ An admin invites people under **Access** with an email, a name, a role and, opti
 
 The dashboard session is an `HttpOnly`, `SameSite=Strict` cookie. It ends after 12 hours without activity, 7 days after sign-in at the latest, and as soon as an admin changes the member's role or apps, resets the password or removes the member. After 5 failed sign-ins for one account, or 30 from one client, within 15 minutes, Pulso refuses new attempts for a while. Rotating `ADMIN_TOKEN` signs out every session opened with it.
 
-Session cookies are marked `Secure` only when Pulso knows the connection uses HTTPS. Set `PUBLIC_URL=https://…`, or have your proxy send `X-Forwarded-Proto: https`.
+Session cookies are marked `Secure` only when Pulso knows the connection uses HTTPS. Set `PUBLIC_URL=https://…`, or have your proxy send `X-Forwarded-Proto: https`. If the proxy also appends `X-Forwarded-For`, set `TRUST_PROXY=1` so sign-in limits and the audit log see each client's address instead of the proxy's.
 
 For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_TOKEN`: the `read` scope for the [MCP server](/docs/reference/mcp/) and the `sourcemaps` scope for source map uploads, each limited to the apps it needs. The secret is shown once, and tokens expire after 90 days by default. Never put a token in an app.
+
+### Review activity and recommendations
+
+Admins open **Security**, next to **Access**, to see recommendations about this server and the activity log. The activity log records who changed what, when and from which client address: sign-ins, failed sign-ins, denied requests and every change to members, tokens, apps, privacy settings, flags, issues and feedback. It never stores passwords, tokens, invite links or webhook secrets, and keeps entries for 365 days. Behind a reverse proxy, the address is the proxy's, because Pulso doesn't trust forwarded headers. API tokens can't read the log, so scripts call `GET /api/audit` with `ADMIN_TOKEN`. See [Audit log and Security Center](/docs/reference/security/#audit-log-and-security-center) for every action, every check and how to fix it.
 
 ## Preserve the database
 

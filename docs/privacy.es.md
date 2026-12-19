@@ -21,8 +21,9 @@ Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en 
 | Ingresos                  | Eventos de RevenueCat: producto, precio, tienda, país, IDs de transacción y el webhook sin los atributos del suscriptor                   | `revenueDays`          |
 | Equipo del panel          | Emails y nombres de los miembros, hashes de contraseñas, sesiones y hashes de los tokens de API                                           | Hasta que lo borres    |
 | Configuración de las apps | Nombres de las apps, claves públicas, secretos de webhooks, feature flags y source maps                                                   | Hasta que lo borres    |
+| Registro de actividad     | Acciones del panel y de la API: hora, email del miembro o nombre del token, dirección del cliente, destino y detalles                     | 365 días               |
 
-Pulso no guarda las direcciones IP de los usuarios de tus apps. El servidor usa la dirección de quien llama solo en memoria, para frenar los inicios de sesión fallidos en el panel. Tu proxy inverso puede seguir registrando direcciones, así que incluye sus logs en tu propio plan de conservación. Los SDK guardan en el dispositivo una cola, las preferencias de consentimiento y un ID anónimo. En el SDK de JavaScript, `anonymousId: false` evita guardar el ID anónimo.
+Pulso no guarda las direcciones IP de los usuarios de tus apps: no registra el tráfico de los SDK ni los webhooks. En el panel y en `/api`, el servidor usa la dirección de quien llama en memoria para frenar los inicios de sesión fallidos, y la guarda en el [registro de actividad](#registro-de-actividad) con cada intento de inicio de sesión y cada acción registrada. Tu proxy inverso puede seguir registrando direcciones, así que incluye sus logs en tu propio plan de conservación. Los SDK guardan en el dispositivo una cola, las preferencias de consentimiento y un ID anónimo. En el SDK de JavaScript, `anonymousId: false` evita guardar el ID anónimo.
 
 ## Capas de privacidad
 
@@ -107,7 +108,7 @@ Pulso no es tu sistema contable. App Store, Google Play y RevenueCat guardan su 
 
 Cuando alguien pida sus datos o su borrado, busca su ID de usuario: el ID que tu app pasa a `identify`. Las personas que nunca iniciaron sesión aparecen en **Usuarios** como `anon:` seguido de su ID anónimo.
 
-En el panel, abre **Usuarios** y selecciona a la persona. **Descargar datos (JSON)** exporta todo lo que Pulso guarda sobre ella y **Eliminar datos de este usuario** lo borra tras confirmar su ID. Ambas acciones requieren el rol `admin`.
+En el panel, abre **Usuarios** y selecciona a la persona. **Descargar datos (JSON)** exporta todo lo que Pulso guarda sobre ella y **Eliminar datos de este usuario** lo borra tras confirmar su ID. Ambas acciones requieren el rol `admin` y quedan en el [registro de actividad](#registro-de-actividad) con un seudónimo en lugar del ID de usuario.
 
 Para scripts, crea en **Acceso** un token de API con el alcance `manage`, limitado a la app y con una caducidad corta. Un token Bearer no necesita la cabecera CSRF del panel. Sustituye los valores de ejemplo y codifica el ID de usuario para URL si contiene caracteres reservados como `/` o espacios.
 
@@ -138,6 +139,16 @@ curl -fsS -X PUT "$PULSO_URL/api/apps/$APP_ID/privacy" \
   -H "Authorization: Bearer $PULSO_TOKEN" -H "content-type: application/json" \
   -d '{"scrub":true,"scrubKeys":["address"],"retention":{"analyticsDays":395,"errorsDays":90,"feedbackDays":365,"screenshotDays":30,"revenueDays":null}}'
 ```
+
+## Registro de actividad
+
+El registro de actividad guarda quién cambió qué en Pulso, así que contiene datos personales de tu equipo más que de los usuarios de tus apps:
+
+- El email del miembro que actuó, o el nombre del token de API, y la dirección del cliente que vio el servidor. Detrás de un proxy inverso, esa dirección es la del proxy salvo que definas `TRUST_PROXY=1`.
+- Emails de miembros en los detalles de las invitaciones y los cambios de miembros, y el email escrito en cada inicio de sesión fallido, que puede ser de alguien que no es miembro.
+- Un seudónimo de cada usuario final cuyos datos se exportaron o borraron: `sha256:` seguido de los primeros 16 caracteres hexadecimales del hash SHA-256 del ID de usuario. No lleva sal, así que quien conozca el ID puede compararlo. Trátalo como un dato personal seudonimizado, no como un dato anónimo.
+
+Nunca se registran contraseñas, tokens, cookies de sesión, enlaces de invitación ni secretos de webhooks. Las entradas se borran a los 365 días, al arrancar el servidor y después cada hora. Este plazo no sigue los ajustes de conservación de las apps. Eliminar a un miembro, borrar una app o borrar los datos de un usuario no elimina sus entradas, así que el registro puede demostrar que el borrado se hizo. Solo el propietario y los administradores pueden leer el registro. Consulta [Registro de actividad y Centro de seguridad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad) para ver la lista completa de acciones.
 
 ## RevenueCat
 
