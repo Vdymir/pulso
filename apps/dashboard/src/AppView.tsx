@@ -4,6 +4,7 @@ import { go, useApi, useStored } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
 import { ErrorsTab } from "./tabs/Errors.tsx";
 import { LiveTab } from "./tabs/Live.tsx";
+import { ExperimentsTab } from "./tabs/Experiments.tsx";
 import { EventsTab } from "./tabs/Events.tsx";
 import { FeedbackTab } from "./tabs/Feedback.tsx";
 import { FlagsTab } from "./tabs/Flags.tsx";
@@ -26,6 +27,7 @@ const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProp
   { id: "resumen", label: "Resumen", ranged: true, Component: OverviewTab },
   { id: "eventos", label: "Eventos", ranged: true, Component: EventsTab },
   { id: "live", label: "En vivo", ranged:false, Component: LiveTab },
+  { id: "experimentos", label: "Experimentos", ranged:true, Component: ExperimentsTab },
   { id: "embudos", label: "Embudos", ranged: true, Component: FunnelsTab },
   { id: "retencion", label: "Retención", ranged: false, Component: RetentionTab },
   { id: "errores", label: "Errores", ranged: true, Component: ErrorsTab },

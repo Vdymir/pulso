@@ -6,6 +6,7 @@ import { z } from "zod";
 import { type DB, json, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
+import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf } from "./metrics.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { safeEqual, shortId, token } from "./util.ts";
@@ -191,6 +192,11 @@ export const createApp = (db: DB, config: Config) => {
       return a ? handler(c, a) : c.json({ error: "not found" }, 404);
     });
 
+  scoped("experiments", (c,a) => {
+    const name = c.req.query("key"), goal = c.req.query("goal");
+    if (!name || !goal) return c.json({error:"Indica el flag y el evento de conversión"},400);
+    return c.json(experiment(db,a.id,name,goal,rangeOf(days(c))));
+  });
   scoped("live", (c,a) => c.json(db.prepare(
     "SELECT id,received_at,kind,name,platform,app_version,props FROM events WHERE app_id=? ORDER BY received_at DESC,rowid DESC LIMIT 50"
   ).all(a.id)));
