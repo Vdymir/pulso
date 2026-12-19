@@ -11,6 +11,8 @@ export function eraseUser(db:DB,app:string,user:string) {
       for (const table of ["events","sessions","errors","perf","feedback","revenue_events","rc_aliases"])
         db.prepare(`DELETE FROM ${table} WHERE app_id=? AND user_key=?`).run(app,key);
     }
+    db.prepare("DELETE FROM revenue_events WHERE app_id=? AND (app_user_id=? OR original_app_user_id=?)").run(app,user,user);
+    db.prepare("DELETE FROM rc_aliases WHERE app_id=? AND rc_app_user_id=?").run(app,user);
     db.prepare("DELETE FROM users WHERE app_id=? AND user_id=?").run(app,user);
     db.prepare("DELETE FROM identities WHERE app_id=? AND user_id=?").run(app,user);
     for (const id of affected) {
@@ -18,8 +20,8 @@ export function eraseUser(db:DB,app:string,user:string) {
       if (!last) { db.prepare("DELETE FROM issues WHERE app_id=? AND id=?").run(app,id); continue; }
       db.prepare(`UPDATE issues SET (count,fatal_count,first_seen,last_seen) =
         (SELECT count(*),sum(fatal),min(ts),max(ts) FROM errors WHERE issue_id=?),
-        message=?,culprit=NULL,last_release=?,first_release=(SELECT app_version FROM errors WHERE issue_id=? ORDER BY ts LIMIT 1)
-        WHERE app_id=? AND id=?`).run(id,last.message!,last.app_version!,id,app,id);
+        type=?,message=?,culprit=NULL,last_release=?,first_release=(SELECT app_version FROM errors WHERE issue_id=? ORDER BY ts LIMIT 1)
+        WHERE app_id=? AND id=?`).run(id,last.type!,last.message!,last.app_version!,id,app,id);
     }
   });
 }

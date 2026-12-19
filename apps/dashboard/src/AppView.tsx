@@ -46,7 +46,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
   const current = TABS.find((t) => t.id === tab) ?? (TABS[0] as (typeof TABS)[number]);
 
   if (error) return <div className="error-box">{error}</div>;
-  if (!app) return <div className="empty">Cargando…</div>;
+  if (!app || app.id!==appId) return <div className="empty">Cargando…</div>;
   const Component = current.Component;
   return (
     <div>
@@ -78,7 +78,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
           <button type="submit">Ver</button>
         </form>
       </div>
-      <Component app={app} days={days} sub={sub} reloadApp={reload} />
+      <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
     </div>
   );
 };
