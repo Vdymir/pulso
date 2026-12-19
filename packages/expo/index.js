@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { useSegments } from "expo-router";
 import * as Application from "expo-application";
@@ -50,11 +50,28 @@ export function createExpoPulso(options) {
       return ()=>{live=false;sub.remove();};
     }],
   });
+  tracking.set(client,autoTrack);
   return client;
 }
 
 // El cliente vive fuera del árbol para sobrevivir a remontajes de React.
-export function PulsoProvider({client,children,autoTrack=true}) {
+const tracking = new WeakMap();
+export function PulsoProvider({client,children,autoTrack,apiKey,endpoint,options}) {
+  const [owned,setOwned]=useState(null);
+  const initial=useRef({apiKey,endpoint,options,autoTrack});
+  useEffect(()=>{
+    if (client) return;
+    const config=initial.current;
+    const instance=createExpoPulso({...config.options,publicKey:config.apiKey,endpoint:config.endpoint,autoTrack:config.autoTrack});
+    setOwned(instance);
+    return ()=>instance.close();
+  },[client]);
+  const sdk=client ?? owned;
+  if (!sdk) return null;
+  return createElement(TrackedProvider,{client:sdk,autoTrack:autoTrack ?? tracking.get(sdk)},children);
+}
+
+function TrackedProvider({client,children,autoTrack=true}) {
   const segments = useSegments();
   const route = "/" + segments.join("/");
   const last = useRef(null);
