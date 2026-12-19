@@ -31,12 +31,58 @@ class Pulso with WidgetsBindingObserver {
   int get pending => _queue.length;
   late final navigatorObserver = PulsoNavigatorObserver(this);
 
+  bool _debug = false;
+  Set<String> _excluded = {};
+  Map<String, double> _rates = {};
+  bool Function(Data)? _filter;
+  final _exposures = <String, String>{};
+  static final _secret = RegExp(
+      r'password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card',
+      caseSensitive: false);
+  static final _routeId = RegExp(r'^(?:[0-9]+|[a-fA-F0-9-]{32,36})$');
+  String? _route(String name) {
+    if (_excluded.contains(name)) return null;
+    final clean = name
+        .split(RegExp('[?#]'))
+        .first
+        .split('/')
+        .map((part) => _routeId.hasMatch(part) ? '[id]' : part)
+        .join('/');
+    return clean.isEmpty || _excluded.contains(clean) ? null : clean;
+  }
+
+  dynamic _redact(dynamic value, [String key = '']) {
+    if (_secret.hasMatch(key)) return '[redacted]';
+    if (value is Map)
+      return <String, dynamic>{
+        for (final k in value.keys) k: _redact(value[k], k)
+      };
+    if (value is List) return value.map((v) => _redact(v)).toList();
+    if (value is! String ||
+        ['id', 'userId', 'sessionId', 'anonymousId', 'externalId']
+            .contains(key)) return value;
+    return value
+        .replaceAll(
+            RegExp(r'[\w.+-]+@[\w.-]+\.[a-z]{2,}', caseSensitive: false),
+            '[email]')
+        .replaceAll(
+            RegExp(r'Bearer\s+\S+', caseSensitive: false), 'Bearer [redacted]')
+        .replaceAllMapped(
+            RegExp(r'([?&](?:token|key|password|secret)=)[^&\s]+',
+                caseSensitive: false),
+            (m) => '${m[1]}[redacted]');
+  }
+
   static Future<Pulso> create(
       {required String publicKey,
       required String endpoint,
       String? appVersion,
       http.Client? client,
       bool? consent,
+      bool debug = false,
+      Set<String> excludeScreens = const {},
+      Map<String, double> eventSampleRates = const {},
+      bool Function(Data)? beforeSend,
       bool captureUnhandled = false,
       bool observe = true}) async {
     final uri = Uri.parse(endpoint);
@@ -49,6 +95,10 @@ class Pulso with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final p = Pulso._(publicKey, endpoint.replaceFirst(RegExp(r'/+$'), ''),
         appVersion, client ?? http.Client(), prefs);
+    p._debug = debug;
+    p._excluded = excludeScreens;
+    p._rates = eventSampleRates;
+    p._filter = beforeSend;
     p._restoreConsent();
     if (consent != null) p.setConsent(consent);
     if (captureUnhandled) p._installHandlers();
@@ -113,6 +163,7 @@ class Pulso with WidgetsBindingObserver {
     _history.clear();
     _crumbs.clear();
     if (!_enabled) {
+      _queue.removeWhere((e) => e.containsKey('sessionId'));
       _feedback.clear();
       reset();
     }
@@ -140,15 +191,16 @@ class Pulso with WidgetsBindingObserver {
         'user': _user,
         'pending': pending,
         'sent': _sent,
-        'events': jsonDecode(jsonEncode(_history))
+        'events': _debug ? jsonDecode(jsonEncode(_history)) : []
       };
   void clearInspector() => _history.clear();
-  List<Data> get recentErrors => (inspect()['events'] as List)
+  List<Data> get recentErrors => (jsonDecode(jsonEncode(_history)) as List)
       .cast<Data>()
       .where((e) => e['kind'] == 'error')
       .toList();
   Data get flags => {..._flags, ..._overrides};
   void simulateFlag(String key, [Object? value]) {
+    if (!_debug) return;
     if (value == null) {
       _overrides.remove(key);
     } else {
@@ -173,6 +225,8 @@ class Pulso with WidgetsBindingObserver {
 
   void _record(String kind, [Data fields = const {}]) {
     if (!_allowed(kind) || _closed) return;
+    if (kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
+      return;
     final detached = !_enabled || fields['fatal'] == true;
     if (!detached && _started == null) {
       _started = _now();
@@ -192,10 +246,11 @@ class Pulso with WidgetsBindingObserver {
       ...fields
     };
     try {
+      if (_filter?.call(event) == false) return;
       final raw = jsonEncode(event);
       if (utf8.encode(raw).length > 18000) return;
-      _queue.add(jsonDecode(raw) as Data);
-      _history.add(_queue.last);
+      _queue.add(_redact(jsonDecode(raw)) as Data);
+      if (_debug || kind == 'error') _history.add(_queue.last);
       if (_history.length > 50) _history.removeAt(0);
     } catch (_) {
       return;
@@ -261,15 +316,23 @@ class Pulso with WidgetsBindingObserver {
         'name': name,
         'props': {..._super, ...props}
       });
-  void screen(String name, [Data props = const {}]) => _record('screen', {
-        'name': name,
+  void screen(String name, [Data props = const {}]) {
+    final route = _route(name);
+    if (route != null)
+      _record('screen', {
+        'name': route,
         'props': {..._super, ...props}
       });
+  }
+
   void identify(String id, [Data traits = const {}]) {
     if (!_enabled || _closed) return;
     if (_user != null && id != _user) reset();
     _user = id;
     _flags = {};
+    _overrides.clear();
+    _exposures.clear();
+    if (!_closed) _changes.add(null);
     _record('identify', {'traits': traits});
   }
 
@@ -285,6 +348,9 @@ class Pulso with WidgetsBindingObserver {
     _session = _id();
     _started = null;
     _flags = {};
+    _overrides.clear();
+    _exposures.clear();
+    if (!_closed) _changes.add(null);
     unawaited(_storage.setString('$_key.anon', _anonymous));
   }
 
@@ -295,7 +361,9 @@ class Pulso with WidgetsBindingObserver {
       _record(
           'perf', {'name': name, 'value': value, 'unit': unit, 'attrs': attrs});
   void screenDuration(String name, num ms) {
-    if (ms > 0) metric('screen.duration', ms, attrs: {'screen': name});
+    final route = _route(name);
+    if (ms > 0 && route != null)
+      metric('screen.duration', ms, attrs: {'screen': route});
   }
 
   void markAppReady() {
@@ -372,6 +440,8 @@ class Pulso with WidgetsBindingObserver {
     if (_overrides.containsKey(name)) return null;
     final value = _flags[name];
     if (value is! String) return null;
+    if (_exposures[name] == value) return value;
+    _exposures[name] = value;
     track('experiment_exposure', {'experiment': name, 'variant': value});
     return value;
   }
@@ -398,7 +468,7 @@ class Pulso with WidgetsBindingObserver {
       if (_user != null) 'userId': _user,
       if (email != null) 'email': email,
       if (screenshot != null) 'screenshot': screenshot,
-      'metadata': metadata
+      'metadata': _redact(metadata)
     };
     _feedback.add(jsonDecode(jsonEncode(item)) as Data);
     if (_feedback.length > 10) _feedback.removeAt(0);
@@ -458,6 +528,7 @@ class Pulso with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused && _started != null) {
       _record('session_end', {'durationMs': max(0, _now() - _started!)});
       _session = _id();
+      _exposures.clear();
       _started = null;
       unawaited(flush());
     }

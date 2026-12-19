@@ -23,7 +23,7 @@ async function reference() {
     await client.ready;
     await client.identify("tester");
     client.setSuperProperties({plan:"pro"});
-    client.screen("Home");
+    client.screen("Home?token=private",{password:"hidden"});
     client.addBreadcrumb({category:"ui",message:"tap"});
     client.captureMessage("oops");
     client.captureNativeCrash({type:"Crash",ts:1700000000000});
@@ -59,6 +59,8 @@ function check(raw) {
   one("session_start");
   assert.equal(one("identify").userId,"tester");
   assert.equal(one("screen","Home").props.plan,"pro");
+  assert.equal(one("screen","Home").props.password,"[redacted]");
+  assert.ok(!JSON.stringify(events).includes("token=private"));
   const crash=events.find(e=>e.kind==="error" && e.fatal);
   assert.equal(crash.ts,1700000000000);
   assert.equal(crash.handled,false);

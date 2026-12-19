@@ -1,27 +1,74 @@
 package dev.pulso.shared
 
-import kotlinx.serialization.json.*
-import kotlin.uuid.Uuid
-import kotlin.uuid.ExperimentalUuidApi
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
-import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.serialization.json.*
 
 /** Confine to one worker. The host supplies its HTTP client and private app storage. */
 @OptIn(ExperimentalUuidApi::class, ExperimentalTime::class)
 class Pulso(
-    endpoint: String, publicKey: String, private val platform: String,
+    endpoint: String,
+    publicKey: String,
+    private val platform: String,
     restored: String? = null,
     private val persist: (String?) -> Unit = {},
-    private val post: (String, String) -> String
+    private val debug: Boolean = false,
+    private val excludeScreens: Set<String> = emptySet(),
+    private val eventSampleRates: Map<String, Double> = emptyMap(),
+    private val beforeSend: (JsonObject) -> Boolean = { true },
+    private val post: (String, String) -> String,
 ) {
+    constructor(
+        endpoint: String,
+        publicKey: String,
+        platform: String,
+        restored: String?,
+        persist: (String?) -> Unit,
+        post: (String, String) -> String,
+    ) : this(endpoint, publicKey, platform, restored, persist, debug = false, post = post)
+
     private val base = endpoint.trimEnd('/') + "/v1/"
     private val query = "?key=$publicKey"
+
     private fun id() = Uuid.random().toString()
+
     private fun now() = Clock.System.now().toEpochMilliseconds()
+
     private val empty = buildJsonObject {}
     private val launch = TimeSource.Monotonic.markNow()
+    private val exposures = mutableMapOf<String, String>()
+    private val secret =
+        Regex(
+            "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
+            RegexOption.IGNORE_CASE,
+        )
+    private val emailPattern = Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
+    private val bearer = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
+    private val querySecret =
+        Regex("""([?&](?:token|key|password|secret)=)[^&\s]+""", RegexOption.IGNORE_CASE)
+    private val routeId = Regex("[0-9]+|[a-fA-F0-9-]{32,36}")
+
+    private fun route(name: String): String? {
+        if (name in excludeScreens) return null
+        val normalized =
+            name.substringBefore('?').substringBefore('#').split('/').joinToString("/") {
+                if (routeId.matches(it)) "[id]" else it
+            }
+        return normalized.takeIf { it.isNotBlank() && it !in excludeScreens }
+    }
+
+    private fun redactText(value: String) =
+        querySecret.replace(
+            bearer.replace(emailPattern.replace(value, "[email]"), "Bearer [redacted]")
+        ) {
+            it.groupValues[1] + "[redacted]"
+        }
+
+    private val identifiers = setOf("id", "userId", "anonymousId", "externalId", "sessionId")
     private var ready = false
     private var anonymous = id()
     private var session = id()
@@ -35,18 +82,32 @@ class Pulso(
     private val outbox = mutableListOf<JsonObject>()
     private val history = mutableListOf<JsonObject>()
     private val crumbs = mutableListOf<JsonObject>()
-    private val observers = mutableSetOf<()->Unit>()
+    private val observers = mutableSetOf<() -> Unit>()
     private var extras = empty
     private var flags = empty
-    private val overrides = mutableMapOf<String,JsonElement>()
+    private val overrides = mutableMapOf<String, JsonElement>()
     private var customer: String? = null
-    private var subscription: Pair<Boolean,List<String>>? = null
+    private var subscription: Pair<Boolean, List<String>>? = null
     private var sent = 0
-    val pending get() = events.size
-    val pendingFeedback get() = outbox.size
-    val anonymousId get() = anonymous.takeIf { enabled }
-    val sessionId get() = session
-    val consent get() = mapOf("analytics" to enabled,"crashes" to crashes,"performance" to (enabled && performance))
+    val pending
+        get() = events.size
+
+    val pendingFeedback
+        get() = outbox.size
+
+    val anonymousId
+        get() = anonymous.takeIf { enabled }
+
+    val sessionId
+        get() = session
+
+    val consent
+        get() =
+            mapOf(
+                "analytics" to enabled,
+                "crashes" to crashes,
+                "performance" to (enabled && performance),
+            )
 
     init {
         require(publicKey.matches(Regex("[A-Za-z0-9_-]+")))
@@ -59,40 +120,55 @@ class Pulso(
             if (enabled) {
                 anonymous = state.getValue("anonymous").jsonPrimitive.content
                 user = state["user"]?.jsonPrimitive?.content
-                state["feedback"]?.jsonArray?.takeLast(10)?.forEach { item -> outbox.add(item.jsonObject) }
+                state["feedback"]?.jsonArray?.takeLast(10)?.forEach { item ->
+                    outbox.add(item.jsonObject)
+                }
             }
             state["events"]?.jsonArray?.takeLast(1000)?.forEach { item ->
-                if (allowed(item.jsonObject.getValue("kind").jsonPrimitive.content)) events.add(item.jsonObject)
+                if (allowed(item.jsonObject.getValue("kind").jsonPrimitive.content))
+                    events.add(item.jsonObject)
             }
         }
     }
-    private fun allowed(kind:String) = if(kind=="error") crashes else enabled && (kind!="perf" || performance)
-    private fun save() = persist(buildJsonObject {
-        put("enabled", enabled)
-        put("crashes",crashes)
-        put("performance",performance)
-        if (enabled) {
-            put("anonymous", anonymous)
-            user?.let { put("user", it) }
-            put("feedback",JsonArray(outbox))
-        }
-        put("events", JsonArray(events))
-    }.toString())
 
-    fun subscribe(listener:()->Unit):()->Unit {
+    private fun allowed(kind: String) =
+        if (kind == "error") crashes else enabled && (kind != "perf" || performance)
+
+    private fun save() =
+        persist(
+            buildJsonObject {
+                    put("enabled", enabled)
+                    put("crashes", crashes)
+                    put("performance", performance)
+                    if (enabled) {
+                        put("anonymous", anonymous)
+                        user?.let { put("user", it) }
+                        put("feedback", JsonArray(outbox))
+                    }
+                    put("events", JsonArray(events))
+                }
+                .toString()
+        )
+
+    fun subscribe(listener: () -> Unit): () -> Unit {
         observers.add(listener)
         return { observers.remove(listener) }
     }
+
     private fun notifyChanges() = observers.toList().forEach { runCatching(it) }
-    fun identify(value: String, traits:JsonObject = empty) {
+
+    fun identify(value: String, traits: JsonObject = empty) {
         if (!enabled || closed) return
         require(value.length in 1..200)
         if (user != null && user != value) reset()
         user = value
         flags = empty
-        record("identify",buildJsonObject { put("traits",traits) })
+        exposures.clear()
+        overrides.clear()
+        record("identify", buildJsonObject { put("traits", traits) })
         notifyChanges()
     }
+
     fun reset() {
         user = null
         anonymous = id()
@@ -102,203 +178,399 @@ class Pulso(
         subscription = null
         flags = empty
         extras = empty
+        exposures.clear()
         overrides.clear()
         history.clear()
         crumbs.clear()
         save()
         notifyChanges()
     }
-    fun setConsent(value: Boolean) = configureConsent(value,value,value)
-    fun configureConsent(analytics:Boolean=enabled,crashes:Boolean=this.crashes,performance:Boolean=this.performance) {
+
+    fun setConsent(value: Boolean) = configureConsent(value, value, value)
+
+    fun configureConsent(
+        analytics: Boolean = enabled,
+        crashes: Boolean = this.crashes,
+        performance: Boolean = this.performance,
+    ) {
         enabled = analytics
         this.crashes = crashes
         this.performance = performance
         events.removeAll { !allowed(it.getValue("kind").jsonPrimitive.content) }
         history.clear()
         crumbs.clear()
-        if (!enabled) { outbox.clear(); reset() } else { save(); notifyChanges() }
+        if (!enabled) {
+            events.removeAll { "sessionId" in it }
+            outbox.clear()
+            reset()
+        } else {
+            save()
+            notifyChanges()
+        }
     }
-    fun setSuperProperties(props:JsonObject) { if(enabled) extras=JsonObject(extras+props) }
-    fun track(name:String,props:JsonObject=empty) = named("track",name,props)
-    fun screen(name:String,props:JsonObject=empty) = named("screen",name,props)
-    private fun named(kind:String,name:String,props:JsonObject) {
-        if(name.length !in 1..120) return
-        record(kind,buildJsonObject { put("name",name);put("props",JsonObject(extras+props)) })
+
+    fun setSuperProperties(props: JsonObject) {
+        if (enabled) extras = JsonObject(extras + props)
     }
-    private fun record(kind:String, fields:JsonObject=empty) {
+
+    fun track(name: String, props: JsonObject = empty) = named("track", name, props)
+
+    fun screen(name: String, props: JsonObject = empty) {
+        route(name)?.let { named("screen", it, props) }
+    }
+
+    private fun named(kind: String, name: String, props: JsonObject) {
+        if (name.length !in 1..120) return
+        if (kind == "track" && kotlin.random.Random.nextDouble() >= (eventSampleRates[name] ?: 1.0))
+            return
+        record(
+            kind,
+            buildJsonObject {
+                put("name", name)
+                put("props", JsonObject(extras + props))
+            },
+        )
+    }
+
+    private fun redact(value: JsonElement, key: String = ""): JsonElement =
+        when {
+            secret.containsMatchIn(key) -> JsonPrimitive("[redacted]")
+            value is JsonObject -> JsonObject(value.mapValues { (k, v) -> redact(v, k) })
+            value is JsonArray -> JsonArray(value.map { redact(it) })
+            value is JsonPrimitive && value.isString && key !in identifiers ->
+                JsonPrimitive(redactText(value.content))
+            else -> value
+        }
+
+    private fun record(kind: String, fields: JsonObject = empty) {
         if (closed || !allowed(kind)) return
         val detached = !enabled || fields["fatal"] == JsonPrimitive(true)
-        if(!detached && started==null) {
-            started=now()
+        if (!detached && started == null) {
+            started = now()
             record("session_start")
         }
-        val event=buildJsonObject {
-            put("kind",kind)
-            put("ts",now())
-            put("id",id())
-            if(!detached){
-                put("anonymousId",anonymous)
-                put("sessionId",session)
-                user?.let { put("userId",it) }
-                if(kind=="error")put("breadcrumbs",JsonArray(crumbs.toList()))
+        val raw = buildJsonObject {
+            put("kind", kind)
+            put("ts", now())
+            put("id", id())
+            if (!detached) {
+                put("anonymousId", anonymous)
+                put("sessionId", session)
+                user?.let { put("userId", it) }
+                if (kind == "error") put("breadcrumbs", JsonArray(crumbs.toList()))
             }
-            putJsonObject("ctx") { put("platform",platform) }
-            fields.forEach { (key,value) -> put(key,value) }
+            putJsonObject("ctx") { put("platform", platform) }
+            fields.forEach { (key, value) -> put(key, value) }
         }
-        if(event.toString().encodeToByteArray().size>18000)return
-        if(pending>=1000)events.removeAt(0)
+        if (!runCatching { beforeSend(raw) }.getOrDefault(false)) return
+        val event = redact(raw).jsonObject
+        if (event.toString().encodeToByteArray().size > 18000) return
+        if (pending >= 1000) events.removeAt(0)
         events.add(event)
-        history.add(event)
-        if(history.size>50)history.removeAt(0)
+        if (debug || kind == "error") history.add(event)
+        if (history.size > 50) history.removeAt(0)
         save()
     }
-    fun background():Boolean {
-        started?.let { record("session_end",buildJsonObject { put("durationMs",(now()-it).coerceAtLeast(0)) }) }
-        started=null
-        session=id()
+
+    fun background(): Boolean {
+        started?.let {
+            record(
+                "session_end",
+                buildJsonObject { put("durationMs", (now() - it).coerceAtLeast(0)) },
+            )
+        }
+        exposures.clear()
+        started = null
+        session = id()
         return flush()
     }
-    fun metric(name:String,value:Double,unit:String="ms",attrs:JsonObject=empty){
-        if(value.isFinite())record("perf",buildJsonObject {
-            put("name",name);put("unit",unit);put("value",value);put("attrs",attrs)
-        })
+
+    fun metric(name: String, value: Double, unit: String = "ms", attrs: JsonObject = empty) {
+        if (value.isFinite())
+            record(
+                "perf",
+                buildJsonObject {
+                    put("name", name)
+                    put("unit", unit)
+                    put("value", value)
+                    put("attrs", attrs)
+                },
+            )
     }
-    fun screenDuration(name:String,ms:Double){
-        if(ms>0)metric("screen.duration",ms,attrs=buildJsonObject { put("screen",name) })
+
+    fun screenDuration(name: String, ms: Double) {
+        val safe = route(name) ?: return
+        if (ms > 0) metric("screen.duration", ms, attrs = buildJsonObject { put("screen", safe) })
     }
-    fun markAppReady(){
-        if(!ready && enabled && performance){
-            ready=true
-            metric("app.start",launch.elapsedNow().inWholeNanoseconds/1e6)
+
+    fun markAppReady() {
+        if (!ready && enabled && performance) {
+            ready = true
+            metric("app.start", launch.elapsedNow().inWholeNanoseconds / 1e6)
         }
     }
-    fun startSpan(name:String,attrs:JsonObject=empty):()->Double {
-        val start=TimeSource.Monotonic.markNow()
-        val duration by lazy { (start.elapsedNow().inWholeNanoseconds/1e6).also { metric(name,it,attrs=attrs) } }
+
+    fun startSpan(name: String, attrs: JsonObject = empty): () -> Double {
+        val start = TimeSource.Monotonic.markNow()
+        val duration by lazy {
+            (start.elapsedNow().inWholeNanoseconds / 1e6).also { metric(name, it, attrs = attrs) }
+        }
         return { duration }
     }
-    fun <T> measure(name:String,action:()->T):T {
-        val end=startSpan(name)
-        try { return action() } finally { end() }
+
+    fun <T> measure(name: String, action: () -> T): T {
+        val end = startSpan(name)
+        try {
+            return action()
+        } finally {
+            end()
+        }
     }
-    fun addBreadcrumb(category:String,message:String,data:JsonObject=empty){
-        if(!enabled || !crashes)return
-        crumbs.add(buildJsonObject {
-            put("ts",now());put("category",category.take(40));put("message",message.take(300));put("data",data)
-        })
-        if(crumbs.size>20)crumbs.removeAt(0)
+
+    fun addBreadcrumb(category: String, message: String, data: JsonObject = empty) {
+        if (!enabled || !crashes) return
+        crumbs.add(
+            buildJsonObject {
+                put("ts", now())
+                put("category", category.take(40))
+                put("message", message.take(300))
+                put("data", data)
+            }
+        )
+        if (crumbs.size > 20) crumbs.removeAt(0)
     }
-    fun captureException(error:Throwable)=record("error",buildJsonObject {
-        put("type",error::class.simpleName ?: "Error");put("message",error.message.orEmpty().take(4000))
-        put("stack",error.stackTraceToString().take(10000));put("fatal",false)
-    })
-    fun captureMessage(message:String)=record("error",buildJsonObject {
-        put("type","Message");put("message",message.take(4000));put("fatal",false)
-    })
-    fun captureNativeCrash(type:String,ts:Long,stack:String?=null,version:String?=null){
-        if(ts>0)record("error",buildJsonObject {
-            put("type",type.take(200));put("message","Native crash");put("fatal",true);put("handled",false)
-            put("ts",ts);stack?.let { put("stack",it.take(10000)) }
-            putJsonObject("tags"){put("source","native")}
-            putJsonObject("ctx"){put("platform",platform);version?.let {put("appVersion",it)}}
-        })
+
+    fun captureException(error: Throwable) =
+        record(
+            "error",
+            buildJsonObject {
+                put("type", error::class.simpleName ?: "Error")
+                put("message", error.message.orEmpty().take(4000))
+                put("stack", error.stackTraceToString().take(10000))
+                put("fatal", false)
+            },
+        )
+
+    fun captureMessage(message: String) =
+        record(
+            "error",
+            buildJsonObject {
+                put("type", "Message")
+                put("message", message.take(4000))
+                put("fatal", false)
+            },
+        )
+
+    fun captureNativeCrash(type: String, ts: Long, stack: String? = null, version: String? = null) {
+        if (ts > 0)
+            record(
+                "error",
+                buildJsonObject {
+                    put("type", type.take(200))
+                    put("message", "Native crash")
+                    put("fatal", true)
+                    put("handled", false)
+                    put("ts", ts)
+                    stack?.let { put("stack", it.take(10000)) }
+                    putJsonObject("tags") { put("source", "native") }
+                    putJsonObject("ctx") {
+                        put("platform", platform)
+                        version?.let { put("appVersion", it) }
+                    }
+                },
+            )
     }
-    fun inspect()=buildJsonObject {
-        put("session",session);user?.let {put("user",it)};put("events",JsonArray(history.toList()))
-        put("pending",pending);put("sent",sent)
+
+    fun inspect() = buildJsonObject {
+        put("session", session)
+        user?.let { put("user", it) }
+        put("events", JsonArray(if (debug) history.toList() else emptyList()))
+        put("pending", pending)
+        put("sent", sent)
     }
-    fun clearInspector()=history.clear()
-    val recentErrors get()=history.filter { it["kind"]==JsonPrimitive("error") }
-    private fun request(route:String,body:JsonObject)=Json.parseToJsonElement(post(base+route+query,body.toString())).jsonObject
-    fun refreshFlags():Boolean {
-        if(!enabled || closed)return false
-        val result=runCatching {
-            request("flags",buildJsonObject {
-                putJsonObject("context"){
-                    put("platform",platform);put("anonymousId",anonymous);user?.let {put("userId",it)}
+
+    fun clearInspector() = history.clear()
+
+    val recentErrors
+        get() = history.filter { it["kind"] == JsonPrimitive("error") }
+
+    private fun request(route: String, body: JsonObject) =
+        Json.parseToJsonElement(post(base + route + query, body.toString())).jsonObject
+
+    fun refreshFlags(): Boolean {
+        if (!enabled || closed) return false
+        val result =
+            runCatching {
+                    request(
+                            "flags",
+                            buildJsonObject {
+                                putJsonObject("context") {
+                                    put("platform", platform)
+                                    put("anonymousId", anonymous)
+                                    user?.let { put("userId", it) }
+                                }
+                            },
+                        )
+                        .getValue("flags")
+                        .jsonObject
                 }
-            }).getValue("flags").jsonObject
-        }.getOrNull() ?: return false
-        flags=result
+                .getOrNull() ?: return false
+        flags = result
         notifyChanges()
         return true
     }
-    val allFlags get()=JsonObject(flags+overrides)
-    fun flag(key:String)=overrides[key]?:flags[key]
-    fun simulateFlag(key:String,value:JsonElement?=null){
-        if(value==null)overrides.remove(key) else overrides[key]=value
+
+    val allFlags
+        get() = JsonObject(flags + overrides)
+
+    fun flag(key: String) = overrides[key] ?: flags[key]
+
+    fun simulateFlag(key: String, value: JsonElement? = null) {
+        if (!debug) return
+        if (value == null) overrides.remove(key) else overrides[key] = value
         notifyChanges()
     }
-    fun experiment(key:String):String? {
-        if(key in overrides)return null
-        val value=(flags[key] as? JsonPrimitive)?.takeIf {it.isString}?.content ?: return null
-        track("experiment_exposure",buildJsonObject {put("experiment",key);put("variant",value)})
+
+    fun experiment(key: String): String? {
+        if (key in overrides) return null
+        val value = (flags[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+        if (exposures.put(key, value) == value) return value
+        track(
+            "experiment_exposure",
+            buildJsonObject {
+                put("experiment", key)
+                put("variant", value)
+            },
+        )
         return value
     }
-    fun linkRevenueCat(id:String)=record("alias",buildJsonObject {put("provider","revenuecat");put("externalId",id)})
-    fun updateSubscription(id:String,active:List<String>,entitlement:String?=null){
-        if(!enabled || closed)return
-        if(customer!=id){ linkRevenueCat(id);customer=id;subscription=null }
-        val keys=active.distinct().sorted()
-        val premium=entitlement?.let {it in keys} ?: keys.isNotEmpty()
-        setSuperProperties(buildJsonObject {put("premium",premium)})
-        val signature=premium to keys
-        if(signature!=subscription)track(if(subscription==null)"subscription_status" else "subscription_changed",
-            buildJsonObject {put("entitlements",JsonArray(keys.map {JsonPrimitive(it)}))})
-        subscription=signature
-    }
-    fun <T> commerce(kind:String,product:String?=null,cancelled:(Throwable)->Boolean={it is CancellationException},action:()->T):T {
-        val props=buildJsonObject { product?.let {put("product",it)} }
-        track(if(kind=="paywall")"paywall_viewed" else kind+"_started",props)
-        try {
-            val result=action()
-            if(kind!="paywall")track(kind+"_completed",props)
-            return result
-        } catch(error:Throwable){
-            track(kind+if(cancelled(error))"_cancelled" else "_failed",props)
-            throw error
-        } finally { if(kind=="paywall")track("paywall_closed") }
-    }
-    fun feedback(message:String,kind:String="idea",email:String?=null,screenshot:String?=null,metadata:JsonObject=empty):Boolean {
-        if(!enabled || closed || message.isBlank() || message.length>10000 || kind !in listOf("bug","idea","other")
-            || (email?.length?:0)>200 || (screenshot?.length?:0)>8000000)return false
-        val item=buildJsonObject {
-            put("id",id());put("message",message);put("kind",kind);put("platform",platform)
-            put("anonymousId",anonymous);put("sessionId",session);user?.let {put("userId",it)}
-            email?.let {put("email",it)};screenshot?.let {put("screenshot",it)};put("metadata",metadata)
+
+    fun linkRevenueCat(id: String) =
+        record(
+            "alias",
+            buildJsonObject {
+                put("provider", "revenuecat")
+                put("externalId", id)
+            },
+        )
+
+    fun updateSubscription(id: String, active: List<String>, entitlement: String? = null) {
+        if (!enabled || closed) return
+        if (customer != id) {
+            linkRevenueCat(id)
+            customer = id
+            subscription = null
         }
-        if(outbox.size>=10)outbox.removeAt(0)
+        val keys = active.distinct().sorted()
+        val premium = entitlement?.let { it in keys } ?: keys.isNotEmpty()
+        setSuperProperties(buildJsonObject { put("premium", premium) })
+        val signature = premium to keys
+        if (signature != subscription)
+            track(
+                if (subscription == null) "subscription_status" else "subscription_changed",
+                buildJsonObject { put("entitlements", JsonArray(keys.map { JsonPrimitive(it) })) },
+            )
+        subscription = signature
+    }
+
+    fun <T> commerce(
+        kind: String,
+        product: String? = null,
+        cancelled: (Throwable) -> Boolean = { it is CancellationException },
+        action: () -> T,
+    ): T {
+        val props = buildJsonObject { product?.let { put("product", it) } }
+        track(if (kind == "paywall") "paywall_viewed" else kind + "_started", props)
+        try {
+            val result = action()
+            if (kind != "paywall") track(kind + "_completed", props)
+            return result
+        } catch (error: Throwable) {
+            track(kind + if (cancelled(error)) "_cancelled" else "_failed", props)
+            throw error
+        } finally {
+            if (kind == "paywall") track("paywall_closed")
+        }
+    }
+
+    fun feedback(
+        message: String,
+        kind: String = "idea",
+        email: String? = null,
+        screenshot: String? = null,
+        metadata: JsonObject = empty,
+    ): Boolean {
+        if (
+            !enabled ||
+                closed ||
+                message.isBlank() ||
+                message.length > 10000 ||
+                kind !in listOf("bug", "idea", "other") ||
+                (email?.length ?: 0) > 200 ||
+                (screenshot?.length ?: 0) > 8000000
+        )
+            return false
+        val item = buildJsonObject {
+            put("id", id())
+            put("message", message)
+            put("kind", kind)
+            put("platform", platform)
+            put("anonymousId", anonymous)
+            put("sessionId", session)
+            user?.let { put("userId", it) }
+            email?.let { put("email", it) }
+            screenshot?.let { put("screenshot", it) }
+            put("metadata", redact(metadata))
+        }
+        if (outbox.size >= 10) outbox.removeAt(0)
         outbox.add(item)
         save()
         return flush()
     }
-    fun reportBug(message:String,screenshot:String?=null)=feedback(message,"bug",screenshot=screenshot)
-    fun requestFeature(message:String)=feedback(message)
-    fun close(){closed=true;observers.clear()}
+
+    fun reportBug(message: String, screenshot: String? = null) =
+        feedback(message, "bug", screenshot = screenshot)
+
+    fun requestFeature(message: String) = feedback(message)
+
+    fun close() {
+        closed = true
+        observers.clear()
+    }
+
     /** Send one event batch and pending messages. The host schedules retries. */
-    fun flush():Boolean {
-        if(closed)return false
-        if(pending>0){
-            val batch=events.take(50)
-            val body=buildJsonObject {
-                putJsonObject("sdk"){
-                    put("protocol",1);put("language","kotlin");put("name","pulso-kmp");put("version","0.1.0")
+    fun flush(): Boolean {
+        if (closed) return false
+        if (pending > 0) {
+            val batch = events.take(50)
+            val body = buildJsonObject {
+                putJsonObject("sdk") {
+                    put("protocol", 1)
+                    put("language", "kotlin")
+                    put("name", "pulso-kmp")
+                    put("version", "0.1.0")
                 }
-                put("events",JsonArray(batch))
+                put("events", JsonArray(batch))
             }
-            val accepted=runCatching {
-                val result=request("ingest",body)
-                val count=result.getValue("accepted").jsonPrimitive.int
-                check(count in 0..batch.size && result.getValue("rejected").jsonPrimitive.int==batch.size-count)
-                count
-            }.getOrNull() ?: return false
-            sent+=accepted
-            events.subList(0,batch.size).clear()
+            val accepted =
+                runCatching {
+                        val result = request("ingest", body)
+                        val count = result.getValue("accepted").jsonPrimitive.int
+                        check(
+                            count in 0..batch.size &&
+                                result.getValue("rejected").jsonPrimitive.int == batch.size - count
+                        )
+                        count
+                    }
+                    .getOrNull() ?: return false
+            sent += accepted
+            events.subList(0, batch.size).clear()
             save()
         }
-        while(enabled && outbox.isNotEmpty()){
-            val item=outbox.first()
-            if(runCatching {request("feedback",item)["id"]}.getOrNull()!=item["id"])return false
+        while (enabled && outbox.isNotEmpty()) {
+            val item = outbox.first()
+            if (runCatching { request("feedback", item)["id"] }.getOrNull() != item["id"])
+                return false
             outbox.removeAt(0)
             save()
         }

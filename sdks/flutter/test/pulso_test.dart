@@ -12,6 +12,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     Future<Pulso> create(bool offline) => Pulso.create(
         publicKey: 'pk_demo',
+        debug: true,
         endpoint: 'https://example.invalid',
         client: MockClient((request) async {
           if (request.url.path == '/v1/flags')
@@ -29,7 +30,7 @@ void main() {
     final sdk = await create(true);
     sdk.identify('tester');
     sdk.setSuperProperties({'plan': 'pro'});
-    sdk.screen('Home');
+    sdk.screen('Home?token=private', {'password': 'hidden'});
     sdk.addBreadcrumb('ui', 'tap');
     sdk.captureMessage('oops');
     sdk.captureNativeCrash('Crash', 1700000000000);
@@ -41,6 +42,7 @@ void main() {
     expect(sdk.experiment('test'), isNull);
     sdk.simulateFlag('test');
     expect(sdk.experiment('test'), 'A');
+    sdk.experiment('test');
     sdk.updateSubscription('rc', ['pro']);
     sdk.updateSubscription('rc', ['pro']);
     expect(await sdk.commerce('purchase', () => 42, product: 'pro'), 42);
@@ -66,6 +68,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final sdk = await Pulso.create(
         publicKey: 'pk_demo',
+        debug: true,
         endpoint: 'https://example.invalid',
         client: MockClient((request) async {
           expect(request.url.path, '/v1/ingest');

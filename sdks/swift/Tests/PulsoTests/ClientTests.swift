@@ -7,20 +7,23 @@ final class ClientTests: XCTestCase {
     let suite = UUID().uuidString
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
     let endpoint = URL(string: "https://example.invalid")!
-    let client = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite) { request in
-      if request.url!.path == "/v1/flags" { return Data(#"{"flags":{"test":"A"}}"#.utf8) }
-      if request.url!.path == "/v1/feedback" { throw URLError(.notConnectedToInternet) }
-      let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
-      let events = body["events"] as! [Properties]
-      XCTAssertEqual(events.count, 12)
-      if let path = ProcessInfo.processInfo.environment["PULSO_CAPTURE"] {
-        try request.httpBody!.write(to: URL(fileURLWithPath: path + ".parity"))
-      }
-      return try JSONSerialization.data(withJSONObject: ["accepted": events.count, "rejected": 0])
-    }
+    let client = try Pulso(
+      publicKey: "pk_demo", endpoint: endpoint, suite: suite, debug: true,
+      transport: {
+        request in
+        if request.url!.path == "/v1/flags" { return Data(#"{"flags":{"test":"A"}}"#.utf8) }
+        if request.url!.path == "/v1/feedback" { throw URLError(.notConnectedToInternet) }
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
+        let events = body["events"] as! [Properties]
+        XCTAssertEqual(events.count, 12)
+        if let path = ProcessInfo.processInfo.environment["PULSO_CAPTURE"] {
+          try request.httpBody!.write(to: URL(fileURLWithPath: path + ".parity"))
+        }
+        return try JSONSerialization.data(withJSONObject: ["accepted": events.count, "rejected": 0])
+      })
     await client.identify("tester")
     await client.setSuperProperties(["plan": "pro"])
-    await client.screen("Home")
+    await client.screen("Home?token=private", ["password": "hidden"])
     await client.addBreadcrumb("ui", "tap")
     await client.captureMessage("oops")
     await client.captureNativeCrash("Crash", ts: 1_700_000_000_000)
@@ -34,6 +37,7 @@ final class ClientTests: XCTestCase {
     await client.simulateFlag("test")
     let real = await client.experiment("test")
     XCTAssertEqual(real, "A")
+    _ = await client.experiment("test")
     await client.updateSubscription("rc", active: ["pro"])
     await client.updateSubscription("rc", active: ["pro"])
     let result = await client.commerce("purchase", product: "pro") { 42 }
@@ -43,17 +47,20 @@ final class ClientTests: XCTestCase {
     let count = await client.pendingFeedback
     XCTAssertEqual(count, 1)
     await client.close()
-    let restored = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite) { req in
-      let item = try JSONSerialization.jsonObject(with: req.httpBody!) as! Properties
-      XCTAssertEqual(item["kind"] as? String, "bug")
-      return req.httpBody!
-    }
+    let restored = try Pulso(
+      publicKey: "pk_demo", endpoint: endpoint, suite: suite, debug: true,
+      transport: {
+        req in
+        let item = try JSONSerialization.jsonObject(with: req.httpBody!) as! Properties
+        XCTAssertEqual(item["kind"] as? String, "bug")
+        return req.httpBody!
+      })
     await restored.flush()
     let remaining = await restored.pendingFeedback
     XCTAssertEqual(remaining, 0)
     await restored.setConsent(false)
     await restored.close()
-    let disabled = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite)
+    let disabled = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite, debug: true)
     await disabled.identify("hidden")
     await disabled.track("hidden")
     let pending = await disabled.pending
@@ -69,14 +76,15 @@ final class ClientTests: XCTestCase {
     let suite = UUID().uuidString
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
     let client = try Pulso(
-      publicKey: "pk_test", endpoint: URL(string: "https://example.invalid")!, suite: suite
-    ) { request in
-      XCTAssertEqual(request.url?.path, "/v1/ingest")
-      if let path = ProcessInfo.processInfo.environment["PULSO_CAPTURE"] {
-        try request.httpBody!.write(to: URL(fileURLWithPath: path))
-      }
-      return Data(#"{"accepted":2,"rejected":0}"#.utf8)
-    }
+      publicKey: "pk_test", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      debug: true,
+      transport: { request in
+        XCTAssertEqual(request.url?.path, "/v1/ingest")
+        if let path = ProcessInfo.processInfo.environment["PULSO_CAPTURE"] {
+          try request.httpBody!.write(to: URL(fileURLWithPath: path))
+        }
+        return Data(#"{"accepted":2,"rejected":0}"#.utf8)
+      })
     await client.track("purchase_completed", ["product": "premium", "price": 9.99])
     await client.flush()
     let pending = await client.pending

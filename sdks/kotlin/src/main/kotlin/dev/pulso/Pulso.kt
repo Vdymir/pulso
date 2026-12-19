@@ -25,20 +25,43 @@ private fun post(url: URL, body: String): String {
         connection.outputStream.use { it.write(body.toByteArray()) }
         check(connection.responseCode == 200)
         return connection.inputStream.bufferedReader().use { it.readText() }
-    } finally { connection.disconnect() }
+    } finally {
+        connection.disconnect()
+    }
 }
 
 class Pulso(
-    publicKey: String, endpoint: String, directory: File? = null,
-    private val platform: String = "android", private val version: String? = null,
-    private val send: Sender = ::post
+    publicKey: String,
+    endpoint: String,
+    directory: File? = null,
+    private val platform: String = "android",
+    private val version: String? = null,
+    private val debug: Boolean = false,
+    private val excludeScreens: Set<String> = emptySet(),
+    private val eventSampleRates: Map<String, Double> = emptyMap(),
+    private val beforeSend: (JSONObject) -> Boolean = { true },
+    private val send: Sender = ::post,
 ) : AutoCloseable {
+    constructor(
+        publicKey: String,
+        endpoint: String,
+        directory: File?,
+        platform: String,
+        version: String?,
+        send: Sender,
+    ) : this(publicKey, endpoint, directory, platform, version, debug = false, send = send)
+
     private val base = endpoint.trimEnd('/')
     private val key = URLEncoder.encode(publicKey, "UTF-8")
-    private val file = directory?.let { File(it,"pulso-$key.json") }
-    private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r,"Pulso").apply { isDaemon=true } }
+    private val file = directory?.let { File(it, "pulso-$key.json") }
+    private val worker =
+        Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "Pulso").apply { isDaemon = true }
+        }
     private val queue = mutableListOf<JSONObject>()
+
     private fun id() = UUID.randomUUID().toString()
+
     private var anon = id()
     private var user: String? = null
     private var session = id()
@@ -48,248 +71,540 @@ class Pulso(
 
     private var crashes = true
     private var performance = true
+    private val exposures = mutableMapOf<String, String>()
+    private val secret =
+        Regex(
+            "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
+            RegexOption.IGNORE_CASE,
+        )
+    private val emailPattern = Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
+    private val bearer = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
+    private val querySecret =
+        Regex("""([?&](?:token|key|password|secret)=)[^&\s]+""", RegexOption.IGNORE_CASE)
+    private val routeId = Regex("[0-9]+|[a-fA-F0-9-]{32,36}")
+
+    private fun route(name: String): String? {
+        if (name in excludeScreens) return null
+        val normalized =
+            name.substringBefore('?').substringBefore('#').split('/').joinToString("/") {
+                if (routeId.matches(it)) "[id]" else it
+            }
+        return normalized.takeIf { it.isNotBlank() && it !in excludeScreens }
+    }
+
+    private fun redactText(value: String) =
+        querySecret.replace(
+            bearer.replace(emailPattern.replace(value, "[email]"), "Bearer [redacted]")
+        ) {
+            it.groupValues[1] + "[redacted]"
+        }
+
+    private val identifiers = setOf("id", "userId", "anonymousId", "externalId", "sessionId")
     private var ready = false
     private var sent = 0
-    private var customer:String? = null
-    private var subscription:Pair<Boolean,List<String>>? = null
+    private var customer: String? = null
+    private var subscription: Pair<Boolean, List<String>>? = null
     private val launch = System.nanoTime()
     private val history = mutableListOf<JSONObject>()
     private val crumbs = mutableListOf<JSONObject>()
     private val outbox = mutableListOf<JSONObject>()
-    private val extras = mutableMapOf<String,Any?>()
-    private val overrides = mutableMapOf<String,Any>()
-    private val listeners = mutableSetOf<()->Unit>()
+    private val extras = mutableMapOf<String, Any?>()
+    private val overrides = mutableMapOf<String, Any>()
+    private val listeners = mutableSetOf<() -> Unit>()
+
     private fun changed() = listeners.toList().forEach { runCatching(it) }
-    fun subscribe(listener:()->Unit):()->Unit {
+
+    fun subscribe(listener: () -> Unit): () -> Unit {
         enqueue { listeners.add(listener) }
         return { enqueue { listeners.remove(listener) } }
     }
-    private fun allowed(kind:String) = if(kind=="error") crashes else enabled && (kind!="perf" || performance)
+
+    private fun allowed(kind: String) =
+        if (kind == "error") crashes else enabled && (kind != "perf" || performance)
+
     init {
         val url = URL(base)
-        require(publicKey.startsWith("pk_") && (url.protocol=="https" ||
-            (url.protocol=="http" && url.host in listOf("localhost","127.0.0.1","10.0.2.2"))))
-        val savedFile=file
-        if (savedFile?.isFile == true) runCatching {
-            val state = JSONObject(savedFile.readText())
-            anon = state.getString("anon")
-            enabled=state.optBoolean("enabled",true)
-            crashes=state.optBoolean("crashes",true)
-            performance=state.optBoolean("performance",true)
-            val messages=state.optJSONArray("feedback") ?: JSONArray()
-            if(enabled) repeat(messages.length()){ outbox.add(messages.getJSONObject(it)) }
-            val saved = state.getJSONArray("events")
-            repeat(saved.length()) { saved.getJSONObject(it).let { e -> if(allowed(e.getString("kind"))) queue.add(e) } }
-        }
-        worker.scheduleWithFixedDelay({ drain() },5,15,TimeUnit.SECONDS)
+        require(
+            publicKey.startsWith("pk_") &&
+                (url.protocol == "https" ||
+                    (url.protocol == "http" &&
+                        url.host in listOf("localhost", "127.0.0.1", "10.0.2.2")))
+        )
+        val savedFile = file
+        if (savedFile?.isFile == true)
+            runCatching {
+                val state = JSONObject(savedFile.readText())
+                anon = state.getString("anon")
+                enabled = state.optBoolean("enabled", true)
+                crashes = state.optBoolean("crashes", true)
+                performance = state.optBoolean("performance", true)
+                val messages = state.optJSONArray("feedback") ?: JSONArray()
+                if (enabled) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
+                val saved = state.getJSONArray("events")
+                repeat(saved.length()) {
+                    saved.getJSONObject(it).let { e ->
+                        if (allowed(e.getString("kind"))) queue.add(e)
+                    }
+                }
+            }
+        worker.scheduleWithFixedDelay({ drain() }, 5, 15, TimeUnit.SECONDS)
     }
 
     private fun persist() {
-        val target=file ?: return
+        val target = file ?: return
         runCatching {
             target.parentFile?.mkdirs()
-            val tmp=File(target.path+".tmp")
-            tmp.writeText(JSONObject().put("anon",anon).put("enabled",enabled)
-                .put("crashes",crashes).put("performance",performance)
-                .put("feedback",JSONArray(outbox)).put("events",JSONArray(queue)).toString())
+            val tmp = File(target.path + ".tmp")
+            tmp.writeText(
+                JSONObject()
+                    .put("anon", anon)
+                    .put("enabled", enabled)
+                    .put("crashes", crashes)
+                    .put("performance", performance)
+                    .put("feedback", JSONArray(outbox))
+                    .put("events", JSONArray(queue))
+                    .toString()
+            )
             check(tmp.renameTo(target))
         }
     }
-    private fun context()=JSONObject().put("platform",platform).put("appVersion",version)
-    private fun record(kind:String, fields:JSONObject) {
+
+    private fun context() = JSONObject().put("platform", platform).put("appVersion", version)
+
+    private fun redact(value: Any, key: String = ""): Any =
+        when {
+            secret.containsMatchIn(key) -> "[redacted]"
+            value is JSONObject ->
+                JSONObject().also { copy ->
+                    value.keys().forEach { k -> copy.put(k, redact(value.get(k), k)) }
+                }
+            value is JSONArray ->
+                JSONArray().also { copy ->
+                    repeat(value.length()) { copy.put(redact(value.get(it))) }
+                }
+            value is String && key !in identifiers -> redactText(value)
+            else -> value
+        }
+
+    private fun record(kind: String, fields: JSONObject) {
         if (!allowed(kind)) return
-        val detached=!enabled || fields.optBoolean("fatal",false)
-        if (!detached && started==0L) {
-            started=System.currentTimeMillis()
-            record("session_start",JSONObject())
+        val detached = !enabled || fields.optBoolean("fatal", false)
+        if (!detached && started == 0L) {
+            started = System.currentTimeMillis()
+            record("session_start", JSONObject())
         }
-        val event=fields.put("kind",kind).put("id",id())
-        if(!event.has("ts")) event.put("ts",System.currentTimeMillis())
-        if(!event.has("ctx")) event.put("ctx",context())
-        if(!detached) {
-            event.put("sessionId",session).put("anonymousId",anon).put("userId",user)
-            if(kind=="error") event.put("breadcrumbs",JSONArray(crumbs))
+        val event = fields.put("kind", kind).put("id", id())
+        if (!event.has("ts")) event.put("ts", System.currentTimeMillis())
+        if (!event.has("ctx")) event.put("ctx", context())
+        if (!detached) {
+            event.put("sessionId", session).put("anonymousId", anon).put("userId", user)
+            if (kind == "error") event.put("breadcrumbs", JSONArray(crumbs))
         }
-        val raw=event.toString()
-        if(raw.toByteArray().size>18000) return
+        if (!runCatching { beforeSend(event) }.getOrDefault(false)) return
+        val raw = redact(event).toString()
+        if (raw.toByteArray().size > 18000) return
         queue.add(JSONObject(raw))
-        history.add(queue.last())
-        if(history.size>50) history.removeAt(0)
-        if(queue.size>500) queue.removeAt(0)
+        if (debug || kind == "error") history.add(queue.last())
+        if (history.size > 50) history.removeAt(0)
+        if (queue.size > 500) queue.removeAt(0)
         persist()
-        if(queue.size==50) drain()
+        if (queue.size == 50) drain()
     }
-    private fun request(route:String,data:JSONObject)=JSONObject(send(URL("$base/v1/$route?key=$key"),data.toString()))
-    private fun drain():Boolean = runCatching {
-        while(queue.isNotEmpty()){
-            val batch=queue.take(50)
-            val sdk=JSONObject().put("name","pulso-kotlin").put("language","kotlin").put("version","0.1.0").put("protocol",1)
-            val result=request("ingest",JSONObject().put("events",JSONArray(batch)).put("sdk",sdk))
-            check(result.getInt("accepted")+result.getInt("rejected")==batch.size)
-            sent+=result.getInt("accepted")
-            queue.subList(0,batch.size).clear()
-            persist()
-        }
-        while(enabled && outbox.isNotEmpty()){
-            val item=outbox.first()
-            check(request("feedback",item).getString("id")==item.getString("id"))
-            outbox.removeAt(0)
-            persist()
-        }
-        true
-    }.getOrDefault(false)
-    private fun enqueue(block:()->Unit) {
+
+    private fun request(route: String, data: JSONObject) =
+        JSONObject(send(URL("$base/v1/$route?key=$key"), data.toString()))
+
+    private fun drain(): Boolean =
+        runCatching {
+                while (queue.isNotEmpty()) {
+                    val batch = queue.take(50)
+                    val sdk =
+                        JSONObject()
+                            .put("name", "pulso-kotlin")
+                            .put("language", "kotlin")
+                            .put("version", "0.1.0")
+                            .put("protocol", 1)
+                    val result =
+                        request(
+                            "ingest",
+                            JSONObject().put("events", JSONArray(batch)).put("sdk", sdk),
+                        )
+                    check(
+                        result.getInt("accepted") in 0..batch.size &&
+                            result.getInt("rejected") == batch.size - result.getInt("accepted")
+                    )
+                    sent += result.getInt("accepted")
+                    queue.subList(0, batch.size).clear()
+                    persist()
+                }
+                while (enabled && outbox.isNotEmpty()) {
+                    val item = outbox.first()
+                    check(request("feedback", item).getString("id") == item.getString("id"))
+                    outbox.removeAt(0)
+                    persist()
+                }
+                true
+            }
+            .getOrDefault(false)
+
+    private fun enqueue(block: () -> Unit) {
         if (!worker.isShutdown) worker.execute { runCatching(block) }
     }
-    fun track(name:String,props:Map<String,Any?> = emptyMap())=enqueue {
-        record("track",JSONObject().put("name",name).put("props",JSONObject(extras+props)))
+
+    fun track(name: String, props: Map<String, Any?> = emptyMap()) = enqueue {
+        if (kotlin.random.Random.nextDouble() >= (eventSampleRates[name] ?: 1.0)) return@enqueue
+        record("track", JSONObject().put("name", name).put("props", JSONObject(extras + props)))
     }
-    fun screen(name:String,props:Map<String,Any?> = emptyMap())=enqueue {
-        record("screen",JSONObject().put("name",name).put("props",JSONObject(extras+props)))
+
+    fun screen(name: String, props: Map<String, Any?> = emptyMap()) = enqueue {
+        record(
+            "screen",
+            JSONObject()
+                .put("name", route(name) ?: return@enqueue)
+                .put("props", JSONObject(extras + props)),
+        )
     }
-    fun setSuperProperties(props:Map<String,Any?>)=enqueue { if(enabled)extras.putAll(props) }
-    fun screenDuration(name:String,ms:Double){if(ms>0) metric("screen.duration",ms,attrs=mapOf("screen" to name))}
-    fun markAppReady()=enqueue {
-        if(!ready && enabled && performance){
-            ready=true
-            record("perf",JSONObject().put("name","app.start").put("unit","ms").put("value",(System.nanoTime()-launch)/1e6))
+
+    fun setSuperProperties(props: Map<String, Any?>) = enqueue { if (enabled) extras.putAll(props) }
+
+    fun screenDuration(name: String, ms: Double) {
+        if (ms > 0)
+            metric("screen.duration", ms, attrs = mapOf("screen" to (route(name) ?: return)))
+    }
+
+    fun markAppReady() = enqueue {
+        if (!ready && enabled && performance) {
+            ready = true
+            record(
+                "perf",
+                JSONObject()
+                    .put("name", "app.start")
+                    .put("unit", "ms")
+                    .put("value", (System.nanoTime() - launch) / 1e6),
+            )
         }
     }
-    fun startSpan(name:String,attrs:Map<String,Any> = emptyMap()):()->Double {
-        val start=System.nanoTime()
-        val duration by lazy { ((System.nanoTime()-start)/1e6).also { metric(name,it,attrs=attrs) } }
+
+    fun startSpan(name: String, attrs: Map<String, Any> = emptyMap()): () -> Double {
+        val start = System.nanoTime()
+        val duration by lazy {
+            ((System.nanoTime() - start) / 1e6).also { metric(name, it, attrs = attrs) }
+        }
         return { duration }
     }
-    fun <T> measure(name:String,action:()->T):T {
-        val end=startSpan(name)
-        try { return action() } finally { end() }
-    }
-    fun addBreadcrumb(category:String,message:String,data:Map<String,Any?> = emptyMap())=enqueue {
-        if(enabled && crashes){
-            crumbs.add(JSONObject().put("category",category.take(40)).put("message",message.take(300))
-                .put("ts",System.currentTimeMillis()).put("data",JSONObject(data)))
-            if(crumbs.size>20) crumbs.removeAt(0)
+
+    fun <T> measure(name: String, action: () -> T): T {
+        val end = startSpan(name)
+        try {
+            return action()
+        } finally {
+            end()
         }
     }
-    fun captureMessage(message:String)=enqueue {
-        record("error",JSONObject().put("type","Message").put("message",message.take(4000)).put("fatal",false))
+
+    fun addBreadcrumb(category: String, message: String, data: Map<String, Any?> = emptyMap()) =
+        enqueue {
+            if (enabled && crashes) {
+                crumbs.add(
+                    JSONObject()
+                        .put("category", category.take(40))
+                        .put("message", message.take(300))
+                        .put("ts", System.currentTimeMillis())
+                        .put("data", JSONObject(data))
+                )
+                if (crumbs.size > 20) crumbs.removeAt(0)
+            }
+        }
+
+    fun captureMessage(message: String) = enqueue {
+        record(
+            "error",
+            JSONObject()
+                .put("type", "Message")
+                .put("message", message.take(4000))
+                .put("fatal", false),
+        )
     }
-    fun captureNativeCrash(type:String,ts:Long,stack:String?=null,version:String?=null)=enqueue {
-        if(ts>0) record("error",JSONObject().put("type",type.take(200)).put("message","Native crash")
-            .put("ts",ts).put("stack",stack?.take(10000)).put("fatal",true).put("handled",false)
-            .put("tags",JSONObject().put("source","native"))
-            .put("ctx",JSONObject().put("platform",platform).put("appVersion",version)))
+
+    fun captureNativeCrash(type: String, ts: Long, stack: String? = null, version: String? = null) =
+        enqueue {
+            if (ts > 0)
+                record(
+                    "error",
+                    JSONObject()
+                        .put("type", type.take(200))
+                        .put("message", "Native crash")
+                        .put("ts", ts)
+                        .put("stack", stack?.take(10000))
+                        .put("fatal", true)
+                        .put("handled", false)
+                        .put("tags", JSONObject().put("source", "native"))
+                        .put(
+                            "ctx",
+                            JSONObject().put("platform", platform).put("appVersion", version),
+                        ),
+                )
+        }
+
+    fun metric(
+        name: String,
+        value: Double,
+        unit: String = "ms",
+        attrs: Map<String, Any> = emptyMap(),
+    ) = enqueue {
+        record(
+            "perf",
+            JSONObject()
+                .put("name", name)
+                .put("unit", unit)
+                .put("value", value)
+                .put("attrs", JSONObject(attrs)),
+        )
     }
-    fun metric(name:String,value:Double,unit:String="ms",attrs:Map<String,Any> = emptyMap())=enqueue {
-        record("perf",JSONObject().put("name",name).put("unit",unit).put("value",value).put("attrs",JSONObject(attrs)))
+
+    fun captureException(error: Throwable) = enqueue {
+        record(
+            "error",
+            JSONObject()
+                .put("type", error.javaClass.simpleName)
+                .put("message", error.message.orEmpty().take(4000))
+                .put("stack", error.stackTraceToString().take(10000))
+                .put("fatal", false),
+        )
     }
-    fun captureException(error:Throwable)=enqueue {
-        record("error",JSONObject().put("type",error.javaClass.simpleName).put("message",error.message.orEmpty().take(4000))
-            .put("stack",error.stackTraceToString().take(10000)).put("fatal",false))
-    }
-    fun identify(userId:String,traits:Map<String,Any?> = emptyMap())=enqueue {
-        if(!enabled)return@enqueue
-        if(user!=null && user!=userId) rotate()
-        user=userId
-        flags=JSONObject()
-        record("identify",JSONObject().put("traits",JSONObject(traits)))
-    }
-    private fun rotate(){
-        extras.clear();history.clear();crumbs.clear();overrides.clear()
-        customer=null;subscription=null
-        user=null;anon=id();session=id();started=0;flags=JSONObject();persist() }
-    fun reset()=enqueue { rotate() }
-    fun linkRevenueCat(appUserId:String)=enqueue {
-        record("alias",JSONObject().put("externalId",appUserId).put("provider","revenuecat"))
-    }
-    fun setConsent(granted:Boolean)=configureConsent(granted,granted,granted)
-    fun configureConsent(analytics:Boolean?=null,crashes:Boolean?=null,performance:Boolean?=null)=enqueue {
-        enabled=analytics?:enabled
-        this.crashes=crashes?:this.crashes
-        this.performance=performance?:this.performance
-        queue.removeAll { !allowed(it.getString("kind")) }
-        history.clear();crumbs.clear()
-        if(!enabled){outbox.clear();rotate()} else persist()
+
+    fun identify(userId: String, traits: Map<String, Any?> = emptyMap()) = enqueue {
+        if (!enabled) return@enqueue
+        if (user != null && user != userId) rotate()
+        user = userId
+        flags = JSONObject()
+        overrides.clear()
+        exposures.clear()
         changed()
+        record("identify", JSONObject().put("traits", JSONObject(traits)))
     }
-    fun consent()=worker.submit<Map<String,Boolean>> {
-        mapOf("analytics" to enabled,"crashes" to crashes,"performance" to (enabled && performance))
-    }
-    fun anonymousId()=worker.submit<String?> { if(enabled) anon else null }
-    fun sessionId()=worker.submit<String> { session }
-    fun inspect()=worker.submit<JSONObject> {
-        JSONObject().put("session",session).put("user",user).put("sent",sent)
-            .put("pending",queue.size).put("events",JSONArray(history.toString()))
-    }
-    fun recentErrors()=worker.submit<JSONArray> { JSONArray(history.filter { it.optString("kind")=="error" }.toString()) }
-    fun clearInspector()=enqueue { history.clear() }
-    fun background()=enqueue {
-        if(started!=0L) record("session_end",JSONObject().put("durationMs",System.currentTimeMillis()-started))
-        started=0;session=id();drain()
-    }
-    fun refreshFlags():Future<Boolean> = worker.submit<Boolean> {
-        enabled && runCatching {
-            val ctx=context().put("anonymousId",anon).put("userId",user)
-            flags=request("flags",JSONObject().put("context",ctx)).getJSONObject("flags");changed()
-            true
-        }.getOrDefault(false)
-    }
-    fun flag(name:String):Future<Any?> = worker.submit<Any?> {overrides[name]?:flags.opt(name)}
-    fun allFlags()=worker.submit<JSONObject> {
-        JSONObject(flags.toString()).also { copy -> overrides.forEach { (key,value)->copy.put(key,value) } }
-    }
-    fun simulateFlag(name:String,value:Any?=null)=enqueue {
-        if(value==null)overrides.remove(name) else overrides[name]=value
-        changed()
-    }
-    fun experiment(name:String):Future<String?> = worker.submit<String?> {
-        val variant=if(name in overrides)null else flags.opt(name) as? String
-        if (variant!=null) record("track",JSONObject().put("name","experiment_exposure")
-            .put("props",JSONObject().put("experiment",name).put("variant",variant)))
-        variant
-    }
-    fun pendingFeedback()=worker.submit<Int> { outbox.size }
-    fun feedback(message:String,kind:String="idea",email:String?=null,screenshot:String?=null,
-        metadata:Map<String,Any?> = emptyMap()):Future<Boolean> = worker.submit<Boolean> {
-        if(!enabled || message.isBlank() || message.length>10000 || kind !in listOf("bug","idea","other")
-            || (email?.length?:0)>200 || (screenshot?.length?:0)>8000000) return@submit false
-        val item=context().put("id",id()).put("kind",kind).put("message",message)
-            .put("anonymousId",anon).put("userId",user).put("sessionId",session)
-            .put("email",email).put("screenshot",screenshot).put("metadata",JSONObject(metadata))
-        outbox.add(item)
-        if(outbox.size>10)outbox.removeAt(0)
+
+    private fun rotate() {
+        exposures.clear()
+        extras.clear()
+        history.clear()
+        crumbs.clear()
+        overrides.clear()
+        customer = null
+        subscription = null
+        user = null
+        anon = id()
+        session = id()
+        started = 0
+        flags = JSONObject()
         persist()
+    }
+
+    fun reset() = enqueue {
+        rotate()
+        changed()
+    }
+
+    fun linkRevenueCat(appUserId: String) = enqueue {
+        record("alias", JSONObject().put("externalId", appUserId).put("provider", "revenuecat"))
+    }
+
+    fun setConsent(granted: Boolean) = configureConsent(granted, granted, granted)
+
+    fun configureConsent(
+        analytics: Boolean? = null,
+        crashes: Boolean? = null,
+        performance: Boolean? = null,
+    ) = enqueue {
+        enabled = analytics ?: enabled
+        this.crashes = crashes ?: this.crashes
+        this.performance = performance ?: this.performance
+        queue.removeAll { !allowed(it.getString("kind")) }
+        history.clear()
+        crumbs.clear()
+        if (!enabled) {
+            queue.removeAll { it.has("sessionId") }
+            outbox.clear()
+            rotate()
+        } else persist()
+        changed()
+    }
+
+    fun consent() =
+        worker.submit<Map<String, Boolean>> {
+            mapOf(
+                "analytics" to enabled,
+                "crashes" to crashes,
+                "performance" to (enabled && performance),
+            )
+        }
+
+    fun anonymousId() = worker.submit<String?> { if (enabled) anon else null }
+
+    fun sessionId() = worker.submit<String> { session }
+
+    fun inspect() =
+        worker.submit<JSONObject> {
+            JSONObject()
+                .put("session", session)
+                .put("user", user)
+                .put("sent", sent)
+                .put("pending", queue.size)
+                .put("events", if (debug) JSONArray(history.toString()) else JSONArray())
+        }
+
+    fun recentErrors() =
+        worker.submit<JSONArray> {
+            JSONArray(history.filter { it.optString("kind") == "error" }.toString())
+        }
+
+    fun clearInspector() = enqueue { history.clear() }
+
+    fun background() = enqueue {
+        if (started != 0L)
+            record(
+                "session_end",
+                JSONObject().put("durationMs", System.currentTimeMillis() - started),
+            )
+        started = 0
+        session = id()
+        exposures.clear()
         drain()
     }
-    fun reportBug(message:String,screenshot:String?=null)=feedback(message,"bug",screenshot=screenshot)
-    fun requestFeature(message:String)=feedback(message)
-    fun updateSubscription(id:String,active:List<String>,entitlement:String?=null)=enqueue {
-        if(!enabled)return@enqueue
-        if(customer!=id){
-            record("alias",JSONObject().put("externalId",id).put("provider","revenuecat"))
-            customer=id;subscription=null
+
+    fun refreshFlags(): Future<Boolean> =
+        worker.submit<Boolean> {
+            enabled &&
+                runCatching {
+                        val ctx = context().put("anonymousId", anon).put("userId", user)
+                        flags =
+                            request("flags", JSONObject().put("context", ctx))
+                                .getJSONObject("flags")
+                        changed()
+                        true
+                    }
+                    .getOrDefault(false)
         }
-        val keys=active.distinct().sorted()
-        val premium=entitlement?.let { it in keys } ?: keys.isNotEmpty()
-        extras["premium"]=premium
-        val signature=premium to keys
-        if(subscription!=signature) record("track",JSONObject()
-            .put("name",if(subscription==null)"subscription_status" else "subscription_changed")
-            .put("props",JSONObject(extras).put("entitlements",JSONArray(keys))))
-        subscription=signature
+
+    fun flag(name: String): Future<Any?> =
+        worker.submit<Any?> { overrides[name] ?: flags.opt(name) }
+
+    fun allFlags() =
+        worker.submit<JSONObject> {
+            JSONObject(flags.toString()).also { copy ->
+                overrides.forEach { (key, value) -> copy.put(key, value) }
+            }
+        }
+
+    fun simulateFlag(name: String, value: Any? = null) = enqueue {
+        if (!debug) return@enqueue
+        if (value == null) overrides.remove(name) else overrides[name] = value
+        changed()
     }
-    fun <T> commerce(kind:String,product:String?=null,cancelled:(Throwable)->Boolean={it is java.util.concurrent.CancellationException},action:()->T):T {
-        val props=if(product==null)emptyMap() else mapOf("product" to product)
-        track(if(kind=="paywall")"paywall_viewed" else kind+"_started",props)
+
+    fun experiment(name: String): Future<String?> =
+        worker.submit<String?> {
+            val variant = if (name in overrides) null else flags.opt(name) as? String
+            if (variant != null && exposures.put(name, variant) != variant)
+                record(
+                    "track",
+                    JSONObject()
+                        .put("name", "experiment_exposure")
+                        .put("props", JSONObject().put("experiment", name).put("variant", variant)),
+                )
+            variant
+        }
+
+    fun pendingFeedback() = worker.submit<Int> { outbox.size }
+
+    fun feedback(
+        message: String,
+        kind: String = "idea",
+        email: String? = null,
+        screenshot: String? = null,
+        metadata: Map<String, Any?> = emptyMap(),
+    ): Future<Boolean> =
+        worker.submit<Boolean> {
+            if (
+                !enabled ||
+                    message.isBlank() ||
+                    message.length > 10000 ||
+                    kind !in listOf("bug", "idea", "other") ||
+                    (email?.length ?: 0) > 200 ||
+                    (screenshot?.length ?: 0) > 8000000
+            )
+                return@submit false
+            val item =
+                context()
+                    .put("id", id())
+                    .put("kind", kind)
+                    .put("message", message)
+                    .put("anonymousId", anon)
+                    .put("userId", user)
+                    .put("sessionId", session)
+                    .put("email", email)
+                    .put("screenshot", screenshot)
+                    .put("metadata", redact(JSONObject(metadata)))
+            outbox.add(item)
+            if (outbox.size > 10) outbox.removeAt(0)
+            persist()
+            drain()
+        }
+
+    fun reportBug(message: String, screenshot: String? = null) =
+        feedback(message, "bug", screenshot = screenshot)
+
+    fun requestFeature(message: String) = feedback(message)
+
+    fun updateSubscription(id: String, active: List<String>, entitlement: String? = null) =
+        enqueue {
+            if (!enabled) return@enqueue
+            if (customer != id) {
+                record("alias", JSONObject().put("externalId", id).put("provider", "revenuecat"))
+                customer = id
+                subscription = null
+            }
+            val keys = active.distinct().sorted()
+            val premium = entitlement?.let { it in keys } ?: keys.isNotEmpty()
+            extras["premium"] = premium
+            val signature = premium to keys
+            if (subscription != signature)
+                record(
+                    "track",
+                    JSONObject()
+                        .put(
+                            "name",
+                            if (subscription == null) "subscription_status"
+                            else "subscription_changed",
+                        )
+                        .put("props", JSONObject(extras).put("entitlements", JSONArray(keys))),
+                )
+            subscription = signature
+        }
+
+    fun <T> commerce(
+        kind: String,
+        product: String? = null,
+        cancelled: (Throwable) -> Boolean = { it is java.util.concurrent.CancellationException },
+        action: () -> T,
+    ): T {
+        val props = if (product == null) emptyMap() else mapOf("product" to product)
+        track(if (kind == "paywall") "paywall_viewed" else kind + "_started", props)
         try {
-            val result=action()
-            if(kind!="paywall")track(kind+"_completed",props)
+            val result = action()
+            if (kind != "paywall") track(kind + "_completed", props)
             return result
-        } catch(error:Throwable){
-            track(kind+if(cancelled(error))"_cancelled" else "_failed",props)
+        } catch (error: Throwable) {
+            track(kind + if (cancelled(error)) "_cancelled" else "_failed", props)
             throw error
-        } finally { if(kind=="paywall") track("paywall_closed") }
+        } finally {
+            if (kind == "paywall") track("paywall_closed")
+        }
     }
-    fun flush():Future<Boolean> = worker.submit<Boolean> { drain() }
-    override fun close(){ worker.shutdown() }
+
+    fun flush(): Future<Boolean> = worker.submit<Boolean> { drain() }
+
+    override fun close() {
+        worker.shutdown()
+    }
 }

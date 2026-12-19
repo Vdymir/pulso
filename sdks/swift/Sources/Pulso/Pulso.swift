@@ -19,14 +19,55 @@ public actor Pulso {
   private var customer: String?, subscription: [String]?
   private let launch = ProcessInfo.processInfo.systemUptime
   private var observers: [UUID: @Sendable () -> Void] = [:]
+  private let debug: Bool, excludeScreens: Set<String>, eventSampleRates: [String: Double]
+  private let beforeSend: @Sendable (Properties) throws -> Bool
+  private var exposures: [String: String] = [:]
+  private func route(_ name: String) -> String? {
+    guard !excludeScreens.contains(name) else { return nil }
+    let clean = String(name.prefix { $0 != "?" && $0 != "#" }).replacingOccurrences(
+      of: #"(^|/)(?:[0-9]+|[a-fA-F0-9-]{32,36})(?=/|$)"#, with: "$1[id]",
+      options: .regularExpression)
+    return clean.isEmpty || excludeScreens.contains(clean) ? nil : clean
+  }
+  private func redact(_ value: Any, key: String = "") -> Any {
+    if key.range(
+      of:
+        "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
+      options: [.regularExpression, .caseInsensitive]) != nil
+    {
+      return "[redacted]"
+    }
+    if let obj = value as? Properties {
+      return obj.reduce(into: Properties()) { $0[$1.key] = redact($1.value, key: $1.key) }
+    }
+    if let array = value as? [Any] { return array.map { redact($0) } }
+    guard let text = value as? String,
+      !["id", "userId", "sessionId", "anonymousId", "externalId"].contains(key)
+    else { return value }
+    return text.replacingOccurrences(
+      of: #"(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}"#, with: "[email]", options: .regularExpression
+    )
+    .replacingOccurrences(
+      of: #"(?i)Bearer\s+\S+"#, with: "Bearer [redacted]", options: .regularExpression
+    )
+    .replacingOccurrences(
+      of: #"(?i)([?&](?:token|key|password|secret)=)[^&\s]+"#, with: "$1[redacted]",
+      options: .regularExpression)
+  }
   public init(
     publicKey: String, endpoint: URL, platform: String = Pulso.system, suite: String? = nil,
+    debug: Bool = false, excludeScreens: Set<String> = [], eventSampleRates: [String: Double] = [:],
+    beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
     transport: Transport? = nil
   ) throws {
     guard publicKey.hasPrefix("pk_"), let host = endpoint.host,
       endpoint.scheme == "https"
         || (endpoint.scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
     else { throw URLError(.badURL) }
+    self.debug = debug
+    self.excludeScreens = excludeScreens
+    self.eventSampleRates = eventSampleRates
+    self.beforeSend = beforeSend
     key = publicKey
     self.endpoint = endpoint
     self.platform = platform
@@ -119,15 +160,16 @@ public actor Pulso {
       e["sessionId"] = session
       e["anonymousId"] = anonymous
     }
-    guard JSONSerialization.isValidJSONObject(e),
+    guard (try? beforeSend(e)) == true, JSONSerialization.isValidJSONObject(e),
       let data = try? JSONSerialization.data(withJSONObject: e), data.count <= 18_000
     else { return }
     guard let snapshot = try? JSONSerialization.jsonObject(with: data) as? Properties else {
       return
     }
-    history.append(snapshot)
+    guard let filtered = redact(snapshot) as? Properties else { return }
+    if debug || kind == "error" { history.append(filtered) }
     if history.count > 50 { history.removeFirst() }
-    events.append(snapshot)
+    events.append(filtered)
     if events.count > 500 { events.removeFirst() }
     persist()
     schedule()
@@ -165,7 +207,7 @@ public actor Pulso {
       ]
       guard let response = try? await post("ingest", ["sdk": metadata, "events": batch]),
         let a = response["accepted"] as? Int, let r = response["rejected"] as? Int,
-        a + r == batch.count
+        a >= 0, a <= batch.count, r == batch.count - a
       else { return }
       sent += a
       let ids = Set(batch.compactMap { $0["id"] as? String })
@@ -181,9 +223,11 @@ public actor Pulso {
     }
   }
   public func track(_ name: String, _ props: Properties = [:]) {
+    guard Double.random(in: 0..<1) < (eventSampleRates[name] ?? 1) else { return }
     record("track", ["name": name, "props": extras.merging(props) { _, v in v }])
   }
   public func screen(_ name: String, _ props: Properties = [:]) {
+    guard let name = route(name) else { return }
     record("screen", ["name": name, "props": extras.merging(props) { _, v in v }])
   }
   public func identify(_ id: String, traits: Properties = [:]) {
@@ -191,6 +235,9 @@ public actor Pulso {
     if user != nil && user != id { reset() }
     user = id
     flags = [:]
+    exposures = [:]
+    overrides = [:]
+    notify()
     record("identify", ["traits": traits])
   }
   public func reset() {
@@ -206,6 +253,9 @@ public actor Pulso {
     session = UUID().uuidString
     began = false
     flags = [:]
+    exposures = [:]
+    overrides = [:]
+    notify()
   }
   public func setConsent(_ granted: Bool) {
     configureConsent(analytics: granted, crashes: granted, performance: granted)
@@ -230,6 +280,7 @@ public actor Pulso {
     history = []
     crumbs = []
     if !enabled {
+      events.removeAll { $0["sessionId"] != nil }
       outbox = []
       reset()
     }
@@ -259,7 +310,7 @@ public actor Pulso {
   public func inspect() -> Properties {
     [
       "session": session, "user": user ?? NSNull() as Any, "pending": pending, "sent": sent,
-      "events": history,
+      "events": debug ? history : [],
     ]
   }
   public func clearInspector() { history = [] }
@@ -304,7 +355,7 @@ public actor Pulso {
     record("perf", ["name": name, "value": value, "unit": unit, "attrs": attrs])
   }
   public func screenDuration(_ name: String, _ ms: Double) {
-    if ms > 0 { metric("screen.duration", ms, attrs: ["screen": name]) }
+    if let name = route(name), ms > 0 { metric("screen.duration", ms, attrs: ["screen": name]) }
   }
   public func markAppReady() {
     guard !ready && enabled && performance else { return }
@@ -328,6 +379,7 @@ public actor Pulso {
     }
     began = false
     session = UUID().uuidString
+    exposures = [:]
     await flush()
   }
   public func refreshFlags() async throws {
@@ -347,11 +399,14 @@ public actor Pulso {
   }
   public var allFlags: Properties { flags.merging(overrides) { _, v in v } }
   public func simulateFlag(_ key: String, value: Any? = nil) {
+    guard debug else { return }
     overrides[key] = value
     notify()
   }
   public func experiment(_ key: String) -> String? {
     guard overrides[key] == nil, let value = flags[key] as? String else { return nil }
+    if exposures[key] == value { return value }
+    exposures[key] = value
     track("experiment_exposure", ["experiment": key, "variant": value])
     return value
   }
@@ -369,7 +424,7 @@ public actor Pulso {
     else { throw URLError(.badURL) }
     var item: Properties = [
       "kind": kind, "message": message, "id": UUID().uuidString, "anonymousId": anonymous,
-      "platform": platform, "sessionId": session, "metadata": metadata,
+      "platform": platform, "sessionId": session, "metadata": redact(metadata),
     ]
     item["userId"] = user
     item["email"] = email
