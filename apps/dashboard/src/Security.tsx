@@ -209,8 +209,12 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
     ),
     passed: tr("No expired invitations", "No hay invitaciones caducadas"),
     why: tr(
-      "They can no longer be used, but someone may still be waiting for access, and they clutter the member list.",
-      "Ya no se pueden usar, pero quizá alguien siga esperando acceso, y ensucian la lista de miembros.",
+      n === 1
+        ? "It can no longer be used, but someone may still be waiting for access, and it clutters the member list."
+        : "They can no longer be used, but someone may still be waiting for access, and they clutter the member list.",
+      n === 1
+        ? "Ya no se puede usar, pero quizá alguien siga esperando acceso, y ensucia la lista de miembros."
+        : "Ya no se pueden usar, pero quizá alguien siga esperando acceso, y ensucian la lista de miembros.",
     ),
     fix: tr(
       "Reset access to send a new link, or remove the invitation.",
@@ -245,8 +249,12 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
       "Un token que se filtra desde un script, un registro de CI o un portátil sigue funcionando para siempre.",
     ),
     fix: tr(
-      "Create replacements with an expiry date, update the tools that use them, then revoke the old ones.",
-      "Crea sustitutos con fecha de caducidad, actualiza las herramientas que los usan y revoca los antiguos.",
+      n === 1
+        ? "Create a replacement with an expiry date, update the tools that use it, then revoke the old one."
+        : "Create replacements with an expiry date, update the tools that use them, then revoke the old ones.",
+      n === 1
+        ? "Crea un sustituto con fecha de caducidad, actualiza las herramientas que lo usan y revoca el antiguo."
+        : "Crea sustitutos con fecha de caducidad, actualiza las herramientas que los usan y revoca los antiguos.",
     ),
     link: access(tr("Review API tokens", "Revisar tokens de API")),
   }),
@@ -261,8 +269,8 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
       "Los tokens que nadie usa siguen dando acceso, y nadie nota si se filtran.",
     ),
     fix: tr(
-      "Revoke them. Create a new one if a tool needs it again.",
-      "Revócalos. Crea uno nuevo si una herramienta vuelve a necesitarlo.",
+      `${n === 1 ? "Revoke it" : "Revoke them"}. Create a new one if a tool needs it again.`,
+      `${n === 1 ? "Revócalo" : "Revócalos"}. Crea uno nuevo si una herramienta vuelve a necesitarlo.`,
     ),
     link: access(tr("Review API tokens", "Revisar tokens de API")),
   }),
@@ -273,8 +281,8 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
     ),
     passed: tr("No API token can change every app", "Ningún token de API puede cambiar todas las apps"),
     why: tr(
-      "They have the write or manage permission on all apps, including apps created later. A leak affects everything.",
-      "Tienen permiso de escritura o de gestión en todas las apps, incluidas las que se creen después. Una filtración lo afecta todo.",
+      `${n === 1 ? "It has" : "They have"} the write or manage permission on all apps, including apps created later. A leak affects everything.`,
+      `${n === 1 ? "Tiene" : "Tienen"} permiso de escritura o de gestión en todas las apps, incluidas las que se creen después. Una filtración lo afecta todo.`,
     ),
     fix: tr(
       "Limit each token to the apps and permissions its tool needs.",
