@@ -7,15 +7,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [swift, kotlin, flutter]
-    runs-on: ${{ matrix.platform == 'swift' && 'macos-latest' || 'ubuntu-latest' }}
+        platform: [swift, kotlin, flutter, kmp]
+    runs-on: ${{ (matrix.platform == 'swift' || matrix.platform == 'kmp') && 'macos-latest' || 'ubuntu-latest' }}
     env:
       PULSO_CAPTURE: ${{ github.workspace }}/${{ matrix.platform }}.json
     steps:
       - uses: actions/checkout@v4
       - if: matrix.platform == 'swift'
         run: swift test --package-path sdks/swift && swift build --package-path examples/swiftui
-      - if: matrix.platform == 'kotlin'
+      - if: matrix.platform == 'kotlin' || matrix.platform == 'kmp'
         uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - if: matrix.platform == 'kotlin'
@@ -25,6 +25,8 @@ jobs:
         run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
           gradle -p examples/android-compose assembleDebug
+      - if: matrix.platform == 'kmp'
+        run: sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
       - if: matrix.platform == 'flutter'
         uses: subosito/flutter-action@v2
         with: {channel: stable}
