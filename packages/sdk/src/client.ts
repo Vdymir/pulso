@@ -54,9 +54,17 @@ const disabledReason = (o: PulsoOptions<Flags>): string | null => {
   if (!o.endpoint?.trim()) return "missing endpoint";
   const key = o.publicKey?.trim();
   if (!key) return "missing publicKey";
-  if (key.startsWith("sk_")) return "publicKey contains a secret key (sk_…). Use a public key (pk_…) instead";
+  const secret = secretPrefix(key);
+  if (secret) return `publicKey contains a secret (${secret}…). Use the app's public key (pk_…) instead`;
   return null;
 };
+
+/**
+ * Credentials that must never ship inside an app: API tokens, the RevenueCat webhook authorization and
+ * secret keys. Anything bundled into a client can be extracted by its users.
+ */
+const SECRET_PREFIXES = ["sk_", "pat_", "rcw_", "Bearer "];
+const secretPrefix = (key: string | null | undefined) => SECRET_PREFIXES.find((prefix) => key?.trim().startsWith(prefix));
 
 const rejectDisabled = () => Promise.reject(new PulsoDisabledError());
 
@@ -116,7 +124,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const defaults = { ...options.defaults } as Flags;
   const reason = disabledReason(options);
   if (reason) {
-    if (options.publicKey?.trim().startsWith("sk_")) console.error(`[pulso] disabled: ${reason}`);
+    if (secretPrefix(options.publicKey)) console.error(`[pulso] disabled: ${reason}`);
     else if (options.debug) console.log(`[pulso] disabled: ${reason}`);
     return createDisabledClient<F>(defaults);
   }
