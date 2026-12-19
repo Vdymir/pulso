@@ -10,7 +10,7 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     sourceSets {
-        commonMain.dependencies { api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3") }
+        commonMain.dependencies { api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0") }
         jvmTest.dependencies { implementation(kotlin("test")) }
     }
 }
