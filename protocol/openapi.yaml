@@ -1,0 +1,224 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pulso client protocol",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/ingest": {
+      "post": {
+        "operationId": "ingest",
+        "security": [
+          {
+            "queryKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/batch.json"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "./schemas/batch.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "integer"
+                    },
+                    "rejected": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "accepted",
+                    "rejected"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid public key"
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "default": {
+            "description": "Invalid request or server error"
+          }
+        }
+      }
+    },
+    "/v1/flags": {
+      "post": {
+        "operationId": "flags",
+        "security": [
+          {
+            "queryKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/flags.json"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "./schemas/flags.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "flags": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": [
+                              "boolean",
+                              "number",
+                              "string"
+                            ]
+                          }
+                        },
+                        "etag": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "flags",
+                        "etag"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "notModified": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "notModified"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid public key"
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "default": {
+            "description": "Invalid request or server error"
+          }
+        }
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "operationId": "feedback",
+        "security": [
+          {
+            "queryKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/feedback.json"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "./schemas/feedback.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid public key"
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "default": {
+            "description": "Invalid request or server error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "queryKey": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "key"
+      },
+      "headerKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-pulso-key"
+      }
+    }
+  }
+}

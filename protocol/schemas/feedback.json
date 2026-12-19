@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "bug",
+        "idea",
+        "other"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "screenshot": {
+      "type": "string",
+      "maxLength": 8000000
+    },
+    "userId": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "anonymousId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "appVersion": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "platform": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "metadata": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "message"
+  ]
+}

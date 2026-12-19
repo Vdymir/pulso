@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^pulso-[a-z0-9-]+$"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^\\d+\\.\\d+\\.\\d+([-+][a-zA-Z0-9.-]+)?$"
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "protocol": {
+      "type": "number",
+      "const": 1
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "language",
+    "protocol"
+  ]
+}
