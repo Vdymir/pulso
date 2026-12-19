@@ -1,0 +1,20 @@
+---
+import portfolio from "../../../docs/screenshots/01-portfolio.png";
+const { es } = Astro.props;
+const image = new URL(portfolio.src, Astro.site);
+const alt = es
+  ? "Panel de Pulso con ingresos, usuarios activos y estabilidad de tres apps de ejemplo."
+  : "Pulso dashboard comparing revenue, active users and stability across three sample apps.";
+---
+
+<link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<meta name="theme-color" content="#1858ec" />
+<meta property="og:image" content={image.href} />
+<meta property="og:image:width" content={String(portfolio.width)} />
+<meta property="og:image:height" content={String(portfolio.height)} />
+<meta property="og:image:alt" content={alt} />
+<meta name="twitter:image" content={image.href} />
+<meta name="twitter:image:alt" content={alt} />

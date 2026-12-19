@@ -1,0 +1,302 @@
+---
+import funnel from "../../../docs/screenshots/06-funnels.png";
+import experiment from "../../../docs/screenshots/05-experiments.png";
+import performance from "../../../docs/screenshots/10-performance.png";
+import { ArrowUpRight } from "@lucide/astro";
+const { es } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const steps = [
+  {
+    title: t("Where do users drop off?", "¿Dónde se pierden los usuarios?"),
+    text: t(
+      "Of 882 people who opened FitTrack, 407 reached the paywall. Only 247 started a trial within 24 hours. The largest drop came before the offer.",
+      "De las 882 personas que abrieron FitTrack, 407 llegaron al paywall y 247 iniciaron una prueba en 24 horas. La mayor caída ocurrió antes de ver la oferta.",
+    ),
+    label: t("Trial funnel", "Embudo de prueba"),
+    metric: t("28%", "28 %"),
+    note: t("opened → started a trial", "apertura → inicio de prueba"),
+    rows: [
+      ["app_opened", "882", 100],
+      ["paywall_viewed", "407", 46.1],
+      ["trial_started", "247", 28],
+    ],
+    image: funnel,
+  },
+  {
+    title: t("Is the new paywall better?", "¿Funciona mejor el nuevo paywall?"),
+    text: t(
+      "The new version converted more users in this sample. The confidence interval still includes zero, so it’s too early to call a winner.",
+      "La nueva versión convirtió a más usuarios en esta muestra. El intervalo de confianza aún incluye el cero, así que es pronto para elegir una ganadora.",
+    ),
+    label: "new-paywall",
+    metric: t("+8.6 pp", "+8,6 pp"),
+    note: t("difference in conversion", "diferencia de conversión"),
+    rows: [
+      ["control", t("38.9%", "38,9 %"), 38.9],
+      ["v2", t("47.5%", "47,5 %"), 47.5],
+    ],
+    image: experiment,
+  },
+  {
+    title: t("How long does launch take?", "¿Cuánto tarda en abrir la app?"),
+    text: t(
+      "Half of launches took 1.48 seconds or less. At the 95th percentile the wait reached 2.81 seconds. Check the slower launches before shipping another release.",
+      "La mitad de los arranques tardó 1,48 segundos o menos. En el percentil 95 la espera llegó a 2,81 segundos. Revisa los arranques más lentos antes de publicar otra versión.",
+    ),
+    label: t("App startup", "Arranque de la app"),
+    metric: t("1.93 s", "1,93 s"),
+    note: t("75th percentile", "percentil 75"),
+    rows: [
+      ["p50", t("1.48 s", "1,48 s"), 52.67],
+      ["p75", t("1.93 s", "1,93 s"), 68.68],
+      ["p95", t("2.81 s", "2,81 s"), 100],
+    ],
+    image: performance,
+  },
+];
+---
+
+<section class="tour" id="tour" tabindex="-1">
+  <div class="wrap">
+    <div class="intro">
+      <h2>{t("Inside FitTrack.", "Dentro de FitTrack.")}</h2>
+      <p>{t("A 30-day walkthrough with simulated data.", "Un recorrido por 30 días de datos simulados.")}</p>
+    </div>
+    <div class="chapters">
+      {steps.map((step, i) => (
+        <article class:list={["chapter", { current: !i }]}>
+          <div class="narrative">
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+            <a href={step.image.src}>
+              {t("See full report", "Ver informe completo")}
+              <span class="sr-only"> — {step.label}</span> <ArrowUpRight size={17} />
+            </a>
+          </div>
+          <!-- Keep every report available to screen readers regardless of scroll position. -->
+          <table class="sr-only">
+            <caption>
+              {step.label} — {step.note}: {step.metric}
+            </caption>
+            <tbody>
+              {step.rows.map(([name, value]) => (
+                <tr>
+                  <th scope="row">{name}</th>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div class="chart" aria-hidden="true">
+            <div class="paper">
+              <div class="meta">
+                <span>FitTrack</span>
+                {step.label}
+              </div>
+              <strong>{step.metric}</strong>
+              <span>{step.note}</span>
+              <div class="bars">
+                {step.rows.map(([name, value, percent]) => (
+                  <div>
+                    <div class="line">
+                      <code>{name}</code>
+                      <b>{value}</b>
+                    </div>
+                    <div class="track">
+                      <div style={"width:" + percent + "%"}></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+<script>
+  const chapters = [...document.querySelectorAll<HTMLElement>(".chapter")];
+  const desktop = matchMedia("(min-width: 901px) and (min-height: 600px)");
+  let active = 0;
+  const update = () => {
+    if (!desktop.matches) return;
+    const center = innerHeight / 2;
+    // Leave a small dead zone around the boundary for trackpad bounce.
+    const next = chapters.findLastIndex(
+      (item, index) => item.querySelector(".narrative")!.getBoundingClientRect().top <= center + (index <= active ? 12 : -12),
+    );
+    if (next < 0 || next === active) return;
+    chapters[active]!.classList.remove("current");
+    chapters[next]!.classList.add("current");
+    active = next;
+  };
+  let pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      update();
+      pending = false;
+    });
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  update();
+</script>
+<style>
+  .tour {
+    margin-top: 90px;
+    background: #f2f6fe;
+    padding: 100px 0;
+  }
+  .intro {
+    text-align: center;
+    margin-bottom: 58px;
+  }
+  .intro p {
+    margin-top: 16px;
+  }
+  h3 {
+    font-size: clamp(32px, 3.2vw, 52px);
+    line-height: 1.06;
+    letter-spacing: -0.025em;
+    font-weight: 580;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .narrative p {
+    margin: 24px 0;
+    font-size: 19px;
+  }
+  .narrative a {
+    color: var(--blue);
+  }
+  .paper {
+    background: white;
+    padding: clamp(22px, 3vw, 48px);
+    border-radius: 22px;
+    box-shadow:
+      0 20px 70px -28px #3567bd45,
+      inset 0 0 0 1px #dae5f8;
+  }
+  .meta,
+  .line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .meta {
+    color: #536887;
+    font-weight: 520;
+  }
+  .meta span {
+    color: var(--ink);
+    font-weight: 680;
+  }
+  .paper strong {
+    display: block;
+    font-size: clamp(48px, 5vw, 80px);
+    letter-spacing: -0.028em;
+    font-weight: 590;
+    margin-top: 24px;
+  }
+  .paper > span {
+    color: #596987;
+  }
+  .bars {
+    display: grid;
+    gap: 18px;
+    margin-top: 36px;
+  }
+  code {
+    font:
+      14px "Google Sans Code",
+      monospace;
+  }
+  .track {
+    margin-top: 7px;
+    background: #ebf0fa;
+    height: 12px;
+    border-radius: 4px;
+  }
+  .track div {
+    background: var(--blue);
+    height: 100%;
+    border-radius: inherit;
+    transform-origin: left;
+  }
+  .bars > div:first-child .track div {
+    background: #4775ce;
+  }
+  .bars > div:nth-child(2) .track div {
+    background: #2f63dd;
+  }
+  @media (min-width: 901px) and (min-height: 600px) and (scripting: enabled) {
+    .chapters {
+      display: grid;
+      grid-template-columns: 40% 52%;
+      justify-content: space-between;
+    }
+    .chapter {
+      display: contents;
+    }
+    .narrative {
+      grid-column: 1;
+      min-height: 76vh;
+      display: flex;
+      flex-direction: column;
+      align-items: start;
+      justify-content: center;
+    }
+    .chart {
+      grid-column: 2;
+      grid-row: 1/4;
+      align-self: start;
+      position: sticky;
+      top: max(84px, calc(50vh - 240px));
+      visibility: hidden;
+      opacity: 0;
+    }
+    .current .chart {
+      opacity: 1;
+      z-index: 1;
+      visibility: visible;
+    }
+    .paper {
+      min-height: 476px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      /* Keep the outgoing report painted until its replacement covers it. */
+      .chart {
+        transition:
+          visibility 0s 200ms,
+          opacity 0s 200ms;
+      }
+      .current .chart {
+        transition: opacity 200ms ease-out;
+      }
+      .track div {
+        transform: scaleX(0.78);
+        transition: transform 0s 200ms;
+      }
+      .current .track div {
+        transform: scaleX(1);
+        transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+    }
+  }
+  @media (max-width: 900px), (max-height: 599px), (scripting: none) {
+    .tour {
+      padding: 65px 0;
+      margin-top: 54px;
+    }
+    .chapter {
+      max-width: 580px;
+      margin: 58px auto 0;
+    }
+    .chart {
+      margin-top: 28px;
+    }
+  }
+</style>
