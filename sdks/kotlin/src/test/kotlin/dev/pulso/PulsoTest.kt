@@ -80,4 +80,52 @@ class PulsoTest {
         next.close()
         dir.deleteRecursively()
     }
+
+    class FakeExit(val reason: Int, val timestamp: Long, val processName: String)
+
+    class FakeManager(private val exits: List<FakeExit>) {
+        fun getHistoricalProcessExitReasons(pkg: String, pid: Int, max: Int) = exits
+    }
+
+    class FakeContext(private val exits: List<FakeExit>) {
+        fun getPackageName() = "dev.app"
+
+        fun getSystemService(name: String): Any? = if (name == "activity") FakeManager(exits) else null
+    }
+
+    @Test
+    fun nativeDiagnostics() {
+        val dir = Files.createTempDirectory("pulso").toFile()
+        val context =
+            FakeContext(
+                listOf(
+                    FakeExit(5, 100, "dev.app"),
+                    FakeExit(4, 150, "dev.app"),
+                    FakeExit(6, 160, "dev.app"),
+                    FakeExit(5, 170, "dev.app:remote"),
+                )
+            )
+        assertEquals(emptyList(), AndroidDiagnostics.exitCrashes(context, sdk = 29))
+        assertEquals(
+            listOf("AndroidNativeCrash", "AndroidCrash"),
+            AndroidDiagnostics.exitCrashes(context, sdk = 30).map { it.type },
+        )
+        val sdk = Pulso("pk_native", "https://example.invalid", dir, debug = true) { _, _ -> error("offline") }
+        assertEquals(1, sdk.captureNativeCrashes(AndroidDiagnostics.exitCrashes(context, false, 30)).get())
+        val uninstall = sdk.installCrashHandler()
+        assertEquals(0, sdk.collectNativeCrashes(context).get())
+        val handler = Thread.getDefaultUncaughtExceptionHandler()
+        runCatching { handler.uncaughtException(Thread.currentThread(), IllegalStateException("boom")) }
+        uninstall()
+        sdk.close()
+        val next = Pulso("pk_native", "https://example.invalid", dir, debug = true) { _, _ -> error("offline") }
+        val errors = next.recentErrors().get()
+        assertEquals(1, errors.length())
+        assertEquals("IllegalStateException", errors.getJSONObject(0).getString("type"))
+        assertTrue(errors.getJSONObject(0).getBoolean("fatal"))
+        assertFalse(File(dir, "pulso-pk_native.crash").exists())
+        assertEquals(1, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 100), NativeCrash("AndroidCrash", 200))).get())
+        next.close()
+        dir.deleteRecursively()
+    }
 }

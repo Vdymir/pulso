@@ -69,7 +69,10 @@ class Pulso(
     private var enabled = true
     private var flags = JSONObject()
 
-    private var crashes = true
+    @Volatile private var crashes = true
+    private var nativeCursor = 0L
+    @Volatile internal var handlesJvmCrashes = false
+    private val crashFile = directory?.let { File(it, "pulso-$key.crash") }
     private var performance = true
     private val exposures = mutableMapOf<String, String>()
     private val secret =
@@ -138,6 +141,7 @@ class Pulso(
                 enabled = state.optBoolean("enabled", true)
                 crashes = state.optBoolean("crashes", true)
                 performance = state.optBoolean("performance", true)
+                nativeCursor = state.optLong("nativeCursor", 0)
                 val messages = state.optJSONArray("feedback") ?: JSONArray()
                 if (enabled) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
                 val saved = state.getJSONArray("events")
@@ -146,6 +150,13 @@ class Pulso(
                         if (allowed(e.getString("kind"))) queue.add(e)
                     }
                 }
+            }
+        crashFile
+            ?.takeIf { it.isFile }
+            ?.let { pending ->
+                val report = runCatching { JSONObject(pending.readText()) }.getOrNull()
+                pending.delete()
+                if (report != null) enqueue { record("error", report) }
             }
         worker.scheduleWithFixedDelay({ drain() }, 5, 15, TimeUnit.SECONDS)
     }
@@ -161,6 +172,7 @@ class Pulso(
                     .put("enabled", enabled)
                     .put("crashes", crashes)
                     .put("performance", performance)
+                    .put("nativeCursor", nativeCursor)
                     .put("feedback", JSONArray(outbox))
                     .put("events", JSONArray(queue))
                     .toString()
@@ -345,6 +357,55 @@ class Pulso(
                         ),
                 )
         }
+
+    /** Record crash reports newer than the last forwarded one. Completes with the count. */
+    fun captureNativeCrashes(reports: List<NativeCrash>): Future<Int> =
+        worker.submit<Int> {
+            if (!crashes) return@submit 0
+            val fresh = reports.filter { it.ts > nativeCursor }
+            fresh.forEach { captureNativeCrash(it.type, it.ts, it.stack, it.version) }
+            fresh.maxOfOrNull { it.ts }?.let {
+                nativeCursor = it
+                persist()
+            }
+            fresh.size
+        }
+
+    /**
+     * Save uncaught JVM exceptions to disk before the process ends and send them on the next
+     * launch. The previous default handler still runs. Requires a directory. Returns an uninstaller.
+     */
+    fun installCrashHandler(): () -> Unit {
+        val target = crashFile ?: return {}
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        val handler =
+            Thread.UncaughtExceptionHandler { thread, error ->
+                if (crashes)
+                    runCatching {
+                        target.parentFile?.mkdirs()
+                        target.writeText(
+                            JSONObject()
+                                .put("type", error.javaClass.simpleName.ifEmpty { "Throwable" })
+                                .put("message", error.message.orEmpty().take(4000))
+                                .put("stack", error.stackTraceToString().take(10000))
+                                .put("ts", System.currentTimeMillis())
+                                .put("fatal", true)
+                                .put("handled", false)
+                                .put("tags", JSONObject().put("source", "jvm"))
+                                .put("ctx", context())
+                                .toString()
+                        )
+                    }
+                previous?.uncaughtException(thread, error)
+            }
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+        handlesJvmCrashes = true
+        return {
+            if (Thread.getDefaultUncaughtExceptionHandler() === handler)
+                Thread.setDefaultUncaughtExceptionHandler(previous)
+            handlesJvmCrashes = false
+        }
+    }
 
     fun metric(
         name: String,
