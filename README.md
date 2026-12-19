@@ -160,6 +160,8 @@ bun run --filter @pulso/sdk bench
 bun run --filter @pulso/dashboard bench:sdk
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
 Time series use UTC days. The dashboard uses one administrator token. JavaScript symbolication supports flat v3 source maps. Native binaries require platform-specific symbols. For fatal errors, use persistent synchronous storage where possible.
 
 ## License
