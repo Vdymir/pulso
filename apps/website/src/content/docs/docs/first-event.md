@@ -1,5 +1,6 @@
 ---
 title: Send your first event
+description: Connect a JavaScript app, send a test event and troubleshoot missing data in Pulso SDK Health.
 ---
 
 ## Connect a JavaScript app

@@ -1,5 +1,6 @@
 ---
 title: Despliegue con Docker
+description: Despliega la API y el panel de Pulso con Docker Compose, configura la URL pública y respalda SQLite.
 ---
 
 Ejecuta desde la raíz del repositorio. Sustituye la URL de ejemplo por tu dirección HTTPS pública. Genera el token una sola vez y guárdalo de forma segura para los reinicios.

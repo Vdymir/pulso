@@ -1,5 +1,6 @@
 ---
 title: Ejecuta Pulso en local
+description: Ejecuta Pulso en local con Bun, explora una demo con tres apps y crea tu primera clave pública del SDK.
 ---
 
 Instala Bun 1.5 o posterior. Usa una copia nueva del repositorio para la demo opcional, que genera tres apps simuladas con 60 días de actividad.

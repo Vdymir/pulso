@@ -1,5 +1,6 @@
 ---
 title: SDK por plataforma
+description: Elige un SDK de Pulso para web, móvil o Node.js y comparte un plan de eventos tipados entre plataformas.
 ---
 
 Elige una integración local. Usa claves públicas distintas para pruebas y producción.

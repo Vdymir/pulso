@@ -1,5 +1,6 @@
 ---
 title: Explore the demo
+description: Use FitTrack demo data to build a funnel, evaluate a paywall experiment and investigate crashes by release.
 ---
 
 Start with the [optional local demo](/docs/), select FitTrack and set the range to 30 days. Your totals may differ from the screenshots.

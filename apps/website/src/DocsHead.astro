@@ -1,0 +1,9 @@
+---
+import Head from "@astrojs/starlight/components/Head.astro";
+import SharedHead from "./SharedHead.astro";
+const { lang } = Astro.locals.starlightRoute;
+---
+
+<Head />
+<SharedHead es={lang === "es"} />
+{Astro.response.status === 404 && <meta name="robots" content="noindex" />}

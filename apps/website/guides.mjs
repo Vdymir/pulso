@@ -4,11 +4,41 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const sources = {
-  integrations: ["docs/integrations.md", "docs/integraciones.md"],
-  sdk: ["docs/sdk.md", "docs/sdk.es.md"],
-  mcp: ["docs/mcp.md", "docs/mcp.es.md"],
-  skill: ["skills/README.md", "skills/README.es.md"],
-  security: ["SECURITY.md", "SECURITY.es.md"],
+  integrations: {
+    files: ["docs/integrations.md", "docs/integraciones.md"],
+    descriptions: [
+      "Install Pulso in your app, configure Expo Router, link RevenueCat and measure performance and experiments.",
+      "Instala Pulso en tu app, configura Expo Router, conecta RevenueCat y mide el rendimiento y los experimentos.",
+    ],
+  },
+  sdk: {
+    files: ["docs/sdk.md", "docs/sdk.es.md"],
+    descriptions: [
+      "Configure the Pulso JavaScript SDK for React, React Native, Expo and Node.js. Explore the API, consent and sampling options.",
+      "Configura el SDK de JavaScript de Pulso para React, React Native, Expo y Node.js. Consulta la API, el consentimiento y el muestreo.",
+    ],
+  },
+  mcp: {
+    files: ["docs/mcp.md", "docs/mcp.es.md"],
+    descriptions: [
+      "Configure the Pulso MCP server for Claude Code, Codex, Cursor or VS Code and explore its tools and permissions.",
+      "Configura el servidor MCP de Pulso en Claude Code, Codex, Cursor o VS Code y consulta sus herramientas y permisos.",
+    ],
+  },
+  skill: {
+    files: ["skills/README.md", "skills/README.es.md"],
+    descriptions: [
+      "Install the Pulso integration skill and guide your coding agent through SDK setup, consent and event verification.",
+      "Instala la skill de integración de Pulso y guía a tu agente para configurar el SDK, el consentimiento y la verificación de eventos.",
+    ],
+  },
+  security: {
+    files: ["SECURITY.md", "SECURITY.es.md"],
+    descriptions: [
+      "Learn how to report Pulso vulnerabilities privately, check supported versions and protect your deployment.",
+      "Aprende a reportar vulnerabilidades de Pulso en privado, consultar las versiones con soporte y proteger tu instalación.",
+    ],
+  },
 };
 
 // Materialize the repository guides before Starlight scans its content collection.
@@ -20,17 +50,23 @@ export function syncGuides() {
     const base = locale + "docs/reference/";
     const folder = join(root, "apps/website/src/content/docs", base);
     mkdirSync(folder, { recursive: true });
-    for (const [slug, files] of Object.entries(sources)) {
+    for (const [slug, { files, descriptions }] of Object.entries(sources)) {
       const file = files[index];
       const [heading, , , ...lines] = readFileSync(join(root, file), "utf8").split("\n");
       const body = lines.join("\n").replace(/\]\((?!https?:|#)([^)#]+)(#[^)]*)?\)/g, (_, path, hash = "") => {
         const target = resolve("/", dirname(file), path).slice(1);
-        const local = Object.entries(sources).find(([, pair]) => pair[index] === target);
+        const local = Object.entries(sources).find(([, guide]) => guide.files[index] === target);
         const href = local ? "/" + base + local[0] + "/" : "https://github.com/Vdymir/pulso/blob/main/" + target;
         return "](" + href + hash + ")";
       });
       const output = join(folder, slug + ".md");
-      const markdown = "---\ntitle: " + JSON.stringify(heading.slice(2)) + "\n---\n" + body;
+      const markdown =
+        "---\ntitle: " +
+        JSON.stringify(heading.slice(2)) +
+        "\ndescription: " +
+        JSON.stringify(descriptions[index]) +
+        "\n---\n" +
+        body;
       writeFileSync(output, markdown);
     }
   }

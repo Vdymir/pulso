@@ -3,11 +3,12 @@ import starlight from "@astrojs/starlight";
 import { syncGuides } from "./guides.mjs";
 syncGuides();
 export default defineConfig({
-  site: process.env.SITE_URL,
+  site: process.env.SITE_URL || "https://pulso.vdymirlabs.com",
   devToolbar: { enabled: false },
   integrations: [
     starlight({
       title: "Pulso",
+      components: { Head: "./src/DocsHead.astro" },
       sidebar: [
         { label: "Start here", translations: { es: "Primeros pasos" }, items: ["docs", "docs/first-event", "docs/analysis"] },
         {

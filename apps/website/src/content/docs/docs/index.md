@@ -1,5 +1,6 @@
 ---
 title: Run Pulso locally
+description: Run Pulso locally with Bun, explore a demo with three apps, and create your first public SDK key.
 ---
 
 Install Bun 1.5 or newer. Use a fresh checkout for the optional demo, which creates three simulated apps with 60 days of activity.

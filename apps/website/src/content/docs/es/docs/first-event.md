@@ -1,5 +1,6 @@
 ---
 title: Envía tu primer evento
+description: Conecta una app JavaScript, envía un evento de prueba y diagnostica problemas de entrega en Salud del SDK.
 ---
 
 ## Conecta una app JavaScript

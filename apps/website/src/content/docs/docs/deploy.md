@@ -1,5 +1,6 @@
 ---
 title: Deploy with Docker
+description: Deploy the Pulso API and dashboard with Docker Compose, configure the public URL and back up SQLite.
 ---
 
 Run from the repository root. Replace the example URL with your public HTTPS address. Generate the token once and store it securely for restarts.

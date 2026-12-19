@@ -1,5 +1,6 @@
 ---
 title: Platform SDKs
+description: Choose a Pulso SDK for web, mobile or Node.js and share a typed tracking plan across platforms.
 ---
 
 Choose a local integration. Use separate public keys for testing and production.
