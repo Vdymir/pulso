@@ -35,7 +35,8 @@ Native SDKs need their own toolchains: Xcode for Swift, JDK 17 and Gradle for Ko
 
 ## Commits
 
-- One commit per feature or fix. Don't mix unrelated changes, and keep formatting-only changes in their own commit.
+- `main` is protected. Every change lands through a pull request that passes CI, and pull requests are squash-merged into one commit.
+- One pull request per feature or fix. Don't mix unrelated changes, and send formatting-only changes in their own pull request.
 - Write the subject in English in the imperative mood, for example `Count trial conversions as new paid subscriptions`.
 - Use the body to explain why the change is needed, not only what changed.
 - Add a test that fails without the fix and passes with it.

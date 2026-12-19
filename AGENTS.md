@@ -21,6 +21,7 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 
 - **Language.** Code, comments, commit messages and primary docs are in English. Spanish lives in `*.es.md` and in the dashboard and CLI locale tables.
 - **Commits.** One independent commit per feature or fix, imperative subject in English, body explaining why. Never mix unrelated changes.
+- **Pull requests.** `main` is protected: push a branch and open a pull request. It needs green CI and is squash-merged, so keep one feature or fix per pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Security.** Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
 - **Protocol first.** Any server feature must work for every SDK. Change `protocol/` before the clients, then keep all SDKs at parity.
 - **Privacy.** Respect consent in every client: analytics, crashes and performance are separate switches. Never send the admin token from a client; clients only use public keys (`pk_...`).

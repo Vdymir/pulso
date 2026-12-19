@@ -35,7 +35,8 @@ Los SDK nativos necesitan sus propias herramientas: Xcode para Swift, JDK 17 y G
 
 ## Commits
 
-- Un commit por funcionalidad o corrección. No mezcles cambios que no estén relacionados, y deja los cambios que solo tocan el formato en su propio commit.
+- `main` está protegida. Todo cambio entra mediante un pull request que pase la CI, y los pull requests se fusionan con squash en un solo commit.
+- Un pull request por funcionalidad o corrección. No mezcles cambios que no estén relacionados, y envía los cambios que solo tocan el formato en su propio pull request.
 - Escribe el asunto en inglés y en imperativo, por ejemplo `Count trial conversions as new paid subscriptions`.
 - Usa el cuerpo para explicar por qué hace falta el cambio, no solo qué cambia.
 - Añade un test que falle sin la corrección y pase con ella.
