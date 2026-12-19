@@ -25,10 +25,31 @@ updates:
       development:
         dependency-type: development
         update-types: ["minor", "patch"]
+  # Apps compile against the SDKs, and an app can only read libraries built with at most one Kotlin
+  # minor version newer than its own. Moving the SDK compiler to a new minor version is a deliberate
+  # decision that raises the Kotlin version apps need, so only patch updates are proposed.
   - package-ecosystem: gradle
-    directories: ["/sdks/kotlin", "/sdks/kotlin-multiplatform", "/examples/android-compose"]
+    directories: ["/sdks/kotlin", "/sdks/kotlin-multiplatform"]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: jvm
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: multiplatform
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: org.jetbrains.kotlin.*
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  # The sample includes sdks/kotlin as a build, so Dependabot also sees the SDK's dependencies here.
+  # Those are updated from the SDK entry above, so ignore them to avoid duplicate pull requests.
+  - package-ecosystem: gradle
+    directory: "/examples/android-compose"
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: gradle-wrapper
+      - dependency-name: jvm
+      - dependency-name: org.jetbrains.kotlin.jvm
+      - dependency-name: org.json:json
   - package-ecosystem: swift
     directory: "/sdks/swift"
     schedule: { interval: weekly }
