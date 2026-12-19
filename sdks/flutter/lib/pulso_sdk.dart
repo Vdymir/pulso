@@ -36,7 +36,7 @@ class Pulso with WidgetsBindingObserver {
       required String endpoint,
       String? appVersion,
       http.Client? client,
-      bool consent = true,
+      bool? consent,
       bool captureUnhandled = false,
       bool observe = true}) async {
     final uri = Uri.parse(endpoint);
@@ -49,16 +49,15 @@ class Pulso with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final p = Pulso._(publicKey, endpoint.replaceFirst(RegExp(r'/+$'), ''),
         appVersion, client ?? http.Client(), prefs);
-    if (!consent) {
-      p.setConsent(false);
-    }
+    p._restoreConsent();
+    if (consent != null) p.setConsent(consent);
     if (captureUnhandled) p._installHandlers();
     if (observe) {
       p._observing = true;
       WidgetsBinding.instance.addObserver(p);
       WidgetsBinding.instance.addTimingsCallback(p._timings);
     }
-    if (p.pending > 0) p._schedule();
+    if (p.pending + p.pendingFeedback > 0) p._schedule();
     return p;
   }
 
@@ -71,6 +70,93 @@ class Pulso with WidgetsBindingObserver {
           (jsonDecode(_storage.getString(_key) ?? '[]') as List).cast<Data>());
     } catch (_) {}
   }
+  bool _crashes = true, _performance = true;
+  final _feedback = <Data>[], _history = <Data>[], _crumbs = <Data>[];
+  final _super = <String, dynamic>{}, _overrides = <String, dynamic>{};
+  final _changes = StreamController<void>.broadcast();
+  final _clock = Stopwatch()..start();
+  int _sent = 0;
+  bool _ready = false;
+  String? _subscription, _customer;
+  Stream<void> get changes => _changes.stream;
+  Data get consent => {
+        'analytics': _enabled,
+        'crashes': _crashes,
+        'performance': _enabled && _performance
+      };
+  String? get anonymousId => _enabled ? _anonymous : null;
+  String get sessionId => _session;
+  int get pendingFeedback => _feedback.length;
+  bool _allowed(String kind) =>
+      kind == 'error' ? _crashes : _enabled && (kind != 'perf' || _performance);
+  void _restoreConsent() {
+    try {
+      _feedback.addAll(
+          (jsonDecode(_storage.getString('$_key.feedback') ?? '[]') as List)
+              .cast<Data>());
+    } catch (_) {}
+    final mask = _storage.getInt('$_key.consent') ?? 7;
+    configureConsent(
+        analytics: mask & 1 != 0,
+        crashes: mask & 2 != 0,
+        performance: mask & 4 != 0);
+  }
+
+  void configureConsent({bool? analytics, bool? crashes, bool? performance}) {
+    if (_closed) return;
+    _enabled = analytics ?? _enabled;
+    _crashes = crashes ?? _crashes;
+    _performance = performance ?? _performance;
+    unawaited(_storage.setInt('$_key.consent',
+        (_enabled ? 1 : 0) | (_crashes ? 2 : 0) | (_performance ? 4 : 0)));
+    _queue.removeWhere((e) => !_allowed(e['kind']));
+    _history.clear();
+    _crumbs.clear();
+    if (!_enabled) {
+      _feedback.clear();
+      reset();
+    }
+    _save();
+    _changes.add(null);
+  }
+
+  void setSuperProperties(Data props) {
+    if (_enabled) _super.addAll(props);
+  }
+
+  void addBreadcrumb(String category, String message, [Data data = const {}]) {
+    if (!_enabled || !_crashes) return;
+    _crumbs.add({
+      'ts': _now(),
+      'category': category.substring(0, min(category.length, 40)),
+      'message': message.substring(0, min(message.length, 300)),
+      'data': data
+    });
+    if (_crumbs.length > 20) _crumbs.removeAt(0);
+  }
+
+  Data inspect() => {
+        'session': _session,
+        'user': _user,
+        'pending': pending,
+        'sent': _sent,
+        'events': jsonDecode(jsonEncode(_history))
+      };
+  void clearInspector() => _history.clear();
+  List<Data> get recentErrors => (inspect()['events'] as List)
+      .cast<Data>()
+      .where((e) => e['kind'] == 'error')
+      .toList();
+  Data get flags => {..._flags, ..._overrides};
+  void simulateFlag(String key, [Object? value]) {
+    if (value == null) {
+      _overrides.remove(key);
+    } else {
+      _overrides[key] = value;
+    }
+    if (!_closed) _changes.add(null);
+  }
+
   Data get _context =>
       {'platform': platform, if (appVersion != null) 'appVersion': appVersion};
   void _schedule() {
@@ -82,11 +168,13 @@ class Pulso with WidgetsBindingObserver {
 
   void _save() {
     unawaited(_storage.setString(_key, jsonEncode(_queue)));
+    unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
   }
 
   void _record(String kind, [Data fields = const {}]) {
-    if (!_enabled || _closed) return;
-    if (_started == null) {
+    if (!_allowed(kind) || _closed) return;
+    final detached = !_enabled || fields['fatal'] == true;
+    if (!detached && _started == null) {
       _started = _now();
       _record('session_start');
     }
@@ -94,9 +182,12 @@ class Pulso with WidgetsBindingObserver {
       'kind': kind,
       'id': _id(),
       'ts': _now(),
-      'anonymousId': _anonymous,
-      'sessionId': _session,
-      if (_user != null) 'userId': _user,
+      if (!detached) ...{
+        'anonymousId': _anonymous,
+        'sessionId': _session,
+        if (_user != null) 'userId': _user
+      },
+      if (kind == 'error' && !detached) 'breadcrumbs': _crumbs,
       'ctx': _context,
       ...fields
     };
@@ -104,6 +195,8 @@ class Pulso with WidgetsBindingObserver {
       final raw = jsonEncode(event);
       if (utf8.encode(raw).length > 18000) return;
       _queue.add(jsonDecode(raw) as Data);
+      _history.add(_queue.last);
+      if (_history.length > 50) _history.removeAt(0);
     } catch (_) {
       return;
     }
@@ -113,7 +206,8 @@ class Pulso with WidgetsBindingObserver {
   }
 
   Future<Data> _post(String route, Data data) async {
-    if (!_enabled || _closed) throw StateError('Pulso disabled');
+    if ((!_enabled && (route != 'ingest' || !_crashes)) || _closed)
+      throw StateError('Pulso disabled');
     final response = await _http
         .post(
             Uri.parse('$endpoint/v1/$route')
@@ -131,7 +225,15 @@ class Pulso with WidgetsBindingObserver {
       });
   Future<bool> _drain() async {
     try {
-      while (_queue.isNotEmpty && _enabled && !_closed) {
+      while (_enabled && !_closed && _feedback.isNotEmpty) {
+        final item = _feedback.first;
+        final response = await _post('feedback', item);
+        if (response['id'] != item['id'])
+          throw StateError('Invalid feedback acknowledgement');
+        _feedback.remove(item);
+        _save();
+      }
+      while (_queue.isNotEmpty && (_enabled || _crashes) && !_closed) {
         final chunk = _queue.take(50).toList();
         final result = await _post('ingest', {
           'events': chunk,
@@ -144,20 +246,27 @@ class Pulso with WidgetsBindingObserver {
         });
         if (result['accepted'] + result['rejected'] != chunk.length)
           throw StateError('Invalid acknowledgement');
+        _sent += result['accepted'] as int;
         _queue.removeWhere(chunk.contains);
         _save();
       }
       return _queue.isEmpty;
     } catch (_) {
-      if (!_closed && _enabled) _schedule();
+      if (!_closed && (_enabled || _crashes)) _schedule();
       return false;
     }
   }
 
-  void track(String name, [Data props = const {}]) =>
-      _record('track', {'name': name, 'props': props});
-  void screen(String name) => _record('screen', {'name': name});
+  void track(String name, [Data props = const {}]) => _record('track', {
+        'name': name,
+        'props': {..._super, ...props}
+      });
+  void screen(String name, [Data props = const {}]) => _record('screen', {
+        'name': name,
+        'props': {..._super, ...props}
+      });
   void identify(String id, [Data traits = const {}]) {
+    if (!_enabled || _closed) return;
     if (_user != null && id != _user) reset();
     _user = id;
     _flags = {};
@@ -165,6 +274,12 @@ class Pulso with WidgetsBindingObserver {
   }
 
   void reset() {
+    _super.clear();
+    _overrides.clear();
+    _history.clear();
+    _crumbs.clear();
+    _subscription = null;
+    _customer = null;
     _user = null;
     _anonymous = _id();
     _session = _id();
@@ -173,17 +288,61 @@ class Pulso with WidgetsBindingObserver {
     unawaited(_storage.setString('$_key.anon', _anonymous));
   }
 
-  void setConsent(bool granted) {
-    _enabled = granted;
-    if (!granted) {
-      _queue.clear();
-      _save();
-      reset();
+  void setConsent(bool granted) => configureConsent(
+      analytics: granted, crashes: granted, performance: granted);
+  void metric(String name, num value,
+          {String unit = 'ms', Data attrs = const {}}) =>
+      _record(
+          'perf', {'name': name, 'value': value, 'unit': unit, 'attrs': attrs});
+  void screenDuration(String name, num ms) {
+    if (ms > 0) metric('screen.duration', ms, attrs: {'screen': name});
+  }
+
+  void markAppReady() {
+    if (!_ready && _enabled && _performance) {
+      _ready = true;
+      metric('app.start', _clock.elapsedMilliseconds);
     }
   }
 
-  void metric(String name, num value, {String unit = 'ms'}) =>
-      _record('perf', {'name': name, 'value': value, 'unit': unit});
+  double Function() startSpan(String name, {Data attrs = const {}}) {
+    final clock = Stopwatch()..start();
+    return () {
+      if (clock.isRunning) {
+        clock.stop();
+        metric(name, clock.elapsedMicroseconds / 1000, attrs: attrs);
+      }
+      return clock.elapsedMicroseconds / 1000;
+    };
+  }
+
+  Future<T> measure<T>(String name, FutureOr<T> Function() body,
+      {Data attrs = const {}}) async {
+    final end = startSpan(name, attrs: attrs);
+    try {
+      return await body();
+    } finally {
+      end();
+    }
+  }
+
+  void captureMessage(String message) =>
+      _record('error', {'type': 'Message', 'message': message, 'fatal': false});
+  void captureNativeCrash(String type, int ts,
+      {String? stack, String? version}) {
+    if (ts <= 0) return;
+    _record('error', {
+      'type': type,
+      'ts': ts,
+      'fatal': true,
+      'handled': false,
+      'message': 'Native crash',
+      'tags': {'source': 'native'},
+      if (stack != null) 'stack': stack.substring(0, min(stack.length, 10000)),
+      'ctx': {'platform': platform, if (version != null) 'appVersion': version}
+    });
+  }
+
   void captureException(Object error, [StackTrace? stack]) => _record('error', {
         'type': error.runtimeType.toString(),
         'message': error.toString(),
@@ -201,27 +360,92 @@ class Pulso with WidgetsBindingObserver {
         if (user != null) 'userId': user
       }
     });
-    if (id == _anonymous && user == _user && _enabled)
+    if (id == _anonymous && user == _user && _enabled && !_closed) {
       _flags = data['flags'] as Data;
+      _changes.add(null);
+    }
   }
 
   T flag<T>(String name, T fallback) =>
-      _flags[name] is T ? _flags[name] as T : fallback;
+      flags[name] is T ? flags[name] as T : fallback;
   String? experiment(String name) {
+    if (_overrides.containsKey(name)) return null;
     final value = _flags[name];
     if (value is! String) return null;
     track('experiment_exposure', {'experiment': name, 'variant': value});
     return value;
   }
 
-  Future<void> feedback(String message, {String kind = 'idea'}) async {
-    await _post('feedback', {
+  Future<void> feedback(String message,
+      {String kind = 'idea',
+      String? email,
+      String? screenshot,
+      Data metadata = const {}}) async {
+    if (!_enabled || _closed) return;
+    if (message.trim().isEmpty ||
+        message.length > 10000 ||
+        !['idea', 'bug', 'other'].contains(kind) ||
+        (email?.length ?? 0) > 200 ||
+        (screenshot?.length ?? 0) > 8000000)
+      throw ArgumentError('Invalid feedback');
+    final item = {
       'message': message,
       'id': _id(),
       'kind': kind,
       'anonymousId': _anonymous,
-      if (_user != null) 'userId': _user
-    });
+      'sessionId': _session,
+      ..._context,
+      if (_user != null) 'userId': _user,
+      if (email != null) 'email': email,
+      if (screenshot != null) 'screenshot': screenshot,
+      'metadata': metadata
+    };
+    _feedback.add(jsonDecode(jsonEncode(item)) as Data);
+    if (_feedback.length > 10) _feedback.removeAt(0);
+    _save();
+    await flush();
+  }
+
+  Future<void> reportBug(String message, {String? screenshot}) =>
+      feedback(message, kind: 'bug', screenshot: screenshot);
+  Future<void> requestFeature(String message) => feedback(message);
+  void updateSubscription(String customer, List<String> active,
+      {String? entitlement}) {
+    if (!_enabled) return;
+    if (_customer != customer) {
+      linkRevenueCat(customer);
+      _customer = customer;
+      _subscription = null;
+    }
+    final keys = active.toSet().toList()..sort();
+    final premium =
+        entitlement == null ? keys.isNotEmpty : keys.contains(entitlement);
+    setSuperProperties({'premium': premium});
+    final signature = jsonEncode([keys, premium]);
+    if (signature != _subscription)
+      track(
+          _subscription == null
+              ? 'subscription_status'
+              : 'subscription_changed',
+          {'entitlements': keys});
+    _subscription = signature;
+  }
+
+  Future<T> commerce<T>(String kind, FutureOr<T> Function() action,
+      {String? product, bool Function(Object)? cancelled}) async {
+    final props = {if (product != null) 'product': product};
+    track(kind == 'paywall' ? 'paywall_viewed' : '${kind}_started', props);
+    try {
+      final result = await action();
+      if (kind != 'paywall') track('${kind}_completed', props);
+      return result;
+    } catch (e) {
+      track(kind + ((cancelled?.call(e) ?? false) ? '_cancelled' : '_failed'),
+          props);
+      rethrow;
+    } finally {
+      if (kind == 'paywall') track('paywall_closed');
+    }
   }
 
   void _timings(List<ui.FrameTiming> frames) {
@@ -267,6 +491,7 @@ class Pulso with WidgetsBindingObserver {
   void close() {
     if (_closed) return;
     _closed = true;
+    _changes.close();
     _timer?.cancel();
     _http.close();
     _restore?.call();

@@ -8,6 +8,60 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('shared SDK scenarios and durable consent', () async {
+    SharedPreferences.setMockInitialValues({});
+    Future<Pulso> create(bool offline) => Pulso.create(
+        publicKey: 'pk_demo',
+        endpoint: 'https://example.invalid',
+        client: MockClient((request) async {
+          if (request.url.path == '/v1/flags')
+            return http.Response('{"flags":{"test":"A"}}', 200);
+          if (request.url.path == '/v1/feedback')
+            return http.Response(request.body, offline ? 503 : 200);
+          final events = jsonDecode(request.body)['events'] as List;
+          expect(events.length, 12);
+          final path = Platform.environment['PULSO_CAPTURE'];
+          if (path != null)
+            File('$path.parity').writeAsStringSync(request.body);
+          return http.Response(
+              jsonEncode({'accepted': events.length, 'rejected': 0}), 200);
+        }));
+    final sdk = await create(true);
+    sdk.identify('tester');
+    sdk.setSuperProperties({'plan': 'pro'});
+    sdk.screen('Home');
+    sdk.addBreadcrumb('ui', 'tap');
+    sdk.captureMessage('oops');
+    sdk.captureNativeCrash('Crash', 1700000000000);
+    sdk.screenDuration('Home', 42);
+    sdk.markAppReady();
+    sdk.markAppReady();
+    await sdk.refreshFlags();
+    sdk.simulateFlag('test', 'B');
+    expect(sdk.experiment('test'), isNull);
+    sdk.simulateFlag('test');
+    expect(sdk.experiment('test'), 'A');
+    sdk.updateSubscription('rc', ['pro']);
+    sdk.updateSubscription('rc', ['pro']);
+    expect(await sdk.commerce('purchase', () => 42, product: 'pro'), 42);
+    expect(await sdk.flush(), true);
+    await sdk.reportBug('offline');
+    expect(sdk.pendingFeedback, 1);
+    sdk.close();
+    final restored = await create(false);
+    expect(await restored.flush(), true);
+    expect(restored.pendingFeedback, 0);
+    restored.setConsent(false);
+    restored.close();
+    final disabled = await create(false);
+    disabled.identify('hidden');
+    disabled.track('hidden');
+    expect(disabled.pending, 0);
+    disabled.configureConsent(crashes: true);
+    disabled.captureMessage('detached');
+    expect(disabled.recentErrors.single.containsKey('sessionId'), false);
+    disabled.close();
+  });
   test('validates delivery and revocation', () async {
     SharedPreferences.setMockInitialValues({});
     final sdk = await Pulso.create(
