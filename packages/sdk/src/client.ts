@@ -123,7 +123,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (options.debug) console.log("[pulso]", ...args);
   };
   const writer = createWriter(storage, log);
-  const transport = createTransport({ endpoint, publicKey, fetch: doFetch });
+  let online = globalThis.navigator?.onLine !== false;
+  const transport = createTransport({ endpoint, publicKey, fetch: (...args) =>
+    online ? doFetch(...args) : Promise.reject(new Error("offline")) });
   const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
   const keys = {
     flags: `${ns}:flags`,
@@ -290,6 +292,27 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     await within(feedback.load(), STORAGE_TIMEOUT_MS, undefined);
   })().catch((e) => log("no se pudo leer la caché", e));
 
+  const network = (connected: boolean) => {
+    if (closed) return;
+    const changed = online !== connected;
+    online = connected;
+    queue.setPaused(!online);
+    if (changed && online) {
+      void flagStore.refresh();
+      void ready.then(() => client.flush());
+    }
+  };
+  network(online);
+  if (options.connectivity) cleanups.push(options.connectivity(network));
+  else if (typeof window !== "undefined" && window.addEventListener) {
+    const up = () => network(true), down = () => network(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    cleanups.push(() => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    });
+  }
   void flagStore.refresh();
   const interval = options.refreshIntervalMs ?? 5 * 60_000;
   if (interval > 0) {
