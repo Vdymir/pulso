@@ -13,6 +13,8 @@ export function PulsoDebugger({ client }) {
       { style: { color: "white" } },
       `Pulso · ${state.online ? "En línea" : "Offline"} · Cola ${state.pending} · Enviados ${state.sent}`,
     ),
+    h(Text, {style:{color:"white"}}, [state.user ?? "Anónimo",state.version,state.session,state.premium && "Premium"].filter(Boolean).join(" · ")),
+    h(Button, { title: "Limpiar historial", onPress: () => client.clearInspector() }),
     h(Button, { title: "Enviar ahora", onPress: () => void client.flush() }),
     ...Object.entries(client.getFlags()).map(([key, value]) =>
       h(

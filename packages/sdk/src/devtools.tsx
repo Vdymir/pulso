@@ -19,7 +19,9 @@ export function Debugger({ client }: { client: PulsoClient<any> }) {
       <summary>
         Pulso · {info.online ? "En línea" : "Sin conexión"} · {info.pending} en cola · {info.sent} enviados
       </summary>
+      <p>{info.user ?? "Anónimo"} · {info.version} · Sesión {info.session} {info.premium && "· Premium"}</p>
       <button onClick={() => void client.flush()}>Enviar ahora</button>
+      <button onClick={() => client.clearInspector?.()}>Limpiar historial</button>
       {Object.entries(client.getFlags()).map(([k, v]) => (
         <div key={k}>
           {k} = {JSON.stringify(v)}

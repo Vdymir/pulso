@@ -576,7 +576,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     enabled: true,
     ...(options.debug
       ? {
-          inspect: () => ({ pending: queue.size, sent, events: history, online }),
+          clearInspector: () => { history = []; },
+          inspect: () => ({
+            session: sessions.id, user:userId, version:ctx.appVersion,
+            premium: typeof superProps.premium === "boolean" ? superProps.premium : undefined,
+            pending: queue.size, sent, events: history, online
+          }),
           simulateFlag: flagStore.simulate,
         }
       : {}),
