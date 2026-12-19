@@ -41,6 +41,51 @@ beforeEach(async () => {
   created = (await api("/api/apps", { method: "POST", body: { name: "Mi App" } })).body;
 });
 
+it("atribuye sólo conversiones posteriores, deduplica variantes y elimina por app",async()=>{
+  const other=(await api("/api/apps",{method:"POST",body:{name:"Otra"}})).body;
+  for(const app of [created,other]){
+    const c=sdk(app.publicKey,{compression:true,user:{id:"buyer"}});
+    await c.ready;
+    c.track("experiment_exposure",{experiment:"price",variant:"a"});
+    c.track("experiment_exposure",{experiment:"price",variant:"b"});
+    c.track("buy"); c.track("buy");
+    for(let i=0;i<10;i++) c.track("padding",{text:"x".repeat(600)});
+    await c.flush(); c.close();
+  }
+  const path="/api/apps/"+created.id;
+  const rows=(await api(path+"/experiments?key=price&goal=buy")).body;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({variant:"a",users:1,converted:1,rate:1});
+  expect(rows[0].low).toBeCloseTo(0.2065,3);
+  expect((await api(path+"/live")).body).toHaveLength(14);
+  const url=path+"/users/buyer";
+  expect((await app.request(url,{method:"DELETE"})).status).toBe(401);
+  expect((await api(url,{method:"DELETE",body:{confirm:"wrong"}})).status).toBe(400);
+  expect((await api(url,{method:"DELETE",body:{confirm:"buyer"}})).status).toBe(204);
+  expect((await api(path+"/live")).body).toHaveLength(0);
+  expect((await api("/api/apps/"+other.id+"/live")).body).toHaveLength(14);
+});
+
+it("rechaza gzip inválido",async()=>{
+  const r=await app.request("/v1/ingest?gzip=1&key="+created.publicKey,{method:"POST",body:"bad"});
+  expect(r.status).toBe(400);
+});
+
+it("simboliza por OTA y mantiene la traza recibida",async()=>{
+  const c=sdk(created.publicKey,{app:{version:"1",platform:"ios",updateId:"ota1"}});
+  await c.ready;
+  c.captureException({name:"Error",message:"Oops",stack:"at run (main.js:1:1)"});
+  await c.flush();c.close();
+  const base="/api/apps/"+created.id;
+  const body={release:"ota1",platform:"ios",file:"main.js",map:{version:3,sources:["src/Home.ts"],names:[],mappings:"AAAA"}};
+  expect((await api(base+"/maps",{method:"PUT",body})).status).toBe(204);
+  const id=(await api(base+"/issues")).body[0].id;
+  const detail=(await api(base+"/issues/"+id)).body;
+  expect(detail.latest.stack).toContain("src/Home.ts:1:1");
+  expect(detail.latest.rawStack).toContain("main.js:1:1");
+  expect(detail.releases[0].ota).toBe("ota1");
+});
+
 describe("admin", () => {
   it("exige el token de administrador", async () => {
     expect((await app.request("/api/apps")).status).toBe(401);
