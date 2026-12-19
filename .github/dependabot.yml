@@ -9,6 +9,11 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # v6 moves the Gradle cache into a proprietary component with its own terms of use. Accepting
+      # those terms is a maintainer decision, so stay on v5, which still receives updates.
+      - dependency-name: gradle/actions/setup-gradle
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: "/"
     schedule: { interval: weekly }
