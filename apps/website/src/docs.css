@@ -1,0 +1,29 @@
+/* Pulso theme for the Starlight guides. Fonts come from fonts.css, shared with the landing page. */
+:root {
+  --sl-font: "Google Sans Flex", var(--sl-font-system);
+  --sl-font-mono: "Google Sans Code", var(--sl-font-system-mono);
+
+  /* Dark theme: the same blues as the landing header. */
+  --sl-color-accent-low: #132a5c;
+  --sl-color-accent: #428aff;
+  --sl-color-accent-high: #8cb6ff;
+  --pulso-mark: #8cb6ff;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #dbe8ff;
+  --sl-color-accent: #1858ec;
+  --sl-color-accent-high: #0f3a9e;
+  --pulso-mark: #1858ec;
+}
+
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top {
+  letter-spacing: -0.025em;
+}
+.sl-markdown-content a {
+  text-underline-offset: 0.2em;
+}
+.sl-markdown-content kbd {
+  font-family: var(--__sl-font-mono);
+  font-size: 0.875em;
+}

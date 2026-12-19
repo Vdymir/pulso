@@ -5,6 +5,7 @@ const { lang } = Astro.locals.starlightRoute;
 ---
 
 <Head />
+<link rel="preload" as="font" type="font/woff2" href="/fonts/google-sans-flex-latin.woff2" crossorigin="anonymous" />
 <SharedHead es={lang === "es"} />
 {Astro.response.status === 404 && <meta name="robots" content="noindex" />}
 

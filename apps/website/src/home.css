@@ -1,16 +1,5 @@
-/* Latin subset with rounded terminals (ROND 100) and optical sizing. */
-@font-face {
-  font-family: "Google Sans Flex";
-  font-weight: 400 750;
-  font-display: swap;
-  src: url("/fonts/google-sans-flex-latin.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Google Sans Code";
-  font-weight: 300 800;
-  font-display: swap;
-  src: url("/fonts/google-sans-code-latin.woff2") format("woff2");
-}
+@import "./fonts.css";
+
 html {
   scroll-padding-top: 92px;
 }
@@ -105,7 +94,7 @@ nav a,
 .language {
   gap: 4px;
   color: #dbe4f6;
-  font-weight: 450;
+  font-weight: 500;
   min-height: 40px;
 }
 .actions {
@@ -148,9 +137,7 @@ nav a,
   text-align: center;
   position: relative;
   isolation: isolate;
-}
-.hero {
-  padding: clamp(66px, 6.4vw, 112px) 16px 64px;
+  padding: clamp(54px, 5.4vw, 94px) 16px 52px;
 }
 .wave {
   position: absolute;
@@ -160,7 +147,7 @@ nav a,
   height: 450px;
   stroke: #428aff;
   stroke-width: 1;
-  opacity: 0.36;
+  opacity: 0.23;
   fill: none;
   z-index: -1;
   pointer-events: none;
@@ -178,8 +165,8 @@ p {
   text-wrap: pretty;
 }
 .hero p {
-  max-width: 590px;
-  margin: 24px auto 30px;
+  max-width: 610px;
+  margin: 20px auto 28px;
   text-wrap: balance;
 }
 .cta,
@@ -193,7 +180,7 @@ p {
   scroll-margin-top: 26px;
 }
 .viewer {
-  background: #0b0b0b;
+  background: #101114;
   border-radius: 21px;
   overflow: hidden;
   box-shadow:
@@ -202,7 +189,7 @@ p {
     0 26px 68px -24px #163b8059;
 }
 .switch {
-  background: #16171b;
+  background: #191b20;
   padding: 12px;
   gap: 5px;
   border-bottom: 1px solid #303136;
@@ -217,7 +204,7 @@ p {
     color 0.16s;
 }
 .switch button[aria-pressed="true"] {
-  background: #353840;
+  background: #293b5e;
   color: white;
 }
 .shot:not([hidden]),
@@ -228,30 +215,73 @@ img {
 }
 small {
   display: block;
-  margin: 32px 0 0;
+  margin: 24px 0 0;
   color: #566379;
 }
 .split {
   display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 8%;
   align-items: center;
   padding: 115px 0;
 }
-.split img,
+.split .error-sample {
+  display: grid;
+  color: #dde4f1;
+  padding: clamp(18px, 3vw, 36px);
+  background: #151923;
+  font-weight: 450;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.error-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-size: 22px;
+  font-weight: 600;
+}
+.error-sample code {
+  font:
+    14px/1.7 "Google Sans Code",
+    monospace;
+  color: #c7d6ee;
+  margin: 12px 0;
+  padding-block: 18px;
+  border-block: 1px solid #343d4e;
+}
+.error-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.error-count strong {
+  font-size: 32px;
+  color: white;
+}
+.error-link {
+  color: #91beff;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.error-sample:hover .error-link {
+  text-decoration: underline;
+}
+.error-sample,
 pre {
   border-radius: 16px;
 }
 h2 {
   font-size: clamp(36px, 3.6vw, 60px);
-  font-weight: 580;
+  font-weight: 600;
   letter-spacing: -0.022em;
   line-height: 1.09;
   text-wrap: balance;
 }
 .split p {
   margin: 22px 0;
-  font-size: 19px;
+  font-size: clamp(17px, 1.5vw, 19px);
 }
 .split svg {
   width: 18px;
@@ -268,7 +298,7 @@ pre b {
   color: #91beff;
 }
 pre {
-  padding: 10%;
+  padding: 8%;
   background: #19243c;
   overflow: auto;
   font:
@@ -337,7 +367,7 @@ pre em {
     background: #f4f7ff;
     color: var(--ink);
   }
-  .switch button:hover {
+  .switch button[aria-pressed="false"]:hover {
     color: white;
     background: #292b30;
   }
@@ -409,7 +439,7 @@ button:active {
     gap: 12px;
   }
   .split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 68px 0;
     gap: 32px;
   }
@@ -430,7 +460,7 @@ button:active {
     bottom: -102px;
   }
   .hero {
-    padding: 60px 12px 70px;
+    padding: 48px 16px 44px;
   }
   .hero p {
     max-width: 460px;
@@ -476,11 +506,12 @@ button:active {
     height: 46px;
   }
   .switch {
-    padding: 7px 0;
+    padding: 6px 0;
     gap: 1px;
   }
   .switch button {
-    padding: 9px 2vw;
+    padding: 0 clamp(4px, 1.8vw, 10px);
+    min-height: 40px;
     font-size: 13px;
   }
   .viewer {
@@ -510,7 +541,7 @@ summary {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  font-weight: 570;
+  font-weight: 550;
   letter-spacing: -0.025em;
   cursor: pointer;
   font-size: clamp(19px, 2vw, 26px);
@@ -560,24 +591,10 @@ details a {
         opacity: 0.08;
       }
     }
-    @keyframes settle {
-      from {
-        transform: perspective(1600px) rotateX(9deg) scale(0.94);
-      }
-      to {
-        transform: none;
-      }
-    }
     .wave {
       animation: retreat linear both;
       animation-timeline: scroll();
       animation-range: 0px 560px;
-    }
-    #product {
-      animation: settle linear both;
-      animation-timeline: scroll();
-      animation-range: 0px 450px;
-      transform-origin: top;
     }
   }
 }

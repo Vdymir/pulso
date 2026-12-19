@@ -1,6 +1,7 @@
 ---
-import portfolio from "../../../docs/screenshots/01-portfolio.png";
+import { reports } from "./reports";
 const { es } = Astro.props;
+const { portfolio } = reports(es);
 const image = new URL(portfolio.src, Astro.site);
 const alt = es
   ? "Panel de Pulso con ingresos, usuarios activos y estabilidad de tres apps de ejemplo."

@@ -29,7 +29,7 @@ const groups = [
     <div class="directory">
       <div class="start">
         <h2>{t("Try Pulso locally.", "Prueba Pulso en local.")}</h2>
-        <p>{t("Clone the repository and explore three demo apps.", "Clona el repositorio y explora tres apps de ejemplo.")}</p>
+        <p>{t("Clone the repository, then follow the guide to run the demo.", "Clona el repositorio y sigue la guía para iniciar la demo.")}</p>
         <div class="command">
           <code>git clone {repo}.git</code>
           <button
@@ -97,8 +97,7 @@ const groups = [
 </script>
 <style>
   footer {
-    background:
-      radial-gradient(ellipse 72% 48% at 50% 105%, #91cfff 0%, #4087ff 24%, #1148d8 45%, #0a236a 65%, transparent 94%), #080e20;
+    background: linear-gradient(180deg, #0c152b 50%, #112653 100%);
     overflow: clip;
     color: #b8c4db;
 
@@ -106,8 +105,8 @@ const groups = [
   }
   .wrap {
     container-type: inline-size;
-    min-height: 100svh;
-    padding-top: clamp(70px, 8vw, 130px);
+    min-height: min(100svh, 980px);
+    padding-top: clamp(56px, 6.4vw, 96px);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -129,7 +128,7 @@ const groups = [
   }
   h3 {
     font-size: 16px;
-    font-weight: 570;
+    font-weight: 600;
     margin: 0 0 6px;
   }
   p {
@@ -138,7 +137,7 @@ const groups = [
     margin: 14px 0 22px;
   }
   a {
-    font-weight: 430;
+    font-weight: 450;
     gap: 4px;
   }
   .group,
@@ -148,13 +147,16 @@ const groups = [
     align-items: start;
   }
   .group {
-    gap: 16px;
+    gap: 12px;
     padding-top: 7px;
+  }
+  .group a {
+    min-height: 24px;
   }
   .start a {
     margin-top: 22px;
     gap: 9px;
-    font-weight: 520;
+    font-weight: 550;
   }
   .command {
     position: relative;
@@ -229,9 +231,7 @@ const groups = [
     line-height: 0.89;
     margin: clamp(58px, 6vw, 96px) 0 -0.065em;
     text-indent: -0.035em;
-    color: transparent;
-    background: linear-gradient(#fff 30%, #bedcff);
-    background-clip: text;
+    color: #e5eeff;
   }
   @media (forced-colors: active) {
     .word {

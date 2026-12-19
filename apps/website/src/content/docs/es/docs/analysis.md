@@ -3,7 +3,7 @@ title: Explora la demo
 description: Usa los datos de FitTrack para crear un embudo, evaluar un experimento de paywall e investigar errores por versión.
 ---
 
-Inicia la [demo local opcional](/es/docs/), selecciona FitTrack y elige 30 días. Tus cifras pueden variar respecto a las capturas.
+Inicia la [demo local opcional](/es/docs/#demo-opcional), selecciona FitTrack y elige 30 días. Tus cifras pueden variar respecto a las capturas.
 
 ## Detecta una caída de conversión
 

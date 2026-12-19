@@ -1,0 +1,155 @@
+---
+import { ArrowUpRight, Bug, ChartNoAxesCombined, Layers, Wallet } from "@lucide/astro";
+import { reports, trends } from "./reports";
+const { es } = Astro.props;
+const t = (en: string, spanish: string) => es ? spanish : en;
+const images = reports(es);
+const usd = new Intl.NumberFormat(es ? "es" : "en", { style: "currency", currency: "USD" });
+const revenue = t("Net revenue", "Ingresos netos");
+const views = [
+  {
+    id: "portfolio", icon: Layers, label: t("Portfolio", "Portafolio"),
+    metric: revenue, value: usd.format(6378.80), context: "3 apps",
+    heading: t("Revenue by app", "Ingresos por app"),
+    rows: [["FitTrack", usd.format(3030.31)], ["Recipes+", usd.format(319.20)], ["Notes Pro", usd.format(3029.29)]],
+  },
+  {
+    id: "overview", icon: ChartNoAxesCombined, label: t("Usage", "Uso"),
+    metric: t("Active users", "Usuarios activos"), value: "886", context: "FitTrack",
+    heading: t("Activity", "Actividad"),
+    rows: [[t("New users", "Usuarios nuevos"), "443"], [t("Sessions", "Sesiones"), t("5,657", "5657")], [t("Crash-free sessions", "Sesiones sin fallos"), t("97.3%", "97,3 %")]],
+  },
+  {
+    id: "errors", icon: Bug, label: t("Errors", "Errores"),
+    metric: t("Error events", "Eventos de error"), value: "513", context: "FitTrack",
+    heading: t("Paying users affected", "Usuarios de pago afectados"),
+    rows: [["RangeError", "42"], ["NetworkError", "41"], ["TypeError", "27"]],
+  },
+  {
+    id: "revenue", icon: Wallet, label: t("Revenue", "Ingresos"),
+    metric: revenue, value: usd.format(3030.31), context: "FitTrack",
+    heading: t("Subscriptions", "Suscripciones"),
+    rows: [["MRR", usd.format(1258.34)], [t("Active subscriptions", "Suscripciones activas"), "180"], [t("Active trials", "Pruebas activas"), "53"]],
+  },
+] as const;
+
+function sparkline(values: number[]) {
+  const max = Math.max(...values);
+  const points = values.map((v, i) => `${i * 4},${(44 - v / max * 42).toFixed(1)}`);
+  return { complete: points.slice(0, -1).join(" "), partial: points.slice(-2).join(" ") };
+}
+---
+
+<section id="product" class="wrap" aria-label={t("Dashboard preview", "Vista previa del panel")}>
+  <div class="viewer">
+    <div class="switch" role="group" aria-label={t("Dashboard views", "Vistas del panel")}>
+      {views.map(({ icon: Icon, label, id }, i) => (
+        <button type="button" aria-pressed={i === 0 ? "true" : "false"} aria-controls={"view-" + id}>
+          <Icon size={17} />{label}
+        </button>
+      ))}
+    </div>
+    {views.map(({ id, context, metric, value, heading, rows, label }, i) => {
+      const img = images[id];
+      const trend = sparkline(trends[id]);
+      return (
+        <a class="shot" id={"view-" + id} hidden={i !== 0} href={img.src}>
+          <img
+            src={img.src} width={img.width} height={img.height}
+            loading={i ? "lazy" : "eager"}
+            alt={`${label} · ${context} · ${metric} ${value} · ${t("Open full size", "Ampliar captura")}`}
+          />
+          <div class="compact">
+            <div class="context"><strong>{context}</strong>{t("Last 30 days", "Últimos 30 días")}</div>
+            <div class="headline">
+              <div>{metric}<strong>{value}</strong></div>
+              <svg viewBox="0 0 116 46" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                <polyline points={trend.complete} />
+                <polyline points={trend.partial} stroke-dasharray="3 3" />
+              </svg>
+            </div>
+            <div class="breakdown">{heading}</div>
+            <dl>
+              {rows.map(([key, amount]) => <div><dt>{key}</dt><dd>{amount}</dd></div>)}
+            </dl>
+            <span>{t("Open full report", "Ver informe completo")} <ArrowUpRight size={16} /></span>
+          </div>
+        </a>
+      );
+    })}
+  </div>
+  <small>{t("Simulated data · Select a report to enlarge it", "Datos simulados · Selecciona un informe para ampliarlo")}</small>
+</section>
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>(".switch button");
+  const shots = document.querySelectorAll<HTMLElement>(".shot");
+  buttons.forEach((button, i) => button.addEventListener("click", () => {
+    buttons.forEach((item, j) => item.setAttribute("aria-pressed", String(i === j)));
+    shots.forEach((shot, j) => (shot.hidden = i !== j));
+  }));
+</script>
+<style>
+  .compact {
+    display: none;
+  }
+  @media (max-width: 960px) {
+    .shot img {
+      display: none;
+    }
+    .compact {
+      display: block;
+      padding: 18px clamp(16px, 5vw, 32px);
+      text-align: left;
+      color: #b9c3d4;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 450;
+    }
+    .context, .headline, dl div, .compact span {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .compact strong, dd {
+      color: #f6f9ff;
+      font-weight: 600;
+    }
+    .context strong {
+      font-size: 16px;
+    }
+    .headline {
+      margin: 20px 0;
+    }
+    .headline strong {
+      display: block;
+      margin-top: 4px;
+      font-size: clamp(22px, 6.6vw, 30px);
+      letter-spacing: -0.025em;
+    }
+    .headline svg {
+      width: min(36%, 156px);
+      color: #79aaff;
+      overflow: visible;
+    }
+    .breakdown {
+      font-size: 13px;
+    }
+    dl {
+      margin: 8px 0 16px;
+    }
+    dl div {
+      border-top: 1px solid #30343e;
+      padding-block: 10px;
+      color: #eef2fa;
+    }
+    dd {
+      margin: 0;
+    }
+    .compact span {
+      justify-content: start;
+      color: #91baff;
+      font-weight: 550;
+    }
+  }
+</style>
