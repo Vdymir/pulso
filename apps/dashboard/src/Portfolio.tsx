@@ -131,12 +131,12 @@ export const Portfolio = () => {
       )}
       {data && apps.length > 0 && (
         <div className={`stack${loading ? " loading" : ""}`}>
-          <Hero
-            label={`${tr("Net revenue · last ", "Ingresos netos · últimos ")}${days}${tr(" days", " días")}`}
-            value={money(data.totals.netRevenue)}
-            hint={`${apps.length} apps`}
-          />
-          <div className="grid tiles">
+          <div className="portfolio-summary">
+            <Hero
+              label={`${tr("Net revenue · last ", "Ingresos netos · últimos ")}${days}${tr(" days", " días")}`}
+              value={money(data.totals.netRevenue)}
+              hint={apps.length === 1 ? "1 app" : `${apps.length} apps`}
+            />
             <Tile label={tr("Total MRR", "MRR total")} value={moneyCompact(data.totals.mrr)} />
             <Tile label={tr("Active users", "Usuarios activos")} value={compact(data.totals.activeUsers)} />
             <Tile label={tr("Active subscriptions", "Suscripciones activas")} value={compact(data.totals.activeSubscriptions)} />
@@ -163,7 +163,7 @@ export const Portfolio = () => {
                 { key: "arpu", label: "ARPU", num: true, render: (a) => money(a.arpu) },
                 {
                   key: "cf",
-                  label: tr("Crash-free sessions", "Crash-free sesiones"),
+                  label: tr("Crash-free sessions", "Sesiones sin fallos"),
                   render: (a) => <Health value={a.crashFreeSessions} />,
                 },
                 { key: "iss", label: tr("Open issues", "Incidencias abiertas"), num: true, render: (a) => int(a.openIssues) },

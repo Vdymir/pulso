@@ -1,5 +1,26 @@
 import { tr } from "./locale.ts";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  ChartNoAxesCombined,
+  ChartSpline,
+  CircleAlert,
+  Flag,
+  FlaskConical,
+  Funnel,
+  Gauge,
+  LayoutDashboard,
+  MessagesSquare,
+  Radio,
+  Search,
+  Settings,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { AppInfo } from "./api.ts";
 import { go, useApi, useStored } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
@@ -38,68 +59,167 @@ const legacyTabs: Record<string, string> = {
   ajustes: "settings",
 };
 
-const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProps) => React.ReactNode }[] = [
-  { id: "overview", label: tr("Overview", "Resumen"), ranged: true, Component: OverviewTab },
-  { id: "events", label: tr("Events", "Eventos"), ranged: true, Component: EventsTab },
-  { id: "live", label: tr("Live", "En vivo"), ranged: false, Component: LiveTab },
-  { id: "experiments", label: tr("Experiments", "Experimentos"), ranged: true, Component: ExperimentsTab },
-  { id: "funnels", label: tr("Funnels", "Embudos"), ranged: true, Component: FunnelsTab },
-  { id: "retention", label: tr("Retention", "Retención"), ranged: false, Component: RetentionTab },
-  { id: "errors", label: tr("Errors", "Errores"), ranged: true, Component: ErrorsTab },
-  { id: "performance", label: tr("Performance", "Rendimiento"), ranged: true, Component: PerformanceTab },
-  { id: "revenue", label: tr("Revenue", "Ingresos"), ranged: true, Component: RevenueTab },
-  { id: "feedback", label: "Feedback", ranged: false, Component: FeedbackTab },
-  { id: "users", label: tr("Users", "Usuarios"), ranged: false, Component: UsersTab },
-  { id: "flags", label: "Flags", ranged: false, Component: FlagsTab },
-  { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), ranged: false, Component: HealthTab },
-  { id: "settings", label: tr("Settings", "Ajustes"), ranged: false, Component: SettingsTab },
+interface Section {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  ranged: boolean;
+  Component: (props: TabProps) => React.ReactNode;
+}
+
+const groups: { label: string; sections: Section[] }[] = [
+  {
+    label: tr("Analytics", "Analítica"),
+    sections: [
+      { id: "overview", label: tr("Overview", "Resumen"), icon: LayoutDashboard, ranged: true, Component: OverviewTab },
+      { id: "events", label: tr("Events", "Eventos"), icon: ChartNoAxesCombined, ranged: true, Component: EventsTab },
+      { id: "live", label: tr("Live", "En vivo"), icon: Radio, ranged: false, Component: LiveTab },
+      { id: "funnels", label: tr("Funnels", "Embudos"), icon: Funnel, ranged: true, Component: FunnelsTab },
+      { id: "retention", label: tr("Retention", "Retención"), icon: ChartSpline, ranged: false, Component: RetentionTab },
+      { id: "users", label: tr("Users", "Usuarios"), icon: Users, ranged: false, Component: UsersTab },
+    ],
+  },
+  {
+    label: tr("Business", "Negocio"),
+    sections: [
+      { id: "revenue", label: tr("Revenue", "Ingresos"), icon: Wallet, ranged: true, Component: RevenueTab },
+      {
+        id: "experiments",
+        label: tr("Experiments", "Experimentos"),
+        icon: FlaskConical,
+        ranged: true,
+        Component: ExperimentsTab,
+      },
+      { id: "flags", label: "Flags", icon: Flag, ranged: false, Component: FlagsTab },
+    ],
+  },
+  {
+    label: tr("Quality", "Calidad"),
+    sections: [
+      { id: "errors", label: tr("Errors", "Errores"), icon: CircleAlert, ranged: true, Component: ErrorsTab },
+      { id: "performance", label: tr("Performance", "Rendimiento"), icon: Gauge, ranged: true, Component: PerformanceTab },
+      { id: "feedback", label: "Feedback", icon: MessagesSquare, ranged: false, Component: FeedbackTab },
+    ],
+  },
+  {
+    label: tr("Configuration", "Configuración"),
+    sections: [
+      { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), icon: Activity, ranged: false, Component: HealthTab },
+      { id: "settings", label: tr("Settings", "Ajustes"), icon: Settings, ranged: false, Component: SettingsTab },
+    ],
+  },
 ];
+const sections = groups.flatMap((group) => group.sections);
+
+function UserSearch({ appId }: { appId: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const label = tr("Find a user by ID", "Buscar usuario por ID");
+  return (
+    <div className="user-search">
+      <button
+        type="button"
+        className="search-toggle"
+        ref={toggle}
+        aria-label={label}
+        aria-expanded={expanded}
+        aria-controls="user-lookup"
+        onClick={() => {
+          setExpanded(!expanded);
+          if (!expanded) requestAnimationFrame(() => input.current?.focus());
+        }}
+      >
+        {expanded ? <X size={18} /> : <Search size={18} />}
+      </button>
+      <form
+        role="search"
+        id="user-lookup"
+        className={expanded ? "expanded" : undefined}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && expanded) {
+            setExpanded(false);
+            toggle.current?.focus();
+          }
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const key = input.current?.value.trim();
+          if (key) go(`/apps/${appId}/users/${encodeURIComponent(key)}`);
+        }}
+      >
+        <Search size={16} />
+        <input ref={input} required type="search" placeholder={label} aria-label={label} />
+        <button type="submit" aria-label={tr("View timeline", "Ver línea de tiempo")}>
+          <ArrowRight size={16} />
+        </button>
+      </form>
+    </div>
+  );
+}
 
 export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: string[] }) => {
   const { data: app, error, reload } = useApi<AppInfo>(`/api/apps/${encodeURIComponent(appId)}`);
   const [days, setDays] = useStored("pulso:days", 30);
-  const [userSearch, setUserSearch] = useState("");
-  const current = TABS.find((t) => t.id === (legacyTabs[tab] ?? tab)) ?? (TABS[0] as (typeof TABS)[number]);
+  const current = sections.find((t) => t.id === (legacyTabs[tab] ?? tab)) ?? sections[0]!;
 
-  if (error) return <div className="error-box">{error}</div>;
+  if (error)
+    return (
+      <div className="error-box" role="alert">
+        {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
+      </div>
+    );
   if (!app || app.id !== appId) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const Component = current.Component;
+  const title = tr("App sections", "Secciones de la app");
   return (
-    <div>
-      <div className="row">
-        <a href="#/" className="muted">
-          {tr("Portfolio", "Portafolio")}
-        </a>
-        <span className="muted">/</span>
-        <h1>{app.name}</h1>
-      </div>
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <a key={t.id} href={`#/apps/${app.id}/${t.id}`} className={t.id === current.id ? "active" : undefined}>
-            {t.label}
+    <div className="workspace">
+      <div className="app-nav">
+        <div className="app-context">
+          <a href="#/" className="back-link">
+            <ArrowLeft size={15} />
+            {tr("Portfolio", "Portafolio")}
           </a>
-        ))}
-      </nav>
-      <div className="filters" style={{ marginBottom: 16 }}>
-        {current.ranged && <RangeFilter days={days} onChange={setDays} />}
-        <span className="spacer" />
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (userSearch.trim()) go(`/apps/${app.id}/users/${encodeURIComponent(userSearch.trim())}`);
-          }}
+          <h1 title={app.name}>{app.name}</h1>
+        </div>
+        <nav className="tabs" aria-label={title}>
+          {groups.map(({ label, sections }) => (
+            <div key={label} className="nav-group">
+              <div className="nav-label">{label}</div>
+              {sections.map(({ id, label, icon: Icon }) => (
+                <a key={id} href={`#/apps/${app.id}/${id}`} aria-current={id === current.id ? "page" : undefined}>
+                  <Icon size={17} strokeWidth={1.7} />
+                  {label}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <select
+          className="section-select"
+          aria-label={title}
+          value={current.id}
+          onChange={(e) => go(`/apps/${app.id}/${e.target.value}`)}
         >
-          <input
-            value={userSearch}
-            onChange={(e) => setUserSearch(e.target.value)}
-            placeholder={tr("Find a user by ID", "Buscar usuario (userId)")}
-            aria-label={tr("Find a user", "Buscar usuario")}
-          />
-          <button type="submit">{tr("View", "Ver")}</button>
-        </form>
+          {groups.map(({ label, sections }) => (
+            <optgroup key={label} label={label}>
+              {sections.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
-      <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
+      <section className="workspace-content" id="report" aria-label={current.label} tabIndex={-1}>
+        <div className="report-tools">
+          <h2>{current.label}</h2>
+          {current.ranged && <RangeFilter days={days} onChange={setDays} />}
+          {current.id !== "users" && <UserSearch key={current.id} appId={app.id} />}
+        </div>
+        <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
+      </section>
     </div>
   );
 };

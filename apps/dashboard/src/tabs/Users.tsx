@@ -34,7 +34,7 @@ export const UsersTab = ({ app, sub }: TabProps) => {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={tr("userId or anon:<id>", "userId o anon:<id>")}
-          style={{ minWidth: 280 }}
+          style={{ minWidth: "min(280px, 100%)" }}
           aria-label={tr("User", "Usuario")}
         />
         <button className="primary">{tr("View timeline", "Ver línea de tiempo")}</button>

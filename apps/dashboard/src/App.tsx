@@ -1,4 +1,5 @@
 import { tr, locale, switchLanguage } from "./locale.ts";
+import { Activity, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, getToken, onUnauthorized, setToken } from "./api.ts";
 import { AppView } from "./AppView.tsx";
@@ -38,7 +39,10 @@ const Login = ({ onDone }: { onDone: () => void }) => {
   return (
     <form className="card login stack" onSubmit={submit}>
       <div className="row">
-        <h1>Pulso</h1>
+        <h1 className="brand">
+          <Activity size={24} />
+          Pulso
+        </h1>
         <span className="spacer" />
         <Language />
       </div>
@@ -64,6 +68,9 @@ const Login = ({ onDone }: { onDone: () => void }) => {
 export const App = () => {
   const [authed, setAuthed] = useState(() => !!getToken());
   const hash = useHash();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [hash]);
   useEffect(
     () =>
       onUnauthorized(() => {
@@ -76,29 +83,47 @@ export const App = () => {
 
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   return (
-    <div className="layout">
+    <>
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          (document.getElementById("report") ?? document.getElementById("main"))?.focus();
+        }}
+      >
+        {tr("Skip to content", "Saltar al contenido")}
+      </a>
       <header className="topbar">
-        <a className="brand" href="#/">
-          Pulso
-        </a>
-        <span className="muted small">{tr("App analytics", "Mide tus apps")}</span>
-        <span className="spacer" />
-        <Language />
-        <button
-          type="button"
-          onClick={() => {
-            setToken(null);
-            setAuthed(false);
-          }}
-        >
-          {tr("Sign out", "Salir")}
-        </button>
+        <div className="topbar-inner">
+          <a className="brand" href="#/">
+            <Activity size={24} strokeWidth={2.5} />
+            Pulso
+          </a>
+          <span className="spacer" />
+          <Language />
+          <button
+            className="sign-out"
+            type="button"
+            onClick={() => {
+              setToken(null);
+              setAuthed(false);
+            }}
+          >
+            <LogOut size={16} />
+            {tr("Sign out", "Salir")}
+          </button>
+        </div>
       </header>
-      {parts[0] === "apps" && parts[1] ? (
-        <AppView key={parts[1]} appId={parts[1]} tab={parts[2] ?? "overview"} sub={parts.slice(3)} />
-      ) : (
-        <Portfolio />
-      )}
-    </div>
+      <main id="main" tabIndex={-1} className="layout">
+        {parts[0] === "apps" && parts[1] ? (
+          <AppView key={parts[1]} appId={parts[1]} tab={parts[2] ?? "overview"} sub={parts.slice(3)} />
+        ) : (
+          <div className="portfolio">
+            <Portfolio />
+          </div>
+        )}
+      </main>
+    </>
   );
 };
