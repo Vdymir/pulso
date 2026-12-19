@@ -13,6 +13,12 @@ public actor Pulso {
   private var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
     session = UUID().uuidString
   private var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
+  private var crashes = true, performance = true, closed = false, ready = false
+  private var outbox: [Properties] = [], history: [Properties] = [], crumbs: [Properties] = []
+  private var extras: Properties = [:], overrides: Properties = [:], sent = 0
+  private var customer: String?, subscription: [String]?
+  private let launch = ProcessInfo.processInfo.systemUptime
+  private var observers: [UUID: @Sendable () -> Void] = [:]
   public init(
     publicKey: String, endpoint: URL, platform: String = Pulso.system, suite: String? = nil,
     transport: Transport? = nil
@@ -36,6 +42,22 @@ public actor Pulso {
     {
       events = saved
     }
+    let mask = defaults.object(forKey: ns + ".consent") as? Int ?? 7
+    enabled = mask & 1 != 0
+    crashes = mask & 2 != 0
+    performance = mask & 4 != 0
+    if enabled, let data = defaults.data(forKey: ns + ".feedback"),
+      let saved = try? JSONSerialization.jsonObject(with: data) as? [Properties]
+    {
+      outbox = saved
+    }
+    let analytics = enabled
+    let errors = crashes
+    let perf = performance
+    events.removeAll {
+      $0["kind"] as? String == "error"
+        ? !errors : !analytics || ($0["kind"] as? String == "perf" && !perf)
+    }
     send =
       transport ?? { request in
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -44,6 +66,7 @@ public actor Pulso {
         }
         return data
       }
+    Task { [weak self] in await self?.schedule() }
   }
   public static var system: String {
     #if os(iOS)
@@ -64,10 +87,11 @@ public actor Pulso {
     return c
   }
   private func persist() {
+    store.set(try? JSONSerialization.data(withJSONObject: outbox), forKey: namespace + ".feedback")
     store.set(try? JSONSerialization.data(withJSONObject: events), forKey: namespace + ".queue")
   }
   private func schedule(_ delay: UInt64 = 5) {
-    guard timer == nil, enabled, !events.isEmpty else { return }
+    guard timer == nil, !closed, !events.isEmpty || !outbox.isEmpty else { return }
     timer = Task { [weak self] in
       try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
       if !Task.isCancelled { await self?.flush() }
@@ -75,30 +99,41 @@ public actor Pulso {
   }
   private var began = false
   private func record(_ kind: String, _ fields: Properties = [:]) {
-    guard enabled else { return }
-    if !began {
+    guard !closed, kind == "error" ? crashes : enabled && (kind != "perf" || performance) else {
+      return
+    }
+    let detached = !enabled || fields["fatal"] as? Bool == true
+    if !began && !detached {
       began = true
       started = Date()
       record("session_start")
     }
     var e = fields
     e["id"] = UUID().uuidString
-    e["ts"] = Int64(Date().timeIntervalSince1970 * 1000)
+    e["ts"] = fields["ts"] ?? Int64(Date().timeIntervalSince1970 * 1000)
     e["kind"] = kind
-    e["ctx"] = context
-    e["userId"] = user
-    e["sessionId"] = session
-    e["anonymousId"] = anonymous
+    e["ctx"] = fields["ctx"] ?? context
+    if !detached {
+      if kind == "error" { e["breadcrumbs"] = crumbs }
+      e["userId"] = user
+      e["sessionId"] = session
+      e["anonymousId"] = anonymous
+    }
     guard JSONSerialization.isValidJSONObject(e),
       let data = try? JSONSerialization.data(withJSONObject: e), data.count <= 18_000
     else { return }
-    events.append(e)
+    guard let snapshot = try? JSONSerialization.jsonObject(with: data) as? Properties else {
+      return
+    }
+    history.append(snapshot)
+    if history.count > 50 { history.removeFirst() }
+    events.append(snapshot)
     if events.count > 500 { events.removeFirst() }
     persist()
     schedule()
   }
   private func post(_ route: String, _ body: Properties) async throws -> Properties {
-    guard enabled,
+    guard !closed, enabled || (crashes && route == "ingest"),
       var url = URLComponents(
         url: endpoint.appendingPathComponent("v1/" + route), resolvingAgainstBaseURL: false)
     else { throw URLError(.cancelled) }
@@ -115,7 +150,7 @@ public actor Pulso {
     return result
   }
   public func flush() async {
-    guard enabled, !flushing else { return }
+    guard !closed, !flushing else { return }
     timer?.cancel()
     timer = nil
     flushing = true
@@ -123,7 +158,7 @@ public actor Pulso {
       flushing = false
       schedule(30)
     }
-    while enabled && !events.isEmpty {
+    while !closed && (enabled || crashes) && !events.isEmpty {
       let batch = Array(events.prefix(50))
       let metadata: Properties = [
         "name": "pulso-swift", "language": "swift", "version": "0.1.0", "protocol": 1,
@@ -132,22 +167,39 @@ public actor Pulso {
         let a = response["accepted"] as? Int, let r = response["rejected"] as? Int,
         a + r == batch.count
       else { return }
+      sent += a
       let ids = Set(batch.compactMap { $0["id"] as? String })
       events.removeAll { ids.contains($0["id"] as? String ?? "") }
       persist()
     }
+    while enabled && !closed, let item = outbox.first, let id = item["id"] as? String {
+      guard let result = try? await post("feedback", item), result["id"] as? String == id else {
+        return
+      }
+      outbox.removeAll { $0["id"] as? String == id }
+      persist()
+    }
   }
   public func track(_ name: String, _ props: Properties = [:]) {
-    record("track", ["name": name, "props": props])
+    record("track", ["name": name, "props": extras.merging(props) { _, v in v }])
   }
-  public func screen(_ name: String) { record("screen", ["name": name]) }
+  public func screen(_ name: String, _ props: Properties = [:]) {
+    record("screen", ["name": name, "props": extras.merging(props) { _, v in v }])
+  }
   public func identify(_ id: String, traits: Properties = [:]) {
+    guard enabled && !closed else { return }
     if user != nil && user != id { reset() }
     user = id
     flags = [:]
     record("identify", ["traits": traits])
   }
   public func reset() {
+    extras = [:]
+    overrides = [:]
+    history = []
+    crumbs = []
+    customer = nil
+    subscription = nil
     user = nil
     anonymous = UUID().uuidString
     store.set(anonymous, forKey: namespace + ".anon")
@@ -156,14 +208,85 @@ public actor Pulso {
     flags = [:]
   }
   public func setConsent(_ granted: Bool) {
-    enabled = granted
-    if !granted {
-      timer?.cancel()
-      timer = nil
-      events = []
-      persist()
+    configureConsent(analytics: granted, crashes: granted, performance: granted)
+  }
+  public func configureConsent(
+    analytics: Bool? = nil, crashes: Bool? = nil, performance: Bool? = nil
+  ) {
+    guard !closed else { return }
+    enabled = analytics ?? enabled
+    self.crashes = crashes ?? self.crashes
+    self.performance = performance ?? self.performance
+    store.set(
+      (enabled ? 1 : 0) | (self.crashes ? 2 : 0) | (self.performance ? 4 : 0),
+      forKey: namespace + ".consent")
+    let allow = enabled
+    let errors = self.crashes
+    let perf = self.performance
+    events.removeAll {
+      $0["kind"] as? String == "error"
+        ? !errors : !allow || ($0["kind"] as? String == "perf" && !perf)
+    }
+    history = []
+    crumbs = []
+    if !enabled {
+      outbox = []
       reset()
     }
+    persist()
+    notify()
+  }
+  public var consent: [String: Bool] {
+    ["analytics": enabled, "crashes": crashes, "performance": enabled && performance]
+  }
+  public var anonymousId: String? { enabled ? anonymous : nil }
+  public var sessionId: String { session }
+  public func setSuperProperties(_ props: Properties) {
+    if enabled { extras.merge(props) { _, v in v } }
+  }
+  public func close() {
+    closed = true
+    timer?.cancel()
+    observers.removeAll()
+  }
+  public func subscribe(_ callback: @escaping @Sendable () -> Void) -> UUID {
+    let token = UUID()
+    observers[token] = callback
+    return token
+  }
+  public func unsubscribe(_ token: UUID) { observers[token] = nil }
+  private func notify() { for observer in observers.values { observer() } }
+  public func inspect() -> Properties {
+    [
+      "session": session, "user": user ?? NSNull() as Any, "pending": pending, "sent": sent,
+      "events": history,
+    ]
+  }
+  public func clearInspector() { history = [] }
+  public var recentErrors: [Properties] { history.filter { $0["kind"] as? String == "error" } }
+  public func addBreadcrumb(_ category: String, _ message: String, data: Properties = [:]) {
+    guard enabled && crashes && JSONSerialization.isValidJSONObject(data) else { return }
+    crumbs.append([
+      "ts": Int64(Date().timeIntervalSince1970 * 1000), "category": String(category.prefix(40)),
+      "message": String(message.prefix(300)), "data": data,
+    ])
+    if crumbs.count > 20 { crumbs.removeFirst() }
+  }
+  public func captureMessage(_ message: String) {
+    record("error", ["type": "Message", "message": String(message.prefix(4000)), "fatal": false])
+  }
+  public func captureNativeCrash(
+    _ type: String, ts: Int64, stack: String? = nil, version: String? = nil
+  ) {
+    guard ts > 0 else { return }
+    var ctx: Properties = ["platform": platform]
+    ctx["appVersion"] = version
+    var fields: Properties = [
+      "type": type, "message": "Native crash", "fatal": true, "handled": false, "ts": ts,
+      "ctx": ctx, "tags": ["source": "native"],
+    ]
+    fields["stack"] = stack.map { String($0.prefix(10000)) }
+    record("error", fields)
   }
   public func linkRevenueCat(_ id: String) {
     record("alias", ["provider": "revenuecat", "externalId": id])
@@ -176,8 +299,28 @@ public actor Pulso {
         "fatal": false,
       ])
   }
-  public func metric(_ name: String, _ value: Double, unit: String = "ms") {
-    record("perf", ["name": name, "value": value, "unit": unit])
+  public func metric(_ name: String, _ value: Double, unit: String = "ms", attrs: Properties = [:])
+  {
+    record("perf", ["name": name, "value": value, "unit": unit, "attrs": attrs])
+  }
+  public func screenDuration(_ name: String, _ ms: Double) {
+    if ms > 0 { metric("screen.duration", ms, attrs: ["screen": name]) }
+  }
+  public func markAppReady() {
+    guard !ready && enabled && performance else { return }
+    ready = true
+    metric("app.start", (ProcessInfo.processInfo.systemUptime - launch) * 1000)
+  }
+  public func startSpan(_ name: String, attrs: Properties = [:]) -> () async -> Double {
+    let span = PulsoSpan()
+    return { await span.end(self, name, attrs) }
+  }
+  public func measure<T>(_ name: String, attrs: Properties = [:], _ action: () async throws -> T)
+    async rethrows -> T
+  {
+    let start = ProcessInfo.processInfo.systemUptime
+    defer { metric(name, (ProcessInfo.processInfo.systemUptime - start) * 1000, attrs: attrs) }
+    return try await action()
   }
   public func background() async {
     if began {
@@ -196,21 +339,96 @@ public actor Pulso {
     let data = try await post("flags", ["context": c])
     if enabled && account == user && identity == anonymous {
       flags = data["flags"] as? Properties ?? [:]
+      notify()
     }
   }
-  public func flag<T>(_ key: String, fallback: T) -> T { flags[key] as? T ?? fallback }
+  public func flag<T>(_ key: String, fallback: T) -> T {
+    (overrides[key] ?? flags[key]) as? T ?? fallback
+  }
+  public var allFlags: Properties { flags.merging(overrides) { _, v in v } }
+  public func simulateFlag(_ key: String, value: Any? = nil) {
+    overrides[key] = value
+    notify()
+  }
   public func experiment(_ key: String) -> String? {
-    guard let value = flags[key] as? String else { return nil }
+    guard overrides[key] == nil, let value = flags[key] as? String else { return nil }
     track("experiment_exposure", ["experiment": key, "variant": value])
     return value
   }
-  public func feedback(_ message: String, kind: String = "idea") async throws {
-    var data: Properties = [
+  public var pendingFeedback: Int { outbox.count }
+  public func feedback(
+    _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,
+    metadata: Properties = [:]
+  ) async throws {
+    guard enabled && !closed else { throw URLError(.cancelled) }
+    guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      message.utf16.count <= 10000,
+      ["bug", "idea", "other"].contains(kind), (email?.utf16.count ?? 0) <= 200,
+      (screenshot?.utf16.count ?? 0) <= 8_000_000,
+      JSONSerialization.isValidJSONObject(metadata)
+    else { throw URLError(.badURL) }
+    var item: Properties = [
       "kind": kind, "message": message, "id": UUID().uuidString, "anonymousId": anonymous,
-      "platform": platform,
+      "platform": platform, "sessionId": session, "metadata": metadata,
     ]
-    data["userId"] = user
-    _ = try await post("feedback", data)
+    item["userId"] = user
+    item["email"] = email
+    item["screenshot"] = screenshot
+    outbox.append(item)
+    if outbox.count > 10 { outbox.removeFirst() }
+    persist()
+    await flush()
+  }
+  public func reportBug(_ message: String, screenshot: String? = nil) async throws {
+    try await feedback(message, kind: "bug", screenshot: screenshot)
+  }
+  public func requestFeature(_ message: String) async throws { try await feedback(message) }
+  public func updateSubscription(_ id: String, active: [String], entitlement: String? = nil) {
+    guard enabled else { return }
+    if customer != id {
+      linkRevenueCat(id)
+      customer = id
+      subscription = nil
+    }
+    let keys = Set(active).sorted()
+    let premium = entitlement.map { active.contains($0) } ?? !active.isEmpty
+    setSuperProperties(["premium": premium])
+    let signature = [String(premium)] + keys
+    if subscription != signature {
+      track(
+        subscription == nil ? "subscription_status" : "subscription_changed", ["entitlements": keys]
+      )
+    }
+    subscription = signature
+  }
+  public func commerce<T>(
+    _ kind: String, product: String? = nil,
+    cancelled: (Error) -> Bool = { $0 is CancellationError }, action: () async throws -> T
+  ) async rethrows -> T {
+    var props: Properties = [:]
+    props["product"] = product
+    track(kind == "paywall" ? "paywall_viewed" : kind + "_started", props)
+    defer { if kind == "paywall" { track("paywall_closed") } }
+    do {
+      let result = try await action()
+      if kind != "paywall" { track(kind + "_completed", props) }
+      return result
+    } catch {
+      track(kind + (cancelled(error) ? "_cancelled" : "_failed"), props)
+      throw error
+    }
   }
   public var pending: Int { events.count }
+}
+
+private actor PulsoSpan {
+  let start = ProcessInfo.processInfo.systemUptime
+  var duration: Double?
+  func end(_ client: Pulso, _ name: String, _ attrs: Properties) async -> Double {
+    if let duration { return duration }
+    let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
+    duration = elapsed
+    await client.metric(name, elapsed, attrs: attrs)
+    return elapsed
+  }
 }

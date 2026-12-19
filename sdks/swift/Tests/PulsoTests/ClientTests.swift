@@ -3,6 +3,68 @@ import XCTest
 @testable import Pulso
 
 final class ClientTests: XCTestCase {
+  func testParity() async throws {
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let endpoint = URL(string: "https://example.invalid")!
+    let client = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite) { request in
+      if request.url!.path == "/v1/flags" { return Data(#"{"flags":{"test":"A"}}"#.utf8) }
+      if request.url!.path == "/v1/feedback" { throw URLError(.notConnectedToInternet) }
+      let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
+      let events = body["events"] as! [Properties]
+      XCTAssertEqual(events.count, 12)
+      if let path = ProcessInfo.processInfo.environment["PULSO_CAPTURE"] {
+        try request.httpBody!.write(to: URL(fileURLWithPath: path + ".parity"))
+      }
+      return try JSONSerialization.data(withJSONObject: ["accepted": events.count, "rejected": 0])
+    }
+    await client.identify("tester")
+    await client.setSuperProperties(["plan": "pro"])
+    await client.screen("Home")
+    await client.addBreadcrumb("ui", "tap")
+    await client.captureMessage("oops")
+    await client.captureNativeCrash("Crash", ts: 1_700_000_000_000)
+    await client.screenDuration("Home", 42)
+    await client.markAppReady()
+    await client.markAppReady()
+    try await client.refreshFlags()
+    await client.simulateFlag("test", value: "B")
+    let simulated = await client.experiment("test")
+    XCTAssertNil(simulated)
+    await client.simulateFlag("test")
+    let real = await client.experiment("test")
+    XCTAssertEqual(real, "A")
+    await client.updateSubscription("rc", active: ["pro"])
+    await client.updateSubscription("rc", active: ["pro"])
+    let result = await client.commerce("purchase", product: "pro") { 42 }
+    XCTAssertEqual(result, 42)
+    await client.flush()
+    try await client.reportBug("offline")
+    let count = await client.pendingFeedback
+    XCTAssertEqual(count, 1)
+    await client.close()
+    let restored = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite) { req in
+      let item = try JSONSerialization.jsonObject(with: req.httpBody!) as! Properties
+      XCTAssertEqual(item["kind"] as? String, "bug")
+      return req.httpBody!
+    }
+    await restored.flush()
+    let remaining = await restored.pendingFeedback
+    XCTAssertEqual(remaining, 0)
+    await restored.setConsent(false)
+    await restored.close()
+    let disabled = try Pulso(publicKey: "pk_demo", endpoint: endpoint, suite: suite)
+    await disabled.identify("hidden")
+    await disabled.track("hidden")
+    let pending = await disabled.pending
+    XCTAssertEqual(pending, 0)
+    await disabled.configureConsent(crashes: true)
+    await disabled.captureMessage("detached")
+    let errors = await disabled.recentErrors
+    XCTAssertEqual(errors.count, 1)
+    XCTAssertNil(errors.first?["sessionId"])
+    await disabled.close()
+  }
   func testDelivery() async throws {
     let suite = UUID().uuidString
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
