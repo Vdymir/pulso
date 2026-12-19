@@ -9,6 +9,7 @@
     "test": "bun run --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "bun lint --no-script --max-warnings 0",
+    "fmt:check": "bun fmt --check",
     "dev": "bun run --filter @pulso/server dev",
     "dev:dashboard": "bun run --filter @pulso/dashboard dev"
   },

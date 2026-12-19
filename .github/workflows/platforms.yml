@@ -67,6 +67,7 @@ jobs:
           bun run build
           bun run typecheck
           bun run lint
+          bun run fmt:check
           bun run test
           bun protocol/generate.mjs --check
           bun protocol/events.mjs --check

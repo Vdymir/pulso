@@ -108,14 +108,17 @@ The workspace runs on Bun 1.5 and uses Bun's built-in tools. Shared settings liv
 | Install    | `bun install`       | Workspaces and `bun.lock`; never commit another lockfile                 |
 | Type check | `bun run typecheck` | `bun check` in every package. `tsc` only builds the SDK's `.d.ts` files  |
 | Lint       | `bun run lint`      | `bun lint` with type-aware rules, zero warnings allowed                  |
+| Format     | `bun fmt`           | Prettier-compatible, width 130. CI runs `bun run fmt:check`              |
 | Test       | `bun run test`      | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |
 
 Fix lint findings in the code. When a rule is wrong for one line, disable it on that line with a reason (`// eslint-disable-next-line <rule> -- why`) and never for a whole file. Do not trust `bun lint --fix` blindly: it may drop type assertions that `noUncheckedIndexedAccess` still needs, so type check after it.
 
+Format before committing and never hand-format generated files; their generators own them and `bunfig.toml` keeps `bun fmt` away from them.
+
 ## Verification before committing
 
 ```sh
-bun run typecheck && bun run lint && bun run test     # server, dashboard, JS SDK, MCP
+bun fmt && bun run typecheck && bun run lint && bun run test  # server, dashboard, JS SDK, MCP
 bun protocol/generate.mjs --check                # protocol schemas match validators
 swift test --package-path sdks/swift
 sdks/kotlin/gradlew -p sdks/kotlin test
