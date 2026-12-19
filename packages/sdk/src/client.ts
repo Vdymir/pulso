@@ -595,7 +595,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       closed = true;
       uninstallHandlers?.();
       uninstallHandlers = null;
-      for (const c of cleanups) c();
+      for (const c of cleanups) try { c(); } catch (e) { log("error de cierre", e); }
       queue.close();
       feedback.close();
       flagStore.clearListeners();
@@ -604,5 +604,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
 
   if (reporting) installHandlers();
+  for (const setup of options.integrations ?? []) {
+    void ready.then(async () => {
+      if (closed) return;
+      const dispose = await setup(client);
+      if (dispose) {
+        if (closed) dispose();
+        else cleanups.push(dispose);
+      }
+    }).catch(e => log("integración no disponible", e));
+  }
   return client;
 }

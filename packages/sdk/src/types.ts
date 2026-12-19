@@ -184,6 +184,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   storage?: StorageAdapter;
   fetch?: typeof fetch;
   debug?: boolean;
+  integrations?: readonly Integration[];
   compression?: boolean;
   connectivity?: (notify: (online: boolean) => void) => () => void;
   namespace?: string;
@@ -246,6 +247,7 @@ export type FeedbackResult = { queued: false; id: string } | { queued: true; id?
 
 // ───────────────────────── Cliente ─────────────────────────
 
+export type Integration = (client: PulsoClient<any>) => void | (() => void) | Promise<void | (() => void)>;
 export interface Consent { analytics: boolean; crashes: boolean; performance: boolean }
 
 export interface Span {
