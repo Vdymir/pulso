@@ -41,46 +41,54 @@ beforeEach(async () => {
   created = (await api("/api/apps", { method: "POST", body: { name: "Mi App" } })).body;
 });
 
-it("atribuye sólo conversiones posteriores, deduplica variantes y elimina por app",async()=>{
-  const other=(await api("/api/apps",{method:"POST",body:{name:"Otra"}})).body;
-  for(const app of [created,other]){
-    const c=sdk(app.publicKey,{compression:true,user:{id:"buyer"}});
+it("atribuye sólo conversiones posteriores, deduplica variantes y elimina por app", async () => {
+  const other = (await api("/api/apps", { method: "POST", body: { name: "Otra" } })).body;
+  for (const app of [created, other]) {
+    const c = sdk(app.publicKey, { compression: true, user: { id: "buyer" } });
     await c.ready;
-    c.track("experiment_exposure",{experiment:"price",variant:"a"});
-    c.track("experiment_exposure",{experiment:"price",variant:"b"});
-    c.track("buy"); c.track("buy");
-    for(let i=0;i<10;i++) c.track("padding",{text:"x".repeat(600)});
-    await c.flush(); c.close();
+    c.track("experiment_exposure", { experiment: "price", variant: "a" });
+    c.track("experiment_exposure", { experiment: "price", variant: "b" });
+    c.track("buy");
+    c.track("buy");
+    for (let i = 0; i < 10; i++) c.track("padding", { text: "x".repeat(600) });
+    await c.flush();
+    c.close();
   }
-  const path="/api/apps/"+created.id;
-  const rows=(await api(path+"/experiments?key=price&goal=buy")).body;
+  const path = "/api/apps/" + created.id;
+  const rows = (await api(path + "/experiments?key=price&goal=buy")).body;
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({variant:"a",users:1,converted:1,rate:1});
-  expect(rows[0].low).toBeCloseTo(0.2065,3);
-  expect((await api(path+"/live")).body).toHaveLength(14);
-  const url=path+"/users/buyer";
-  expect((await app.request(url,{method:"DELETE"})).status).toBe(401);
-  expect((await api(url,{method:"DELETE",body:{confirm:"wrong"}})).status).toBe(400);
-  expect((await api(url,{method:"DELETE",body:{confirm:"buyer"}})).status).toBe(204);
-  expect((await api(path+"/live")).body).toHaveLength(0);
-  expect((await api("/api/apps/"+other.id+"/live")).body).toHaveLength(14);
+  expect(rows[0]).toMatchObject({ variant: "a", users: 1, converted: 1, rate: 1 });
+  expect(rows[0].low).toBeCloseTo(0.2065, 3);
+  expect((await api(path + "/live")).body).toHaveLength(14);
+  const url = path + "/users/buyer";
+  expect((await app.request(url, { method: "DELETE" })).status).toBe(401);
+  expect((await api(url, { method: "DELETE", body: { confirm: "wrong" } })).status).toBe(400);
+  expect((await api(url, { method: "DELETE", body: { confirm: "buyer" } })).status).toBe(204);
+  expect((await api(path + "/live")).body).toHaveLength(0);
+  expect((await api("/api/apps/" + other.id + "/live")).body).toHaveLength(14);
 });
 
-it("rechaza gzip inválido",async()=>{
-  const r=await app.request("/v1/ingest?gzip=1&key="+created.publicKey,{method:"POST",body:"bad"});
+it("rechaza gzip inválido", async () => {
+  const r = await app.request("/v1/ingest?gzip=1&key=" + created.publicKey, { method: "POST", body: "bad" });
   expect(r.status).toBe(400);
 });
 
-it("simboliza por OTA y mantiene la traza recibida",async()=>{
-  const c=sdk(created.publicKey,{app:{version:"1",platform:"ios",updateId:"ota1"}});
+it("simboliza por OTA y mantiene la traza recibida", async () => {
+  const c = sdk(created.publicKey, { app: { version: "1", platform: "ios", updateId: "ota1" } });
   await c.ready;
-  c.captureException({name:"Error",message:"Oops",stack:"at run (main.js:1:1)"});
-  await c.flush();c.close();
-  const base="/api/apps/"+created.id;
-  const body={release:"ota1",platform:"ios",file:"main.js",map:{version:3,sources:["src/Home.ts"],names:[],mappings:"AAAA"}};
-  expect((await api(base+"/maps",{method:"PUT",body})).status).toBe(204);
-  const id=(await api(base+"/issues")).body[0].id;
-  const detail=(await api(base+"/issues/"+id)).body;
+  c.captureException({ name: "Error", message: "Oops", stack: "at run (main.js:1:1)" });
+  await c.flush();
+  c.close();
+  const base = "/api/apps/" + created.id;
+  const body = {
+    release: "ota1",
+    platform: "ios",
+    file: "main.js",
+    map: { version: 3, sources: ["src/Home.ts"], names: [], mappings: "AAAA" },
+  };
+  expect((await api(base + "/maps", { method: "PUT", body })).status).toBe(204);
+  const id = (await api(base + "/issues")).body[0].id;
+  const detail = (await api(base + "/issues/" + id)).body;
   expect(detail.latest.stack).toContain("src/Home.ts:1:1");
   expect(detail.latest.rawStack).toContain("main.js:1:1");
   expect(detail.releases[0].ota).toBe("ota1");
@@ -153,7 +161,15 @@ describe("del SDK al dashboard", () => {
       body: {
         type: "string",
         defaultValue: "control",
-        rules: [{ conditions: [{ attr: "platform", op: "eq", value: "ios" }, { attr: "appVersion", op: "version_gte", value: "2.0.0" }], value: "v2" }],
+        rules: [
+          {
+            conditions: [
+              { attr: "platform", op: "eq", value: "ios" },
+              { attr: "appVersion", op: "version_gte", value: "2.0.0" },
+            ],
+            value: "v2",
+          },
+        ],
         rollout: { percentage: 100, value: "rollout" },
       },
     });
@@ -178,7 +194,9 @@ describe("del SDK al dashboard", () => {
     expect(res.queued).toBe(false);
     const list = (await api(`/api/apps/${created.id}/feedback`)).body;
     expect(list[0]).toMatchObject({ kind: "bug", message: "No carga el perfil", has_screenshot: 1 });
-    const img = await app.request(`/api/apps/${created.id}/feedback/${list[0].id}/screenshot`, { headers: { authorization: `Bearer ${ADMIN}` } });
+    const img = await app.request(`/api/apps/${created.id}/feedback/${list[0].id}/screenshot`, {
+      headers: { authorization: `Bearer ${ADMIN}` },
+    });
     expect(img.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await img.arrayBuffer()).toString()).toBe("fake-png");
     c.close();
@@ -199,16 +217,77 @@ describe("RevenueCat", () => {
     c.captureException(new Error("crash"), { fatal: true });
     await c.flush();
 
-    const sub = { app_user_id: "$RCAnonymousID:luis", original_app_user_id: "$RCAnonymousID:luis", product_id: "pro_monthly", original_transaction_id: "otx1" };
-    await rcEvent(created.id, auth, { ...sub, id: "e1", type: "INITIAL_PURCHASE", period_type: "TRIAL", price: 0, purchased_at_ms: now - 10 * DAY, expiration_at_ms: now - 3 * DAY, event_timestamp_ms: now - 10 * DAY });
-    const renewal = { ...sub, id: "e2", type: "RENEWAL", period_type: "NORMAL", is_trial_conversion: true, price: 9.99, price_in_purchased_currency: 9.99, currency: "USD", commission_percentage: 0.15, tax_percentage: 0.1, purchased_at_ms: now - 3 * DAY, expiration_at_ms: now + 27 * DAY, event_timestamp_ms: now - 3 * DAY, country_code: "MX" };
+    const sub = {
+      app_user_id: "$RCAnonymousID:luis",
+      original_app_user_id: "$RCAnonymousID:luis",
+      product_id: "pro_monthly",
+      original_transaction_id: "otx1",
+    };
+    await rcEvent(created.id, auth, {
+      ...sub,
+      id: "e1",
+      type: "INITIAL_PURCHASE",
+      period_type: "TRIAL",
+      price: 0,
+      purchased_at_ms: now - 10 * DAY,
+      expiration_at_ms: now - 3 * DAY,
+      event_timestamp_ms: now - 10 * DAY,
+    });
+    const renewal = {
+      ...sub,
+      id: "e2",
+      type: "RENEWAL",
+      period_type: "NORMAL",
+      is_trial_conversion: true,
+      price: 9.99,
+      price_in_purchased_currency: 9.99,
+      currency: "USD",
+      commission_percentage: 0.15,
+      tax_percentage: 0.1,
+      purchased_at_ms: now - 3 * DAY,
+      expiration_at_ms: now + 27 * DAY,
+      event_timestamp_ms: now - 3 * DAY,
+      country_code: "MX",
+    };
     await rcEvent(created.id, auth, renewal);
     await rcEvent(created.id, auth, renewal); // reintento de RevenueCat: se ignora
     // Otro usuario (identificado con el mismo id en RevenueCat) compra y pide reembolso.
-    await rcEvent(created.id, auth, { app_user_id: "maria", product_id: "pro_yearly", original_transaction_id: "otx2", id: "e3", type: "INITIAL_PURCHASE", period_type: "NORMAL", price: 59.99, purchased_at_ms: now - 2 * DAY, expiration_at_ms: now + 363 * DAY, event_timestamp_ms: now - 2 * DAY });
-    await rcEvent(created.id, auth, { app_user_id: "maria", product_id: "pro_yearly", original_transaction_id: "otx2", id: "e4", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -59.99, event_timestamp_ms: now - DAY, expiration_at_ms: now - DAY });
+    await rcEvent(created.id, auth, {
+      app_user_id: "maria",
+      product_id: "pro_yearly",
+      original_transaction_id: "otx2",
+      id: "e3",
+      type: "INITIAL_PURCHASE",
+      period_type: "NORMAL",
+      price: 59.99,
+      purchased_at_ms: now - 2 * DAY,
+      expiration_at_ms: now + 363 * DAY,
+      event_timestamp_ms: now - 2 * DAY,
+    });
+    await rcEvent(created.id, auth, {
+      app_user_id: "maria",
+      product_id: "pro_yearly",
+      original_transaction_id: "otx2",
+      id: "e4",
+      type: "CANCELLATION",
+      cancel_reason: "CUSTOMER_SUPPORT",
+      price: -59.99,
+      event_timestamp_ms: now - DAY,
+      expiration_at_ms: now - DAY,
+    });
     // Sandbox no cuenta por defecto.
-    await rcEvent(created.id, auth, { app_user_id: "qa", product_id: "pro_monthly", id: "e5", type: "INITIAL_PURCHASE", period_type: "NORMAL", price: 9.99, environment: "SANDBOX", purchased_at_ms: now, expiration_at_ms: now + 30 * DAY, event_timestamp_ms: now });
+    await rcEvent(created.id, auth, {
+      app_user_id: "qa",
+      product_id: "pro_monthly",
+      id: "e5",
+      type: "INITIAL_PURCHASE",
+      period_type: "NORMAL",
+      price: 9.99,
+      environment: "SANDBOX",
+      purchased_at_ms: now,
+      expiration_at_ms: now + 30 * DAY,
+      event_timestamp_ms: now,
+    });
 
     const r = (await api(`/api/apps/${created.id}/revenue?days=30`)).body;
     expect(r.kpis).toMatchObject({
@@ -236,11 +315,18 @@ describe("RevenueCat", () => {
   it("verifica la firma HMAC si hay secreto configurado", async () => {
     await api(`/api/apps/${created.id}`, { method: "PATCH", body: { rcSigningSecret: "whsec_1" } });
     const auth = created.revenueCat.authorizationHeader;
-    const body = JSON.stringify({ api_version: "1.0", event: { id: "s1", type: "RENEWAL", app_user_id: "u", product_id: "p", price: 1, event_timestamp_ms: Date.now() } });
+    const body = JSON.stringify({
+      api_version: "1.0",
+      event: { id: "s1", type: "RENEWAL", app_user_id: "u", product_id: "p", price: 1, event_timestamp_ms: Date.now() },
+    });
     const t = Math.floor(Date.now() / 1000);
     const sign = (secret: string) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
     const send = (sig: string) =>
-      app.request(`/v1/integrations/revenuecat/${created.id}`, { method: "POST", headers: { authorization: auth, "x-revenuecat-webhook-signature": sig }, body });
+      app.request(`/v1/integrations/revenuecat/${created.id}`, {
+        method: "POST",
+        headers: { authorization: auth, "x-revenuecat-webhook-signature": sig },
+        body,
+      });
     expect((await send(sign("otro"))).status).toBe(401);
     expect((await send(sign("whsec_1"))).status).toBe(200);
   });

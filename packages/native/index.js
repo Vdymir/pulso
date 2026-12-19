@@ -1,8 +1,8 @@
-import {requireOptionalNativeModule} from "expo";
+import { requireOptionalNativeModule } from "expo";
 export function nativeCrashes() {
-  return async client => {
+  return async (client) => {
     if (!client.getConsent().crashes) return;
-    const native=requireOptionalNativeModule("PulsoNative");
+    const native = requireOptionalNativeModule("PulsoNative");
     if (!native) return;
     for (const report of await native.readCrashes()) client.captureNativeCrash(report);
   };

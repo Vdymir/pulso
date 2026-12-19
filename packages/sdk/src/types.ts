@@ -138,14 +138,7 @@ export interface AliasEvent extends BaseEvent {
 }
 
 export type PulsoEvent =
-  | TrackEvent
-  | ScreenEvent
-  | SessionStartEvent
-  | SessionEndEvent
-  | PerfEvent
-  | ErrorEvent
-  | IdentifyEvent
-  | AliasEvent;
+  TrackEvent | ScreenEvent | SessionStartEvent | SessionEndEvent | PerfEvent | ErrorEvent | IdentifyEvent | AliasEvent;
 
 export type EventKind = PulsoEvent["kind"];
 
@@ -248,7 +241,11 @@ export type FeedbackResult = { queued: false; id: string } | { queued: true; id?
 // ───────────────────────── Cliente ─────────────────────────
 
 export type Integration = (client: PulsoClient<any>) => void | (() => void) | Promise<void | (() => void)>;
-export interface Consent { analytics: boolean; crashes: boolean; performance: boolean }
+export interface Consent {
+  analytics: boolean;
+  crashes: boolean;
+  performance: boolean;
+}
 
 export interface Span {
   /** Termina la medición y la envía. Devuelve la duración en ms. */
@@ -257,15 +254,15 @@ export interface Span {
 
 export interface PulsoClient<F extends Flags = RegisteredFlags> {
   readonly enabled: boolean;
-  inspect?: () => { pending:number; sent:number; events:readonly PulsoEvent[]; online:boolean };
-  simulateFlag?: (key:string, value?: FlagValue) => void;
+  inspect?: () => { pending: number; sent: number; events: readonly PulsoEvent[]; online: boolean };
+  simulateFlag?: (key: string, value?: FlagValue) => void;
   /** Se resuelve cuando la caché offline está cargada. No espera a la red y nunca falla. */
   readonly ready: Promise<void>;
 
   // Flags
   getFlag: GetFlag<F>;
   isEnabled: (key: Extract<keyof F, string>, fallback?: boolean) => boolean;
-  getAssignment: (key:string) => FlagValue | undefined;
+  getAssignment: (key: string) => FlagValue | undefined;
   getFlags: () => Readonly<Flags>;
   subscribe: (listener: () => void) => () => void;
   refreshFlags: () => Promise<void>;
@@ -290,12 +287,12 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   /** Propiedades que se añaden a todos los `track`/`screen`. */
   setSuperProperties: (props: Props) => void;
   getConsent: () => Consent;
-  onConsentChange: (listener:(consent:Consent)=>void) => () => void;
+  onConsentChange: (listener: (consent: Consent) => void) => () => void;
   setConsent: (changes: Partial<Consent>) => void;
   setAnalytics: (enabled: boolean) => void;
 
   // Errores
-  captureNativeCrash: (report:{type:string;ts:number;stack?:string;version?:string})=>void;
+  captureNativeCrash: (report: { type: string; ts: number; stack?: string; version?: string }) => void;
   captureException: (error: unknown, opts?: CaptureOptions) => void;
   captureMessage: (message: string, opts?: CaptureOptions) => void;
   addBreadcrumb: (crumb: Omit<Breadcrumb, "ts">) => void;

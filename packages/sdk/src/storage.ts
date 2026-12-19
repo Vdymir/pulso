@@ -6,9 +6,13 @@ export function mmkvStorage(store: {
   remove(key: string): unknown;
 }): StorageAdapter {
   return {
-    getItem: key => store.getString(key) ?? null,
-    setItem: (key,value) => { store.set(key,value); },
-    removeItem: key => { store.remove(key); },
+    getItem: (key) => store.getString(key) ?? null,
+    setItem: (key, value) => {
+      store.set(key, value);
+    },
+    removeItem: (key) => {
+      store.remove(key);
+    },
   };
 }
 
@@ -59,8 +63,7 @@ export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) 
     enqueue,
     json: (key: string, value: () => unknown) => enqueue(key, () => storage.setItem(key, JSON.stringify(value()))),
     raw: (key: string, value: string) => enqueue(key, () => storage.setItem(key, value)),
-    remove: (key: string) =>
-      enqueue(key, () => (storage.removeItem ? storage.removeItem(key) : storage.setItem(key, ""))),
+    remove: (key: string) => enqueue(key, () => (storage.removeItem ? storage.removeItem(key) : storage.setItem(key, ""))),
     /** Escritura inmediata y síncrona cuando el storage lo es (crash fatal: el proceso puede morir ya). */
     now: (key: string, value: unknown) => {
       try {

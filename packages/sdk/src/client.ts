@@ -80,11 +80,11 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     screenDuration: noop,
     screen: noop,
     setSuperProperties: noop,
-    getConsent:()=>({analytics:false,crashes:false,performance:false}),
-    onConsentChange:()=>noop,
+    getConsent: () => ({ analytics: false, crashes: false, performance: false }),
+    onConsentChange: () => noop,
     setConsent: noop,
     setAnalytics: noop,
-    captureNativeCrash:noop,
+    captureNativeCrash: noop,
     captureException: noop,
     captureMessage: noop,
     addBreadcrumb: noop,
@@ -128,11 +128,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (options.debug) console.log("[pulso]", ...args);
   };
   const writer = createWriter(storage, log);
-  const browser = globalThis as unknown as { navigator?: {onLine?: boolean}; window?: EventTarget };
+  const browser = globalThis as unknown as { navigator?: { onLine?: boolean }; window?: EventTarget };
   const window = browser.window;
   let online = browser.navigator?.onLine !== false;
-  const transport = createTransport({ endpoint, publicKey, compression: options.compression, fetch: (...args) =>
-    online ? doFetch(...args) : Promise.reject(new Error("offline")) });
+  const transport = createTransport({
+    endpoint,
+    publicKey,
+    compression: options.compression,
+    fetch: (...args) => (online ? doFetch(...args) : Promise.reject(new Error("offline"))),
+  });
   const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
   const keys = {
     flags: `${ns}:flags`,
@@ -165,9 +169,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   let userId: string | null = clipOptional(options.user?.id, LIMITS.userId) ?? null;
   let anonymousId: string | null = null;
-  let analytics = options.consent?.analytics ?? (options.analytics !== false);
+  let analytics = options.consent?.analytics ?? options.analytics !== false;
   let performanceAllowed = options.consent?.performance ?? true;
-  let reporting = options.consent?.crashes ?? (options.reportErrors !== false);
+  let reporting = options.consent?.crashes ?? options.reportErrors !== false;
   let superProps: Props = {};
   let recentErrors: { type: string; message: string; ts: number }[] = [];
   let lastError: { type: string; message: string; stack?: string; ts: number } | null = null;
@@ -197,7 +201,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     retryMaxMs: RETRY_MAX_MS,
     keepaliveMaxBytes: KEEPALIVE_MAX_BYTES,
     priority,
-    restore: (e) => allowedKind(e) ? e : null,
+    restore: (e) => (allowedKind(e) ? e : null),
     send: async (events, keepalive) => {
       const result = classify(await transport.post("/v1/ingest", { device, events }, { keepalive }));
       if (result === "sent") sent += events.length;
@@ -206,7 +210,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     log,
   });
 
-  const allowedKind = (e: PulsoEvent) => (e.kind === "error" ? reporting : analytics && (e.kind !== "perf" || performanceAllowed));
+  const allowedKind = (e: PulsoEvent) =>
+    e.kind === "error" ? reporting : analytics && (e.kind !== "perf" || performanceAllowed);
 
   const emit = (event: PulsoEvent, opts: { urgent?: boolean } = {}) => {
     if (closed || !allowedKind(event)) return;
@@ -222,10 +227,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (final && allowedKind(final)) {
       try {
         const safe = options.redact === false ? final : redact(final);
-        queue.push(safe,opts);
+        queue.push(safe, opts);
         if (options.debug) history = [...history.slice(-49), redact(safe)];
+      } catch {
+        log("evento no serializable");
       }
-      catch { log("evento no serializable"); }
     }
   };
 
@@ -274,10 +280,23 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   type Feedback = ReturnType<typeof createFeedback>;
   let feedback: Feedback | undefined;
   let loadingFeedback: Promise<Feedback> | undefined;
-  const getFeedback = () => loadingFeedback ??= import("./feedback.js").then(module => {
-    if (closed) throw new PulsoClosedError();
-    return feedback = module.createFeedback({transport,storage,writer,key:keys.feedback,isClosed:()=>closed,log});
-  }).catch(error=>{ loadingFeedback=undefined; throw error; });
+  const getFeedback = () =>
+    (loadingFeedback ??= import("./feedback.js")
+      .then((module) => {
+        if (closed) throw new PulsoClosedError();
+        return (feedback = module.createFeedback({
+          transport,
+          storage,
+          writer,
+          key: keys.feedback,
+          isClosed: () => closed,
+          log,
+        }));
+      })
+      .catch((error) => {
+        loadingFeedback = undefined;
+        throw error;
+      }));
 
   // ───────── Arranque (sin red; diferido para no alargar la carga del módulo) ─────────
   const read = (key: string) => within(readJson(storage, key), STORAGE_TIMEOUT_MS, null);
@@ -303,12 +322,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const ready: Promise<void> = (async () => {
     await Promise.resolve();
     const [cachedFlags, storedSession, anon, owner] = await Promise.all([
-      read(keys.flags), read(keys.session), loadAnonymousId(), read(keys.owner)
+      read(keys.flags),
+      read(keys.session),
+      loadAnonymousId(),
+      read(keys.owner),
     ]);
     const switched = typeof owner === "string" && owner !== userId;
     anonymousId = switched && useAnonymousId ? randomId() : anon;
-    if (switched && anonymousId) void writer.raw(keys.anon,anonymousId);
-    void writer.json(keys.owner,()=>userId);
+    if (switched && anonymousId) void writer.raw(keys.anon, anonymousId);
+    void writer.json(keys.owner, () => userId);
     flagStore.load(cachedFlags);
     const provisional = sessions.load(switched ? null : storedSession);
     // Los eventos creados antes de cargar no tenían anonymousId y quizá un sessionId provisional.
@@ -318,9 +340,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       ...(anonymousId && !e.anonymousId ? { anonymousId } : {}),
     }));
     await queue.load();
-    const pendingFeedback=await read(keys.feedback);
+    const pendingFeedback = await read(keys.feedback);
     if (!closed && Array.isArray(pendingFeedback) && pendingFeedback.length) {
-      await within(getFeedback().then(f=>f.load()), STORAGE_TIMEOUT_MS, undefined);
+      await within(
+        getFeedback().then((f) => f.load()),
+        STORAGE_TIMEOUT_MS,
+        undefined,
+      );
     }
   })().catch((e) => log("no se pudo leer la caché", e));
 
@@ -337,7 +363,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   network(online);
   if (options.connectivity) cleanups.push(options.connectivity(network));
   else if (window) {
-    const up = () => network(true), down = () => network(false);
+    const up = () => network(true),
+      down = () => network(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
     cleanups.push(() => {
@@ -423,7 +450,14 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (!analytics || !performanceAllowed || closed || !Number.isFinite(value)) return;
     if (Math.random() >= perfSampleRate) return;
     const safe = safeAttrs(attrs);
-    emit({ ...base(), kind: "perf", name: clip(name, LIMITS.name), value: Math.round(value * 1000) / 1000, unit, ...(safe ? { attrs: safe } : {}) });
+    emit({
+      ...base(),
+      kind: "perf",
+      name: clip(name, LIMITS.name),
+      value: Math.round(value * 1000) / 1000,
+      unit,
+      ...(safe ? { attrs: safe } : {}),
+    });
   };
 
   const startSpan = (name: string, attrs?: Attrs): Span => {
@@ -443,27 +477,28 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   const vitals = options.performance?.webVitals !== false && platform === "web";
   if (vitals || options.performance?.instrumentFetch) {
-    void import("./perf.js").then(({observeWebVitals,instrumentFetch})=>{
-      if (closed) return;
-  if (vitals) {
-    cleanups.push(observeWebVitals((name, value, unit) => recordMetric(name, value, unit)));
-  }
-  if (options.performance?.instrumentFetch) {
-    cleanups.push(
-      instrumentFetch(endpoint, (info) => {
-        if (!analytics || !performanceAllowed) return;
-        recordMetric("http.request", info.durationMs, "ms", {
-          method: info.method,
-          host: info.host,
-          path: info.path,
-          status: info.status,
-        });
-        breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
-      }),
-    );
-  }
-
-    }).catch(e=>log("instrumentación no disponible",e));
+    void import("./perf.js")
+      .then(({ observeWebVitals, instrumentFetch }) => {
+        if (closed) return;
+        if (vitals) {
+          cleanups.push(observeWebVitals((name, value, unit) => recordMetric(name, value, unit)));
+        }
+        if (options.performance?.instrumentFetch) {
+          cleanups.push(
+            instrumentFetch(endpoint, (info) => {
+              if (!analytics || !performanceAllowed) return;
+              recordMetric("http.request", info.durationMs, "ms", {
+                method: info.method,
+                host: info.host,
+                path: info.path,
+                status: info.status,
+              });
+              breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
+            }),
+          );
+        }
+      })
+      .catch((e) => log("instrumentación no disponible", e));
   }
 
   // ───────── Feedback ─────────
@@ -500,21 +535,28 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (feedback && feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
   };
 
-  const routeOf = (name:string) => {
+  const routeOf = (name: string) => {
     if (options.excludeScreens?.includes(name)) return null;
     try {
-      const route = options.normalizeScreen ? options.normalizeScreen(name) :
-        name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
+      const route = options.normalizeScreen
+        ? options.normalizeScreen(name)
+        : name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
       return route && !options.excludeScreens?.includes(route) ? route : null;
-    } catch { return null; }
-  };
-  const consentListeners = new Set<(value:ReturnType<PulsoClient["getConsent"]>)=>void>();
-  const notifyConsent = () => {
-    for (const listener of consentListeners) {
-      try { listener(client.getConsent()); } catch (e) { log("listener de consentimiento",e); }
+    } catch {
+      return null;
     }
   };
-  let identityRevision=0;
+  const consentListeners = new Set<(value: ReturnType<PulsoClient["getConsent"]>) => void>();
+  const notifyConsent = () => {
+    for (const listener of consentListeners) {
+      try {
+        listener(client.getConsent());
+      } catch (e) {
+        log("listener de consentimiento", e);
+      }
+    }
+  };
+  let identityRevision = 0;
   const rotateIdentity = () => {
     userId = null;
     history = [];
@@ -526,18 +568,21 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       anonymousId = randomId();
       void writer.raw(keys.anon, anonymousId);
     }
-    void writer.json(keys.owner,()=>userId);
+    void writer.json(keys.owner, () => userId);
     sessions.rotate();
     flagStore.resetEtag();
   };
   const client: PulsoClient<F> = {
     enabled: true,
-    ...(options.debug ? {
-      inspect: () => ({pending:queue.size, sent, events:history, online}),
-      simulateFlag: flagStore.simulate,
-    } : {}),
+    ...(options.debug
+      ? {
+          inspect: () => ({ pending: queue.size, sent, events: history, online }),
+          simulateFlag: flagStore.simulate,
+        }
+      : {}),
     ready,
-    getFlag: ((key: string, fallback?: FlagValue) => readFlag(flagStore.get(), defaults, key, fallback)) as PulsoClient<F>["getFlag"],
+    getFlag: ((key: string, fallback?: FlagValue) =>
+      readFlag(flagStore.get(), defaults, key, fallback)) as PulsoClient<F>["getFlag"],
     isEnabled: (key, fallback) => readEnabled(flagStore.get(), defaults, key, fallback),
     getAssignment: flagStore.assigned,
     getFlags: () => flagStore.get(),
@@ -546,10 +591,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
     identify: async (id, traits) => {
       const next = clipOptional(id, LIMITS.userId) ?? null;
-      const revision=++identityRevision;
+      const revision = ++identityRevision;
       if (userId && next !== userId) {
         await ready;
-        if (closed || revision!==identityRevision) return;
+        if (closed || revision !== identityRevision) return;
         rotateIdentity();
         if (!next) return flagStore.refresh();
       }
@@ -559,17 +604,17 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       const safeTraits = safeRecord(traits);
       if (next && (changed || safeTraits)) {
         await ready;
-        if (closed || revision!==identityRevision) return;
-        void writer.json(keys.owner,()=>userId);
+        if (closed || revision !== identityRevision) return;
+        void writer.json(keys.owner, () => userId);
         emit({ ...base(), kind: "identify", ...(safeTraits ? { traits: safeTraits } : {}) });
       }
       if (!changed) return;
       return flagStore.refresh();
     },
     reset: async () => {
-      const revision=++identityRevision;
+      const revision = ++identityRevision;
       await ready;
-      if (closed || revision!==identityRevision) return;
+      if (closed || revision !== identityRevision) return;
       rotateIdentity();
       return flagStore.refresh();
     },
@@ -590,13 +635,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       emit({ ...base(), kind: "track", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
       breadcrumbs.add("track", name);
     },
-    screenDuration: (name,ms) => {
-      const route=routeOf(name);
-      if (route && ms>0) recordMetric("screen.duration",ms,"ms",{screen:route});
+    screenDuration: (name, ms) => {
+      const route = routeOf(name);
+      if (route && ms > 0) recordMetric("screen.duration", ms, "ms", { screen: route });
     },
     screen: (name, props) => {
       if (!analytics || closed) return;
-      const route=routeOf(name);
+      const route = routeOf(name);
       if (!route) return;
       name = route;
       sessions.touch();
@@ -607,16 +652,21 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     setSuperProperties: (props) => {
       superProps = { ...superProps, ...props };
     },
-    getConsent:()=>({analytics,crashes:reporting,performance:analytics && performanceAllowed}),
-    onConsentChange: listener=>{
+    getConsent: () => ({ analytics, crashes: reporting, performance: analytics && performanceAllowed }),
+    onConsentChange: (listener) => {
       consentListeners.add(listener);
-      return ()=>{consentListeners.delete(listener);};
+      return () => {
+        consentListeners.delete(listener);
+      };
     },
     setConsent: (changes) => {
       if (changes.analytics !== undefined) client.setAnalytics(changes.analytics);
       if (changes.crashes !== undefined) client.setErrorReporting(changes.crashes);
-      if (changes.performance !== undefined) { performanceAllowed = changes.performance; notifyConsent(); }
-      queue.clear(e => !allowedKind(e));
+      if (changes.performance !== undefined) {
+        performanceAllowed = changes.performance;
+        notifyConsent();
+      }
+      queue.clear((e) => !allowedKind(e));
       history = [];
       breadcrumbs.clear();
     },
@@ -626,16 +676,28 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (!enabled) {
         queue.clear((e) => e.kind !== "error");
         breadcrumbs.clear();
-        history=[];
+        history = [];
       } else if (anonymousId) sessions.rotate();
       notifyConsent();
     },
 
-    captureNativeCrash: report => {
-      if (!reporting || closed || !Number.isSafeInteger(report.ts) || report.ts<=0) return;
-      emit({kind:"error",id:randomId(),ts:report.ts,type:clip(report.type,200),message:"Native crash",
-        fatal:true,handled:false,ctx:{platform,appVersion:clipOptional(report.version,80)},
-        stack:report.stack?.slice(0,32000),tags:{source:"native"}},{urgent:true});
+    captureNativeCrash: (report) => {
+      if (!reporting || closed || !Number.isSafeInteger(report.ts) || report.ts <= 0) return;
+      emit(
+        {
+          kind: "error",
+          id: randomId(),
+          ts: report.ts,
+          type: clip(report.type, 200),
+          message: "Native crash",
+          fatal: true,
+          handled: false,
+          ctx: { platform, appVersion: clipOptional(report.version, 80) },
+          stack: report.stack?.slice(0, 32000),
+          tags: { source: "native" },
+        },
+        { urgent: true },
+      );
     },
     captureException,
     captureMessage: (message, opts) => captureException({ name: "Message", message }, opts),
@@ -646,9 +708,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (enabled) installHandlers();
       else {
         uninstallHandlers?.();
-        uninstallHandlers=null;
-        lastError=null;
-        history=[];
+        uninstallHandlers = null;
+        lastError = null;
+        history = [];
         queue.clear((e) => e.kind === "error");
         recentErrors = [];
       }
@@ -683,8 +745,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
     sendFeedback: (payload) => submitFeedback(payload.kind ?? "other", payload),
     requestFeature: (payload) => submitFeedback("idea", payload),
-    reportBug: (payload) =>
-      submitFeedback("bug", payload, { recentErrors: [...recentErrors], breadcrumbs: breadcrumbs.get() }),
+    reportBug: (payload) => submitFeedback("bug", payload, { recentErrors: [...recentErrors], breadcrumbs: breadcrumbs.get() }),
     pendingFeedback: () => feedback?.pending() ?? 0,
 
     flush,
@@ -693,7 +754,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       closed = true;
       uninstallHandlers?.();
       uninstallHandlers = null;
-      for (const c of cleanups) try { c(); } catch (e) { log("error de cierre", e); }
+      for (const c of cleanups)
+        try {
+          c();
+        } catch (e) {
+          log("error de cierre", e);
+        }
       queue.close();
       feedback?.close();
       consentListeners.clear();
@@ -704,14 +770,16 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   if (reporting) installHandlers();
   for (const setup of options.integrations ?? []) {
-    void ready.then(async () => {
-      if (closed) return;
-      const dispose = await setup(client);
-      if (dispose) {
-        if (closed) dispose();
-        else cleanups.push(dispose);
-      }
-    }).catch(e => log("integración no disponible", e));
+    void ready
+      .then(async () => {
+        if (closed) return;
+        const dispose = await setup(client);
+        if (dispose) {
+          if (closed) dispose();
+          else cleanups.push(dispose);
+        }
+      })
+      .catch((e) => log("integración no disponible", e));
   }
   return client;
 }

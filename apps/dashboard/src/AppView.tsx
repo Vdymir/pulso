@@ -26,8 +26,8 @@ export interface TabProps {
 const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProps) => React.ReactNode }[] = [
   { id: "resumen", label: "Resumen", ranged: true, Component: OverviewTab },
   { id: "eventos", label: "Eventos", ranged: true, Component: EventsTab },
-  { id: "live", label: "En vivo", ranged:false, Component: LiveTab },
-  { id: "experimentos", label: "Experimentos", ranged:true, Component: ExperimentsTab },
+  { id: "live", label: "En vivo", ranged: false, Component: LiveTab },
+  { id: "experimentos", label: "Experimentos", ranged: true, Component: ExperimentsTab },
   { id: "embudos", label: "Embudos", ranged: true, Component: FunnelsTab },
   { id: "retencion", label: "Retención", ranged: false, Component: RetentionTab },
   { id: "errores", label: "Errores", ranged: true, Component: ErrorsTab },
@@ -46,7 +46,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
   const current = TABS.find((t) => t.id === tab) ?? (TABS[0] as (typeof TABS)[number]);
 
   if (error) return <div className="error-box">{error}</div>;
-  if (!app || app.id!==appId) return <div className="empty">Cargando…</div>;
+  if (!app || app.id !== appId) return <div className="empty">Cargando…</div>;
   const Component = current.Component;
   return (
     <div>
@@ -74,7 +74,12 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
             if (userSearch.trim()) go(`/apps/${app.id}/usuarios/${encodeURIComponent(userSearch.trim())}`);
           }}
         >
-          <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Buscar usuario (userId)" aria-label="Buscar usuario" />
+          <input
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Buscar usuario (userId)"
+            aria-label="Buscar usuario"
+          />
           <button type="submit">Ver</button>
         </form>
       </div>

@@ -70,12 +70,20 @@ export const createTransport = (opts: {
       if (closed) throw new PulsoClosedError();
       const text = JSON.stringify(body);
       let payload: string | ArrayBuffer = text;
-      if (opts.compression && path === "/v1/ingest" && !keepalive && text.length >= 4096 && typeof CompressionStream !== "undefined") {
+      if (
+        opts.compression &&
+        path === "/v1/ingest" &&
+        !keepalive &&
+        text.length >= 4096 &&
+        typeof CompressionStream !== "undefined"
+      ) {
         try {
           const blob = new Blob([text]);
           const packed = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
           if (packed.byteLength < blob.size * 0.9) payload = packed;
-        } catch { /* El entorno sólo admite texto. */ }
+        } catch {
+          /* El entorno sólo admite texto. */
+        }
       }
       if (closed) throw new PulsoClosedError();
       const controller = new AbortController();
@@ -91,13 +99,16 @@ export const createTransport = (opts: {
       );
       controllers.add(controller);
       try {
-        const res = await opts.fetch(`${opts.endpoint}${path}?key=${encodeURIComponent(opts.publicKey)}${typeof payload === "string" ? "" : "&gzip=1"}`, {
-          method: "POST",
-          headers: { "content-type": "text/plain;charset=UTF-8" },
-          body: payload,
-          signal: controller.signal,
-          ...(keepalive ? { keepalive: true } : {}),
-        });
+        const res = await opts.fetch(
+          `${opts.endpoint}${path}?key=${encodeURIComponent(opts.publicKey)}${typeof payload === "string" ? "" : "&gzip=1"}`,
+          {
+            method: "POST",
+            headers: { "content-type": "text/plain;charset=UTF-8" },
+            body: payload,
+            signal: controller.signal,
+            ...(keepalive ? { keepalive: true } : {}),
+          },
+        );
         const data = res.status === 204 ? null : parseJson(await res.text());
         return { status: res.status, ok: res.ok, data };
       } catch (e) {

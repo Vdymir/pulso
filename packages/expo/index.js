@@ -10,7 +10,7 @@ import { createPulso, PulsoProvider as Provider } from "@pulso/sdk/react";
 
 export function createExpoPulso(options) {
   const { autoTrack = true, storage = AsyncStorage, ...config } = options;
-  const enabled = key => autoTrack !== false && autoTrack[key] !== false;
+  const enabled = (key) => autoTrack !== false && autoTrack[key] !== false;
   let current;
   const client = createPulso({
     ...config,
@@ -25,90 +25,114 @@ export function createExpoPulso(options) {
       channel: Updates.channel,
       ...config.app,
     },
-    device: { ...(enabled("device") && {model:Device.modelName,os:Platform.Version}), ...config.device },
-    connectivity: config.connectivity ?? (enabled("network") ? notify => NetInfo.addEventListener(state=>{
-      if (state.isConnected == null) return;
-      const online=state.isConnected && state.isInternetReachable !== false;
-      notify(online);
-      if (current!==undefined && online!==current) queueMicrotask(()=>client.track("connectivity_changed",{online}));
-      current=online;
-    }) : undefined),
-    integrations: [...(config.integrations ?? []), sdk => {
-      let live = true;
-      const key = "pulso:install:" + config.publicKey;
-      let checking=false;
-      const install=()=>{
-        if (!enabled("install") || checking || !sdk.getConsent().analytics) return;
-        checking=true;
-        void Promise.resolve().then(()=>storage.getItem(key)).then(seen=>{
-          if (!live || seen || !sdk.getConsent().analytics) return;
-          sdk.track("first_open");
-          return storage.setItem(key,"1");
-        }).catch(()=>{}).finally(()=>{checking=false;});
-      };
-      install();
-      const stop=sdk.onConsentChange(install);
-      if (enabled("opens")) sdk.track("app_open");
-      let background = false;
-      const sub = AppState.addEventListener("change",state=>{
-        if (state==="background") background=true;
-        if (state==="active" && background) {
-          background=false;
-          if (enabled("opens")) sdk.track("app_open");
-        }
-      });
-      return ()=>{live=false;stop();sub.remove();};
-    }],
+    device: { ...(enabled("device") && { model: Device.modelName, os: Platform.Version }), ...config.device },
+    connectivity:
+      config.connectivity ??
+      (enabled("network")
+        ? (notify) =>
+            NetInfo.addEventListener((state) => {
+              if (state.isConnected == null) return;
+              const online = state.isConnected && state.isInternetReachable !== false;
+              notify(online);
+              if (current !== undefined && online !== current)
+                queueMicrotask(() => client.track("connectivity_changed", { online }));
+              current = online;
+            })
+        : undefined),
+    integrations: [
+      ...(config.integrations ?? []),
+      (sdk) => {
+        let live = true;
+        const key = "pulso:install:" + config.publicKey;
+        let checking = false;
+        const install = () => {
+          if (!enabled("install") || checking || !sdk.getConsent().analytics) return;
+          checking = true;
+          void Promise.resolve()
+            .then(() => storage.getItem(key))
+            .then((seen) => {
+              if (!live || seen || !sdk.getConsent().analytics) return;
+              sdk.track("first_open");
+              return storage.setItem(key, "1");
+            })
+            .catch(() => {})
+            .finally(() => {
+              checking = false;
+            });
+        };
+        install();
+        const stop = sdk.onConsentChange(install);
+        if (enabled("opens")) sdk.track("app_open");
+        let background = false;
+        const sub = AppState.addEventListener("change", (state) => {
+          if (state === "background") background = true;
+          if (state === "active" && background) {
+            background = false;
+            if (enabled("opens")) sdk.track("app_open");
+          }
+        });
+        return () => {
+          live = false;
+          stop();
+          sub.remove();
+        };
+      },
+    ],
   });
-  tracking.set(client,autoTrack);
+  tracking.set(client, autoTrack);
   return client;
 }
 
 // El cliente vive fuera del árbol para sobrevivir a remontajes de React.
 const tracking = new WeakMap();
-export function PulsoProvider({client,children,autoTrack,apiKey,endpoint,options}) {
-  const [owned,setOwned]=useState(null);
-  const initial=useRef({apiKey,endpoint,options,autoTrack});
-  useEffect(()=>{
+export function PulsoProvider({ client, children, autoTrack, apiKey, endpoint, options }) {
+  const [owned, setOwned] = useState(null);
+  const initial = useRef({ apiKey, endpoint, options, autoTrack });
+  useEffect(() => {
     if (client) return;
-    const config=initial.current;
-    const instance=createExpoPulso({...config.options,publicKey:config.apiKey,endpoint:config.endpoint,autoTrack:config.autoTrack});
+    const config = initial.current;
+    const instance = createExpoPulso({
+      ...config.options,
+      publicKey: config.apiKey,
+      endpoint: config.endpoint,
+      autoTrack: config.autoTrack,
+    });
     setOwned(instance);
-    return ()=>instance.close();
-  },[client]);
-  const sdk=client ?? owned;
+    return () => instance.close();
+  }, [client]);
+  const sdk = client ?? owned;
   if (!sdk) return null;
-  return createElement(TrackedProvider,{client:sdk,autoTrack:autoTrack ?? tracking.get(sdk)},children);
+  return createElement(TrackedProvider, { client: sdk, autoTrack: autoTrack ?? tracking.get(sdk) }, children);
 }
 
-function TrackedProvider({client,children,autoTrack=true}) {
+function TrackedProvider({ client, children, autoTrack = true }) {
   const segments = useSegments();
   const route = "/" + segments.join("/");
   const last = useRef(null);
   const screens = autoTrack !== false && autoTrack.screens !== false;
   const startup = autoTrack !== false && autoTrack.startup !== false;
-  useEffect(()=>{
+  useEffect(() => {
     if (startup) client.markAppReady();
-  },[client,startup]);
-  useEffect(()=>{
+  }, [client, startup]);
+  useEffect(() => {
     if (!screens) return;
     if (last.current !== route) client.screen(route);
     last.current = route;
-    let start = AppState.currentState==="background" ? null : Date.now();
+    let start = AppState.currentState === "background" ? null : Date.now();
     let elapsed = 0;
-    const stop = ()=>{
-      if (start!==null) elapsed+=Math.max(0,Date.now()-start);
-      start=null;
+    const stop = () => {
+      if (start !== null) elapsed += Math.max(0, Date.now() - start);
+      start = null;
     };
-    const sub=AppState.addEventListener("change",state=>{
-      if (state!=="active") stop();
-      else if (start===null) start=Date.now();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") stop();
+      else if (start === null) start = Date.now();
     });
-    return ()=>{
+    return () => {
       stop();
       sub.remove();
-      if (elapsed>0) client.screenDuration(route,elapsed);
+      if (elapsed > 0) client.screenDuration(route, elapsed);
     };
-  },[client,route,screens]);
-  return createElement(Provider,{client},children);
+  }, [client, route, screens]);
+  return createElement(Provider, { client }, children);
 }

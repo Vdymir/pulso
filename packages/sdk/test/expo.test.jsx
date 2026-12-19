@@ -1,41 +1,61 @@
 // @vitest-environment happy-dom
-import {render,act} from "@testing-library/react";
-import {expect,it,vi} from "vitest";
-import {fakeServer,options} from "./helpers.js";
-import {createExpoPulso,PulsoProvider} from "../../expo/index.js";
+import { render, act } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { fakeServer, options } from "./helpers.js";
+import { createExpoPulso, PulsoProvider } from "../../expo/index.js";
 
-const device=vi.hoisted(()=>({segments:["users","[id]"],handlers:new Set(),unsubscribe:vi.fn()}));
-vi.mock("@pulso/sdk/react",()=>import("../src/react.js"));
-vi.mock("expo-router",()=>({useSegments:()=>device.segments}));
-vi.mock("expo-application",()=>({nativeApplicationVersion:"3.0",nativeBuildVersion:"9"}));
-vi.mock("expo-device",()=>({modelName:"Phone"}));
-vi.mock("expo-updates",()=>({updateId:"ota",runtimeVersion:"r",channel:"test"}));
-vi.mock("@react-native-async-storage/async-storage",()=>({default:{}}));
-vi.mock("@react-native-community/netinfo",()=>({default:{addEventListener:()=>device.unsubscribe}}));
-vi.mock("react-native",()=>({Platform:{OS:"ios",Version:"17"},AppState:{currentState:"active",addEventListener:(_,fn)=>{
-  device.handlers.add(fn);return {remove:()=>device.handlers.delete(fn)};
-}}}));
+const device = vi.hoisted(() => ({ segments: ["users", "[id]"], handlers: new Set(), unsubscribe: vi.fn() }));
+vi.mock("@pulso/sdk/react", () => import("../src/react.js"));
+vi.mock("expo-router", () => ({ useSegments: () => device.segments }));
+vi.mock("expo-application", () => ({ nativeApplicationVersion: "3.0", nativeBuildVersion: "9" }));
+vi.mock("expo-device", () => ({ modelName: "Phone" }));
+vi.mock("expo-updates", () => ({ updateId: "ota", runtimeVersion: "r", channel: "test" }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
+vi.mock("@react-native-community/netinfo", () => ({ default: { addEventListener: () => device.unsubscribe } }));
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios", Version: "17" },
+  AppState: {
+    currentState: "active",
+    addEventListener: (_, fn) => {
+      device.handlers.add(fn);
+      return { remove: () => device.handlers.delete(fn) };
+    },
+  },
+}));
 
-it("registra segmentos, ignora el fondo y elimina los listeners",async()=>{
-  const server=fakeServer();
-  const c=createExpoPulso(options({app:{},fetch:server.fetch}));
+it("registra segmentos, ignora el fondo y elimina los listeners", async () => {
+  const server = fakeServer();
+  const c = createExpoPulso(options({ app: {}, fetch: server.fetch }));
   await c.ready;
-  const now=vi.spyOn(Date,"now").mockReturnValue(10000);
-  const view=render(<PulsoProvider client={c}><span/></PulsoProvider>);
+  const now = vi.spyOn(Date, "now").mockReturnValue(10000);
+  const view = render(
+    <PulsoProvider client={c}>
+      <span />
+    </PulsoProvider>,
+  );
   now.mockReturnValue(10100);
-  act(()=>{ for (const fn of device.handlers) fn("background"); });
+  act(() => {
+    for (const fn of device.handlers) fn("background");
+  });
   now.mockReturnValue(20100);
-  act(()=>{ for (const fn of device.handlers) fn("active"); });
+  act(() => {
+    for (const fn of device.handlers) fn("active");
+  });
   now.mockReturnValue(20200);
-  device.segments=["home"];
-  view.rerender(<PulsoProvider client={c}><span/></PulsoProvider>);
+  device.segments = ["home"];
+  view.rerender(
+    <PulsoProvider client={c}>
+      <span />
+    </PulsoProvider>,
+  );
   now.mockRestore();
   await c.flush();
-  const events=server.events();
-  expect(events.filter(e=>e.kind==="screen").map(e=>e.name)).toEqual(["/users/[id]","/home"]);
-  expect(events.find(e=>e.name==="screen.duration")?.value).toBe(200);
-  expect(events.find(e=>e.name==="app_open")?.ctx).toMatchObject({updateId:"ota",appVersion:"3.0"});
-  view.unmount();c.close();
+  const events = server.events();
+  expect(events.filter((e) => e.kind === "screen").map((e) => e.name)).toEqual(["/users/[id]", "/home"]);
+  expect(events.find((e) => e.name === "screen.duration")?.value).toBe(200);
+  expect(events.find((e) => e.name === "app_open")?.ctx).toMatchObject({ updateId: "ota", appVersion: "3.0" });
+  view.unmount();
+  c.close();
   expect(device.handlers.size).toBe(0);
   expect(device.unsubscribe).toHaveBeenCalledOnce();
 });

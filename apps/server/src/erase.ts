@@ -1,27 +1,37 @@
-import {tx,type DB} from "./db.ts";
+import { tx, type DB } from "./db.ts";
 
-export function eraseUser(db:DB,app:string,user:string) {
-  tx(db,()=>{
-    const keys = new Set([user,...db.prepare("SELECT anonymous_id FROM identities WHERE app_id=? AND user_id=?")
-      .all(app,user).map(r=>"anon:"+r.anonymous_id)]);
+export function eraseUser(db: DB, app: string, user: string) {
+  tx(db, () => {
+    const keys = new Set([
+      user,
+      ...db
+        .prepare("SELECT anonymous_id FROM identities WHERE app_id=? AND user_id=?")
+        .all(app, user)
+        .map((r) => "anon:" + r.anonymous_id),
+    ]);
     const affected = new Set<string>();
     for (const key of keys) {
-      for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app,key))
+      for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app, key))
         affected.add(String(r.issue_id));
-      for (const table of ["events","sessions","errors","perf","feedback","revenue_events","rc_aliases"])
-        db.prepare(`DELETE FROM ${table} WHERE app_id=? AND user_key=?`).run(app,key);
+      for (const table of ["events", "sessions", "errors", "perf", "feedback", "revenue_events", "rc_aliases"])
+        db.prepare(`DELETE FROM ${table} WHERE app_id=? AND user_key=?`).run(app, key);
     }
-    db.prepare("DELETE FROM revenue_events WHERE app_id=? AND (app_user_id=? OR original_app_user_id=?)").run(app,user,user);
-    db.prepare("DELETE FROM rc_aliases WHERE app_id=? AND rc_app_user_id=?").run(app,user);
-    db.prepare("DELETE FROM users WHERE app_id=? AND user_id=?").run(app,user);
-    db.prepare("DELETE FROM identities WHERE app_id=? AND user_id=?").run(app,user);
+    db.prepare("DELETE FROM revenue_events WHERE app_id=? AND (app_user_id=? OR original_app_user_id=?)").run(app, user, user);
+    db.prepare("DELETE FROM rc_aliases WHERE app_id=? AND rc_app_user_id=?").run(app, user);
+    db.prepare("DELETE FROM users WHERE app_id=? AND user_id=?").run(app, user);
+    db.prepare("DELETE FROM identities WHERE app_id=? AND user_id=?").run(app, user);
     for (const id of affected) {
-      const last=db.prepare("SELECT * FROM errors WHERE app_id=? AND issue_id=? ORDER BY ts DESC LIMIT 1").get(app,id);
-      if (!last) { db.prepare("DELETE FROM issues WHERE app_id=? AND id=?").run(app,id); continue; }
-      db.prepare(`UPDATE issues SET (count,fatal_count,first_seen,last_seen) =
+      const last = db.prepare("SELECT * FROM errors WHERE app_id=? AND issue_id=? ORDER BY ts DESC LIMIT 1").get(app, id);
+      if (!last) {
+        db.prepare("DELETE FROM issues WHERE app_id=? AND id=?").run(app, id);
+        continue;
+      }
+      db.prepare(
+        `UPDATE issues SET (count,fatal_count,first_seen,last_seen) =
         (SELECT count(*),sum(fatal),min(ts),max(ts) FROM errors WHERE issue_id=?),
         type=?,message=?,culprit=NULL,last_release=?,first_release=(SELECT app_version FROM errors WHERE issue_id=? ORDER BY ts LIMIT 1)
-        WHERE app_id=? AND id=?`).run(id,last.type!,last.message!,last.app_version!,id,app,id);
+        WHERE app_id=? AND id=?`,
+      ).run(id, last.type!, last.message!, last.app_version!, id, app, id);
     }
   });
 }

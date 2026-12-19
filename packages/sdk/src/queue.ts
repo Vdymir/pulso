@@ -74,15 +74,19 @@ export class PersistentQueue<T extends { id: string }> {
       within(readJson(this.o.storage, this.o.emergencyKey), LOAD_TIMEOUT_MS, null),
     ]);
     let saved: T[] = Array.isArray(stored) ? stored : [];
-    const manifest = (stored as {blocks?:unknown} | null)?.blocks;
+    const manifest = (stored as { blocks?: unknown } | null)?.blocks;
     if (Array.isArray(manifest)) {
-      const keys = manifest.filter((k): k is string => typeof k === "string" && k.startsWith(this.o.key + ":")).slice(0, this.o.maxItems);
-      this.blocks = await Promise.all(keys.map(async key => {
-        const data = await within(readJson(this.o.storage,key), LOAD_TIMEOUT_MS, null);
-        if (!Array.isArray(data)) this.incompleteRead=true;
-        return {key, items: Array.isArray(data) ? data as T[] : []};
-      }));
-      saved = this.blocks.flatMap(b => b.items);
+      const keys = manifest
+        .filter((k): k is string => typeof k === "string" && k.startsWith(this.o.key + ":"))
+        .slice(0, this.o.maxItems);
+      this.blocks = await Promise.all(
+        keys.map(async (key) => {
+          const data = await within(readJson(this.o.storage, key), LOAD_TIMEOUT_MS, null);
+          if (!Array.isArray(data)) this.incompleteRead = true;
+          return { key, items: Array.isArray(data) ? (data as T[]) : [] };
+        }),
+      );
+      saved = this.blocks.flatMap((b) => b.items);
     }
     const restored = [...saved, ...(Array.isArray(emergency) ? emergency : [])] as T[];
     const seen = new Set(this.items.map((e) => e.id));
@@ -125,7 +129,7 @@ export class PersistentQueue<T extends { id: string }> {
   /** Borra (memoria y disco) los elementos que cumplan `match`; sin argumento, todos. */
   clear(match: (item: T) => boolean = () => true): void {
     this.items = this.items.filter((item) => !match(item));
-    if (this.wroteEmergency) this.o.writer.now(this.o.emergencyKey,this.items);
+    if (this.wroteEmergency) this.o.writer.now(this.o.emergencyKey, this.items);
     if (this.items.length === 0) {
       this.retries = 0;
       this.clearFlushTimer();
@@ -212,7 +216,7 @@ export class PersistentQueue<T extends { id: string }> {
     if (!this.loaded) return Promise.resolve();
     if (this.incompleteRead) {
       // El índice anterior es la única referencia a bloques temporalmente inaccesibles.
-      this.o.writer.now(this.o.emergencyKey,this.items);
+      this.o.writer.now(this.o.emergencyKey, this.items);
       return Promise.resolve();
     }
     const { storage, key, writer } = this.o;
@@ -223,19 +227,22 @@ export class PersistentQueue<T extends { id: string }> {
       const width = 25;
       for (let i = 0; i < snapshot.length; i += width) {
         const items = snapshot.slice(i, i + width);
-        const old = this.blocks.find(b => b.items.length === items.length && items.every((v,j) => v === b.items[j]));
-        if (old) { next.push(old); continue; }
+        const old = this.blocks.find((b) => b.items.length === items.length && items.every((v, j) => v === b.items[j]));
+        if (old) {
+          next.push(old);
+          continue;
+        }
         const block = { key: key + ":" + randomId(), items };
         await storage.setItem(block.key, JSON.stringify(items));
         next.push(block);
       }
-      const remove = (k:string) => storage.removeItem ? storage.removeItem(k) : storage.setItem(k,"");
+      const remove = (k: string) => (storage.removeItem ? storage.removeItem(k) : storage.setItem(k, ""));
       if (generation !== this.generation) {
         for (const b of next) if (!this.blocks.includes(b)) await remove(b.key);
         return;
       }
       // Publicar el índice sólo después de escribir todos sus bloques.
-      await storage.setItem(key, JSON.stringify({ blocks: next.map(b => b.key) }));
+      await storage.setItem(key, JSON.stringify({ blocks: next.map((b) => b.key) }));
       const prev = this.blocks;
       this.blocks = next;
       for (const b of prev) if (!next.includes(b)) await remove(b.key);

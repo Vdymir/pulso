@@ -1,7 +1,9 @@
-import type {DB} from "./db.ts";
+import type { DB } from "./db.ts";
 
-export function experiment(db:DB, app:string, key:string, goal:string, range:{from:number;to:number}) {
-  const rows = db.prepare(`WITH exposures AS (
+export function experiment(db: DB, app: string, key: string, goal: string, range: { from: number; to: number }) {
+  const rows = db
+    .prepare(
+      `WITH exposures AS (
     SELECT user_key,ts,json_extract(props,'$.variant') variant,
       row_number() OVER (PARTITION BY user_key ORDER BY ts, rowid) position
     FROM events WHERE app_id=? AND kind='track' AND name='experiment_exposure'
@@ -17,11 +19,16 @@ export function experiment(db:DB, app:string, key:string, goal:string, range:{fr
   )
   SELECT c.variant,count(*) users,count(g.user_key) converted,coalesce(sum(p.net),0) revenue
   FROM cohort c LEFT JOIN conversions g USING(user_key) LEFT JOIN purchases p USING(user_key)
-  GROUP BY c.variant ORDER BY c.variant`).all(app,key,range.to,range.from,app,goal,range.to,app,range.to);
-  return rows.map(row=>{
-    const n=Number(row.users),rate=Number(row.converted)/n,z=1.96;
-    const d=1+z*z/n,center=(rate+z*z/(2*n))/d;
-    const radius=z*Math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/d;
-    return {...row,rate,low:Math.max(0,center-radius),high:Math.min(1,center+radius),arpu:Number(row.revenue)/n};
+  GROUP BY c.variant ORDER BY c.variant`,
+    )
+    .all(app, key, range.to, range.from, app, goal, range.to, app, range.to);
+  return rows.map((row) => {
+    const n = Number(row.users),
+      rate = Number(row.converted) / n,
+      z = 1.96;
+    const d = 1 + (z * z) / n,
+      center = (rate + (z * z) / (2 * n)) / d;
+    const radius = (z * Math.sqrt((rate * (1 - rate)) / n + (z * z) / (4 * n * n))) / d;
+    return { ...row, rate, low: Math.max(0, center - radius), high: Math.min(1, center + radius), arpu: Number(row.revenue) / n };
   });
 }

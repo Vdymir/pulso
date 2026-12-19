@@ -8,10 +8,16 @@ import { go, useApi } from "../hooks.ts";
 const STATUS: Record<string, string> = { open: "Abierta", regressed: "Regresión", resolved: "Resuelta", ignored: "Ignorada" };
 
 const Json = ({ value }: { value: unknown }) =>
-  value && typeof value === "object" && Object.keys(value).length > 0 ? <pre>{JSON.stringify(value, null, 2)}</pre> : <span className="muted">—</span>;
+  value && typeof value === "object" && Object.keys(value).length > 0 ? (
+    <pre>{JSON.stringify(value, null, 2)}</pre>
+  ) : (
+    <span className="muted">—</span>
+  );
 
 const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days: number }) => {
-  const { data, error, loading, reload } = useApi<IssueDetail>(`/api/apps/${appId}/issues/${encodeURIComponent(issueId)}?days=${days}`);
+  const { data, error, loading, reload } = useApi<IssueDetail>(
+    `/api/apps/${appId}/issues/${encodeURIComponent(issueId)}?days=${days}`,
+  );
   const [busy, setBusy] = useState(false);
   if (error) return <div className="error-box">{error}</div>;
   if (!data) return <div className="empty">Cargando…</div>;
@@ -51,10 +57,13 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
         <h2>
           {issue.type}: {issue.message}
         </h2>
-        {issue.status==="regressed" && <strong>Regresión detectada tras marcar la incidencia como resuelta</strong>}
-        {data.releases.map(r=><div key={JSON.stringify([r.version,r.ota])}>
-          {r.version ?? "Sin versión"} · {r.ota ?? "Sin OTA"} · {r.events} errores · {r.users} usuarios · {date(r.firstSeen)} – {date(r.lastSeen)}
-        </div>)}
+        {issue.status === "regressed" && <strong>Regresión detectada tras marcar la incidencia como resuelta</strong>}
+        {data.releases.map((r) => (
+          <div key={JSON.stringify([r.version, r.ota])}>
+            {r.version ?? "Sin versión"} · {r.ota ?? "Sin OTA"} · {r.events} errores · {r.users} usuarios · {date(r.firstSeen)} –{" "}
+            {date(r.lastSeen)}
+          </div>
+        ))}
         {issue.culprit && <code className="muted">{issue.culprit}</code>}
         <dl className="kv">
           <dt>Eventos</dt>
@@ -102,14 +111,20 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
           <div className="card-head" style={{ margin: 0 }}>
             <h2>Último evento</h2>
             <span className="sub">
-              {date(latest.ts)} · {latest.platform ?? "—"} {latest.app_version ?? ""} · {latest.handled ? "controlado" : "no controlado"}
+              {date(latest.ts)} · {latest.platform ?? "—"} {latest.app_version ?? ""} ·{" "}
+              {latest.handled ? "controlado" : "no controlado"}
             </span>
           </div>
           <div className="row">
             <span className="muted">Usuario:</span> <UserLink appId={appId} userKey={latest.user_key} />
           </div>
           <h3>Stack trace</h3>
-          {latest.rawStack && latest.stack!==latest.rawStack && <details><summary>Traza original</summary><pre>{latest.rawStack}</pre></details>}
+          {latest.rawStack && latest.stack !== latest.rawStack && (
+            <details>
+              <summary>Traza original</summary>
+              <pre>{latest.rawStack}</pre>
+            </details>
+          )}
           {latest.stack ? <pre>{latest.stack}</pre> : <span className="muted">Sin stack</span>}
           <h3>Breadcrumbs</h3>
           {latest.breadcrumbs?.length ? (
@@ -144,17 +159,23 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
 
 export const ErrorsTab = ({ app, days, sub }: TabProps) => {
   const [status, setStatus] = useState("");
-  const { data, error, loading } = useApi<Issue[]>(sub[0] ? null : `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`);
-  const alerts=useApi<{id:string;type:string;users:number}[]>(sub[0]?null:`/api/apps/${app.id}/payer-alerts?days=${days}`);
+  const { data, error, loading } = useApi<Issue[]>(
+    sub[0] ? null : `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`,
+  );
+  const alerts = useApi<{ id: string; type: string; users: number }[]>(
+    sub[0] ? null : `/api/apps/${app.id}/payer-alerts?days=${days}`,
+  );
   if (sub[0]) return <Detail appId={app.id} issueId={sub[0]} days={days} />;
   if (error) return <div className="error-box">{error}</div>;
   return (
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
         <h2>Incidencias</h2>
-        {alerts.data?.map(a=><a key={a.id} className="badge" href={`#/apps/${app.id}/errores/${a.id}`}>
-          ⚠ {a.type} · {a.users} con compras
-        </a>)}
+        {alerts.data?.map((a) => (
+          <a key={a.id} className="badge" href={`#/apps/${app.id}/errores/${a.id}`}>
+            ⚠ {a.type} · {a.users} con compras
+          </a>
+        ))}
         <span className="sub">errores agrupados · ordenadas por fatales y usuarios</span>
         <span className="spacer" />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">

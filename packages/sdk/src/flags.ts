@@ -11,8 +11,7 @@ export interface FlagContext {
   [key: string]: string | undefined;
 }
 
-const own = (record: Flags, key: string): FlagValue | undefined =>
-  Object.hasOwn(record, key) ? record[key] : undefined;
+const own = (record: Flags, key: string): FlagValue | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
 
 /** Valor de un flag: `fallback` explícito o el de `defaults`; si el tipo remoto no coincide, el fallback. */
 export const readFlag = (flags: Flags, defaults: Flags, key: string, fallback?: FlagValue): FlagValue | undefined => {
@@ -101,8 +100,8 @@ export const createFlagStore = (opts: {
   };
 
   return {
-    assigned: (key:string) => Object.hasOwn(overrides,key) ? undefined : own(assigned,key),
-    simulate(key:string, value?:FlagValue) {
+    assigned: (key: string) => (Object.hasOwn(overrides, key) ? undefined : own(assigned, key)),
+    simulate(key: string, value?: FlagValue) {
       if (value === undefined) delete overrides[key];
       else overrides[key] = value;
       set(current);
