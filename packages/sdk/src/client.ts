@@ -176,6 +176,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const ignore = options.ignoreErrors ?? [];
 
   // ───────── Cola de eventos ─────────
+  let history: PulsoEvent[] = [];
+  let sent = 0;
   const queue: PersistentQueue<PulsoEvent> = new PersistentQueue<PulsoEvent>({
     storage,
     writer,
@@ -190,7 +192,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     keepaliveMaxBytes: KEEPALIVE_MAX_BYTES,
     priority,
     restore: (e) => allowedKind(e) ? e : null,
-    send: async (events, keepalive) => classify(await transport.post("/v1/ingest", { device, events }, { keepalive })),
+    send: async (events, keepalive) => {
+      const result = classify(await transport.post("/v1/ingest", { device, events }, { keepalive }));
+      if (result === "sent") sent += events.length;
+      return result;
+    },
     log,
   });
 
@@ -208,7 +214,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       }
     }
     if (final) {
-      try { queue.push(options.redact === false ? final : redact(final), opts); }
+      try {
+        const safe = options.redact === false ? final : redact(final);
+        queue.push(safe,opts);
+        if (options.debug) history = [...history.slice(-49), redact(safe)];
+      }
       catch { log("evento no serializable"); }
     }
   };
@@ -462,6 +472,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   const client: PulsoClient<F> = {
     enabled: true,
+    ...(options.debug ? {
+      inspect: () => ({pending:queue.size, sent, events:history, online}),
+      simulateFlag: flagStore.simulate,
+    } : {}),
     ready,
     getFlag: ((key: string, fallback?: FlagValue) => readFlag(flagStore.get(), defaults, key, fallback)) as PulsoClient<F>["getFlag"],
     isEnabled: (key, fallback) => readEnabled(flagStore.get(), defaults, key, fallback),
@@ -486,6 +500,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     reset: async () => {
       await ready;
       userId = null;
+      history = [];
       breadcrumbs.clear();
       recentErrors = [];
       lastError = null;
@@ -536,6 +551,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (changes.crashes !== undefined) client.setErrorReporting(changes.crashes);
       if (changes.performance !== undefined) performanceAllowed = changes.performance;
       queue.clear(e => !allowedKind(e));
+      history = [];
       breadcrumbs.clear();
     },
     setAnalytics: (enabled) => {

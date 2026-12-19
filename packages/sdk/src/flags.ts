@@ -44,13 +44,16 @@ export const createFlagStore = (opts: {
   log: (...args: unknown[]) => void;
 }) => {
   let flags: Flags = opts.defaults;
+  let current: Flags = {};
+  const overrides: Flags = Object.create(null);
   let etag: string | undefined;
   const listeners = new Set<() => void>();
   let inflight: { ctx: string; promise: Promise<void> } | null = null;
   const ctxKey = () => JSON.stringify(opts.context());
 
   const set = (next: Flags) => {
-    const merged = { ...opts.defaults, ...next };
+    current = next;
+    const merged = { ...opts.defaults, ...next, ...overrides };
     if (sameFlags(merged, flags)) return;
     flags = merged;
     for (const listener of listeners) {
@@ -97,6 +100,11 @@ export const createFlagStore = (opts: {
   };
 
   return {
+    simulate(key:string, value?:FlagValue) {
+      if (value === undefined) delete overrides[key];
+      else overrides[key] = value;
+      set(current);
+    },
     get: () => flags,
     load(cached: unknown) {
       if (!isRecord(cached) || !isRecord(cached.flags)) return;
@@ -106,6 +114,7 @@ export const createFlagStore = (opts: {
     },
     resetEtag() {
       etag = undefined;
+      for (const key of Object.keys(overrides)) delete overrides[key];
       set({});
       void opts.writer.remove(opts.key);
     },

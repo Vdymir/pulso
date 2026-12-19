@@ -257,6 +257,8 @@ export interface Span {
 
 export interface PulsoClient<F extends Flags = RegisteredFlags> {
   readonly enabled: boolean;
+  inspect?: () => { pending:number; sent:number; events:readonly PulsoEvent[]; online:boolean };
+  simulateFlag?: (key:string, value?: FlagValue) => void;
   /** Se resuelve cuando la caché offline está cargada. No espera a la red y nunca falla. */
   readonly ready: Promise<void>;
 
