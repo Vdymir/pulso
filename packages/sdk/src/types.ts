@@ -292,6 +292,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   setAnalytics: (enabled: boolean) => void;
 
   // Errores
+  captureNativeCrash: (report:{type:string;ts:number;stack?:string;version?:string})=>void;
   captureException: (error: unknown, opts?: CaptureOptions) => void;
   captureMessage: (message: string, opts?: CaptureOptions) => void;
   addBreadcrumb: (crumb: Omit<Breadcrumb, "ts">) => void;

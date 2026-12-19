@@ -81,6 +81,7 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     setSuperProperties: noop,
     setConsent: noop,
     setAnalytics: noop,
+    captureNativeCrash:noop,
     captureException: noop,
     captureMessage: noop,
     addBreadcrumb: noop,
@@ -570,6 +571,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (!enabled) queue.clear((e) => e.kind !== "error");
     },
 
+    captureNativeCrash: report => {
+      if (!reporting || closed || !Number.isSafeInteger(report.ts) || report.ts<=0) return;
+      emit({kind:"error",id:randomId(),ts:report.ts,type:clip(report.type,200),message:"Native crash",
+        fatal:true,handled:false,ctx:{platform,appVersion:clipOptional(report.version,80)},
+        stack:report.stack?.slice(0,32000),tags:{source:"native"}},{urgent:true});
+    },
     captureException,
     captureMessage: (message, opts) => captureException({ name: "Message", message }, opts),
     addBreadcrumb: ({ category, message, data }) => breadcrumbs.add(category, message, data),
