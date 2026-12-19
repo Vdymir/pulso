@@ -1,0 +1,51 @@
+{
+  "name": "@pulso/expo",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "dependencies": {
+    "@pulso/sdk": "workspace:^"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*",
+    "expo-application": "*",
+    "expo-device": "*",
+    "expo-updates": "*",
+    "expo-router": "*",
+    "@react-native-async-storage/async-storage": "*",
+    "@react-native-community/netinfo": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-device": {
+      "optional": true
+    },
+    "expo-updates": {
+      "optional": true
+    },
+    "expo-router": {
+      "optional": true
+    },
+    "@react-native-async-storage/async-storage": {
+      "optional": true
+    },
+    "@react-native-community/netinfo": {
+      "optional": true
+    }
+  }
+}
