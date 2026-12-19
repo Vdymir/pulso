@@ -477,6 +477,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     },
 
     track: (name, props) => {
+      const rate = options.eventSampleRates?.[name];
+      if (typeof rate === "number" && Math.random() >= rate) return;
       if (!analytics || closed) return;
       sessions.touch();
       const safe = safeRecord({ ...superProps, ...props });

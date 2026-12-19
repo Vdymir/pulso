@@ -193,6 +193,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   // Analítica y sesiones
   /** `false` no envía eventos de analítica, sesiones ni rendimiento (consentimiento). */
   analytics?: boolean;
+  eventSampleRates?: Record<string, number>;
   consent?: Partial<Consent>;
   /** Inactividad tras la que empieza otra sesión. Por defecto 30 min. */
   sessionTimeoutMs?: number;
