@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 import {existsSync,readFileSync,writeFileSync} from "node:fs";
+import {resolve} from "node:path";
 import {spawnSync} from "node:child_process";
 import {createInterface} from "node:readline/promises";
 import {randomUUID} from "node:crypto";
 import {parseArgs} from "node:util";
 
 const {positionals,values}=parseArgs({allowPositionals:true,options:{
-  endpoint:{type:"string"},key:{type:"string"},"skip-install":{type:"boolean"},
+  local:{type:"string"},endpoint:{type:"string"},key:{type:"string"},"skip-install":{type:"boolean"},
   test:{type:"boolean"},"dry-run":{type:"boolean"},app:{type:"string"},file:{type:"string"},
   release:{type:"string"},platform:{type:"string"},map:{type:"string"}
 }});
 if (!["init","upload-map"].includes(positionals[0])) {
-  console.log("pulso init [--endpoint URL --key pk_… --test --skip-install --dry-run]\npulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map");
+  console.log("pulso init [--local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\npulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map");
   process.exit(positionals[0]?1:0);
 }
 const rl=createInterface({input:process.stdin,output:process.stdout});
@@ -34,7 +35,12 @@ try {
     const pkg=JSON.parse(readFileSync("package.json","utf8"));
     const deps={...pkg.devDependencies,...pkg.dependencies};
     const expo=Boolean(deps.expo && deps["expo-router"]);
-    const modules=["@pulso/sdk",...(expo?["@pulso/expo"]:[])];
+    const modules=["@pulso/sdk",...(expo?["@pulso/expo"]:[])].map(name=>{
+      if (!values.local) return name;
+      const archive=resolve(values.local,name.replace("@pulso/","pulso-")+"-0.1.0.tgz");
+      if (!existsSync(archive)) throw Error("Falta "+archive);
+      return archive;
+    });
     const pm=["pnpm","yarn","bun","npm"].find(p=>pkg.packageManager?.startsWith(p+"@")) ??
       (existsSync("pnpm-lock.yaml")?"pnpm":existsSync("yarn.lock")?"yarn":existsSync("bun.lock")?"bun":"npm");
     const file=existsSync("tsconfig.json")?"pulso.ts":"pulso.mjs";
