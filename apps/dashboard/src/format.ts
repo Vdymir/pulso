@@ -35,6 +35,15 @@ export const shortDay = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`);
   return d.toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 };
+/** Formats a comma-joined SQL list (GROUP_CONCAT) as sorted, readable text, such as "3.1.0, 3.2.0, 3.10.0". */
+export const list = (joined: string | null | undefined) => {
+  const items = (joined ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return items.length ? items.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).join(", ") : "—";
+};
+
 export const ago = (ts: number | null | undefined) => {
   if (!ts) return "—";
   const s = (Date.now() - ts) / 1000;
