@@ -486,7 +486,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       breadcrumbs.add("track", name);
     },
     screen: (name, props) => {
-      if (!analytics || closed) return;
+      if (!analytics || closed || options.excludeScreens?.includes(name)) return;
+      try {
+        const route = options.normalizeScreen ? options.normalizeScreen(name) :
+          name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
+        if (!route || options.excludeScreens?.includes(route)) return;
+        name = route;
+      } catch { return; }
       sessions.touch();
       const safe = safeRecord({ ...superProps, ...props });
       emit({ ...base(), kind: "screen", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
