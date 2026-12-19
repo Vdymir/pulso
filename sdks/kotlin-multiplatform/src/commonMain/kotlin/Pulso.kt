@@ -89,6 +89,8 @@ class Pulso(
     private var customer: String? = null
     private var subscription: Pair<Boolean, List<String>>? = null
     private var sent = 0
+    private var nativeCursor = 0L
+    internal var handlesFatal = false
     val pending
         get() = events.size
 
@@ -117,6 +119,7 @@ class Pulso(
             enabled = state.getValue("enabled").jsonPrimitive.boolean
             crashes = state["crashes"]?.jsonPrimitive?.boolean ?: enabled
             performance = state["performance"]?.jsonPrimitive?.boolean ?: enabled
+            nativeCursor = state["nativeCursor"]?.jsonPrimitive?.long ?: 0L
             if (enabled) {
                 anonymous = state.getValue("anonymous").jsonPrimitive.content
                 user = state["user"]?.jsonPrimitive?.content
@@ -140,6 +143,7 @@ class Pulso(
                     put("enabled", enabled)
                     put("crashes", crashes)
                     put("performance", performance)
+                    put("nativeCursor", nativeCursor)
                     if (enabled) {
                         put("anonymous", anonymous)
                         user?.let { put("user", it) }
@@ -380,6 +384,32 @@ class Pulso(
                 },
             )
     }
+
+    /** Record crash reports newer than the last forwarded one and return the count. */
+    fun captureNativeCrashes(reports: List<NativeCrash>): Int {
+        if (closed || !crashes) return 0
+        val fresh = reports.filter { it.ts > nativeCursor }
+        fresh.maxOfOrNull { it.ts }?.let { nativeCursor = it }
+        fresh.forEach { captureNativeCrash(it.type, it.ts, it.stack, it.version) }
+        return fresh.size
+    }
+
+    /**
+     * Record an unhandled exception as a fatal error and persist it immediately, so it is sent on
+     * the next launch. Platform crash hooks call this from the crashing thread.
+     */
+    fun captureFatal(error: Throwable) =
+        record(
+            "error",
+            buildJsonObject {
+                put("type", error::class.simpleName ?: "Error")
+                put("message", error.message.orEmpty().take(4000))
+                put("stack", error.stackTraceToString().take(10000))
+                put("fatal", true)
+                put("handled", false)
+                putJsonObject("tags") { put("source", "unhandled") }
+            },
+        )
 
     fun inspect() = buildJsonObject {
         put("session", session)

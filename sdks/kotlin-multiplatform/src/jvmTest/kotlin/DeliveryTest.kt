@@ -1,4 +1,4 @@
-import dev.pulso.shared.Pulso
+import dev.pulso.shared.*
 import java.io.File
 import kotlin.test.*
 import kotlinx.serialization.json.*
@@ -100,5 +100,39 @@ class DeliveryTest {
         disabled.track("ignored")
         assertEquals(0, disabled.pending)
         assertFalse(state!!.contains("test"))
+    }
+
+    class FakeExit(val reason: Int, val timestamp: Long, val processName: String)
+
+    class FakeManager(private val exits: List<FakeExit>) {
+        fun getHistoricalProcessExitReasons(pkg: String, pid: Int, max: Int) = exits
+    }
+
+    class FakeContext(private val exits: List<FakeExit>) {
+        fun getPackageName() = "dev.app"
+
+        fun getSystemService(name: String): Any? = FakeManager(exits)
+    }
+
+    @Test
+    fun nativeDiagnostics() {
+        var state: String? = null
+        fun create() =
+            Pulso("https://example.invalid", "pk_native", "android", state, { state = it }, debug = true) { _, _ ->
+                error("offline")
+            }
+        val context = FakeContext(listOf(FakeExit(5, 100, "dev.app"), FakeExit(4, 150, "dev.app")))
+        val sdk = create()
+        assertEquals(0, AndroidDiagnostics.exitCrashes(context).size)
+        assertEquals(2, sdk.captureNativeCrashes(AndroidDiagnostics.exitCrashes(context, sdk = 30)))
+        val uninstall = sdk.installCrashHandler()
+        Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), IllegalStateException("boom"))
+        uninstall()
+        val next = create()
+        assertEquals(1, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 150), NativeCrash("AndroidCrash", 200))))
+        assertTrue("IllegalStateException" in state!!)
+        assertEquals(4, next.pending)
+        next.configureConsent(crashes = false)
+        assertEquals(0, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 300))))
     }
 }

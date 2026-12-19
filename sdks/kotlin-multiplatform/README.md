@@ -14,4 +14,10 @@ pulso.track("demo_tap")
 while (pulso.pending > 0 && pulso.flush()) { /* drain acknowledged batches */ }
 ```
 
-The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. This shared client supports tracking, screens and identity. Use the dedicated platform SDKs for flags, feedback and performance.
+The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. The shared client covers tracking, screens, identity, consent, flags, experiments, feedback, performance, errors and RevenueCat identity.
+
+## Crashes
+
+Call `installCrashHandler()` early to record unhandled Kotlin exceptions on JVM and iOS. The report is written through `persist` before the previous handler runs, so `persist` must write synchronously. It is sent on the next launch.
+
+Call `collectNativeCrashes()` on iOS to forward MetricKit crash diagnostics, or `collectNativeCrashes(context)` on Android 11+ to forward ApplicationExitInfo crash exits. Reports are forwarded once, need crash consent and stay outside the current session. On Android, Java exits are skipped while the crash handler is active because it already kept the stack trace.
