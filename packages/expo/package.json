@@ -9,15 +9,15 @@
     "@pulso/sdk": "workspace:^"
   },
   "peerDependencies": {
+    "@react-native-async-storage/async-storage": "*",
+    "@react-native-community/netinfo": "*",
     "expo": "*",
-    "react": "*",
-    "react-native": "*",
     "expo-application": "*",
     "expo-device": "*",
-    "expo-updates": "*",
     "expo-router": "*",
-    "@react-native-async-storage/async-storage": "*",
-    "@react-native-community/netinfo": "*"
+    "expo-updates": "*",
+    "react": "*",
+    "react-native": "*"
   },
   "peerDependenciesMeta": {
     "expo": {
@@ -47,5 +47,9 @@
     "@react-native-community/netinfo": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "@react-native/metro-config": "0.88.2",
+    "react-native": "0.88.2"
   }
 }
