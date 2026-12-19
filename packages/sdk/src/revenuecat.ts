@@ -1,4 +1,26 @@
 import type { Integration, PulsoClient } from "./types.js";
+export function commerce(client: PulsoClient<any>) {
+  const run = async <T>(kind: "purchase" | "restore" | "paywall", action: () => Promise<T>, product?: string) => {
+    client.track(kind === "paywall" ? "paywall_viewed" : kind + "_started", {product});
+    try {
+      const result = await action();
+      if (kind !== "paywall") client.track(kind + "_completed", {product});
+      return result;
+    } catch (error) {
+      const cancelled = (error as {userCancelled?:boolean} | null)?.userCancelled;
+      client.track(kind + (cancelled ? "_cancelled" : "_failed"), {product});
+      throw error;
+    } finally {
+      if (kind === "paywall") client.track("paywall_closed");
+    }
+  };
+  return {
+    purchase: <T>(product:string, action:()=>Promise<T>) => run("purchase", action, product),
+    restore: <T>(action:()=>Promise<T>) => run("restore", action),
+    paywall: <T>(action:()=>Promise<T>) => run("paywall", action),
+  };
+}
+
 type Info = { entitlements: { active: Record<string, unknown> } };
 type Purchases = {
   getAppUserID(): Promise<string>;
