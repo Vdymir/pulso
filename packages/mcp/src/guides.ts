@@ -41,8 +41,8 @@ const guides: Record<Platform, Guide> = {
 import { PulsoErrorBoundary, PulsoProvider } from "@pulso/sdk/react";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
-  publicKey: "pk_…",
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
   app: { version: "1.4.0" },
   performance: { instrumentFetch: true },
 });
@@ -81,8 +81,8 @@ import { createPulso } from "@pulso/sdk";
 import { nativeCrashes } from "@pulso/native";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
-  publicKey: "pk_…",
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
   storage: AsyncStorage, // mmkvStorage(mmkv) is safer for fatal errors
   appState: AppState,
   app: { version: "1.4.0", buildNumber: "42", platform: Platform.OS },
@@ -114,8 +114,8 @@ import { createExpoPulso } from "@pulso/expo";
 import { nativeCrashes } from "@pulso/native";
 
 export const pulso = createExpoPulso({
-  endpoint: "https://pulso.example.com",
-  publicKey: "pk_…",
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
   debug: __DEV__,
   integrations: [nativeCrashes()], // optional, needs a development or production build
 });
@@ -135,7 +135,7 @@ export default function Layout() {
       {
         title: "Errors and crashes",
         text: "JS errors are captured automatically. Install the @pulso/native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps with the CLI using updateId as the release for OTA bundles.",
-        code: `node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \\
+        code: `node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \\
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map`,
         lang: "sh",
       },
@@ -159,7 +159,7 @@ export default function Layout() {
         text: "The initializer throws for keys without the pk_ prefix or insecure endpoints. Create one instance for the app.",
         code: `import Pulso
 
-let client = try Pulso(publicKey: "pk_…", endpoint: URL(string: "https://pulso.example.com")!)`,
+let client = try Pulso(publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!)`,
         lang: "swift",
       },
       { title: "Track", text: "Properties are [String: Any].", code: `await client.screen("Home")\nawait client.track("purchase_completed", ["product": "premium", "price": 9.99])\nawait client.identify("user-123")\nawait client.reset() // on sign-out`, lang: "swift" },
@@ -202,7 +202,7 @@ dependencies { implementation("dev.pulso:pulso-kotlin:0.1.0") }
         code: `import dev.pulso.Pulso
 import dev.pulso.collectNativeCrashes
 
-private val client by lazy { Pulso("pk_…", "https://pulso.example.com", filesDir) }`,
+private val client by lazy { Pulso("pk_demo", "https://example.invalid", filesDir) }`,
         lang: "kotlin",
       },
       { title: "Track", text: "Properties are Map<String, Any?>.", code: `client.screen("Home")\nclient.track("purchase_completed", mapOf("product" to "premium", "price" to 9.99))\nclient.identify("user-123")\nclient.reset() // on sign-out`, lang: "kotlin" },
@@ -241,8 +241,8 @@ override fun onDestroy() { uninstall(); client.close(); super.onDestroy() }`,
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final client = await Pulso.create(
-    publicKey: 'pk_…',
-    endpoint: 'https://pulso.example.com',
+    publicKey: 'pk_demo',
+    endpoint: 'https://example.invalid',
     captureUnhandled: true,
   );
   await client.collectNativeCrashes();
@@ -276,7 +276,7 @@ implementation("dev.pulso:pulso-multiplatform:0.1.0")`,
       {
         title: "Initialize",
         text: "Note the argument order: endpoint, then public key, then platform. post must be a synchronous JSON POST that returns the response text and throws on network or HTTP errors, without following redirects. persist must write synchronously.",
-        code: `val pulso = dev.pulso.shared.Pulso("https://pulso.example.com", "pk_…", "ios",
+        code: `val pulso = dev.pulso.shared.Pulso("https://example.invalid", "pk_demo", "ios",
     restored = store.read(), persist = { store.write(it) },
     post = { url, body -> http.postJson(url, body) })`,
         lang: "kotlin",
