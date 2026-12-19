@@ -10,6 +10,8 @@ Connect RevenueCat to see which issues affect paying customers and how much reve
 
 [SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [MIT license](LICENSE)
 
+![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
+
 ## Run locally
 
 Use Bun 1.5 or later. From the repository root, run the following commands.
@@ -58,6 +60,57 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 | Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates                                                                   |
 | Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
 | Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
+
+## Screenshots
+
+All screenshots use the simulated demo data from `apps/server/src/seed.ts`.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/02-overview.png" alt="App overview with active users, sessions, crash-free rates, revenue and errors"><br><sub><b>Overview</b> · usage, stability and revenue for one app</sub></td>
+    <td width="50%"><img src="docs/screenshots/11-revenue.png" alt="Revenue tab with net revenue, MRR, subscriptions, trials and churn"><br><sub><b>Revenue</b> · RevenueCat sales, MRR, trials and churn</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-experiments.png" alt="A/B experiment comparing control and v2 conversion with confidence intervals"><br><sub><b>Experiments</b> · conversion per variant with confidence intervals</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-funnels.png" alt="Three-step funnel from app open to paywall to trial"><br><sub><b>Funnels</b> · step conversion and time between steps</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/08-errors.png" alt="Grouped error issues with affected users and releases"><br><sub><b>Errors</b> · grouped issues, regressions and affected payers</sub></td>
+    <td width="50%"><img src="docs/screenshots/10-performance.png" alt="Performance tab with startup percentiles and slow HTTP routes"><br><sub><b>Performance</b> · startup and HTTP latency percentiles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/07-retention.png" alt="Weekly retention cohorts"><br><sub><b>Retention</b> · weekly cohorts</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="User profile with plan, subscription and event timeline"><br><sub><b>Users</b> · profile, subscription and timeline</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>More screenshots</summary>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-events.png" alt="Event explorer"><br><sub>Events</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-live.png" alt="Live event stream"><br><sub>Live</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/09-error-detail.png" alt="Error issue detail with affected and paying users, versions and platforms"><br><sub>Error detail</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-feedback.png" alt="User feedback inbox"><br><sub>Feedback</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/14-flags.png" alt="Feature flag list"><br><sub>Flags</sub></td>
+    <td width="50%"><img src="docs/screenshots/15-flag-editor.png" alt="Feature flag editor with a 50% rollout"><br><sub>Flag editor</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/16-sdk-health.png" alt="SDK health for the JavaScript, Swift and Kotlin SDKs"><br><sub>SDK health</sub></td>
+    <td width="50%"><img src="docs/screenshots/17-settings.png" alt="Settings with the public key and SDK snippets"><br><sub>Settings</sub></td>
+  </tr>
+</table>
+
+The dashboard is also available in Spanish:
+
+<img src="docs/screenshots/18-revenue-es.png" alt="Revenue tab in Spanish">
+
+</details>
 
 ## Connect RevenueCat
 

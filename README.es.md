@@ -9,6 +9,8 @@ feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada 
 
 > Lo que no se mide no se puede mejorar.
 
+![Portafolio de Pulso que compara ingresos netos, MRR, usuarios activos y sesiones sin crash de tres apps de demostración](docs/screenshots/01-portfolio.png)
+
 ```
 packages/sdk      SDK sin dependencias (web, React Native/Expo, Node) + bindings de React
 apps/server       API (Effect 4 + SQLite embebido): ingesta, flags, webhook de RevenueCat, métricas
@@ -112,6 +114,53 @@ el último precio de cada suscripción activa (sin contar trials).
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
+
+## Capturas
+
+Las capturas usan los datos simulados de `apps/server/src/seed.ts`. Salvo la de ingresos, muestran el panel en inglés; el selector de idioma lo cambia a español.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/18-revenue-es.png" alt="Pestaña de ingresos en español con ingresos netos, MRR, suscripciones, trials y churn"><br><sub><b>Ingresos</b> · ventas de RevenueCat, MRR, trials y churn</sub></td>
+    <td width="50%"><img src="docs/screenshots/02-overview.png" alt="Resumen de una app con usuarios activos, sesiones, estabilidad, ingresos y errores"><br><sub><b>Resumen</b> · uso, estabilidad e ingresos de una app</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-experiments.png" alt="Experimento A/B que compara la conversión de control y v2 con intervalos de confianza"><br><sub><b>Experimentos</b> · conversión por variante con intervalos de confianza</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-funnels.png" alt="Embudo de tres pasos desde abrir la app hasta el paywall y el trial"><br><sub><b>Embudos</b> · conversión y tiempo entre pasos</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/08-errors.png" alt="Incidencias de errores agrupadas con usuarios y versiones afectadas"><br><sub><b>Errores</b> · incidencias agrupadas, regresiones y pagadores afectados</sub></td>
+    <td width="50%"><img src="docs/screenshots/10-performance.png" alt="Rendimiento con percentiles de arranque y rutas HTTP lentas"><br><sub><b>Rendimiento</b> · percentiles de arranque y latencia HTTP</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/07-retention.png" alt="Cohortes de retención semanal"><br><sub><b>Retención</b> · cohortes semanales</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="Perfil de usuario con plan, suscripción y línea de tiempo"><br><sub><b>Usuarios</b> · perfil, suscripción y línea de tiempo</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary>Más capturas</summary>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-events.png" alt="Explorador de eventos"><br><sub>Eventos</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-live.png" alt="Eventos en vivo"><br><sub>En vivo</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/09-error-detail.png" alt="Detalle de una incidencia con usuarios y pagadores afectados, versiones y plataformas"><br><sub>Detalle de un error</sub></td>
+    <td width="50%"><img src="docs/screenshots/12-feedback.png" alt="Bandeja de feedback de usuarios"><br><sub>Feedback</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/14-flags.png" alt="Lista de feature flags"><br><sub>Flags</sub></td>
+    <td width="50%"><img src="docs/screenshots/15-flag-editor.png" alt="Editor de un feature flag con rollout del 50 %"><br><sub>Editor de flags</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/16-sdk-health.png" alt="Salud de los SDK de JavaScript, Swift y Kotlin"><br><sub>Salud del SDK</sub></td>
+    <td width="50%"><img src="docs/screenshots/17-settings.png" alt="Ajustes con la clave pública y los fragmentos del SDK"><br><sub>Ajustes</sub></td>
+  </tr>
+</table>
+
+</details>
 
 ## Respecto a Nexo
 
