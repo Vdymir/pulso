@@ -1,0 +1,202 @@
+import { createHmac } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPulso, memoryStorage } from "../../../packages/sdk/src/index.ts";
+import { createApp } from "../src/app.ts";
+import { openDb } from "../src/db.ts";
+
+const ADMIN = "adm_test";
+const DAY = 86_400_000;
+let app: ReturnType<typeof createApp>;
+
+const api = async (path: string, init: { method?: string; body?: unknown } = {}) => {
+  const res = await app.request(path, {
+    method: init.method ?? "GET",
+    headers: { authorization: `Bearer ${ADMIN}` },
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  });
+  return { status: res.status, body: res.status === 204 ? null : await res.json() } as { status: number; body: any };
+};
+
+const sdk = (publicKey: string, extra: Record<string, unknown> = {}) =>
+  createPulso({
+    endpoint: "http://pulso.local",
+    publicKey,
+    storage: memoryStorage(),
+    refreshIntervalMs: 0,
+    captureUnhandled: false,
+    fetch: ((url: string, init: RequestInit) => app.request(url, init)) as unknown as typeof fetch,
+    ...extra,
+  });
+
+const rcEvent = (appId: string, auth: string, event: Record<string, unknown>, headers: Record<string, string> = {}) =>
+  app.request(`/v1/integrations/revenuecat/${appId}`, {
+    method: "POST",
+    headers: { authorization: auth, "content-type": "application/json", ...headers },
+    body: JSON.stringify({ api_version: "1.0", event: { environment: "PRODUCTION", store: "APP_STORE", ...event } }),
+  });
+
+let created: any;
+beforeEach(async () => {
+  app = createApp(openDb(":memory:"), { adminToken: ADMIN, publicUrl: "https://pulso.example.com" });
+  created = (await api("/api/apps", { method: "POST", body: { name: "Mi App" } })).body;
+});
+
+describe("admin", () => {
+  it("exige el token de administrador", async () => {
+    expect((await app.request("/api/apps")).status).toBe(401);
+    expect((await app.request("/api/apps", { headers: { authorization: "Bearer nope" } })).status).toBe(401);
+    expect(created.publicKey).toMatch(/^pk_/);
+    expect(created.revenueCat.webhookUrl).toBe(`https://pulso.example.com/v1/integrations/revenuecat/${created.id}`);
+  });
+
+  it("rechaza ingesta con una clave desconocida", async () => {
+    const res = await app.request("/v1/ingest?key=pk_nope", { method: "POST", body: JSON.stringify({ events: [] }) });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("del SDK al dashboard", () => {
+  it("analítica, sesiones, identidades y embudo", async () => {
+    const a = sdk(created.publicKey, { app: { version: "2.0.0", platform: "ios" } });
+    a.track("app_opened"); // anónimo todavía
+    await a.identify("ana", { plan: "free" });
+    a.screen("Home");
+    a.track("paywall_viewed");
+    a.track("purchase_completed", { plan: "pro" });
+    await a.flush();
+    const b = sdk(created.publicKey, { app: { version: "1.9.0", platform: "android" } });
+    b.track("paywall_viewed");
+    b.captureException(new Error("Timeout after 3000 ms"), {});
+    b.captureException(new Error("Timeout after 5000 ms"), { fatal: true });
+    await b.flush();
+
+    const o = (await api(`/api/apps/${created.id}/overview?days=7`)).body;
+    expect(o.kpis.activeUsers).toBe(2); // "ana" cuenta una vez: lo anónimo se unió al identificarse
+    expect(o.kpis.sessions).toBe(2);
+    expect(o.kpis.crashFreeSessions).toBe(0.5);
+    expect(o.topEvents.find((e: any) => e.name === "paywall_viewed")).toMatchObject({ count: 2, users: 2 });
+    expect(o.platforms.map((p: any) => p.value).sort()).toEqual(["android", "ios"]);
+    expect(o.daily).toHaveLength(7);
+
+    const issues = (await api(`/api/apps/${created.id}/issues`)).body;
+    expect(issues).toHaveLength(1); // los dos timeouts se agrupan en una incidencia
+    expect(issues[0]).toMatchObject({ events: 2, fatal: 1 });
+    const detail = (await api(`/api/apps/${created.id}/issues/${issues[0].id}`)).body;
+    expect(detail.latest.stack).toContain("Error");
+    expect(detail.versions[0].value).toBe("1.9.0");
+
+    const funnel = (
+      await api(`/api/apps/${created.id}/funnel`, { method: "POST", body: { steps: ["paywall_viewed", "purchase_completed"] } })
+    ).body;
+    expect(funnel.map((s: any) => s.users)).toEqual([2, 1]);
+    expect(funnel[1].conversion).toBe(0.5);
+
+    const ev = (await api(`/api/apps/${created.id}/events/purchase_completed?prop=plan`)).body;
+    expect(ev.props).toEqual(["plan"]);
+    expect(ev.values).toEqual([{ value: "pro", count: 1, users: 1 }]);
+
+    const user = (await api(`/api/apps/${created.id}/users/ana`)).body;
+    expect(user.traits).toEqual({ plan: "free" });
+    expect(user.timeline.map((t: any) => t.title)).toEqual(expect.arrayContaining(["app_opened", "purchase_completed"]));
+    a.close();
+    b.close();
+  });
+
+  it("flags con reglas y rollout", async () => {
+    const put = await api(`/api/apps/${created.id}/flags/new-paywall`, {
+      method: "PUT",
+      body: {
+        type: "string",
+        defaultValue: "control",
+        rules: [{ conditions: [{ attr: "platform", op: "eq", value: "ios" }, { attr: "appVersion", op: "version_gte", value: "2.0.0" }], value: "v2" }],
+        rollout: { percentage: 100, value: "rollout" },
+      },
+    });
+    expect(put.status).toBe(200);
+    const bad = await api(`/api/apps/${created.id}/flags/x`, { method: "PUT", body: { type: "boolean", defaultValue: "no" } });
+    expect(bad.status).toBe(400);
+
+    const ios = sdk(created.publicKey, { app: { version: "2.1.0", platform: "ios" }, defaults: { "new-paywall": "control" } });
+    const old = sdk(created.publicKey, { app: { version: "1.0.0", platform: "ios" }, defaults: { "new-paywall": "control" } });
+    await Promise.all([ios.refreshFlags(), old.refreshFlags()]);
+    expect(ios.getFlag("new-paywall")).toBe("v2");
+    expect(old.getFlag("new-paywall")).toBe("rollout");
+    ios.close();
+    old.close();
+  });
+
+  it("feedback con captura", async () => {
+    const c = sdk(created.publicKey);
+    await expect(c.reportBug({ message: "  " })).rejects.toThrow(/vacío/);
+    const png = "data:image/png;base64," + Buffer.from("fake-png").toString("base64");
+    const res = await c.reportBug({ message: "No carga el perfil", screenshot: png });
+    expect(res.queued).toBe(false);
+    const list = (await api(`/api/apps/${created.id}/feedback`)).body;
+    expect(list[0]).toMatchObject({ kind: "bug", message: "No carga el perfil", has_screenshot: 1 });
+    const img = await app.request(`/api/apps/${created.id}/feedback/${list[0].id}/screenshot`, { headers: { authorization: `Bearer ${ADMIN}` } });
+    expect(img.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await img.arrayBuffer()).toString()).toBe("fake-png");
+    c.close();
+  });
+});
+
+describe("RevenueCat", () => {
+  it("valida la autorización, deduplica y calcula ingresos, MRR y conversión de trials", async () => {
+    const auth = created.revenueCat.authorizationHeader;
+    const now = Date.now();
+    expect((await rcEvent(created.id, "wrong", { id: "x", type: "TEST" })).status).toBe(401);
+    expect(((await (await rcEvent(created.id, auth, { id: "t", type: "TEST" })).json()) as any).stored).toBe(false);
+
+    // El usuario usa la app y se une su id anónimo de RevenueCat.
+    const c = sdk(created.publicKey, { app: { platform: "android" } });
+    await c.identify("luis");
+    c.linkRevenueCat("$RCAnonymousID:luis");
+    c.captureException(new Error("crash"), { fatal: true });
+    await c.flush();
+
+    const sub = { app_user_id: "$RCAnonymousID:luis", original_app_user_id: "$RCAnonymousID:luis", product_id: "pro_monthly", original_transaction_id: "otx1" };
+    await rcEvent(created.id, auth, { ...sub, id: "e1", type: "INITIAL_PURCHASE", period_type: "TRIAL", price: 0, purchased_at_ms: now - 10 * DAY, expiration_at_ms: now - 3 * DAY, event_timestamp_ms: now - 10 * DAY });
+    const renewal = { ...sub, id: "e2", type: "RENEWAL", period_type: "NORMAL", is_trial_conversion: true, price: 9.99, price_in_purchased_currency: 9.99, currency: "USD", commission_percentage: 0.15, tax_percentage: 0.1, purchased_at_ms: now - 3 * DAY, expiration_at_ms: now + 27 * DAY, event_timestamp_ms: now - 3 * DAY, country_code: "MX" };
+    await rcEvent(created.id, auth, renewal);
+    await rcEvent(created.id, auth, renewal); // reintento de RevenueCat: se ignora
+    // Otro usuario (identificado con el mismo id en RevenueCat) compra y pide reembolso.
+    await rcEvent(created.id, auth, { app_user_id: "maria", product_id: "pro_yearly", original_transaction_id: "otx2", id: "e3", type: "INITIAL_PURCHASE", period_type: "NORMAL", price: 59.99, purchased_at_ms: now - 2 * DAY, expiration_at_ms: now + 363 * DAY, event_timestamp_ms: now - 2 * DAY });
+    await rcEvent(created.id, auth, { app_user_id: "maria", product_id: "pro_yearly", original_transaction_id: "otx2", id: "e4", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -59.99, event_timestamp_ms: now - DAY, expiration_at_ms: now - DAY });
+    // Sandbox no cuenta por defecto.
+    await rcEvent(created.id, auth, { app_user_id: "qa", product_id: "pro_monthly", id: "e5", type: "INITIAL_PURCHASE", period_type: "NORMAL", price: 9.99, environment: "SANDBOX", purchased_at_ms: now, expiration_at_ms: now + 30 * DAY, event_timestamp_ms: now });
+
+    const r = (await api(`/api/apps/${created.id}/revenue?days=30`)).body;
+    expect(r.kpis).toMatchObject({
+      grossRevenue: 69.98,
+      refunds: -59.99,
+      netRevenue: 9.99,
+      activeSubscriptions: 1,
+      trialsStarted: 1,
+      trialConversions: 1,
+      payersWithCrashes: 1,
+    });
+    expect(r.kpis.mrr).toBeCloseTo(10.14, 1); // 9.99 por un periodo de 30 días → mensual
+    expect(r.kpis.proceeds).toBeCloseTo(9.99 * 0.75, 1); // la compra reembolsada se anula
+    expect(r.byPlatform).toEqual(expect.arrayContaining([{ key: "android", revenue: 9.99 }]));
+    expect(r.recent.find((x: any) => x.id === "e2").user_key).toBe("luis");
+
+    const withSandbox = (await api(`/api/apps/${created.id}/revenue?days=30&sandbox=1`)).body;
+    expect(withSandbox.kpis.grossRevenue).toBe(79.97);
+
+    const portfolio = (await api("/api/portfolio?days=30")).body;
+    expect(portfolio.apps[0]).toMatchObject({ name: "Mi App", netRevenue: 9.99, activeSubscriptions: 1 });
+    c.close();
+  });
+
+  it("verifica la firma HMAC si hay secreto configurado", async () => {
+    await api(`/api/apps/${created.id}`, { method: "PATCH", body: { rcSigningSecret: "whsec_1" } });
+    const auth = created.revenueCat.authorizationHeader;
+    const body = JSON.stringify({ api_version: "1.0", event: { id: "s1", type: "RENEWAL", app_user_id: "u", product_id: "p", price: 1, event_timestamp_ms: Date.now() } });
+    const t = Math.floor(Date.now() / 1000);
+    const sign = (secret: string) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
+    const send = (sig: string) =>
+      app.request(`/v1/integrations/revenuecat/${created.id}`, { method: "POST", headers: { authorization: auth, "x-revenuecat-webhook-signature": sig }, body });
+    expect((await send(sign("otro"))).status).toBe(401);
+    expect((await send(sign("whsec_1"))).status).toBe(200);
+  });
+});

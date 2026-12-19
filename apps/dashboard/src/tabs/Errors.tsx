@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { type TabProps, UserLink } from "../AppView.tsx";
+import { api, type Issue, type IssueDetail } from "../api.ts";
+import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
+import { ago, date, int } from "../format.ts";
+import { go, useApi } from "../hooks.ts";
+
+const STATUS: Record<string, string> = { open: "Abierta", regressed: "Regresión", resolved: "Resuelta", ignored: "Ignorada" };
+
+const Json = ({ value }: { value: unknown }) =>
+  value && typeof value === "object" && Object.keys(value).length > 0 ? <pre>{JSON.stringify(value, null, 2)}</pre> : <span className="muted">—</span>;
+
+const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days: number }) => {
+  const { data, error, loading, reload } = useApi<IssueDetail>(`/api/apps/${appId}/issues/${encodeURIComponent(issueId)}?days=${days}`);
+  const [busy, setBusy] = useState(false);
+  if (error) return <div className="error-box">{error}</div>;
+  if (!data) return <div className="empty">Cargando…</div>;
+  const setStatus = async (status: string) => {
+    setBusy(true);
+    try {
+      await api(`/api/apps/${appId}/issues/${issueId}`, { method: "PATCH", body: { status } });
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const { issue, latest } = data;
+  return (
+    <div className={`stack${loading ? " loading" : ""}`}>
+      <div className="row">
+        <button onClick={() => go(`/apps/${appId}/errores`)}>← Errores</button>
+        <span className="badge">{STATUS[issue.status] ?? issue.status}</span>
+        <span className="spacer" />
+        {issue.status !== "resolved" && (
+          <button disabled={busy} onClick={() => setStatus("resolved")}>
+            Resolver
+          </button>
+        )}
+        {issue.status !== "ignored" && (
+          <button disabled={busy} onClick={() => setStatus("ignored")}>
+            Ignorar
+          </button>
+        )}
+        {issue.status !== "open" && (
+          <button disabled={busy} onClick={() => setStatus("open")}>
+            Reabrir
+          </button>
+        )}
+      </div>
+      <section className="card stack">
+        <h2>
+          {issue.type}: {issue.message}
+        </h2>
+        {issue.culprit && <code className="muted">{issue.culprit}</code>}
+        <dl className="kv">
+          <dt>Eventos</dt>
+          <dd>
+            {int(issue.count)} ({int(issue.fatal_count)} fatales)
+          </dd>
+          <dt>Usuarios afectados</dt>
+          <dd>{int(data.users)}</dd>
+          <dt>Usuarios de pago afectados</dt>
+          <dd>{int(data.payingUsers)}</dd>
+          <dt>Primera vez</dt>
+          <dd>
+            {date(issue.first_seen)} · {issue.first_release ?? "—"}
+          </dd>
+          <dt>Última vez</dt>
+          <dd>
+            {date(issue.last_seen)} · {issue.last_release ?? "—"}
+          </dd>
+        </dl>
+      </section>
+      <div className="grid cols-2">
+        <ChartCard
+          title="Eventos"
+          subtitle="por día"
+          table={{
+            rows: data.daily,
+            columns: [
+              { key: "d", label: "Día", render: (r) => r.day },
+              { key: "e", label: "Eventos", num: true, render: (r) => int(r.events) },
+              { key: "u", label: "Usuarios", num: true, render: (r) => int(r.users) },
+            ],
+          }}
+        >
+          <ColumnChart data={data.daily} valueKey="events" label="Eventos" format={int} />
+        </ChartCard>
+        <section className="card stack">
+          <h2>Versiones</h2>
+          <BarList rows={data.versions} label={(r) => r.value} value={(r) => r.events} format={int} />
+          <h2>Plataformas</h2>
+          <BarList rows={data.platforms} label={(r) => r.value} value={(r) => r.events} format={int} />
+        </section>
+      </div>
+      {latest && (
+        <section className="card stack">
+          <div className="card-head" style={{ margin: 0 }}>
+            <h2>Último evento</h2>
+            <span className="sub">
+              {date(latest.ts)} · {latest.platform ?? "—"} {latest.app_version ?? ""} · {latest.handled ? "controlado" : "no controlado"}
+            </span>
+          </div>
+          <div className="row">
+            <span className="muted">Usuario:</span> <UserLink appId={appId} userKey={latest.user_key} />
+          </div>
+          <h3>Stack trace</h3>
+          {latest.stack ? <pre>{latest.stack}</pre> : <span className="muted">Sin stack</span>}
+          <h3>Breadcrumbs</h3>
+          {latest.breadcrumbs?.length ? (
+            <DataTable
+              rows={latest.breadcrumbs}
+              columns={[
+                { key: "t", label: "Hora", render: (b) => new Date(b.ts).toLocaleTimeString("es") },
+                { key: "c", label: "Categoría", render: (b) => b.category },
+                { key: "m", label: "Mensaje", render: (b) => b.message },
+              ]}
+            />
+          ) : (
+            <span className="muted">—</span>
+          )}
+          <div className="grid cols-2">
+            <div>
+              <h3>Tags</h3>
+              <Json value={latest.tags} />
+            </div>
+            <div>
+              <h3>Dispositivo</h3>
+              <Json value={latest.device} />
+            </div>
+          </div>
+          <h3>Extra</h3>
+          <Json value={latest.extra} />
+        </section>
+      )}
+    </div>
+  );
+};
+
+export const ErrorsTab = ({ app, days, sub }: TabProps) => {
+  const [status, setStatus] = useState("");
+  const { data, error, loading } = useApi<Issue[]>(sub[0] ? null : `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`);
+  if (sub[0]) return <Detail appId={app.id} issueId={sub[0]} days={days} />;
+  if (error) return <div className="error-box">{error}</div>;
+  return (
+    <section className={`card${loading ? " loading" : ""}`}>
+      <div className="card-head">
+        <h2>Incidencias</h2>
+        <span className="sub">errores agrupados · ordenadas por fatales y usuarios</span>
+        <span className="spacer" />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
+          <option value="">Todos los estados</option>
+          {Object.entries(STATUS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!data ? (
+        <div className="empty">Cargando…</div>
+      ) : (
+        <DataTable
+          rows={data}
+          onRowClick={(i) => go(`/apps/${app.id}/errores/${i.id}`)}
+          columns={[
+            {
+              key: "m",
+              label: "Error",
+              render: (i) => (
+                <div style={{ maxWidth: 520 }}>
+                  <strong>{i.type}</strong>: {i.message.slice(0, 140)}
+                  {i.culprit && <div className="muted small">{i.culprit}</div>}
+                </div>
+              ),
+            },
+            { key: "s", label: "Estado", render: (i) => <span className="badge">{STATUS[i.status] ?? i.status}</span> },
+            { key: "e", label: "Eventos", num: true, render: (i) => int(i.events) },
+            { key: "f", label: "Fatales", num: true, render: (i) => int(i.fatal) },
+            { key: "u", label: "Usuarios", num: true, render: (i) => int(i.users) },
+            { key: "v", label: "Última versión", render: (i) => i.last_release ?? "—" },
+            { key: "l", label: "Última vez", num: true, render: (i) => ago(i.last_seen) },
+          ]}
+        />
+      )}
+    </section>
+  );
+};

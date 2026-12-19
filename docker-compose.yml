@@ -1,0 +1,13 @@
+services:
+  pulso:
+    build: .
+    ports:
+      - "4318:4318"
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?define ADMIN_TOKEN}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4318}
+    volumes:
+      - pulso-data:/data
+    restart: unless-stopped
+volumes:
+  pulso-data:

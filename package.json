@@ -1,0 +1,13 @@
+{
+  "name": "pulso",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "dev": "pnpm --filter @pulso/server dev",
+    "dev:dashboard": "pnpm --filter @pulso/dashboard dev"
+  },
+  "engines": { "node": ">=22.13" }
+}

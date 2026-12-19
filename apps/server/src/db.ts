@@ -1,0 +1,233 @@
+import { DatabaseSync } from "node:sqlite";
+
+/**
+ * Almacenamiento: SQLite embebido (node:sqlite, sin dependencias nativas) para empezar.
+ * Todo el SQL está aquí y en metrics.ts: al crecer, se migra a Postgres (o ClickHouse para
+ * los eventos) sin tocar el SDK ni el dashboard.
+ */
+export type DB = DatabaseSync;
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS apps (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  public_key TEXT NOT NULL UNIQUE,
+  rc_webhook_auth TEXT NOT NULL,
+  rc_signing_secret TEXT,
+  created_at INTEGER NOT NULL
+);
+
+-- Analítica: track y screen.
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  ts INTEGER NOT NULL,
+  received_at INTEGER NOT NULL,
+  session_id TEXT,
+  user_key TEXT,
+  user_id TEXT,
+  anonymous_id TEXT,
+  platform TEXT,
+  app_version TEXT,
+  props TEXT
+);
+CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
+CREATE INDEX IF NOT EXISTS events_app_name_ts ON events(app_id, kind, name, ts);
+CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  user_key TEXT,
+  user_id TEXT,
+  anonymous_id TEXT,
+  platform TEXT,
+  app_version TEXT,
+  started_at INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  events INTEGER NOT NULL DEFAULT 0,
+  crashed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (app_id, id)
+);
+CREATE INDEX IF NOT EXISTS sessions_app_started ON sessions(app_id, started_at);
+CREATE INDEX IF NOT EXISTS sessions_anon ON sessions(app_id, anonymous_id);
+
+CREATE TABLE IF NOT EXISTS issues (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  fingerprint TEXT NOT NULL,
+  type TEXT NOT NULL,
+  message TEXT NOT NULL,
+  culprit TEXT,
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  fatal_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open',
+  first_release TEXT,
+  last_release TEXT,
+  UNIQUE (app_id, fingerprint)
+);
+
+CREATE TABLE IF NOT EXISTS errors (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  message TEXT NOT NULL,
+  stack TEXT,
+  fatal INTEGER NOT NULL,
+  handled INTEGER NOT NULL,
+  session_id TEXT,
+  user_key TEXT,
+  platform TEXT,
+  app_version TEXT,
+  tags TEXT,
+  extra TEXT,
+  breadcrumbs TEXT,
+  device TEXT
+);
+CREATE INDEX IF NOT EXISTS errors_issue_ts ON errors(issue_id, ts);
+CREATE INDEX IF NOT EXISTS errors_app_ts ON errors(app_id, ts);
+
+CREATE TABLE IF NOT EXISTS perf (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  value REAL NOT NULL,
+  unit TEXT NOT NULL,
+  session_id TEXT,
+  user_key TEXT,
+  platform TEXT,
+  app_version TEXT,
+  attrs TEXT
+);
+CREATE INDEX IF NOT EXISTS perf_app_name_ts ON perf(app_id, name, ts);
+
+-- Perfiles (identify) y unión anónimo → usuario.
+CREATE TABLE IF NOT EXISTS users (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  traits TEXT,
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  PRIMARY KEY (app_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS identities (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  anonymous_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, anonymous_id)
+);
+-- appUserID de RevenueCat → user_key de Pulso.
+CREATE TABLE IF NOT EXISTS rc_aliases (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  rc_app_user_id TEXT NOT NULL,
+  user_key TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, rc_app_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  email TEXT,
+  screenshot TEXT,
+  user_key TEXT,
+  session_id TEXT,
+  platform TEXT,
+  app_version TEXT,
+  metadata TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_app_created ON feedback(app_id, created_at);
+
+CREATE TABLE IF NOT EXISTS flags (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  type TEXT NOT NULL,
+  default_value TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  rules TEXT NOT NULL DEFAULT '[]',
+  rollout TEXT,
+  description TEXT,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, key)
+);
+
+-- Webhooks de RevenueCat (idempotentes por id de evento).
+CREATE TABLE IF NOT EXISTS revenue_events (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  app_user_id TEXT,
+  original_app_user_id TEXT,
+  user_key TEXT,
+  product_id TEXT,
+  period_type TEXT,
+  store TEXT,
+  environment TEXT,
+  price_usd REAL,
+  price_local REAL,
+  currency TEXT,
+  tax_pct REAL,
+  commission_pct REAL,
+  ts INTEGER NOT NULL,
+  purchased_at INTEGER,
+  expiration_at INTEGER,
+  transaction_id TEXT,
+  original_transaction_id TEXT,
+  is_trial_conversion INTEGER,
+  cancel_reason TEXT,
+  expiration_reason TEXT,
+  country TEXT,
+  raw TEXT NOT NULL,
+  received_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS revenue_app_ts ON revenue_events(app_id, ts);
+CREATE INDEX IF NOT EXISTS revenue_app_user ON revenue_events(app_id, app_user_id);
+`;
+
+export const openDb = (path: string): DB => {
+  const db = new DatabaseSync(path);
+  db.exec(SCHEMA);
+  return db;
+};
+
+/** Ejecuta `fn` en una transacción (rollback si lanza). */
+export const tx = <T>(db: DB, fn: () => T): T => {
+  db.exec("BEGIN");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+};
+
+export const json = (value: unknown): string | null =>
+  value === undefined || value === null ? null : JSON.stringify(value);
+
+export const parse = <T = unknown>(text: unknown): T | null => {
+  if (typeof text !== "string" || text === "") return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+};

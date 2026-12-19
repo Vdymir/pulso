@@ -1,0 +1,275 @@
+import type { SendResult } from "./transport.js";
+import type { StorageAdapter } from "./types.js";
+import { backoff, byteLength, unref, within } from "./util.js";
+
+const LOAD_TIMEOUT_MS = 4_000;
+import { readJson, type Writer } from "./storage.js";
+
+export interface QueueOptions<T extends { id: string }> {
+  storage: StorageAdapter;
+  writer: Writer;
+  /** Clave de la cola persistida. */
+  key: string;
+  /** Clave para escrituras de emergencia antes de cargar (crash al arrancar). */
+  emergencyKey: string;
+  maxItems: number;
+  batchSize: number;
+  flushDelayMs: number;
+  persistDelayMs: number;
+  retryBaseMs: number;
+  retryMaxMs: number;
+  /** `fetch` con keepalive rechaza cuerpos de más de 64 KiB: se deja margen. */
+  keepaliveMaxBytes: number;
+  send: (batch: T[], keepalive: boolean) => Promise<SendResult>;
+  /** Al desbordar se descarta primero el elemento más antiguo de menor prioridad. */
+  priority?: (item: T) => number;
+  /** Se aplica a los elementos restaurados del disco (p. ej. completar el sessionId). */
+  restore?: (item: T) => T | null;
+  log: (...args: unknown[]) => void;
+}
+
+/**
+ * Cola persistente con envío en lotes:
+ *  - sobrevive a reinicios (se guarda agrupando escrituras) y a crashes (`push(…, { urgent })`)
+ *  - un solo envío a la vez; lo que llega durante el envío va en el siguiente lote
+ *  - reintentos con backoff exponencial y jitter
+ *  - un 400/413/422 se reintenta elemento a elemento para descartar solo los inválidos
+ */
+export class PersistentQueue<T extends { id: string }> {
+  private items: T[] = [];
+  private sending = new Set<T>();
+  private loaded = false;
+  private wroteEmergency = false;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  private retries = 0;
+  private inflight: Promise<void> | null = null;
+  private closed = false;
+  private paused = false;
+
+  constructor(private readonly o: QueueOptions<T>) {}
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  snapshot(): readonly T[] {
+    return this.items;
+  }
+
+  private loading: Promise<void> | null = null;
+
+  /** Mezcla lo guardado en disco con lo que llegó antes de cargar. Nunca falla. */
+  load(): Promise<void> {
+    this.loading ??= this.doLoad();
+    return this.loading;
+  }
+
+  private async doLoad(): Promise<void> {
+    const [stored, emergency] = await Promise.all([
+      within(readJson(this.o.storage, this.o.key), LOAD_TIMEOUT_MS, null),
+      within(readJson(this.o.storage, this.o.emergencyKey), LOAD_TIMEOUT_MS, null),
+    ]);
+    const restored = [...(Array.isArray(stored) ? stored : []), ...(Array.isArray(emergency) ? emergency : [])] as T[];
+    const seen = new Set(this.items.map((e) => e.id));
+    const fresh: T[] = [];
+    for (const raw of restored) {
+      if (!raw || typeof raw.id !== "string" || seen.has(raw.id)) continue;
+      seen.add(raw.id);
+      const item = this.o.restore ? this.o.restore(raw) : raw;
+      if (item) fresh.push(item);
+    }
+    this.items = [...fresh, ...this.items];
+    this.trim();
+    this.loaded = true;
+    if (restored.length > 0 || this.items.length > 0) void this.persist();
+    if (this.wroteEmergency || Array.isArray(emergency)) void this.o.writer.remove(this.o.emergencyKey);
+    if (this.items.length > 0) this.schedule(fresh.length > 0 ? 0 : this.o.flushDelayMs);
+  }
+
+  push(item: T, opts: { urgent?: boolean } = {}): void {
+    if (this.closed) return;
+    this.items.push(item);
+    this.trim();
+    if (opts.urgent) {
+      this.persistNow();
+      void this.flush();
+      return;
+    }
+    this.schedulePersist();
+    this.schedule();
+  }
+
+  /** Modifica en memoria los elementos que cumplan `match` (p. ej. asignar sessionId). */
+  patch(fn: (item: T) => T): void {
+    this.items = this.items.map((item) => (this.sending.has(item) ? item : fn(item)));
+  }
+
+  /** Borra (memoria y disco) los elementos que cumplan `match`; sin argumento, todos. */
+  clear(match: (item: T) => boolean = () => true): void {
+    this.items = this.items.filter((item) => !match(item));
+    if (this.items.length === 0) {
+      this.retries = 0;
+      this.clearFlushTimer();
+    }
+    void this.persist();
+  }
+
+  /** Mientras está en pausa no envía (sigue aceptando y guardando). */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused && this.items.length > 0) this.schedule();
+  }
+
+  flush(keepalive = false): Promise<void> {
+    this.clearFlushTimer();
+    if (this.closed || this.paused) return Promise.resolve();
+    // Al cerrar la página no se espera a nada: se guarda ya y se envía lo que no esté en vuelo.
+    if (keepalive) {
+      this.persistNow();
+      return this.sendAll(true).then(() => undefined);
+    }
+    if (this.inflight) return this.inflight;
+    // Antes de cargar no se envía (los eventos aún no tienen el contexto completo, p. ej. el id
+    // anónimo): lo urgente ya está a salvo en disco y se enviará en cuanto cargue.
+    if (!this.loading) {
+      this.schedule();
+      return Promise.resolve();
+    }
+    const run = (async () => {
+      await this.loading;
+      const done = await this.sendAll(false);
+      await this.persist();
+      if (!done) {
+        this.retries++;
+        this.clearFlushTimer();
+        this.schedule(backoff(this.retries, this.o.retryBaseMs, this.o.retryMaxMs));
+        return;
+      }
+      this.retries = 0;
+      if (this.items.length > 0) this.schedule();
+    })().finally(() => {
+      this.inflight = null;
+    });
+    this.inflight = run;
+    return run;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    if (this.persistTimer) void this.persist();
+    this.closed = true;
+    this.clearFlushTimer();
+  }
+
+  // ───────── internos ─────────
+
+  private trim(): void {
+    const { maxItems, priority } = this.o;
+    while (this.items.length > maxItems) {
+      let drop = 0;
+      if (priority) {
+        let lowest = Number.POSITIVE_INFINITY;
+        this.items.forEach((item, i) => {
+          const p = priority(item);
+          if (p < lowest && !this.sending.has(item)) {
+            lowest = p;
+            drop = i;
+          }
+        });
+      }
+      this.items.splice(drop, 1);
+    }
+  }
+
+  /** Hasta cargar, escribir la cola sobrescribiría la guardada: `load` persiste al final. */
+  private persist(): Promise<void> {
+    if (this.persistTimer) clearTimeout(this.persistTimer);
+    this.persistTimer = null;
+    if (!this.loaded) return Promise.resolve();
+    return this.o.writer.json(this.o.key, () => this.items);
+  }
+
+  private schedulePersist(): void {
+    if (this.persistTimer) return;
+    this.persistTimer = unref(
+      setTimeout(() => {
+        this.persistTimer = null;
+        void this.persist();
+      }, this.o.persistDelayMs),
+    );
+  }
+
+  /** Escritura síncrona: un crash puede matar el proceso en cuanto vuelve el handler. */
+  private persistNow(): void {
+    if (!this.loaded) this.wroteEmergency = true;
+    this.o.writer.now(this.loaded ? this.o.key : this.o.emergencyKey, this.items);
+  }
+
+  private schedule(delay = this.o.flushDelayMs): void {
+    if (this.flushTimer || this.closed) return;
+    this.flushTimer = unref(
+      setTimeout(() => {
+        this.flushTimer = null;
+        void this.flush();
+      }, delay),
+    );
+  }
+
+  private clearFlushTimer(): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+  }
+
+  private nextBatch(pending: Set<T>, keepalive: boolean): T[] {
+    const candidates = this.items.filter((e) => pending.has(e) && !this.sending.has(e)).slice(0, this.o.batchSize);
+    if (!keepalive) return candidates;
+    let size = 0;
+    const overflow = candidates.findIndex((item) => {
+      size += byteLength(JSON.stringify(item)) + 1;
+      return size > this.o.keepaliveMaxBytes;
+    });
+    return overflow === -1 ? candidates : candidates.slice(0, Math.max(overflow, 1));
+  }
+
+  private forget(sent: T[]): void {
+    const done = new Set(sent);
+    this.items = this.items.filter((e) => !done.has(e));
+  }
+
+  private async post(batch: T[], keepalive: boolean): Promise<SendResult> {
+    for (const e of batch) this.sending.add(e);
+    try {
+      return await this.o.send(batch, keepalive);
+    } catch (e) {
+      this.o.log("envío fallido; se reintentará", e);
+      return "retry";
+    } finally {
+      for (const e of batch) this.sending.delete(e);
+    }
+  }
+
+  /** Devuelve false si toca reintentar más tarde. */
+  private async sendAll(keepalive: boolean): Promise<boolean> {
+    const pending = new Set(this.items);
+    const active = () => !this.closed && !this.paused;
+    while (active()) {
+      const batch = this.nextBatch(pending, keepalive);
+      if (batch.length === 0) return true;
+      for (const e of batch) pending.delete(e);
+      const result = await this.post(batch, keepalive);
+      if (result === "retry") return false;
+      if (result !== "invalid" || batch.length === 1) {
+        if (result !== "sent") this.o.log(`el servidor rechazó ${batch.length} evento(s); se descartan`);
+        this.forget(batch);
+        continue;
+      }
+      for (const item of batch) {
+        if (!active()) return true;
+        if ((await this.post([item], keepalive)) === "retry") return false;
+        this.forget([item]);
+      }
+    }
+    return true;
+  }
+}

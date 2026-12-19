@@ -1,0 +1,140 @@
+# Pulso
+
+Plataforma propia para medir tus apps: **analítica, sesiones, rendimiento, errores, feature flags,
+feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada app.
+
+> Lo que no se mide no se puede mejorar.
+
+```
+packages/sdk      SDK sin dependencias (web, React Native/Expo, Node) + bindings de React
+apps/server       API (Hono + SQLite embebido): ingesta, flags, webhook de RevenueCat, métricas
+apps/dashboard    Panel (React + Vite): portafolio de apps y detalle por app
+```
+
+## Arrancar en local
+
+Requisitos: Node ≥ 22.13 (SQLite y TypeScript nativos) y pnpm.
+
+```bash
+pnpm install
+pnpm --filter @pulso/dashboard build          # el servidor sirve el panel compilado
+
+# Datos de demostración (3 apps, 60 días, SIMULADOS) — opcional
+cd apps/server && node src/seed.ts && cd ../..
+
+ADMIN_TOKEN=elige-un-token-largo pnpm dev      # → http://localhost:4318
+```
+
+Abre `http://localhost:4318`, entra con tu `ADMIN_TOKEN` y crea una app: obtienes su clave
+pública (`pk_…`) y la URL del webhook de RevenueCat.
+
+Para trabajar en el panel con recarga en caliente: `pnpm dev` en una terminal y
+`pnpm dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `ADMIN_TOKEN` | uno temporal en desarrollo; **obligatorio** en producción | Acceso al panel y a `/api` |
+| `PUBLIC_URL` | `http://localhost:4318` | URL pública (la del webhook que ves en Ajustes) |
+| `DATABASE_PATH` | `apps/server/pulso.db` | Fichero SQLite |
+| `PORT` | `4318` | Puerto |
+
+### Producción
+
+```bash
+ADMIN_TOKEN=… PUBLIC_URL=https://pulso.midominio.com docker compose up -d --build
+```
+
+Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier sitio con disco
+persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
+
+## Usar el SDK
+
+```ts
+import { createPulso } from "@pulso/sdk";
+
+export const pulso = createPulso({
+  endpoint: "https://pulso.midominio.com",
+  publicKey: "pk_…",
+  app: { version: "1.4.0" },          // la plataforma se detecta sola
+  defaults: { "new-paywall": "control" },
+});
+
+pulso.track("workout_completed", { minutes: 32 });
+pulso.screen("Progress");
+await pulso.identify(user.id, { plan: "free" });
+pulso.getFlag("new-paywall");             // "control" hasta que responda la red
+pulso.captureException(error);            // los no controlados se capturan solos
+await pulso.measure("checkout.load", () => loadCheckout());
+pulso.markAppReady();                     // tiempo de arranque
+await pulso.reportBug({ message, screenshot });
+```
+
+Guía completa (React, Expo/React Native, Node, privacidad): [`docs/sdk.md`](docs/sdk.md).
+
+## Conectar RevenueCat
+
+1. En el panel: **App → Ajustes** copia la *URL del webhook* y el *Authorization header*.
+2. En RevenueCat: **Project settings → Integrations → Webhooks → Add**, pega ambos valores
+   (opcional: activa la firma y pega el *signing secret* en Ajustes).
+3. Une las identidades. Lo más sencillo es usar el mismo id en los dos sitios:
+   ```ts
+   await Purchases.logIn(user.id);
+   await pulso.identify(user.id);
+   ```
+   Si usas usuarios anónimos de RevenueCat:
+   `pulso.linkRevenueCat(await Purchases.getAppUserID())`.
+4. Envía un evento de prueba desde RevenueCat: se acepta y no se guarda (`TEST`).
+
+Con las identidades unidas, el panel cruza ingresos con uso: ingresos por plataforma, ARPU,
+conversión a pago, **pagadores afectados por crashes** y usuarios de pago afectados por cada error.
+
+Detalles: se deduplica por `event.id` (RevenueCat reintenta), los reembolsos cuentan como
+negativos, el sandbox se excluye salvo que lo pidas, y el MRR se calcula normalizando a 30 días
+el último precio de cada suscripción activa (sin contar trials).
+
+## Qué mide
+
+| Área | Métricas |
+|---|---|
+| Uso | Usuarios activos, DAU/WAU/MAU, nuevos, sesiones, duración, top eventos y pantallas, propiedades de eventos, embudos, retención por cohortes, línea de tiempo por usuario |
+| Calidad | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
+| Rendimiento | Arranque de la app, Web Vitals (LCP, INP, CLS, FCP, TTFB), spans propios, rutas HTTP (p50/p95, tasa de error) |
+| Ingresos | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma |
+| Producto | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas) |
+| Portafolio | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias |
+
+## Respecto a Nexo
+
+Pulso mantiene lo que Nexo hacía bien: cliente que nunca bloquea, cola offline persistente,
+backoff con jitter, guardado síncrono de crashes, keepalive al cerrar la página, detección de
+portales cautivos, envío uno a uno ante un 400 y cliente desactivado con la misma API. Además:
+
+- **Analítica, sesiones y rendimiento**, que Nexo no tenía.
+- **`beforeSend`, `ignoreErrors`, muestreo y límite de errores por minuto** (un bucle de errores
+  ya no inunda el servidor).
+- **Breadcrumbs** adjuntos a cada error.
+- **Captura en Node** (`uncaughtExceptionMonitor`, sin alterar el comportamiento del proceso).
+- **Sin preflight CORS ni datos personales en la URL**: todo va por POST `text/plain` y el
+  `userId` viaja en el cuerpo.
+- **Al desbordar la cola se descarta antes la analítica que los errores.**
+- Servidor y panel propios, incluida la integración con RevenueCat.
+
+## Desarrollo
+
+```bash
+pnpm test        # SDK (unitarios) + servidor (de extremo a extremo con el SDK real)
+pnpm typecheck
+```
+
+## Limitaciones conocidas y siguientes pasos
+
+- **Escala**: SQLite va bien para empezar (cientos de miles de eventos al día en un servidor
+  modesto). Al crecer, mueve los eventos a ClickHouse o Postgres con TimescaleDB. Todo el SQL está
+  en `apps/server/src/db.ts`, `ingest.ts` y `metrics.ts`.
+- **Un solo administrador** (`ADMIN_TOKEN`). Para un equipo hacen falta usuarios y roles.
+- **Stacks sin simbolizar**: falta subir source maps (web) y mapas de Hermes (RN).
+- **Días en UTC** en las series.
+- **Histórico de RevenueCat**: solo llega lo que pase después de configurar el webhook. Para
+  rellenar el pasado, importa desde la API REST v2 de RevenueCat o desde un export CSV.
+- En Node, un crash fatal solo sobrevive al reinicio si pasas un `storage` que escriba en disco de
+  forma síncrona.

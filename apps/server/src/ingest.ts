@@ -1,0 +1,252 @@
+import { z } from "zod";
+import { type DB, json, parse, tx } from "./db.ts";
+import { fingerprintOf } from "./fingerprint.ts";
+import { DAY, shortId } from "./util.ts";
+
+// ───────── Contrato del SDK (mismos límites que packages/sdk/src/sanitize.ts) ─────────
+
+const id = z.string().min(1).max(100);
+const str = (max: number) => z.string().max(max);
+const record = z.record(z.string(), z.unknown());
+
+const ctxSchema = z
+  .object({
+    appVersion: str(80),
+    platform: str(80),
+    buildNumber: str(80),
+    updateId: str(80),
+    runtimeVersion: str(80),
+    channel: str(80),
+  })
+  .partial();
+
+const base = {
+  id,
+  ts: z.number().int().positive(),
+  sessionId: id.optional(),
+  userId: str(200).optional(),
+  anonymousId: id.optional(),
+  ctx: ctxSchema.optional(),
+};
+
+const breadcrumb = z.object({ ts: z.number(), category: str(40), message: str(300), data: record.optional() });
+
+export const eventSchema = z.discriminatedUnion("kind", [
+  z.object({ ...base, kind: z.literal("track"), name: str(120).min(1), props: record.optional() }),
+  z.object({ ...base, kind: z.literal("screen"), name: str(120).min(1), props: record.optional() }),
+  z.object({ ...base, kind: z.literal("session_start") }),
+  z.object({ ...base, kind: z.literal("session_end"), durationMs: z.number().min(0) }),
+  z.object({
+    ...base,
+    kind: z.literal("perf"),
+    name: str(120).min(1),
+    value: z.number(),
+    unit: z.enum(["ms", "score", "bytes", "count"]),
+    attrs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  }),
+  z.object({
+    ...base,
+    kind: z.literal("error"),
+    type: str(200),
+    message: str(4000),
+    stack: str(32_000).optional(),
+    fatal: z.boolean(),
+    handled: z.boolean().default(true),
+    tags: z.record(z.string(), z.string()).optional(),
+    extra: record.optional(),
+    fingerprint: str(200).optional(),
+    breadcrumbs: z.array(breadcrumb).max(100).optional(),
+  }),
+  z.object({ ...base, kind: z.literal("identify"), traits: record.optional() }),
+  z.object({ ...base, kind: z.literal("alias"), provider: z.literal("revenuecat"), externalId: str(200).min(1) }),
+]);
+
+export type IngestEvent = z.infer<typeof eventSchema>;
+
+export const batchSchema = z.object({
+  device: record.optional(),
+  events: z.array(z.unknown()).max(200),
+});
+
+export const feedbackSchema = z.object({
+  id,
+  kind: z.enum(["bug", "idea", "other"]),
+  message: z.string().trim().min(1, "El mensaje no puede estar vacío").max(10_000),
+  email: str(200).optional(),
+  screenshot: z.string().max(8_000_000).optional(),
+  userId: str(200).optional(),
+  anonymousId: id.optional(),
+  sessionId: id.optional(),
+  appVersion: str(80).optional(),
+  platform: str(80).optional(),
+  metadata: record.default({}),
+});
+
+// ───────── Procesado ─────────
+
+export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
+  /** Eventos con fecha absurda (reloj del móvil mal) se acotan a [ahora - 30 días, ahora + 1 h]. */
+  const maxAge = opts.maxAgeMs ?? 30 * DAY;
+  const clampTs = (ts: number, now: number) => Math.min(Math.max(ts, now - maxAge), now + 3_600_000);
+
+  const q = {
+    identity: db.prepare("SELECT user_id FROM identities WHERE app_id = ? AND anonymous_id = ?"),
+    upsertIdentity: db.prepare(
+      `INSERT INTO identities (app_id, anonymous_id, user_id, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (app_id, anonymous_id) DO UPDATE SET user_id = excluded.user_id, updated_at = excluded.updated_at`,
+    ),
+    // Al identificar, lo que hizo como anónimo pasa a contar para el usuario.
+    backfillEvents: db.prepare("UPDATE events SET user_key = ? WHERE app_id = ? AND anonymous_id = ? AND user_key = ?"),
+    backfillSessions: db.prepare("UPDATE sessions SET user_key = ? WHERE app_id = ? AND anonymous_id = ? AND user_key = ?"),
+    backfillRevenue: db.prepare("UPDATE revenue_events SET user_key = ? WHERE app_id = ? AND user_key = ?"),
+    upsertUser: db.prepare(
+      `INSERT INTO users (app_id, user_id, traits, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (app_id, user_id) DO UPDATE SET
+         traits = COALESCE(json_patch(COALESCE(users.traits, '{}'), excluded.traits), users.traits),
+         last_seen = MAX(users.last_seen, excluded.last_seen)`,
+    ),
+    insertEvent: db.prepare(
+      `INSERT OR IGNORE INTO events (id, app_id, kind, name, ts, received_at, session_id, user_key, user_id, anonymous_id, platform, app_version, props)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    touchSession: db.prepare(
+      `INSERT INTO sessions (app_id, id, user_key, user_id, anonymous_id, platform, app_version, started_at, last_seen, events)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (app_id, id) DO UPDATE SET
+         started_at = MIN(sessions.started_at, excluded.started_at),
+         last_seen = MAX(sessions.last_seen, excluded.last_seen),
+         events = sessions.events + excluded.events,
+         user_key = CASE WHEN excluded.user_id IS NOT NULL THEN excluded.user_key ELSE sessions.user_key END,
+         user_id = COALESCE(excluded.user_id, sessions.user_id)`,
+    ),
+    sessionDuration: db.prepare("UPDATE sessions SET duration_ms = MAX(duration_ms, ?) WHERE app_id = ? AND id = ?"),
+    crashSession: db.prepare("UPDATE sessions SET crashed = 1 WHERE app_id = ? AND id = ?"),
+    issueByFp: db.prepare("SELECT id FROM issues WHERE app_id = ? AND fingerprint = ?"),
+    insertIssue: db.prepare(
+      `INSERT INTO issues (id, app_id, fingerprint, type, message, culprit, first_seen, last_seen, count, fatal_count, first_release, last_release)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+    ),
+    insertError: db.prepare(
+      `INSERT OR IGNORE INTO errors (id, app_id, issue_id, ts, type, message, stack, fatal, handled, session_id, user_key, platform, app_version, tags, extra, breadcrumbs, device)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    bumpIssue: db.prepare(
+      `UPDATE issues SET count = count + 1, fatal_count = fatal_count + ?, last_seen = MAX(last_seen, ?),
+         last_release = COALESCE(?, last_release),
+         status = CASE WHEN status = 'resolved' THEN 'regressed' ELSE status END
+       WHERE id = ?`,
+    ),
+    insertPerf: db.prepare(
+      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    upsertAlias: db.prepare(
+      `INSERT INTO rc_aliases (app_id, rc_app_user_id, user_key, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (app_id, rc_app_user_id) DO UPDATE SET user_key = excluded.user_key, updated_at = excluded.updated_at`,
+    ),
+    insertFeedback: db.prepare(
+      `INSERT OR IGNORE INTO feedback (id, app_id, kind, message, email, screenshot, user_key, session_id, platform, app_version, metadata, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+  };
+
+  /** Clave de usuario para contar: el userId; si no, el usuario ya ligado al id anónimo; si no, "anon:<id>". */
+  const userKeyOf = (appId: string, e: { userId?: string; anonymousId?: string }): string | null => {
+    if (e.userId) return e.userId;
+    if (!e.anonymousId) return null;
+    const row = q.identity.get(appId, e.anonymousId) as { user_id: string } | undefined;
+    return row?.user_id ?? `anon:${e.anonymousId}`;
+  };
+
+  const linkIdentity = (appId: string, anonymousId: string, userId: string, now: number) => {
+    const existing = q.identity.get(appId, anonymousId) as { user_id: string } | undefined;
+    if (existing?.user_id === userId) return;
+    q.upsertIdentity.run(appId, anonymousId, userId, now);
+    const anonKey = `anon:${anonymousId}`;
+    q.backfillEvents.run(userId, appId, anonymousId, anonKey);
+    q.backfillSessions.run(userId, appId, anonymousId, anonKey);
+    q.backfillRevenue.run(userId, appId, anonKey);
+  };
+
+  const ingestEvents = (appId: string, device: Record<string, unknown> | undefined, raw: unknown[]) => {
+    const now = Date.now();
+    let accepted = 0;
+    let rejected = 0;
+    const events: IngestEvent[] = [];
+    for (const item of raw) {
+      const parsed = eventSchema.safeParse(item);
+      if (parsed.success) events.push(parsed.data);
+      else rejected++;
+    }
+    // Primero las identidades: así los eventos del mismo lote ya cuentan para el usuario.
+    events.sort((a, b) => (a.kind === "identify" ? -1 : 0) - (b.kind === "identify" ? -1 : 0) || a.ts - b.ts);
+
+    tx(db, () => {
+      for (const e of events) {
+        const ts = clampTs(e.ts, now);
+        if (e.userId && e.anonymousId) linkIdentity(appId, e.anonymousId, e.userId, now);
+        const userKey = userKeyOf(appId, e);
+        const platform = e.ctx?.platform ?? null;
+        const version = e.ctx?.appVersion ?? null;
+        if (e.sessionId && e.kind !== "alias") {
+          q.touchSession.run(
+            appId, e.sessionId, userKey, e.userId ?? null, e.anonymousId ?? null, platform, version, ts, ts,
+            e.kind === "track" || e.kind === "screen" ? 1 : 0,
+          );
+        }
+        switch (e.kind) {
+          case "track":
+          case "screen":
+            q.insertEvent.run(e.id, appId, e.kind, e.name, ts, now, e.sessionId ?? null, userKey, e.userId ?? null,
+              e.anonymousId ?? null, platform, version, json(e.props));
+            break;
+          case "session_start":
+            break; // touchSession ya la creó
+          case "session_end":
+            if (e.sessionId) q.sessionDuration.run(Math.round(e.durationMs), appId, e.sessionId);
+            break;
+          case "perf":
+            q.insertPerf.run(e.id, appId, ts, e.name, e.value, e.unit, e.sessionId ?? null, userKey, platform, version, json(e.attrs));
+            break;
+          case "identify":
+            if (e.userId) q.upsertUser.run(appId, e.userId, json(e.traits ?? {}), ts, ts);
+            break;
+          case "alias":
+            if (userKey) {
+              q.upsertAlias.run(appId, e.externalId, userKey, now);
+              q.backfillRevenue.run(userKey, appId, e.externalId);
+            }
+            break;
+          case "error": {
+            const { fingerprint, culprit } = fingerprintOf(e);
+            let issue = q.issueByFp.get(appId, fingerprint) as { id: string } | undefined;
+            if (!issue) {
+              issue = { id: shortId() };
+              q.insertIssue.run(issue.id, appId, fingerprint, e.type, e.message.slice(0, 500), culprit, ts, ts, version, version);
+            }
+            const inserted = q.insertError.run(
+              e.id, appId, issue.id, ts, e.type, e.message, e.stack ?? null, e.fatal ? 1 : 0, e.handled ? 1 : 0,
+              e.sessionId ?? null, userKey, platform, version, json(e.tags), json(e.extra), json(e.breadcrumbs), json(device),
+            );
+            if (inserted.changes > 0) q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
+            if (e.fatal && e.sessionId) q.crashSession.run(appId, e.sessionId);
+            break;
+          }
+        }
+        accepted++;
+      }
+    });
+    return { accepted, rejected };
+  };
+
+  const ingestFeedback = (appId: string, f: z.infer<typeof feedbackSchema>) => {
+    const now = Date.now();
+    q.insertFeedback.run(f.id, appId, f.kind, f.message, f.email ?? null, f.screenshot ?? null, userKeyOf(appId, f),
+      f.sessionId ?? null, f.platform ?? null, f.appVersion ?? null, json(f.metadata), now);
+    return { id: f.id };
+  };
+
+  return { ingestEvents, ingestFeedback, userKeyOf };
+};
+
+export { parse };

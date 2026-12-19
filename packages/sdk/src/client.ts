@@ -1,0 +1,555 @@
+import { createBreadcrumbs, createRateLimiter, errorFields, isIgnored } from "./errors.js";
+import { createFeedback } from "./feedback.js";
+import { createFlagStore, type FlagContext, readEnabled, readFlag } from "./flags.js";
+import { installGlobalHandlers } from "./handlers.js";
+import { instrumentFetch, observeWebVitals } from "./perf.js";
+import { PersistentQueue } from "./queue.js";
+import { clip, clipOptional, LIMITS, safeAttrs, safeRecord } from "./sanitize.js";
+import { createSessions } from "./session.js";
+import { createWriter, defaultStorage, readJson } from "./storage.js";
+import { classify, createTransport, PulsoClosedError, PulsoDisabledError } from "./transport.js";
+import type {
+  Attrs,
+  CaptureOptions,
+  EventContext,
+  FeedbackKind,
+  FeedbackPayload,
+  Flags,
+  FlagValue,
+  Props,
+  PulsoClient,
+  PulsoEvent,
+  PulsoOptions,
+  RegisteredFlags,
+  Span,
+} from "./types.js";
+import { detectPlatform, monotonic, noop, randomId, unref, within } from "./util.js";
+
+const MAX_QUEUE = 500;
+const BATCH_SIZE = 50;
+const FLUSH_DELAY_MS = 5_000;
+const PERSIST_DELAY_MS = 1_000;
+const RETRY_BASE_MS = 30_000;
+const RETRY_MAX_MS = 10 * 60_000;
+const KEEPALIVE_MAX_BYTES = 60_000;
+/** Una lectura del storage que no responde no puede dejar el cliente sin arrancar. */
+const STORAGE_TIMEOUT_MS = 4_000;
+/** El mismo error repetido en menos de esto se cuenta una vez (p. ej. uno por frame). */
+const REPEAT_WINDOW_MS = 1_000;
+const RECENT_ERRORS = 5;
+const SESSION_TIMEOUT_MS = 30 * 60_000;
+
+/** Al desbordar la cola se descarta antes la analítica que los errores. */
+const priority = (e: PulsoEvent): number => {
+  if (e.kind === "error") return e.fatal ? 4 : 3;
+  if (e.kind === "session_start" || e.kind === "alias" || e.kind === "identify") return 2;
+  if (e.kind === "track" || e.kind === "screen") return 1;
+  return 0;
+};
+
+const disabledReason = (o: PulsoOptions<Flags>): string | null => {
+  if (o.enabled === false) return "enabled: false";
+  if (!o.endpoint?.trim()) return "falta endpoint";
+  const key = o.publicKey?.trim();
+  if (!key) return "falta publicKey";
+  if (key.startsWith("sk_")) return "publicKey es una clave secreta (sk_…); usa una pk_…";
+  return null;
+};
+
+const rejectDisabled = () => Promise.reject(new PulsoDisabledError());
+
+/** Cliente inerte con la misma API: flags = defaults, sin red, sin storage, sin handlers. */
+const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> => {
+  const span: Span = { end: () => 0 };
+  return {
+    enabled: false,
+    ready: Promise.resolve(),
+    getFlag: ((key: string, fallback?: FlagValue) => readFlag(defaults, defaults, key, fallback)) as PulsoClient<F>["getFlag"],
+    isEnabled: (key, fallback) => readEnabled(defaults, defaults, key, fallback),
+    getFlags: () => defaults,
+    subscribe: () => noop,
+    refreshFlags: () => Promise.resolve(),
+    identify: () => Promise.resolve(),
+    reset: () => Promise.resolve(),
+    getAnonymousId: () => null,
+    getSessionId: () => "",
+    linkRevenueCat: noop,
+    track: noop,
+    screen: noop,
+    setSuperProperties: noop,
+    setAnalytics: noop,
+    captureException: noop,
+    captureMessage: noop,
+    addBreadcrumb: noop,
+    setErrorReporting: noop,
+    getRecentErrors: () => [],
+    startSpan: () => span,
+    measure: async (_name, fn) => fn(),
+    markAppReady: noop,
+    recordMetric: noop,
+    sendFeedback: rejectDisabled,
+    requestFeature: rejectDisabled,
+    reportBug: rejectDisabled,
+    pendingFeedback: () => 0,
+    flush: () => Promise.resolve(),
+    close: noop,
+  };
+};
+
+/**
+ * Crea un cliente de Pulso. Nunca bloquea el arranque:
+ *  - Flags: `defaults` al instante, luego la caché offline, luego la red (en segundo plano).
+ *  - Eventos (analítica, sesiones, rendimiento, errores) en una cola persistente que se envía en
+ *    lotes, sobrevive a reinicios y crashes, y reintenta con backoff.
+ *  - Errores no controlados capturados solos (web, React Native y Node).
+ *  - Sin configuración válida devuelve un cliente desactivado (`enabled: false`).
+ */
+export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOptions<F>): PulsoClient<F> {
+  const defaults = { ...options.defaults } as Flags;
+  const reason = disabledReason(options as PulsoOptions<Flags>);
+  if (reason) {
+    if (options.publicKey?.trim().startsWith("sk_")) console.error(`[pulso] desactivado: ${reason}`);
+    else if (options.debug) console.log(`[pulso] desactivado: ${reason}`);
+    return createDisabledClient<F>(defaults);
+  }
+
+  const publicKey = (options.publicKey as string).trim();
+  const endpoint = (options.endpoint as string).trim().replace(/\/+$/, "");
+  const storage = options.storage ?? defaultStorage();
+  const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
+  const log = (...args: unknown[]) => {
+    if (options.debug) console.log("[pulso]", ...args);
+  };
+  const writer = createWriter(storage, log);
+  const transport = createTransport({ endpoint, publicKey, fetch: doFetch });
+  const ns = `pulso:${publicKey.slice(0, 16)}`;
+  const keys = {
+    flags: `${ns}:flags`,
+    queue: `${ns}:queue`,
+    emergency: `${ns}:emergency`,
+    anon: `${ns}:anon`,
+    feedback: `${ns}:feedback`,
+    session: `${ns}:session`,
+  };
+
+  // ───────── Contexto ─────────
+  const app = options.app ?? {};
+  const ctx: EventContext = {};
+  const platform = clipOptional(app.platform, LIMITS.context) ?? detectPlatform();
+  ctx.platform = platform;
+  const ctxFields = {
+    appVersion: app.version,
+    buildNumber: app.buildNumber,
+    updateId: app.updateId,
+    runtimeVersion: app.runtimeVersion,
+    channel: app.channel,
+  };
+  for (const [k, v] of Object.entries(ctxFields)) {
+    const value = clipOptional(v, LIMITS.context);
+    if (value) ctx[k as keyof EventContext] = value;
+  }
+  const device = safeRecord(options.device);
+  const useAnonymousId = options.anonymousId !== false;
+
+  let userId: string | null = clipOptional(options.user?.id, LIMITS.userId) ?? null;
+  let anonymousId: string | null = null;
+  let analytics = options.analytics !== false;
+  let reporting = options.reportErrors !== false;
+  let superProps: Props = {};
+  let recentErrors: { type: string; message: string; ts: number }[] = [];
+  let lastError: { type: string; message: string; stack?: string; ts: number } | null = null;
+  let appReadyMarked = false;
+  let closed = false;
+  const initAt = Date.now();
+  const cleanups: (() => void)[] = [];
+  const breadcrumbs = createBreadcrumbs(options.maxBreadcrumbs ?? 30);
+  const allowError = createRateLimiter(options.maxErrorsPerMinute ?? 30);
+  const errorSampleRate = options.errorSampleRate ?? 1;
+  const perfSampleRate = options.performance?.sampleRate ?? 1;
+  const ignore = options.ignoreErrors ?? [];
+
+  // ───────── Cola de eventos ─────────
+  const queue: PersistentQueue<PulsoEvent> = new PersistentQueue<PulsoEvent>({
+    storage,
+    writer,
+    key: keys.queue,
+    emergencyKey: keys.emergency,
+    maxItems: MAX_QUEUE,
+    batchSize: BATCH_SIZE,
+    flushDelayMs: FLUSH_DELAY_MS,
+    persistDelayMs: PERSIST_DELAY_MS,
+    retryBaseMs: RETRY_BASE_MS,
+    retryMaxMs: RETRY_MAX_MS,
+    keepaliveMaxBytes: KEEPALIVE_MAX_BYTES,
+    priority,
+    send: async (events, keepalive) => classify(await transport.post("/v1/ingest", { device, events }, { keepalive })),
+    log,
+  });
+
+  const allowedKind = (e: PulsoEvent) => (e.kind === "error" ? reporting : analytics);
+
+  const emit = (event: PulsoEvent, opts: { urgent?: boolean } = {}) => {
+    if (closed || !allowedKind(event)) return;
+    let final: PulsoEvent | null = event;
+    if (options.beforeSend) {
+      try {
+        final = options.beforeSend(event);
+      } catch (e) {
+        log("beforeSend lanzó un error; se envía el evento sin modificar", e);
+      }
+    }
+    if (final) queue.push(final, opts);
+  };
+
+  const base = () => ({
+    id: randomId(),
+    ts: Date.now(),
+    sessionId: sessions.id,
+    ...(userId ? { userId } : {}),
+    ...(anonymousId ? { anonymousId } : {}),
+    ctx,
+  });
+
+  // ───────── Sesiones ─────────
+  const sessions = createSessions({
+    timeoutMs: options.sessionTimeoutMs ?? SESSION_TIMEOUT_MS,
+    key: keys.session,
+    writer,
+    onStart: (s) => {
+      emit({ ...base(), sessionId: s.id, ts: s.startedAt, kind: "session_start" });
+    },
+    onProgress: (s, durationMs) => {
+      emit({ ...base(), sessionId: s.id, kind: "session_end", durationMs });
+    },
+  });
+
+  // ───────── Flags ─────────
+  const flagContext = (): FlagContext => {
+    const c: FlagContext = {};
+    if (userId) c.userId = userId;
+    if (anonymousId) c.anonymousId = anonymousId;
+    for (const [k, v] of Object.entries(ctx)) if (v) c[k] = v;
+    return c;
+  };
+  const flagStore = createFlagStore({
+    defaults,
+    transport,
+    writer,
+    key: keys.flags,
+    context: flagContext,
+    ready: () => ready,
+    isClosed: () => closed,
+    log,
+  });
+
+  // ───────── Feedback ─────────
+  const feedback = createFeedback({ transport, storage, writer, key: keys.feedback, isClosed: () => closed, log });
+
+  // ───────── Arranque (sin red; diferido para no alargar la carga del módulo) ─────────
+  const read = (key: string) => within(readJson(storage, key), STORAGE_TIMEOUT_MS, null);
+  /** Si el storage falla al leer, el id de esta sesión no se guarda: así no pisa el bueno. */
+  const loadAnonymousId = async (): Promise<string | null> => {
+    if (!useAnonymousId) {
+      void writer.remove(keys.anon);
+      return null;
+    }
+    const stored = await within(
+      Promise.resolve()
+        .then(() => storage.getItem(keys.anon))
+        .then((value) => ({ ok: true, value })),
+      STORAGE_TIMEOUT_MS,
+      { ok: false, value: null as string | null },
+    );
+    if (stored.value) return stored.value;
+    const created = randomId();
+    if (stored.ok) void writer.raw(keys.anon, created);
+    return created;
+  };
+
+  const ready: Promise<void> = (async () => {
+    await Promise.resolve();
+    const [cachedFlags, storedSession, anon] = await Promise.all([read(keys.flags), read(keys.session), loadAnonymousId()]);
+    anonymousId = anon;
+    flagStore.load(cachedFlags);
+    const provisional = sessions.load(storedSession);
+    // Los eventos creados antes de cargar no tenían anonymousId y quizá un sessionId provisional.
+    queue.patch((e) => ({
+      ...e,
+      ...(provisional && e.sessionId === provisional ? { sessionId: sessions.id } : {}),
+      ...(anonymousId && !e.anonymousId ? { anonymousId } : {}),
+    }));
+    await queue.load();
+    await within(feedback.load(), STORAGE_TIMEOUT_MS, undefined);
+  })().catch((e) => log("no se pudo leer la caché", e));
+
+  void flagStore.refresh();
+  const interval = options.refreshIntervalMs ?? 5 * 60_000;
+  if (interval > 0) {
+    const timer = unref(setInterval(() => void flagStore.refresh(), interval));
+    cleanups.push(() => clearInterval(timer));
+  }
+
+  // ───────── Ciclo de vida (segundo plano / primer plano) ─────────
+  const onBackground = () => {
+    sessions.background();
+    void queue.flush(true);
+  };
+  const onForeground = () => {
+    sessions.foreground();
+    void flagStore.refresh();
+  };
+  if (options.appState) {
+    const sub = options.appState.addEventListener("change", (state) => {
+      if (state === "active") onForeground();
+      else if (state === "background") onBackground();
+    });
+    cleanups.push(() => sub?.remove());
+  } else {
+    const g = globalThis as Record<string, any>;
+    const doc = g.document;
+    if (doc?.addEventListener) {
+      const onVisibility = () => (doc.visibilityState === "hidden" ? onBackground() : onForeground());
+      doc.addEventListener("visibilitychange", onVisibility);
+      cleanups.push(() => doc.removeEventListener("visibilitychange", onVisibility));
+    }
+  }
+
+  // ───────── Errores ─────────
+  const captureException = (error: unknown, opts: CaptureOptions = {}) => {
+    if (!reporting || closed) return;
+    try {
+      const fields = errorFields(error, opts);
+      if (isIgnored(fields.message, ignore)) return;
+      const t = Date.now();
+      // El mismo error repetido (uno por frame) se cuenta una vez.
+      if (
+        lastError &&
+        t - lastError.ts < REPEAT_WINDOW_MS &&
+        lastError.type === fields.type &&
+        lastError.message === fields.message &&
+        lastError.stack === fields.stack &&
+        !fields.fatal
+      )
+        return;
+      lastError = { type: fields.type, message: fields.message, stack: fields.stack, ts: t };
+      if (!fields.fatal && (Math.random() >= errorSampleRate || !allowError())) return;
+      recentErrors = [...recentErrors, { type: fields.type, message: fields.message.slice(0, 500), ts: t }].slice(-RECENT_ERRORS);
+      const event: PulsoEvent = {
+        ...base(),
+        kind: "error",
+        type: fields.type,
+        message: fields.message,
+        fatal: fields.fatal,
+        handled: fields.handled,
+        ...(fields.stack ? { stack: fields.stack } : {}),
+        ...(fields.tags ? { tags: fields.tags } : {}),
+        ...(fields.extra ? { extra: fields.extra } : {}),
+        ...(fields.fingerprint ? { fingerprint: fields.fingerprint } : {}),
+      };
+      const crumbs = breadcrumbs.get();
+      if (crumbs.length > 0) event.breadcrumbs = crumbs;
+      breadcrumbs.add("error", `${fields.type}: ${fields.message}`);
+      emit(event, { urgent: fields.fatal });
+    } catch (e) {
+      log("no se pudo capturar el error", e);
+    }
+  };
+
+  // ───────── Rendimiento ─────────
+  const recordMetric = (name: string, value: number, unit: "ms" | "score" | "bytes" | "count" = "ms", attrs?: Attrs) => {
+    if (!analytics || closed || !Number.isFinite(value)) return;
+    if (Math.random() >= perfSampleRate) return;
+    const safe = safeAttrs(attrs);
+    emit({ ...base(), kind: "perf", name: clip(name, LIMITS.name), value: Math.round(value * 1000) / 1000, unit, ...(safe ? { attrs: safe } : {}) });
+  };
+
+  const startSpan = (name: string, attrs?: Attrs): Span => {
+    const start = monotonic();
+    let ended = false;
+    return {
+      end(extra) {
+        const duration = monotonic() - start;
+        if (!ended) {
+          ended = true;
+          recordMetric(name, duration, "ms", { ...attrs, ...extra });
+        }
+        return duration;
+      },
+    };
+  };
+
+  if (options.performance?.webVitals !== false && platform === "web") {
+    cleanups.push(observeWebVitals((name, value, unit) => recordMetric(name, value, unit)));
+  }
+  if (options.performance?.instrumentFetch) {
+    cleanups.push(
+      instrumentFetch(endpoint, (info) => {
+        recordMetric("http.request", info.durationMs, "ms", {
+          method: info.method,
+          host: info.host,
+          path: info.path,
+          status: info.status,
+        });
+        breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
+      }),
+    );
+  }
+
+  // ───────── Feedback ─────────
+  const submitFeedback = async (kind: FeedbackKind, payload: FeedbackPayload, extra: Props = {}) => {
+    if (closed) throw new PulsoClosedError();
+    await ready;
+    const body = feedback.build(
+      kind,
+      payload,
+      {
+        userId: userId ?? undefined,
+        anonymousId: anonymousId ?? undefined,
+        sessionId: sessions.id,
+        appVersion: ctx.appVersion,
+        platform: ctx.platform,
+      },
+      { ...extra, ...(device ? { device } : {}), ctx },
+    );
+    return feedback.submit(body);
+  };
+
+  // ───────── Handlers globales ─────────
+  let uninstallHandlers: (() => void) | null = null;
+  const installHandlers = () => {
+    if (options.captureUnhandled !== false && !uninstallHandlers) uninstallHandlers = installGlobalHandlers(client);
+  };
+
+  const flush = async (opts: { keepalive?: boolean } = {}) => {
+    if (!opts.keepalive) await ready;
+    await queue.flush(opts.keepalive);
+    if (feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
+  };
+
+  const client: PulsoClient<F> = {
+    enabled: true,
+    ready,
+    getFlag: ((key: string, fallback?: FlagValue) => readFlag(flagStore.get(), defaults, key, fallback)) as PulsoClient<F>["getFlag"],
+    isEnabled: (key, fallback) => readEnabled(flagStore.get(), defaults, key, fallback),
+    getFlags: () => flagStore.get(),
+    subscribe: (listener) => flagStore.subscribe(listener),
+    refreshFlags: () => flagStore.refresh(),
+
+    identify: async (id, traits) => {
+      const next = clipOptional(id, LIMITS.userId) ?? null;
+      const changed = next !== userId;
+      userId = next;
+      const safeTraits = safeRecord(traits);
+      if (next && (changed || safeTraits)) {
+        await ready;
+        emit({ ...base(), kind: "identify", ...(safeTraits ? { traits: safeTraits } : {}) });
+      }
+      if (!changed) return;
+      flagStore.resetEtag();
+      return flagStore.refresh();
+    },
+    reset: async () => {
+      await ready;
+      userId = null;
+      superProps = {};
+      if (useAnonymousId) {
+        anonymousId = randomId();
+        void writer.raw(keys.anon, anonymousId);
+      }
+      sessions.rotate();
+      flagStore.resetEtag();
+      return flagStore.refresh();
+    },
+    getAnonymousId: () => anonymousId,
+    getSessionId: () => sessions.id,
+    linkRevenueCat: (appUserId) => {
+      const id = clipOptional(appUserId, LIMITS.userId);
+      if (!id) return;
+      void ready.then(() => emit({ ...base(), kind: "alias", provider: "revenuecat", externalId: id }));
+    },
+
+    track: (name, props) => {
+      if (!analytics || closed) return;
+      sessions.touch();
+      const safe = safeRecord({ ...superProps, ...props });
+      emit({ ...base(), kind: "track", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
+      breadcrumbs.add("track", name);
+    },
+    screen: (name, props) => {
+      if (!analytics || closed) return;
+      sessions.touch();
+      const safe = safeRecord({ ...superProps, ...props });
+      emit({ ...base(), kind: "screen", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
+      breadcrumbs.add("navigation", name);
+    },
+    setSuperProperties: (props) => {
+      superProps = { ...superProps, ...props };
+    },
+    setAnalytics: (enabled) => {
+      if (enabled === analytics) return;
+      analytics = enabled;
+      if (!enabled) queue.clear((e) => e.kind !== "error");
+    },
+
+    captureException,
+    captureMessage: (message, opts) => captureException({ name: "Message", message }, opts),
+    addBreadcrumb: ({ category, message, data }) => breadcrumbs.add(category, message, data),
+    setErrorReporting: (enabled) => {
+      if (enabled === reporting || closed) return;
+      reporting = enabled;
+      if (enabled) installHandlers();
+      else {
+        queue.clear((e) => e.kind === "error");
+        recentErrors = [];
+      }
+    },
+    getRecentErrors: () => [...recentErrors],
+
+    startSpan,
+    measure: async (name, fn, attrs) => {
+      const span = startSpan(name, attrs);
+      try {
+        const result = await fn();
+        span.end({ ok: true });
+        return result;
+      } catch (e) {
+        span.end({ ok: false });
+        throw e;
+      }
+    },
+    markAppReady: (opts = {}) => {
+      if (appReadyMarked) return;
+      appReadyMarked = true;
+      const [value, source] =
+        opts.startedAt !== undefined
+          ? [Date.now() - opts.startedAt, "custom"]
+          : platform === "web"
+            ? [monotonic(), "navigation"]
+            : [Date.now() - initAt, "sdk_init"];
+      recordMetric("app.start", value, "ms", { source });
+    },
+    recordMetric,
+
+    sendFeedback: (payload) => submitFeedback(payload.kind ?? "other", payload),
+    requestFeature: (payload) => submitFeedback("idea", payload),
+    reportBug: (payload) =>
+      submitFeedback("bug", payload, { recentErrors: [...recentErrors], breadcrumbs: breadcrumbs.get() }),
+    pendingFeedback: () => feedback.pending(),
+
+    flush,
+    close: () => {
+      if (closed) return;
+      closed = true;
+      uninstallHandlers?.();
+      uninstallHandlers = null;
+      for (const c of cleanups) c();
+      queue.close();
+      feedback.close();
+      flagStore.clearListeners();
+      transport.close();
+    },
+  };
+
+  if (reporting) installHandlers();
+  return client;
+}
