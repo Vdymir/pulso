@@ -189,6 +189,12 @@ export const Legend = ({ items, kind = "line" }: { items: { label: string; color
 
 // ───────── Líneas (crosshair + tooltip con todas las series) ─────────
 
+// Anchor to the roomier side of the cursor. On narrow charts the tooltip may span the plot.
+const tooltipPosition = (x: number, width: number) => {
+  if (width < 440) return x > width / 2 ? { left: 0 } : { right: 0 };
+  return x > width / 2 ? { right: width - x + 12 } : { left: x + 12 };
+};
+
 export interface Series {
   key: string;
   label: string;
@@ -199,7 +205,7 @@ export function LineChart<T extends { day: string }>({
   data,
   series,
   format,
-  height = 200,
+  height: requestedHeight = 200,
   area = false,
 }: {
   data: T[];
@@ -209,6 +215,7 @@ export function LineChart<T extends { day: string }>({
   area?: boolean;
 }) {
   const [ref, width] = useWidth();
+  const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);
   const [announce, setAnnounce] = useState("");
   const h = height - 8 - 24;
@@ -226,7 +233,8 @@ export function LineChart<T extends { day: string }>({
   const partial = data.length >= 2 && isPartialDay((data[data.length - 1] as T).day);
   const lastFull = partial ? data.length - 2 : data.length - 1;
   const endLabels = useMemo(() => {
-    if (series.length < 2 || series.length > 4 || data.length === 0) return [];
+    if (width < 440 || series.length < 2 || series.length > 4 || data.length === 0 || series.some((s) => s.label.length > 13))
+      return [];
     const last = data[lastFull] as T;
     const ends = series
       .map((s) => ({ s, v: val(last, s.key) }))
@@ -237,7 +245,7 @@ export function LineChart<T extends { day: string }>({
     return apart ? ends : [];
     // val and y are recreated on every render from exactly these inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, lo, hi, h, lastFull]);
+  }, [data, series, lo, hi, h, lastFull, width]);
   const margin = { top: 8, right: endLabels.length > 0 ? 96 : 16, bottom: 24, left: 48 };
   const w = Math.max(width - margin.left - margin.right, 50);
   const x = (i: number) => (data.length <= 1 ? w / 2 : (i / (data.length - 1)) * w);
@@ -398,14 +406,7 @@ export function LineChart<T extends { day: string }>({
         {announce}
       </div>
       {hover !== null && hoverRow && (
-        <div
-          className="tooltip"
-          style={{
-            top: 24,
-            left: tooltipLeft > width / 2 ? undefined : tooltipLeft + 12,
-            right: tooltipLeft > width / 2 ? width - tooltipLeft + 12 : undefined,
-          }}
-        >
+        <div className="tooltip" style={{ top: 24, ...tooltipPosition(tooltipLeft, width) }}>
           <div className="t-title">{dayTitle(hoverRow.day)}</div>
           {series.map((s) => (
             <div className="t-row" key={s.key}>
@@ -427,7 +428,7 @@ export function ColumnChart<T extends { day: string }>({
   valueKey,
   label,
   format,
-  height = 180,
+  height: requestedHeight = 180,
   color = "var(--series-1)",
 }: {
   data: T[];
@@ -438,6 +439,7 @@ export function ColumnChart<T extends { day: string }>({
   color?: string;
 }) {
   const [ref, width] = useWidth();
+  const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);
   const [announce, setAnnounce] = useState("");
   const margin = { top: 8, right: 8, bottom: 24, left: 48 };
@@ -534,10 +536,7 @@ export function ColumnChart<T extends { day: string }>({
         {announce}
       </div>
       {hoverRow && (
-        <div
-          className="tooltip"
-          style={{ top: 8, left: hx > width / 2 ? undefined : hx + 12, right: hx > width / 2 ? width - hx + 12 : undefined }}
-        >
+        <div className="tooltip" style={{ top: 8, ...tooltipPosition(hx, width) }}>
           <div className="t-title">{dayTitle(hoverRow.day)}</div>
           <div className="t-row">
             <i className="swatch" style={{ background: color }} />

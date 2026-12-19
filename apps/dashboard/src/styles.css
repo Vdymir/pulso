@@ -370,8 +370,10 @@ tr.clickable:hover td {
   border-radius: 8px;
   padding: 8px 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  font-size: 12.5px;
+  font-size: 13px;
   min-width: 120px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   z-index: 5;
 }
 .tooltip .t-title {
@@ -402,11 +404,13 @@ tr.clickable:hover td {
   display: flex;
   gap: 14px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin-bottom: 8px;
 }
 .legend span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   gap: 6px;

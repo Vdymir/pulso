@@ -1,15 +1,27 @@
-import { tr } from "../locale.ts";
+import "./metrics.css";
+import { MetricList } from "./MetricList.tsx";
+import { decimal, tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Breakdown, Overview } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable, Health, LineChart, Tile } from "../charts.tsx";
 import { compact, int, money, moneyCompact, pct, seconds } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 
+// Same thresholds as <Health> in charts.tsx (≥ 99.5 % healthy, ≥ 98 % needs attention): context only.
+const healthScale = tr(
+  `Critical below 98% · healthy at ${decimal(99.5, 1)}% or higher`,
+  `Crítico por debajo del 98 % · saludable desde el ${decimal(99.5, 1)} %`,
+);
+
 const breakdownColumns = (label: string) => [
   { key: "v", label, render: (r: Breakdown) => r.value },
   { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: Breakdown) => int(r.users) },
   { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (r: Breakdown) => int(r.sessions) },
-  { key: "cf", label: "Crash-free", render: (r: Breakdown) => <Health value={r.crash_free} /> },
+  {
+    key: "cf",
+    label: tr("Crash-free sessions", "Sesiones sin fallos"),
+    render: (r: Breakdown) => <Health value={r.crash_free} />,
+  },
 ];
 
 export const OverviewTab = ({ app, days }: TabProps) => {
@@ -18,39 +30,26 @@ export const OverviewTab = ({ app, days }: TabProps) => {
   if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const k = data.kpis;
   return (
-    <div className={`stack${loading ? " loading" : ""}`}>
-      <div className="grid tiles">
+    <div className={`stack metrics${loading ? " loading" : ""}`}>
+      <section className="metrics-kpis" aria-label={tr("Summary", "Resumen")}>
         <Tile
           label={tr("Active users", "Usuarios activos")}
           value={compact(k.activeUsers)}
           hint={`${int(k.newUsers)}${tr(" new", " nuevos")}`}
         />
+        <Tile label={tr("Net revenue", "Ingresos netos")} value={moneyCompact(k.netRevenue)} hint={`MRR ${money(k.mrr)}`} />
         <Tile
-          label="DAU / WAU / MAU"
-          value={`${compact(k.dau)} / ${compact(k.wau)} / ${compact(k.mau)}`}
-          hint={k.mau ? `Stickiness ${pct(k.dau / k.mau)}` : undefined}
+          label={tr("Crash-free sessions", "Sesiones sin fallos")}
+          value={<Health value={k.crashFreeSessions} />}
+          hint={healthScale}
         />
-        <Tile
-          label={tr("Sessions", "Sesiones")}
-          value={compact(k.sessions)}
-          hint={`${tr("Average duration ", "Duración media ")}${seconds(k.avgSessionSec)}`}
-        />
-        <Tile label={tr("Crash-free sessions", "Crash-free sesiones")} value={<Health value={k.crashFreeSessions} />} />
-        <Tile label={tr("Crash-free users", "Crash-free usuarios")} value={<Health value={k.crashFreeUsers} />} />
         <Tile
           label={tr("Errors", "Errores")}
           value={compact(k.errors)}
           hint={`${int(k.fatalErrors)}${tr(" fatal · ", " fatales · ")}${int(k.openIssues)}${tr(" open issues", " incidencias abiertas")}`}
         />
-        <Tile label={tr("Net revenue", "Ingresos netos")} value={moneyCompact(k.netRevenue)} hint={`MRR ${money(k.mrr)}`} />
-        <Tile
-          label="ARPU"
-          value={money(k.arpu)}
-          hint={`${int(k.activeSubscriptions)}${tr(" subscriptions", " suscripciones")}`}
-        />
-        <Tile label={tr("New feedback", "Feedback nuevo")} value={int(k.newFeedback)} />
-      </div>
-      <div className="grid cols-2">
+      </section>
+      <div className="metrics-lead">
         <ChartCard
           title={tr("Active users", "Usuarios activos")}
           subtitle={tr("per day", "por día")}
@@ -71,8 +70,44 @@ export const OverviewTab = ({ app, days }: TabProps) => {
               { key: "newUsers", label: tr("New", "Nuevos"), color: "var(--series-2)" },
             ]}
             format={(v) => int(v)}
+            height={338}
           />
         </ChartCard>
+        <section className="card">
+          <div className="card-head">
+            <h2>{tr("More indicators", "Más indicadores")}</h2>
+          </div>
+          <MetricList
+            items={[
+              { label: tr("Daily active users (DAU)", "Usuarios activos al día (DAU)"), value: compact(k.dau) },
+              { label: tr("Weekly active users (WAU)", "Usuarios activos a la semana (WAU)"), value: compact(k.wau) },
+              { label: tr("Monthly active users (MAU)", "Usuarios activos al mes (MAU)"), value: compact(k.mau) },
+              {
+                label: tr("Stickiness (DAU / MAU)", "Recurrencia (DAU / MAU)"),
+                value: k.mau ? pct(k.dau / k.mau) : "—",
+                hint: tr("Share of monthly users who come back each day", "Parte de los usuarios del mes que vuelven cada día"),
+              },
+              {
+                label: tr("Sessions", "Sesiones"),
+                value: compact(k.sessions),
+                hint: `${tr("Average duration ", "Duración media ")}${seconds(k.avgSessionSec)}`,
+              },
+              {
+                label: tr("Crash-free users", "Usuarios sin fallos"),
+                value: <Health value={k.crashFreeUsers} />,
+                hint: tr("Same health scale as sessions", "Misma escala de salud que las sesiones"),
+              },
+              {
+                label: "ARPU",
+                value: money(k.arpu),
+                hint: `${int(k.activeSubscriptions)}${tr(" subscriptions", " suscripciones")}`,
+              },
+              { label: tr("New feedback", "Feedback nuevo"), value: int(k.newFeedback) },
+            ]}
+          />
+        </section>
+      </div>
+      <div className="grid cols-2">
         <ChartCard
           title={tr("Revenue", "Ingresos")}
           subtitle={tr("daily net revenue (RevenueCat)", "netos por día (RevenueCat)")}
@@ -94,7 +129,7 @@ export const OverviewTab = ({ app, days }: TabProps) => {
             columns: [
               { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
               { key: "e", label: tr("Errors", "Errores"), num: true, render: (r) => int(r.errors) },
-              { key: "c", label: tr("Sessions with crashes", "Sesiones con crash"), num: true, render: (r) => int(r.crashed) },
+              { key: "c", label: tr("Sessions with crashes", "Sesiones con fallos"), num: true, render: (r) => int(r.crashed) },
             ],
           }}
         >
@@ -147,7 +182,7 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <section className="card">
           <div className="card-head">
             <h2>{tr("Versions", "Versiones")}</h2>
-            <span className="sub">{tr("release health", "salud de cada release")}</span>
+            <span className="sub">{tr("release health", "salud de cada versión")}</span>
           </div>
           <DataTable rows={data.versions} columns={breakdownColumns(tr("Version", "Versión"))} />
         </section>
