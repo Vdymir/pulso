@@ -1,21 +1,32 @@
 ---
 title: Ejecuta Pulso en local
-description: Ejecuta Pulso en local con Bun, explora una demo con tres apps y crea tu primera clave pública del SDK.
+description: Ejecuta una instancia vacía de Pulso con Bun, crea tu primera clave pública del SDK y, si quieres, explora una demo con tres apps en una base de datos aparte.
 ---
 
-Instala Bun 1.5 o posterior. Usa una copia nueva del repositorio para la demo opcional, que genera tres apps simuladas con 60 días de actividad.
+Instala Bun 1.5 o posterior y arranca una instancia vacía en una copia nueva del repositorio.
 
 ```sh
 git clone https://github.com/Vdymir/pulso.git
 cd pulso
 bun install --frozen-lockfile
 bun run --filter @pulso/dashboard build
-# Demo opcional
-(cd apps/server && bun src/seed.ts)
 bun run dev
 ```
 
-Abre [localhost:4318](http://localhost:4318) e inicia sesión con el token temporal que imprime el servidor. Elige **Nueva app** para obtener una clave pública. Mantén el token de administración fuera del cliente.
+Abre [localhost:4318](http://localhost:4318) e inicia sesión con el token temporal que imprime el servidor. Cambia en cada ejecución hasta que definas `ADMIN_TOKEN`. Elige **Nueva app** para obtener una clave pública. Mantén el token de administración fuera del cliente.
+
+Tus datos se guardan en `apps/server/pulso.db`. El servidor muestra la ruta que usa al arrancar.
+
+## Demo opcional
+
+La demo crea tres apps simuladas con 60 días de actividad. Guárdala en su propia base de datos para que no se mezcle con tus apps. Detén el servidor con <kbd>Ctrl</kbd>+<kbd>C</kbd> y ejecuta estos comandos desde la raíz del repositorio en Bash o Zsh.
+
+```sh
+DATABASE_PATH="$PWD/demo.db" bun run --filter @pulso/server seed
+DATABASE_PATH="$PWD/demo.db" bun run dev
+```
+
+Para volver a tu instancia, detén la demo y ejecuta `bun run dev`.
 
 ## Siguientes pasos
 

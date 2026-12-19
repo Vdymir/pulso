@@ -1,21 +1,32 @@
 ---
 title: Run Pulso locally
-description: Run Pulso locally with Bun, explore a demo with three apps, and create your first public SDK key.
+description: Run an empty Pulso instance with Bun, create your first public SDK key and, optionally, explore a demo with three apps in a separate database.
 ---
 
-Install Bun 1.5 or newer. Use a fresh checkout for the optional demo, which creates three simulated apps with 60 days of activity.
+Install Bun 1.5 or newer, then start an empty instance in a fresh checkout.
 
 ```sh
 git clone https://github.com/Vdymir/pulso.git
 cd pulso
 bun install --frozen-lockfile
 bun run --filter @pulso/dashboard build
-# Optional demo
-(cd apps/server && bun src/seed.ts)
 bun run dev
 ```
 
-Open [localhost:4318](http://localhost:4318) and sign in with the temporary admin token printed by the server. Choose **New app** to get a public key. Keep the admin token out of your client.
+Open [localhost:4318](http://localhost:4318) and sign in with the temporary admin token printed by the server. It changes on every run until you set `ADMIN_TOKEN`. Choose **New app** to get a public key. Keep the admin token out of your client.
+
+Your data lives in `apps/server/pulso.db`. The server prints the path it uses when it starts.
+
+## Optional demo
+
+The demo creates three simulated apps with 60 days of activity. Keep it in its own database so it never mixes with your apps. Stop the server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, then run these commands from the repository root in Bash or Zsh.
+
+```sh
+DATABASE_PATH="$PWD/demo.db" bun run --filter @pulso/server seed
+DATABASE_PATH="$PWD/demo.db" bun run dev
+```
+
+To return to your own instance, stop the demo and run `bun run dev`.
 
 ## Next steps
 
