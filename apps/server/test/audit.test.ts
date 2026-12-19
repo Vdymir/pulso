@@ -148,6 +148,28 @@ describe("audit log", () => {
     expect((await log(`?appId=${appB.id}`)).entries.map((e: any) => e.action)).toEqual(["app.create"]);
   });
 
+  it("takes the client address from X-Forwarded-For only behind a trusted proxy", async () => {
+    const flag = (name: string) =>
+      app.request(`/api/apps/${appA.id}/flags/${name}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${ADMIN}`, "x-forwarded-for": "203.0.113.9, 198.51.100.7" },
+      });
+    await flag("direct");
+    app = build({ trustProxy: true });
+    await flag("proxied");
+    const { entries } = await log("?action=flag");
+    expect(entries.map((e: any) => [e.target, e.client ?? null])).toEqual([
+      ["proxied", "198.51.100.7"],
+      ["direct", null],
+    ]);
+  });
+
+  it("names revoked tokens", async () => {
+    const { token } = (await admin("/api/access/tokens", { method: "POST", body: { name: "CI", scopes: ["sourcemaps"] } })).body;
+    await admin(`/api/access/tokens/${token.id}`, { method: "DELETE" });
+    expect((await log("?action=token.revoke")).entries[0]).toMatchObject({ target: token.id, details: { name: "CI" } });
+  });
+
   it("forgets entries after a year", async () => {
     clock += AUDIT_RETENTION_MS + DAY;
     await admin(`/api/apps/${appA.id}/flags/late`, { method: "DELETE" });

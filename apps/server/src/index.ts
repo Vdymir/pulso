@@ -25,6 +25,7 @@ const db = openDb(dbPath);
 const app = createApp(db, {
   adminToken,
   adminTokenSource,
+  trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
 });
 

@@ -36,6 +36,11 @@ export interface Config {
   now?: () => number;
   /** Where ADMIN_TOKEN came from, for the Security Center. */
   adminTokenSource?: "env" | "file" | "temporary";
+  /**
+   * Behind one reverse proxy that appends to X-Forwarded-For, take the client address from its last entry.
+   * Leave it off when clients reach Pulso directly: they could forge the header.
+   */
+  trustProxy?: boolean;
 }
 
 type AppRow = {
@@ -161,7 +166,8 @@ export const createApp = (db: DB, config: Config) => {
       const url = new URL(request.url, "http://localhost");
       const header = (name: string) => request.headers[name.toLowerCase()];
       let principal: Principal | null = null;
-      const remote = Option.getOrUndefined(request.remoteAddress);
+      const forwarded = config.trustProxy ? header("x-forwarded-for")?.split(",").at(-1)?.trim() : undefined;
+      const remote = forwarded || Option.getOrUndefined(request.remoteAddress);
       const denied = (reason: "permission" | "app", p: Principal) => {
         audit.record({
           action: "access.denied",
@@ -583,7 +589,11 @@ export const createApp = (db: DB, config: Config) => {
   add(
     "DELETE",
     "/api/access/tokens/:tokenId",
-    (c) => (access.revokeToken(c.param("tokenId")) ? noContent() : json({ error: "not found" }, 404)),
+    (c) => {
+      const name = access.listTokens().find((t) => t.id === c.param("tokenId"))?.name;
+      c.audit.details = { name };
+      return access.revokeToken(c.param("tokenId")) ? noContent() : json({ error: "not found" }, 404);
+    },
     { guard: "admin", audit: "token.revoke" },
   );
 
