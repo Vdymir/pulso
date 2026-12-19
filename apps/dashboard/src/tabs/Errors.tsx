@@ -144,12 +144,16 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
 export const ErrorsTab = ({ app, days, sub }: TabProps) => {
   const [status, setStatus] = useState("");
   const { data, error, loading } = useApi<Issue[]>(sub[0] ? null : `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`);
+  const alerts=useApi<{id:string;type:string;users:number}[]>(sub[0]?null:`/api/apps/${app.id}/payer-alerts?days=${days}`);
   if (sub[0]) return <Detail appId={app.id} issueId={sub[0]} days={days} />;
   if (error) return <div className="error-box">{error}</div>;
   return (
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
         <h2>Incidencias</h2>
+        {alerts.data?.map(a=><a key={a.id} className="badge" href={`#/apps/${app.id}/errores/${a.id}`}>
+          ⚠ {a.type} · {a.users} con compras
+        </a>)}
         <span className="sub">errores agrupados · ordenadas por fatales y usuarios</span>
         <span className="spacer" />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">

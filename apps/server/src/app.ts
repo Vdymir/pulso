@@ -209,6 +209,14 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("events/:name", (c, a) => c.json(metrics.eventDetail(a.id, c.req.param("name") ?? "", rangeOf(days(c)), c.req.query("prop"))));
   scoped("retention", (c, a) => c.json(metrics.retention(a.id, Math.min(Math.max(Number(c.req.query("weeks") ?? 8), 2), 26))));
+  scoped("payer-alerts",(c,a)=>{
+    const r=rangeOf(days(c));
+    return c.json(db.prepare(`SELECT i.id,i.type,count(distinct e.user_key) users FROM errors e
+      JOIN issues i ON e.issue_id=i.id WHERE e.app_id=? AND e.ts BETWEEN ? AND ? AND i.status IN ('open','regressed')
+      AND e.user_key IN (SELECT user_key FROM revenue_events WHERE app_id=? AND price_usd>0
+        AND coalesce(environment,'PRODUCTION')='PRODUCTION')
+      GROUP BY i.id ORDER BY users DESC LIMIT 5`).all(a.id,r.from,r.to,a.id));
+  });
   scoped("issues", (c, a) => c.json(metrics.issues(a.id, rangeOf(days(c)), c.req.query("status"))));
   scoped("issues/:issueId", (c, a) => {
     const detail = metrics.issueDetail(a.id, c.req.param("issueId") ?? "", rangeOf(days(c)));
