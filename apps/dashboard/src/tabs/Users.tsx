@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api, apiDownload, type UserTimeline } from "../api.ts";
 import { DataTable } from "../charts.tsx";
-import { date, int, money } from "../format.ts";
+import { date, int, list, money } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { useAccess } from "../session.tsx";
 
@@ -139,9 +139,9 @@ export const UsersTab = ({ app, sub }: TabProps) => {
               <dt>{tr("Last seen", "Última vez")}</dt>
               <dd>{date(data.summary.last_seen)}</dd>
               <dt>{tr("Platforms", "Plataformas")}</dt>
-              <dd>{data.summary.platforms ?? "—"}</dd>
+              <dd>{list(data.summary.platforms)}</dd>
               <dt>{tr("Versions", "Versiones")}</dt>
-              <dd>{data.summary.versions ?? "—"}</dd>
+              <dd>{list(data.summary.versions)}</dd>
               <dt>{tr("Revenue (LTV)", "Ingresos (LTV)")}</dt>
               <dd>{money(data.summary.ltv)}</dd>
               {Object.entries(data.traits).map(([k, v]) => (
