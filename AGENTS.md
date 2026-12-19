@@ -1,0 +1,122 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app analytics platform with SDKs for JavaScript, Swift, Kotlin, Flutter and Kotlin Multiplatform, an Effect 4 HTTP server, and a React dashboard. Read this file before changing code.
+
+## Repository map
+
+| Path | What lives there |
+| --- | --- |
+| `apps/server` | Effect 4 HTTP API (`effect/http` + `@effect/platform-node`) over embedded SQLite |
+| `apps/dashboard` | React + Vite dashboard (English default, Spanish via `locale.ts`) |
+| `packages/sdk` | Core JavaScript SDK (web, React Native, Node) |
+| `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations |
+| `packages/mcp` | MCP server for AI agents ([docs/mcp.md](docs/mcp.md)) |
+| `sdks/{swift,kotlin,flutter,kotlin-multiplatform}` | Native SDKs that implement the same protocol |
+| `protocol/` | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
+| `examples/` | Runnable samples per platform and generated typed event helpers |
+| `skills/pulso-integration` | Agent Skill that guides SDK integration in user apps |
+| `docs/` | Guides. English is primary, Spanish files end in `.es.md` |
+
+## Ground rules
+
+- **Language.** Code, comments, commit messages and primary docs are in English. Spanish lives in `*.es.md` and in the dashboard and CLI locale tables.
+- **Commits.** One independent commit per feature or fix, imperative subject in English, body explaining why. Never mix unrelated changes.
+- **Protocol first.** Any server feature must work for every SDK. Change `protocol/` before the clients, then keep all SDKs at parity.
+- **Privacy.** Respect consent in every client: analytics, crashes and performance are separate switches. Never send the admin token from a client; clients only use public keys (`pk_...`).
+- **No silent behavior changes.** Route paths, status codes and JSON shapes are a public contract. Tests must still pass unchanged after refactors.
+
+## Working with code examples
+
+Code examples are part of the product. Treat them like source code.
+
+1. **Snippets must be real.** Every snippet in `docs/`, `README*`, `skills/` and `packages/mcp` must match the current API signatures. Check the SDK source before writing or editing one.
+2. **Runnable samples live in `examples/`.** When you change a public API, update the matching sample in the same commit and build it:
+
+   | Sample | Build command |
+   | --- | --- |
+   | `examples/swiftui` | `swift build --package-path examples/swiftui` |
+   | `examples/android-compose` | `gradle -p examples/android-compose assembleDebug` (Gradle 9.4.1, JDK 17) |
+   | `examples/flutter` | `flutter create --platforms=android,ios --no-pub .`, then `flutter analyze` and `flutter build apk --debug` |
+   | `examples/expo` | Copy into an Expo Router app as described in `examples/README.md` |
+
+3. **Generated code is never edited by hand.** `examples/generated/*` comes from `protocol/events.json`:
+
+   ```sh
+   node protocol/events.mjs          # regenerate helpers
+   node protocol/events.mjs --check  # CI fails if they are stale
+   ```
+
+4. **Show the same thing on every platform.** A feature documented for one SDK should show the equivalent call for the others, for example native crash collection:
+
+   ```swift
+   await client.collectNativeCrashes()                 // Swift (MetricKit)
+   ```
+
+   ```kotlin
+   val uninstall = client.installCrashHandler()        // Android
+   client.collectNativeCrashes(context)
+   ```
+
+   ```dart
+   await client.collectNativeCrashes();                 // Flutter
+   ```
+
+5. **Keep examples minimal and safe.** Use `pk_demo` and `https://example.invalid` as placeholders, never real keys, tokens or personal data.
+
+## Code patterns
+
+### Server routes (Effect 4)
+
+Routes are registered with the `add`/`get`/`post` helpers in `apps/server/src/app.ts`. They handle `/api` bearer auth, `/v1` CORS and body limits for you. Use `Effect.gen` when the handler reads the body:
+
+```ts
+post("/v1/feedback", (c) =>
+  Effect.gen(function* () {
+    const a = sdkApp(c);
+    if (!a) return json({ message: "invalid key" }, 401);
+    const parsed = feedbackSchema.safeParse(yield* c.body); // parsed JSON or undefined
+    if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
+    return json(ingest.ingestFeedback(a.id, parsed.data));
+  }),
+  { tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
+);
+
+scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
+```
+
+- Follow the guidance in `apps/server/node_modules/effect/AGENTS.md` and `apps/server/node_modules/effect/ai-docs` for Effect 4 code. Prefer `Effect.gen`, `Effect.fn` and Layers over promise chains.
+- Request validation uses zod, because `protocol/generate.mjs` derives the JSON Schemas from those validators.
+- Test the server through `createApp(db, config).request(path, init)`, which uses `HttpRouter.toWebHandler` without opening a port.
+
+### SDK features
+
+Each new SDK capability follows the same checklist in all five clients:
+
+- Gate it on consent and on `closed`.
+- Persist anything that must survive a restart (queue, consent, cursors) in the platform store.
+- Detach fatal or pre-consent reports from the current session (`fatal: true`, no `sessionId`).
+- Add it to the shared 12-event parity scenario only if it changes the wire format, and update every SDK test at once.
+
+## Verification before committing
+
+```sh
+pnpm typecheck && pnpm test                       # server, dashboard, JS SDK, MCP
+node protocol/generate.mjs --check                # protocol schemas match validators
+swift test --package-path sdks/swift
+sdks/kotlin/gradlew -p sdks/kotlin test
+sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosSimulatorArm64
+(cd sdks/flutter && flutter analyze && flutter test)
+PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift
+node protocol/conformance/check.mjs /tmp/*.json   # captured requests vs server schema
+```
+
+Run the commands that match what you touched, and report any you could not run.
+
+## Running locally
+
+```sh
+pnpm install
+pnpm --filter @pulso/server seed   # demo data
+pnpm dev                            # API + built dashboard on http://localhost:4318
+pnpm dev:dashboard                  # dashboard with hot reload
+```
