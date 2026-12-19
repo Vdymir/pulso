@@ -9,7 +9,7 @@ export type Flags = Record<string, FlagValue>;
  * @example
  * declare module "@pulso/sdk" {
  *   interface Register {
- *     flags: { "new-paywall": boolean; "max-upload-mb": number };
+ *     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
  *   }
  * }
  */

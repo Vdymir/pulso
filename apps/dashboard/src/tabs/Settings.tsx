@@ -30,7 +30,7 @@ export const pulso = createPulso({
   endpoint: "${endpoint}",
   publicKey: "${app.publicKey}",
   app: { version: "1.0.0" },
-  defaults: { "new-paywall": false },
+  defaults: { "new-paywall": "control" },
   performance: { instrumentFetch: true },
 });
 
