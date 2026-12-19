@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
-import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 import { createApp } from "./app.ts";
@@ -32,7 +31,7 @@ const ready = Layer.effectDiscard(Effect.log(`Pulso running at http://localhost:
 
 HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
-  Layer.provide(NodeHttpServer.layer(createServer, { port })),
+  Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,
-  NodeRuntime.runMain,
+  BunRuntime.runMain,
 );

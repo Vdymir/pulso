@@ -499,6 +499,6 @@ export const createApp = (db: DB, config: Config) => {
   const web = HttpRouter.toWebHandler(layer.pipe(Layer.provide(HttpServer.layerServices)), { disableLogger: true });
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
-    web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost"), init));
+    web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   return { layer, fetch: web.handler, request, dispose: web.dispose };
 };
