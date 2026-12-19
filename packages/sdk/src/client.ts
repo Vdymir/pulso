@@ -1,8 +1,8 @@
 import { createBreadcrumbs, createRateLimiter, errorFields, isIgnored } from "./errors.js";
-import { createFeedback } from "./feedback.js";
+import type { createFeedback } from "./feedback.js";
 import { createFlagStore, type FlagContext, readEnabled, readFlag } from "./flags.js";
 import { installGlobalHandlers } from "./handlers.js";
-import { instrumentFetch, observeWebVitals } from "./perf.js";
+
 import { PersistentQueue } from "./queue.js";
 import { clip, clipOptional, LIMITS, safeAttrs, safeRecord } from "./sanitize.js";
 import { redact } from "./privacy.js";
@@ -268,7 +268,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   });
 
   // ───────── Feedback ─────────
-  const feedback = createFeedback({ transport, storage, writer, key: keys.feedback, isClosed: () => closed, log });
+  type Feedback = ReturnType<typeof createFeedback>;
+  let feedback: Feedback | undefined;
+  let loadingFeedback: Promise<Feedback> | undefined;
+  const getFeedback = () => loadingFeedback ??= import("./feedback.js").then(module => {
+    if (closed) throw new PulsoClosedError();
+    return feedback = module.createFeedback({transport,storage,writer,key:keys.feedback,isClosed:()=>closed,log});
+  }).catch(error=>{ loadingFeedback=undefined; throw error; });
 
   // ───────── Arranque (sin red; diferido para no alargar la carga del módulo) ─────────
   const read = (key: string) => within(readJson(storage, key), STORAGE_TIMEOUT_MS, null);
@@ -309,7 +315,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       ...(anonymousId && !e.anonymousId ? { anonymousId } : {}),
     }));
     await queue.load();
-    await within(feedback.load(), STORAGE_TIMEOUT_MS, undefined);
+    const pendingFeedback=await read(keys.feedback);
+    if (!closed && Array.isArray(pendingFeedback) && pendingFeedback.length) {
+      await within(getFeedback().then(f=>f.load()), STORAGE_TIMEOUT_MS, undefined);
+    }
   })().catch((e) => log("no se pudo leer la caché", e));
 
   const network = (connected: boolean) => {
@@ -429,7 +438,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     };
   };
 
-  if (options.performance?.webVitals !== false && platform === "web") {
+  const vitals = options.performance?.webVitals !== false && platform === "web";
+  if (vitals || options.performance?.instrumentFetch) {
+    void import("./perf.js").then(({observeWebVitals,instrumentFetch})=>{
+      if (closed) return;
+  if (vitals) {
     cleanups.push(observeWebVitals((name, value, unit) => recordMetric(name, value, unit)));
   }
   if (options.performance?.instrumentFetch) {
@@ -447,10 +460,14 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     );
   }
 
+    }).catch(e=>log("instrumentación no disponible",e));
+  }
+
   // ───────── Feedback ─────────
   const submitFeedback = async (kind: FeedbackKind, payload: FeedbackPayload, extra: Props = {}) => {
     if (closed) throw new PulsoClosedError();
     await ready;
+    const feedback = await getFeedback();
     const body = feedback.build(
       kind,
       payload,
@@ -475,7 +492,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const flush = async (opts: { keepalive?: boolean } = {}) => {
     if (!opts.keepalive) await ready;
     await queue.flush(opts.keepalive);
-    if (feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
+    if (feedback && feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
   };
 
   const routeOf = (name:string) => {
@@ -641,7 +658,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     requestFeature: (payload) => submitFeedback("idea", payload),
     reportBug: (payload) =>
       submitFeedback("bug", payload, { recentErrors: [...recentErrors], breadcrumbs: breadcrumbs.get() }),
-    pendingFeedback: () => feedback.pending(),
+    pendingFeedback: () => feedback?.pending() ?? 0,
 
     flush,
     close: () => {
@@ -651,7 +668,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       uninstallHandlers = null;
       for (const c of cleanups) try { c(); } catch (e) { log("error de cierre", e); }
       queue.close();
-      feedback.close();
+      feedback?.close();
       flagStore.clearListeners();
       transport.close();
     },
