@@ -64,7 +64,7 @@ Numbers are `Double`/`double` in native languages.
 Alternative for TypeScript only — type the client itself:
 
 ```ts
-import { createTypedPulso } from "@pulso/sdk";
+import { createTypedPulso } from "@vdymirlabs/pulso";
 type Events = { paywall_viewed: { source: "home" | "settings" } };
 const pulso = createTypedPulso<Events>({ endpoint, publicKey });
 pulso.track("paywall_viewed", { source: "home" }); // compile error on unknown names/props

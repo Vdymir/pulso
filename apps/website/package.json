@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/website",
+  "name": "@vdymirlabs/pulso-website",
   "private": true,
   "type": "module",
   "scripts": {

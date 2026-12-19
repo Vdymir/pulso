@@ -1,8 +1,8 @@
 # JavaScript, React (web) and Node.js
 
-Package: `@pulso/sdk` (zero runtime dependencies). Subpath exports: `@pulso/sdk/react`,
-`@pulso/sdk/performance`, `@pulso/sdk/revenuecat`, `@pulso/sdk/devtools`, `@pulso/sdk/experiments`.
-`@pulso/react`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/experiments` and `@pulso/devtools`
+Package: `@vdymirlabs/pulso` (zero runtime dependencies). Subpath exports: `@vdymirlabs/pulso/react`,
+`@vdymirlabs/pulso/performance`, `@vdymirlabs/pulso/revenuecat`, `@vdymirlabs/pulso/devtools`, `@vdymirlabs/pulso/experiments`.
+`@vdymirlabs/pulso-react`, `@vdymirlabs/pulso-revenuecat`, `@vdymirlabs/pulso-performance`, `@vdymirlabs/pulso-experiments` and `@vdymirlabs/pulso-devtools`
 are thin re-exports of those subpaths. For React Native/Expo use `expo-react-native.md` instead.
 
 ## Install
@@ -13,7 +13,7 @@ pointing at the checkout:
 ```sh
 # once, in the Pulso checkout
 bun install --frozen-lockfile
-bun run --filter @pulso/sdk build
+bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 
@@ -24,13 +24,13 @@ node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages
 
 CLI flags: `--dry-run` (preview), `--skip-install`, `--lang es`, `--test` (sends a real `pulso_test`
 event). It refuses to overwrite an existing `pulso.ts`/`pulso.mjs`. Manual alternative:
-`npm install "$PULSO_REPO/dist/packages/pulso-sdk-0.1.0.tgz"`.
+`npm install "$PULSO_REPO/dist/packages/vdymirlabs-pulso-0.1.0.tgz"`.
 
 ## Initialize once
 
 ```ts
 // src/pulso.ts — import this module once at startup
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: import.meta.env.VITE_PULSO_ENDPOINT, // e.g. https://example.invalid
@@ -51,7 +51,7 @@ environment and use `forEnvironment(env, { dev: "pk_demo", staging: "pk_demo", p
 ## React provider, screens, events, flags, errors
 
 ```tsx
-import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@pulso/sdk/react";
+import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@vdymirlabs/pulso/react";
 import { pulso } from "./pulso";
 
 function Paywall() {
@@ -88,14 +88,14 @@ export function ScreenTracker() {
 ```
 
 Other hooks: `usePulso`, `useFlags`, `useFeedback`, `useFeatureRequest`, `useBugReport`.
-Experiments: `useExperiment("paywall_v2")` from `@pulso/sdk/experiments` at the point of exposure
+Experiments: `useExperiment("paywall_v2")` from `@vdymirlabs/pulso/experiments` at the point of exposure
 (tracks `experiment_exposure`).
 
 Typed flags:
 
 ```ts
-import "@pulso/sdk";
-declare module "@pulso/sdk" {
+import "@vdymirlabs/pulso";
+declare module "@vdymirlabs/pulso" {
   interface Register {
     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
   }
@@ -145,7 +145,7 @@ Browsers: the SDK flushes with `keepalive` when the document becomes hidden — 
 Node.js / scripts / serverless:
 
 ```ts
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 const pulso = createPulso({ endpoint, publicKey, app: { version, platform: "node" } });
 pulso.captureException(error, { tags: { job: "sync" } });
 await pulso.flush();
@@ -158,7 +158,7 @@ across restarts.
 
 ## Debugging and source maps
 
-With `debug: true`, mount `<Debugger client={pulso} />` from `@pulso/sdk/devtools` (pass
+With `debug: true`, mount `<Debugger client={pulso} />` from `@vdymirlabs/pulso/devtools` (pass
 `language="es"` for Spanish). Disable debug in production.
 
 Upload flat v3 source maps from CI only — `PULSO_API_TOKEN` (an API token with only the `sourcemaps`

@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/experiments",
+  "name": "@vdymirlabs/pulso-experiments",
   "description": "Track feature flag exposures for Pulso A/B experiments.",
   "version": "0.1.0",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {
     "react": "*"

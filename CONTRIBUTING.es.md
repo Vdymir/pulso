@@ -16,7 +16,7 @@ Usa Bun 1.5 o superior.
 
 ```sh
 bun install
-bun run --filter @pulso/server seed   # datos de demostración simulados, opcional
+bun run --filter @vdymirlabs/pulso-server seed   # datos de demostración simulados, opcional
 bun run dev                            # API y panel compilado en http://localhost:4318
 bun run dev:dashboard                  # panel con recarga en caliente
 ```
@@ -71,13 +71,13 @@ Cada pull request debe centrarse en un solo cambio. Los cambios grandes se revis
 
 ## Dependencias y workflows
 
-Toda dependencia de ejecución llega a los usuarios, así que la auditoría de publicación solo acepta las dependencias que figuran para cada paquete en `ALLOWED_DEPENDENCIES`, en `.github/ci/release.mjs`. Los paquetes de `@pulso/` siempre se aceptan. Para añadir una dependencia de ejecución (`dependencies` u `optionalDependencies`) a un paquete publicado:
+Toda dependencia de ejecución llega a los usuarios, así que la auditoría de publicación solo acepta las dependencias que figuran para cada paquete en `ALLOWED_DEPENDENCIES`, en `.github/ci/release.mjs`. Los paquetes propios de Pulso (`@vdymirlabs/pulso*`) siempre se aceptan. Para añadir una dependencia de ejecución (`dependencies` u `optionalDependencies`) a un paquete publicado:
 
 1. Antes que una dependencia nueva, prefiere lo que ofrece la plataforma o un poco de código propio.
 2. Revisa el paquete: quién lo mantiene, cada cuánto y desde cuándo publica versiones, sus propias dependencias, sus scripts de instalación y su tamaño.
 3. Añádelo con `bun add` en la carpeta del paquete. `bunfig.toml` solo deja que Bun elija versiones publicadas hace al menos tres días.
 4. Añade su nombre a la entrada del paquete en `ALLOWED_DEPENDENCIES` en el mismo pull request, y explica en el pull request por qué hace falta.
-5. Ejecuta `bun run --filter @pulso/sdk build` y después `bun .github/ci/release.mjs pack "$(mktemp -d)"` para auditar los paquetes igual que al publicar.
+5. Ejecuta `bun run --filter @vdymirlabs/pulso build` y después `bun .github/ci/release.mjs pack "$(mktemp -d)"` para auditar los paquetes igual que al publicar.
 
 Las dependencias de desarrollo no se distribuyen y no necesitan entrada.
 
@@ -95,7 +95,7 @@ Los mantenedores publican Pulso etiquetando un commit de `main`. El job `release
 
    ```sh
    bun .github/ci/release.mjs check --tag v1.2.3
-   bun run --filter @pulso/sdk build
+   bun run --filter @vdymirlabs/pulso build
    bun .github/ci/release.mjs pack "$(mktemp -d)"
    ```
 
@@ -118,7 +118,7 @@ Si el workflow falla antes de publicar nada, borra la etiqueta (`git push origin
 
 - **Limita quién puede crear etiquetas de versión.** En **Settings → Rules → Rulesets**, añade un ruleset de etiquetas para `v*` que active **Restrict creations**, **Restrict updates** y **Restrict deletions**, con solo los mantenedores en la lista de excepciones (bypass list).
 - **Protege los entornos `release` y `npm`.** En **Settings → Environments**, configura **Required reviewers** en cada uno y limita sus ramas y etiquetas de despliegue al patrón de etiqueta `v*`.
-- **Configura la publicación de confianza de npm.** La publicación en npm está desactivada hasta que la actives. En npmjs.com, añade un trusted publisher en los ajustes de cada paquete `@pulso/*`: `@pulso/sdk`, `@pulso/react`, `@pulso/expo`, `@pulso/native`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/devtools`, `@pulso/experiments`, `@pulso/cli` y `@pulso/mcp`. Elige GitHub Actions con el usuario `Vdymir`, el repositorio `pulso`, el workflow `platforms.yml` y el entorno `npm`, y permite `npm publish`, que es lo que usa el workflow. Después, configura cada paquete para exigir la verificación en dos pasos y no admitir tokens. npm añade los trusted publishers desde los ajustes de un paquete que ya existe; para un paquete que nunca se ha publicado, sigue la [guía de publicación de confianza](https://docs.npmjs.com/trusted-publishers) de npm. Nunca guardes un token de npm en el repositorio.
+- **Configura la publicación de confianza de npm.** La publicación en npm está desactivada hasta que la actives. En npmjs.com, añade un trusted publisher en los ajustes de cada paquete `@vdymirlabs/pulso*`: `@vdymirlabs/pulso`, `@vdymirlabs/pulso-react`, `@vdymirlabs/pulso-expo`, `@vdymirlabs/pulso-native`, `@vdymirlabs/pulso-revenuecat`, `@vdymirlabs/pulso-performance`, `@vdymirlabs/pulso-devtools`, `@vdymirlabs/pulso-experiments`, `@vdymirlabs/pulso-cli` y `@vdymirlabs/pulso-mcp`. Elige GitHub Actions con el usuario `Vdymir`, el repositorio `pulso`, el workflow `platforms.yml` y el entorno `npm`, y permite `npm publish`, que es lo que usa el workflow. Después, configura cada paquete para exigir la verificación en dos pasos y no admitir tokens. npm añade los trusted publishers desde los ajustes de un paquete que ya existe; para un paquete que nunca se ha publicado, sigue la [guía de publicación de confianza](https://docs.npmjs.com/trusted-publishers) de npm. Nunca guardes un token de npm en el repositorio.
 - **Activa la publicación en npm** dando el valor `true` a la variable del repositorio `NPM_PUBLISH`:
 
   ```sh

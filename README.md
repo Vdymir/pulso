@@ -20,7 +20,7 @@ Use Bun 1.5 or later. From the repository root, run the following commands.
 
 ```sh
 bun install --frozen-lockfile
-bun run --filter @pulso/dashboard build
+bun run --filter @vdymirlabs/pulso-dashboard build
 # Optional demo with three simulated apps and 60 days of activity
 (cd apps/server && bun src/seed.ts)
 bun run dev
@@ -37,7 +37,7 @@ For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in an
 [Build and install the local packages](docs/integrations.md#install-local-packages) before importing them. Create one client per app.
 
 ```ts
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "https://pulso.example.com",
@@ -164,8 +164,8 @@ bun run typecheck
 bun run lint
 bun fmt
 bun run build
-bun run --filter @pulso/sdk bench
-bun run --filter @pulso/dashboard bench:sdk
+bun run --filter @vdymirlabs/pulso bench
+bun run --filter @vdymirlabs/pulso-dashboard bench:sdk
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

@@ -110,14 +110,14 @@ before tracking anything. To send nothing at all before consent, delay creating 
 
 ### 6. Screens and navigation
 
-| Platform         | Mechanism                                                                        |
-| ---------------- | -------------------------------------------------------------------------------- |
-| Expo Router      | `PulsoProvider` from `@pulso/expo` at the root layout (auto screens + durations) |
-| React (web)      | `useScreen("Name")` or `pulso.screen(pathname)` on route change                  |
-| React Navigation | `pulso.screen(route.name)` in `NavigationContainer.onStateChange`                |
-| Swift            | `await pulso.screen("Name")` in `.task`/`.onAppear`                              |
-| Android          | `pulso.screen("Name")` per destination/activity                                  |
-| Flutter          | `navigatorObservers: [pulso.navigatorObserver]` (named routes only)              |
+| Platform         | Mechanism                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| Expo Router      | `PulsoProvider` from `@vdymirlabs/pulso-expo` at the root layout (auto screens + durations) |
+| React (web)      | `useScreen("Name")` or `pulso.screen(pathname)` on route change                             |
+| React Navigation | `pulso.screen(route.name)` in `NavigationContainer.onStateChange`                           |
+| Swift            | `await pulso.screen("Name")` in `.task`/`.onAppear`                                         |
+| Android          | `pulso.screen("Name")` per destination/activity                                             |
+| Flutter          | `navigatorObservers: [pulso.navigatorObserver]` (named routes only)                         |
 
 Use route templates, not raw URLs with IDs. Numeric/UUID segments are normalized to `[id]`.
 Never track the same screen both automatically and manually.
@@ -137,13 +137,13 @@ stringly-typed calls. Rules, generated file per platform and CI check:
 
 ### 9. Crashes
 
-| Client         | Unhandled errors                                 | OS crash reports (call once at startup)                                           |
-| -------------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| JS / RN / Expo | automatic (`captureUnhandled` on by default)     | `nativeCrashes()` from `@pulso/native` in `integrations` (dev build, not Expo Go) |
-| Swift          | MetricKit only                                   | `await pulso.collectNativeCrashes()`                                              |
-| Android        | `pulso.installCrashHandler()` (needs `filesDir`) | `pulso.collectNativeCrashes(context)` (`import dev.pulso.collectNativeCrashes`)   |
-| Flutter        | `captureUnhandled: true` in `Pulso.create`       | `await pulso.collectNativeCrashes()`                                              |
-| KMP            | `installCrashHandler()` (JVM, iOS)               | `collectNativeCrashes()` iOS / `collectNativeCrashes(context)` Android            |
+| Client         | Unhandled errors                                 | OS crash reports (call once at startup)                                                      |
+| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| JS / RN / Expo | automatic (`captureUnhandled` on by default)     | `nativeCrashes()` from `@vdymirlabs/pulso-native` in `integrations` (dev build, not Expo Go) |
+| Swift          | MetricKit only                                   | `await pulso.collectNativeCrashes()`                                                         |
+| Android        | `pulso.installCrashHandler()` (needs `filesDir`) | `pulso.collectNativeCrashes(context)` (`import dev.pulso.collectNativeCrashes`)              |
+| Flutter        | `captureUnhandled: true` in `Pulso.create`       | `await pulso.collectNativeCrashes()`                                                         |
+| KMP            | `installCrashHandler()` (JVM, iOS)               | `collectNativeCrashes()` iOS / `collectNativeCrashes(context)` Android                       |
 
 OS reports need crash consent, are forwarded once, are not attributed to the current user or
 session, and arrive late on iOS (MetricKit). Add breadcrumbs for key actions and
@@ -202,7 +202,7 @@ with the URL and authorization header from Pulso **Settings** — this is the on
   `identify` without `refreshFlags()`.
 - Flutter: not calling `WidgetsFlutterBinding.ensureInitialized()` first; unnamed routes (no screen
   views); not passing `appVersion` (release-based metrics stay empty).
-- Expo: expecting `@pulso/native` to work in Expo Go; forgetting the native rebuild.
+- Expo: expecting `@vdymirlabs/pulso-native` to work in Expo Go; forgetting the native rebuild.
 - KMP: async `post` or `persist` (both must be synchronous); calling it from the main thread;
   expecting automatic flushing.
 - Expecting revenue from client events — revenue requires the RevenueCat webhook.

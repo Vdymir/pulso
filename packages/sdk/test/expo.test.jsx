@@ -5,7 +5,7 @@ import { fakeServer, options } from "./helpers.js";
 import { createExpoPulso, PulsoProvider } from "../../expo/index.js";
 
 const device = vi.hoisted(() => ({ segments: ["users", "[id]"], handlers: new Set(), unsubscribe: vi.fn() }));
-vi.mock("@pulso/sdk/react", () => import("../src/react.js"));
+vi.mock("@vdymirlabs/pulso/react", () => import("../src/react.js"));
 vi.mock("expo-router", () => ({ useSegments: () => device.segments }));
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "3.0", nativeBuildVersion: "9" }));
 vi.mock("expo-device", () => ({ modelName: "Phone" }));

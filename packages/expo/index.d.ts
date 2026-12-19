@@ -1,5 +1,5 @@
 import type { ReactNode, ReactElement } from "react";
-import type { PulsoClient, PulsoOptions } from "@pulso/sdk";
+import type { PulsoClient, PulsoOptions } from "@vdymirlabs/pulso";
 type Auto = boolean | Partial<Record<"network" | "opens" | "install" | "device" | "startup" | "screens", boolean>>;
 export function createExpoPulso(options: PulsoOptions & { autoTrack?: Auto }): PulsoClient;
 export function PulsoProvider(

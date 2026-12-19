@@ -7,7 +7,7 @@ export type Flags = Record<string, FlagValue>;
  * Extend this interface once to type `getFlag` and `useFlag` throughout the app.
  *
  * @example
- * declare module "@pulso/sdk" {
+ * declare module "@vdymirlabs/pulso" {
  *   interface Register {
  *     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
  *   }

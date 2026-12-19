@@ -1,1 +1,1 @@
-export * from "@pulso/sdk/react";
+export * from "@vdymirlabs/pulso/react";

@@ -6,7 +6,7 @@
       "name": "pulso",
     },
     "apps/dashboard": {
-      "name": "@pulso/dashboard",
+      "name": "@vdymirlabs/pulso-dashboard",
       "version": "0.1.0",
       "dependencies": {
         "@fontsource-variable/google-sans-flex": "^5.3.5",
@@ -24,7 +24,7 @@
       },
     },
     "apps/server": {
-      "name": "@pulso/server",
+      "name": "@vdymirlabs/pulso-server",
       "version": "0.1.0",
       "dependencies": {
         "@effect/platform-bun": "^4.2.1",
@@ -37,7 +37,7 @@
       },
     },
     "apps/website": {
-      "name": "@pulso/website",
+      "name": "@vdymirlabs/pulso-website",
       "dependencies": {
         "@astrojs/starlight": "^0.43.3",
         "@lucide/astro": "^1.94.0",
@@ -45,17 +45,17 @@
       },
     },
     "packages/cli": {
-      "name": "@pulso/cli",
+      "name": "@vdymirlabs/pulso-cli",
       "version": "0.1.0",
       "bin": {
         "pulso": "./index.js",
       },
     },
     "packages/devtools": {
-      "name": "@pulso/devtools",
+      "name": "@vdymirlabs/pulso-devtools",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
       "peerDependencies": {
         "react": "*",
@@ -65,10 +65,10 @@
       ],
     },
     "packages/experiments": {
-      "name": "@pulso/experiments",
+      "name": "@vdymirlabs/pulso-experiments",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
       "peerDependencies": {
         "react": "*",
@@ -78,10 +78,10 @@
       ],
     },
     "packages/expo": {
-      "name": "@pulso/expo",
+      "name": "@vdymirlabs/pulso-expo",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
       "devDependencies": {
         "@react-native/metro-config": "0.88.2",
@@ -111,7 +111,7 @@
       ],
     },
     "packages/mcp": {
-      "name": "@pulso/mcp",
+      "name": "@vdymirlabs/pulso-mcp",
       "version": "0.1.0",
       "bin": {
         "pulso-mcp": "./src/index.ts",
@@ -126,10 +126,10 @@
       },
     },
     "packages/native": {
-      "name": "@pulso/native",
+      "name": "@vdymirlabs/pulso-native",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
       "peerDependencies": {
         "expo": "*",
@@ -139,17 +139,17 @@
       ],
     },
     "packages/performance": {
-      "name": "@pulso/performance",
+      "name": "@vdymirlabs/pulso-performance",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
     },
     "packages/react": {
-      "name": "@pulso/react",
+      "name": "@vdymirlabs/pulso-react",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
       "peerDependencies": {
         "react": "*",
@@ -159,14 +159,14 @@
       ],
     },
     "packages/revenuecat": {
-      "name": "@pulso/revenuecat",
+      "name": "@vdymirlabs/pulso-revenuecat",
       "version": "0.1.0",
       "dependencies": {
-        "@pulso/sdk": "workspace:^",
+        "@vdymirlabs/pulso": "workspace:^",
       },
     },
     "packages/sdk": {
-      "name": "@pulso/sdk",
+      "name": "@vdymirlabs/pulso",
       "version": "0.1.0",
       "devDependencies": {
         "@testing-library/react": "^16.3.3",
@@ -498,32 +498,6 @@
 
     "@pagefind/windows-x64": ["@pagefind/windows-x64@1.6.0", "", { "os": "win32", "cpu": "x64" }, "sha512-cUA2+yXfbymdJllyMjY5YTBwuOgh0/H53Pn5fYKjDnDjk154Ft4U5RVj3TenWySPL/jG6zJfARUWSlyUyXHlZw=="],
 
-    "@pulso/cli": ["@pulso/cli@workspace:packages/cli"],
-
-    "@pulso/dashboard": ["@pulso/dashboard@workspace:apps/dashboard"],
-
-    "@pulso/devtools": ["@pulso/devtools@workspace:packages/devtools"],
-
-    "@pulso/experiments": ["@pulso/experiments@workspace:packages/experiments"],
-
-    "@pulso/expo": ["@pulso/expo@workspace:packages/expo"],
-
-    "@pulso/mcp": ["@pulso/mcp@workspace:packages/mcp"],
-
-    "@pulso/native": ["@pulso/native@workspace:packages/native"],
-
-    "@pulso/performance": ["@pulso/performance@workspace:packages/performance"],
-
-    "@pulso/react": ["@pulso/react@workspace:packages/react"],
-
-    "@pulso/revenuecat": ["@pulso/revenuecat@workspace:packages/revenuecat"],
-
-    "@pulso/sdk": ["@pulso/sdk@workspace:packages/sdk"],
-
-    "@pulso/server": ["@pulso/server@workspace:apps/server"],
-
-    "@pulso/website": ["@pulso/website@workspace:apps/website"],
-
     "@react-native/asset-utils": ["@react-native/asset-utils@0.88.2", "", {}, "sha512-pgCxATgFs5rR7f61ZluwEIW4WDc3qH9HlFqY9NxBO02SgoO9pfhMG/RmDu3TlVLprsfXGLb5hStbd2VEnnARCg=="],
 
     "@react-native/babel-plugin-codegen": ["@react-native/babel-plugin-codegen@0.88.2", "", { "dependencies": { "@babel/traverse": "^7.29.0", "@react-native/codegen": "0.88.2" } }, "sha512-YtJCKfzFnGKOAGRrJhNTvs/eRlD+Fs8TIB74mWl9ZWWdM6rrfebaYb/PtNvqK8ZpwvBpJk9UROw3HCNup9UFYg=="],
@@ -695,6 +669,32 @@
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
+
+    "@vdymirlabs/pulso": ["@vdymirlabs/pulso@workspace:packages/sdk"],
+
+    "@vdymirlabs/pulso-cli": ["@vdymirlabs/pulso-cli@workspace:packages/cli"],
+
+    "@vdymirlabs/pulso-dashboard": ["@vdymirlabs/pulso-dashboard@workspace:apps/dashboard"],
+
+    "@vdymirlabs/pulso-devtools": ["@vdymirlabs/pulso-devtools@workspace:packages/devtools"],
+
+    "@vdymirlabs/pulso-experiments": ["@vdymirlabs/pulso-experiments@workspace:packages/experiments"],
+
+    "@vdymirlabs/pulso-expo": ["@vdymirlabs/pulso-expo@workspace:packages/expo"],
+
+    "@vdymirlabs/pulso-mcp": ["@vdymirlabs/pulso-mcp@workspace:packages/mcp"],
+
+    "@vdymirlabs/pulso-native": ["@vdymirlabs/pulso-native@workspace:packages/native"],
+
+    "@vdymirlabs/pulso-performance": ["@vdymirlabs/pulso-performance@workspace:packages/performance"],
+
+    "@vdymirlabs/pulso-react": ["@vdymirlabs/pulso-react@workspace:packages/react"],
+
+    "@vdymirlabs/pulso-revenuecat": ["@vdymirlabs/pulso-revenuecat@workspace:packages/revenuecat"],
+
+    "@vdymirlabs/pulso-server": ["@vdymirlabs/pulso-server@workspace:apps/server"],
+
+    "@vdymirlabs/pulso-website": ["@vdymirlabs/pulso-website@workspace:apps/website"],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
 

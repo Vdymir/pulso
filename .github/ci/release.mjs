@@ -32,7 +32,7 @@ export const VERSION_SOURCES = [
 
 /** Third-party runtime dependencies each package may declare. Anything else fails the audit. */
 export const ALLOWED_DEPENDENCIES = {
-  "@pulso/mcp": ["@modelcontextprotocol/sdk", "zod"],
+  "@vdymirlabs/pulso-mcp": ["@modelcontextprotocol/sdk", "zod"],
 };
 
 const FORBIDDEN_FILES = [
@@ -116,7 +116,7 @@ export const auditPackage = (dir, name) => {
   for (const field of ["dependencies", "optionalDependencies"])
     for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
       if (String(range).startsWith("workspace:")) problems.push(`${name}: ${dependency} still uses ${range}`);
-      if (!dependency.startsWith("@pulso/") && !allowed.includes(dependency))
+      if (!dependency.startsWith("@vdymirlabs/pulso") && !allowed.includes(dependency))
         problems.push(`${name}: unexpected dependency ${dependency}; add it to ALLOWED_DEPENDENCIES after review`);
     }
   if (manifest.bundleDependencies || manifest.bundledDependencies) problems.push(`${name}: bundled dependencies are not allowed`);

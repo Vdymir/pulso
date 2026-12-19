@@ -170,8 +170,8 @@ env_vars = ["PULSO_API_TOKEN"]
 ## Development
 
 ```sh
-bun run --filter @pulso/mcp typecheck
-bun run --filter @pulso/mcp test
+bun run --filter @vdymirlabs/pulso-mcp typecheck
+bun run --filter @vdymirlabs/pulso-mcp test
 ```
 
 Tests connect a client through the SDK's in-memory transport and inject `fetch`, so they make no network requests. When an SDK API changes, update `packages/mcp/src/guides.ts` together with the platform docs.

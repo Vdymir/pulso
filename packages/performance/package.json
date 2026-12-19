@@ -1,5 +1,5 @@
 {
-  "name": "@pulso/performance",
+  "name": "@vdymirlabs/pulso-performance",
   "description": "Measure web performance, HTTP requests and JavaScript stalls with Pulso.",
   "version": "0.1.0",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@pulso/sdk": "workspace:^"
+    "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {},
   "peerDependenciesMeta": {}

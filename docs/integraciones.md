@@ -8,7 +8,7 @@ Los paquetes de este árbol son locales. Desde la raíz, con Bun 1.5 o superior,
 
 ```sh
 bun install --frozen-lockfile
-bun run --filter @pulso/sdk build
+bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
@@ -26,7 +26,7 @@ La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribi
 
 ```tsx
 import { Stack } from "expo-router";
-import { PulsoProvider } from "@pulso/expo";
+import { PulsoProvider } from "@vdymirlabs/pulso-expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
@@ -41,8 +41,8 @@ export default function Layout() {
 También puedes pasar apiKey y endpoint al proveedor en vez de crear el cliente aparte. Monta un único proveedor raíz. Elige una sola estrategia de seguimiento de pantallas para evitar duplicados.
 
 ```ts
-import { createExpoPulso } from "@pulso/expo";
-import { stalls } from "@pulso/sdk/performance";
+import { createExpoPulso } from "@vdymirlabs/pulso-expo";
+import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
@@ -61,7 +61,7 @@ Los segmentos de Expo Router conservan plantillas como /users/[id]. screen.durat
 ## Tipos, entornos y consentimiento
 
 ```ts
-import { createTypedPulso, forEnvironment, mmkvStorage } from "@pulso/sdk";
+import { createTypedPulso, forEnvironment, mmkvStorage } from "@vdymirlabs/pulso";
 type Events = { paywall_viewed: { source: "home" | "settings" } };
 const client = createTypedPulso<Events>({
   endpoint,
@@ -88,7 +88,7 @@ En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:a
 Configura Purchases antes de iniciar Pulso. Añade la integración al array integrations del cliente. Mantén las llamadas de autenticación de Purchases y Pulso coordinadas. Usa el mismo identificador interno en ambos.
 
 ```ts
-import { revenueCat, commerce } from "@pulso/sdk/revenuecat";
+import { revenueCat, commerce } from "@vdymirlabs/pulso/revenuecat";
 const integration = revenueCat({ purchases: Purchases, entitlement: "pro" });
 // Al crear el cliente, usa integrations: [integration].
 const shop = commerce(pulso);
@@ -101,15 +101,15 @@ Cada línea representa una acción independiente en su manejador. El listener si
 
 ## Experimentos e inspección
 
-En Flags configura un flag de texto con valor de control y reparto gradual del 50 % para la variante. Usa una clave nueva por experimento. Llama a `useExperiment("paywall_v2")` de @pulso/sdk/experiments dentro de PulsoProvider en la vista expuesta. Evita asignar variantes locales como defaults y espera una asignación antes de mostrar el experimento. Las simulaciones del inspector no se contabilizan como exposiciones.
+En Flags configura un flag de texto con valor de control y reparto gradual del 50 % para la variante. Usa una clave nueva por experimento. Llama a `useExperiment("paywall_v2")` de @vdymirlabs/pulso/experiments dentro de PulsoProvider en la vista expuesta. Evita asignar variantes locales como defaults y espera una asignación antes de mostrar el experimento. Las simulaciones del inspector no se contabilizan como exposiciones.
 
 En Experimentos elige la clave y el evento objetivo. Se cuenta una conversión por usuario desde su primera exposición, limitada a cohortes que entraron en el período. Los ingresos incluyen reembolsos y excluyen sandbox. Los intervalos de Wilson y la diferencia de Newcombe entre dos variantes son aproximaciones a horizonte fijo. Define de antemano el período, el objetivo y el tamaño de muestra. No hay corrección por consultas repetidas o comparaciones múltiples.
 
-Con debug activo monta `<Debugger client={pulso} />` de @pulso/sdk/devtools en web o `<PulsoDebugger client={pulso} />` de @pulso/expo/debugger.js en móvil. Pasa `language="es"` al inspector para verlo en español. El historial local conserva 50 eventos. Limpiarlo no altera la cola. Mantén debug desactivado en producción. En vivo consulta los últimos 50 eventos y vistas cada tres segundos mientras la pestaña esté visible. Errores muestra alertas en el panel cuando una incidencia abierta afecta a usuarios con compras de producción, además de la versión y OTA.
+Con debug activo monta `<Debugger client={pulso} />` de @vdymirlabs/pulso/devtools en web o `<PulsoDebugger client={pulso} />` de @vdymirlabs/pulso-expo/debugger.js en móvil. Pasa `language="es"` al inspector para verlo en español. El historial local conserva 50 eventos. Limpiarlo no altera la cola. Mantén debug desactivado en producción. En vivo consulta los últimos 50 eventos y vistas cada tres segundos mientras la pestaña esté visible. Errores muestra alertas en el panel cuando una incidencia abierta afecta a usuarios con compras de producción, además de la versión y OTA.
 
 ## Diagnóstico nativo y mapas
 
-Instala el tarball @pulso/native, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
+Instala el tarball @vdymirlabs/pulso-native, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
 
 Sube mapas JavaScript v3 planos desde CI con `PULSO_API_TOKEN` en el entorno del proceso, nunca en la app: un token de API creado en **Acceso** solo con el alcance `sourcemaps` y limitado a la app. `PULSO_ADMIN_TOKEN` está obsoleto, pero sigue funcionando con un aviso. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
 
@@ -122,4 +122,4 @@ El servidor descarta sourcesContent y conserva la traza original. Los mapas no s
 
 ## Rendimiento
 
-Ejecuta `bun run --filter @pulso/sdk bench` y después `bun run --filter @pulso/dashboard bench:sdk`. El primer comando usa Node (además de Bun), memoria y transporte simulado. El segundo mide con Vite y suma los archivos gzip que necesita el punto de entrada. El tamaño diferido incluye feedback e instrumentación web. El resultado de memoria depende del recolector de basura. Para validar el presupuesto móvil, mide arranque frío, uso de memoria y actividad de red en builds de producción de cada plataforma.
+Ejecuta `bun run --filter @vdymirlabs/pulso bench` y después `bun run --filter @vdymirlabs/pulso-dashboard bench:sdk`. El primer comando usa Node (además de Bun), memoria y transporte simulado. El segundo mide con Vite y suma los archivos gzip que necesita el punto de entrada. El tamaño diferido incluye feedback e instrumentación web. El resultado de memoria depende del recolector de basura. Para validar el presupuesto móvil, mide arranque frío, uso de memoria y actividad de red en builds de producción de cada plataforma.

@@ -3,7 +3,7 @@
 [English](sdk.md) · Español
 Ver también [instalación local, automatización de Expo, privacidad e integraciones](integraciones.md).
 
-`@pulso/sdk` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
+`@vdymirlabs/pulso` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
 bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, o con
 `enabled: false`, devuelve un cliente desactivado con la misma API (no hace red, y los flags salen
 de `defaults`). Usa solo la clave pública de la app (`pk_…`): el SDK rechaza los valores que
@@ -13,8 +13,8 @@ sigue desactivado. Consulta [Claves en las apps](../SECURITY.es.md#claves-en-las
 ## Web / React
 
 ```tsx
-import { createPulso } from "@pulso/sdk";
-import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack, useBugReport } from "@pulso/sdk/react";
+import { createPulso } from "@vdymirlabs/pulso";
+import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack, useBugReport } from "@vdymirlabs/pulso/react";
 
 export const pulso = createPulso({
   endpoint: "https://pulso.midominio.com",
@@ -50,7 +50,7 @@ import * as Device from "expo-device";
 import * as Updates from "expo-updates";
 import { AppState, Platform } from "react-native";
 import Purchases from "react-native-purchases";
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "https://pulso.midominio.com",
@@ -119,7 +119,7 @@ Hooks de React: `PulsoProvider`, `usePulso`, `useFlag`, `useFlags`, `useScreen`,
 ### Tipar los flags
 
 ```ts
-declare module "@pulso/sdk" {
+declare module "@vdymirlabs/pulso" {
   interface Register {
     flags: { "new-paywall": "control" | "v2"; "max-upload-mb": number };
   }

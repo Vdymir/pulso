@@ -9,7 +9,7 @@ Instala Bun 1.5 o posterior y arranca una instancia vacía en una copia nueva de
 git clone https://github.com/Vdymir/pulso.git
 cd pulso
 bun install --frozen-lockfile
-bun run --filter @pulso/dashboard build
+bun run --filter @vdymirlabs/pulso-dashboard build
 bun run dev
 ```
 
@@ -22,7 +22,7 @@ Tus datos se guardan en `apps/server/pulso.db`. El servidor muestra la ruta que 
 La demo crea tres apps simuladas con 60 días de actividad. Guárdala en su propia base de datos para que no se mezcle con tus apps. Detén el servidor con <kbd>Ctrl</kbd>+<kbd>C</kbd> y ejecuta estos comandos desde la raíz del repositorio en Bash o Zsh.
 
 ```sh
-DATABASE_PATH="$PWD/demo.db" bun run --filter @pulso/server seed
+DATABASE_PATH="$PWD/demo.db" bun run --filter @vdymirlabs/pulso-server seed
 DATABASE_PATH="$PWD/demo.db" bun run dev
 ```
 

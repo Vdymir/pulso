@@ -101,9 +101,9 @@ try {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
     const deps = { ...pkg.devDependencies, ...pkg.dependencies };
     const expo = Boolean(deps.expo && deps["expo-router"]);
-    const modules = ["@pulso/sdk", ...(expo ? ["@pulso/expo"] : [])].map((name) => {
+    const modules = ["@vdymirlabs/pulso", ...(expo ? ["@vdymirlabs/pulso-expo"] : [])].map((name) => {
       if (!values.local) return name;
-      const archive = resolve(values.local, name.replace("@pulso/", "pulso-") + "-" + VERSION + ".tgz");
+      const archive = resolve(values.local, name.replace("@vdymirlabs/", "vdymirlabs-") + "-" + VERSION + ".tgz");
       if (!existsSync(archive)) throw Error(tr("Missing ", "Falta ") + archive);
       return archive;
     });
@@ -116,7 +116,7 @@ try {
       "import { " +
       factory +
       " } from " +
-      JSON.stringify(expo ? "@pulso/expo" : "@pulso/sdk") +
+      JSON.stringify(expo ? "@vdymirlabs/pulso-expo" : "@vdymirlabs/pulso") +
       ";\nexport const pulso = " +
       factory +
       "(" +
@@ -150,8 +150,8 @@ try {
       console.log(
         expo
           ? tr(
-              "Mount PulsoProvider from @pulso/expo with client={pulso} in your root layout.",
-              "Monta PulsoProvider de @pulso/expo con client={pulso} en el layout raíz.",
+              "Mount PulsoProvider from @vdymirlabs/pulso-expo with client={pulso} in your root layout.",
+              "Monta PulsoProvider de @vdymirlabs/pulso-expo con client={pulso} en el layout raíz.",
             )
           : tr("Import pulso when your app starts.", "Importa pulso en el arranque de tu app."),
       );

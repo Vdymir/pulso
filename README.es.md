@@ -25,7 +25,7 @@ Requisitos: Bun 1.5 o superior (SQLite y TypeScript nativos).
 
 ```bash
 bun install
-bun run --filter @pulso/dashboard build          # el servidor sirve el panel compilado
+bun run --filter @vdymirlabs/pulso-dashboard build          # el servidor sirve el panel compilado
 
 # Datos de demostración (3 apps, 60 días, SIMULADOS) — opcional
 cd apps/server && bun src/seed.ts && cd ../..
@@ -67,7 +67,7 @@ Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita
 Consulta la [guía de integración modular](docs/integraciones.md) para instalar paquetes locales con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
 
 ```ts
-import { createPulso } from "@pulso/sdk";
+import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
   endpoint: "https://pulso.midominio.com",

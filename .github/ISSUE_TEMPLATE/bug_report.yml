@@ -30,7 +30,7 @@ body:
     attributes:
       label: Version
       description: SDK version, server version or commit.
-      placeholder: "@pulso/sdk 0.1.0, server at commit abc1234"
+      placeholder: "@vdymirlabs/pulso 0.1.0, server at commit abc1234"
     validations:
       required: true
   - type: input

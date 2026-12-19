@@ -136,7 +136,7 @@ Run the commands that match what you touched, and report any you could not run.
 
 ```sh
 bun install
-bun run --filter @pulso/server seed   # demo data
+bun run --filter @vdymirlabs/pulso-server seed   # demo data
 bun run dev                            # API + built dashboard on http://localhost:4318
 bun run dev:dashboard                  # dashboard with hot reload
 ```
