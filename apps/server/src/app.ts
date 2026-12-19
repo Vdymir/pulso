@@ -1,8 +1,21 @@
 import { sdkHealth } from "./health.ts";
 import { gunzipSync } from "node:zlib";
-import { Data, Effect, Layer } from "effect";
+import { Data, Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { z } from "zod";
+import {
+  canAccessApp,
+  createAccess,
+  createLimiter,
+  describePrincipal,
+  passwordSchema,
+  type Permission,
+  type Principal,
+  ROLES,
+  SESSION_COOKIE,
+  SESSION_MAX_MS,
+  TOKEN_SCOPES,
+} from "./access.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
@@ -10,12 +23,14 @@ import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
-import { safeEqual, shortId, token } from "./util.ts";
+import { shortId, token } from "./util.ts";
 
 export interface Config {
   adminToken: string;
-  /** Public server URL, used to show the RevenueCat webhook URL. */
+  /** Public server URL, used to show the RevenueCat webhook URL and to mark session cookies Secure over HTTPS. */
   publicUrl: string;
+  /** Clock for sessions, invites and tokens. Injected by tests. */
+  now?: () => number;
 }
 
 type AppRow = {
@@ -35,6 +50,10 @@ class BodyTooLarge extends Data.TaggedError("BodyTooLarge") {}
 /** Per-request helpers shared by every handler. */
 interface Ctx {
   readonly path: string;
+  /** Who is calling /api. Null on public routes. */
+  readonly principal: Principal | null;
+  /** Client address for rate limits, when the platform knows it. */
+  readonly remote: string | undefined;
   query(name: string): string | undefined;
   header(name: string): string | undefined;
   param(name: string): string;
@@ -52,11 +71,25 @@ const noContent = () => HttpServerResponse.empty({ status: 204 });
 
 const corsHeaders = { "access-control-allow-origin": "*" };
 
+/**
+ * Who may call a route: a permission, any signed-in principal ("session"), or anyone ("public").
+ * Dashboard routes default to "read" for GET and "write" for every other method.
+ */
+type Guard = Permission | "session" | "public";
+
+/** Header the dashboard sends on state-changing requests. Cross-site forms cannot set it. */
+const CSRF_HEADER = "x-requested-with";
+const CSRF_VALUE = "pulso";
+
 export const createApp = (db: DB, config: Config) => {
   const health = sdkHealth(db);
   const ingest = createIngest(db);
   const metrics = createMetrics(db);
   const rc = createRevenueCat(db);
+  const now = config.now ?? Date.now;
+  const access = createAccess(db, config.adminToken, now);
+  const accountLimit = createLimiter(5, 15 * 60_000, now);
+  const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
 
   const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
@@ -74,28 +107,58 @@ export const createApp = (db: DB, config: Config) => {
       rollout: parse(f.rollout),
     }));
 
-  const authorized = (header: string | undefined) => {
-    const given = header?.startsWith("Bearer ") ? header.slice(7) : "";
-    return !!given && safeEqual(given, config.adminToken);
+  /**
+   * Resolves the caller of an /api route. A bearer header (ADMIN_TOKEN or an API token) wins over the
+   * session cookie; a cookie alone must come with the CSRF header on state-changing requests.
+   */
+  const authenticate = (
+    method: string,
+    header: (name: string) => string | undefined,
+    cookies: Readonly<Record<string, string>>,
+  ): Principal | Response => {
+    const authorization = header("authorization");
+    if (authorization !== undefined) {
+      const given = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+      return (given && access.fromBearer(given)) || json({ error: "unauthorized" }, 401);
+    }
+    const cookie = cookies[SESSION_COOKIE];
+    const principal = cookie ? access.fromSession(cookie) : null;
+    if (!principal) return json({ error: "unauthorized" }, 401);
+    if (!["GET", "HEAD"].includes(method) && header(CSRF_HEADER) !== CSRF_VALUE) return json({ error: "forbidden" }, 403);
+    return principal;
   };
 
   /**
-   * Register a route. Admin routes (/api) require the bearer token, SDK routes (/v1) allow any
-   * origin, and `limit` caps the body size in bytes.
+   * Register a route. Admin routes (/api) require a principal with the route's permission and access to
+   * its `:appId`, SDK routes (/v1) allow any origin, and `limit` caps the body size in bytes.
    */
   const add = (
     method: Method,
     path: HttpRouter.PathInput,
     handler: Handler,
-    options: { limit?: number; tooLarge?: () => Response } = {},
+    options: { limit?: number; tooLarge?: () => Response; guard?: Guard } = {},
   ) => {
     const { limit = 10_000_000, tooLarge = () => json({ error: "payload too large" }, 413) } = options;
+    const guard: Guard = options.guard ?? (method === "GET" ? "read" : "write");
     const run = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const params = yield* HttpRouter.params;
       const url = new URL(request.url, "http://localhost");
       const header = (name: string) => request.headers[name.toLowerCase()];
-      if (url.pathname.startsWith("/api/") && !authorized(header("authorization"))) return json({ error: "unauthorized" }, 401);
+      let principal: Principal | null = null;
+      if (url.pathname.startsWith("/api/")) {
+        if (guard === "public") {
+          // Public routes set cookies, so they need the CSRF header too.
+          if (method !== "GET" && header(CSRF_HEADER) !== CSRF_VALUE) return json({ error: "forbidden" }, 403);
+        } else {
+          const result = authenticate(request.method, header, request.cookies);
+          if (HttpServerResponse.isHttpServerResponse(result)) return result;
+          principal = result;
+          if (guard !== "session" && !principal.permissions.has(guard)) return json({ error: "forbidden" }, 403);
+          // An app outside the principal's reach looks the same as an app that does not exist.
+          if (params.appId !== undefined && !canAccessApp(principal, params.appId)) return json({ error: "not found" }, 404);
+        }
+      }
       if (Number(header("content-length") ?? 0) > limit) return tooLarge();
       const bytes = request.arrayBuffer.pipe(
         Effect.map((buffer) => new Uint8Array(buffer)),
@@ -110,6 +173,8 @@ export const createApp = (db: DB, config: Config) => {
       const text = read.pipe(Effect.map((data) => new TextDecoder().decode(data)));
       const ctx: Ctx = {
         path: url.pathname,
+        principal,
+        remote: Option.getOrUndefined(request.remoteAddress),
         query: (name) => url.searchParams.get(name) ?? undefined,
         header,
         param: (name) => params[name] ?? "",
@@ -132,7 +197,8 @@ export const createApp = (db: DB, config: Config) => {
       HttpRouter.route(method, path, path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run),
     );
   };
-  const get = (path: HttpRouter.PathInput, handler: Handler) => add("GET", path, handler);
+  const get = (path: HttpRouter.PathInput, handler: Handler, options?: Parameters<typeof add>[3]) =>
+    add("GET", path, handler, options);
   const post = (path: HttpRouter.PathInput, handler: Handler, options?: Parameters<typeof add>[3]) =>
     add("POST", path, handler, options);
 
@@ -231,78 +297,320 @@ export const createApp = (db: DB, config: Config) => {
     }),
   );
 
-  // ───────── Dashboard API (/api, requires ADMIN_TOKEN) ─────────
+  // ───────── Sign-in and sessions (/api/auth) ─────────
+
+  const secureCookies = (c: Ctx) => config.publicUrl.startsWith("https:") || c.header("x-forwarded-proto") === "https";
+  const sessionCookie = (c: Ctx, value: string, maxAgeMs: number) =>
+    `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(maxAgeMs / 1000)}${secureCookies(c) ? "; Secure" : ""}`;
+  const noStore = { "cache-control": "no-store" };
+  const signedIn = (c: Ctx, principal: Principal, secret: string) =>
+    json(describePrincipal(principal)).pipe(
+      HttpServerResponse.setHeaders({ ...noStore, "set-cookie": sessionCookie(c, secret, SESSION_MAX_MS) }),
+    );
+  /** Rejects a sign-in attempt while the account or the client address has too many recent failures. */
+  const throttled = (keys: string[]) => {
+    const wait = Math.max(...keys.map((k) => (k.startsWith("client:") ? clientLimit : accountLimit).blockedFor(k)));
+    return wait > 0
+      ? json({ error: "Too many attempts. Try again later." }, 429).pipe(
+          HttpServerResponse.setHeader("retry-after", String(Math.ceil(wait / 1000))),
+        )
+      : null;
+  };
+  const failed = (keys: string[]) => {
+    for (const k of keys) (k.startsWith("client:") ? clientLimit : accountLimit).fail(k);
+  };
+
+  post(
+    "/api/auth/login",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z
+          .union([
+            z.object({ email: z.string().trim().toLowerCase().max(254), password: z.string().min(1).max(256) }),
+            z.object({ token: z.string().trim().min(1).max(500) }),
+          ])
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Enter your email and password" }, 400);
+        const client = `client:${c.remote ?? "unknown"}`;
+        if ("token" in body.data) {
+          const keys = [client, "owner"];
+          const blocked = throttled(keys);
+          if (blocked) return blocked;
+          // Only ADMIN_TOKEN opens a dashboard session; API tokens stay bearer-only.
+          const principal = body.data.token.startsWith("pat_") ? null : access.fromBearer(body.data.token);
+          if (!principal) {
+            failed(keys);
+            return json({ error: "Invalid credentials" }, 401);
+          }
+          accountLimit.reset("owner");
+          const secret = access.openSession(null);
+          return signedIn(c, access.ownerPrincipal(), secret);
+        }
+        const { email, password } = body.data;
+        const keys = [client, `email:${email}`];
+        const blocked = throttled(keys);
+        if (blocked) return blocked;
+        const member = yield* Effect.promise(() => access.verifyPassword(email, password));
+        if (!member) {
+          failed(keys);
+          return json({ error: "Invalid credentials" }, 401);
+        }
+        accountLimit.reset(`email:${email}`);
+        const secret = access.openSession(member.id);
+        return signedIn(c, access.memberPrincipal(member, ""), secret);
+      }),
+    { guard: "public", limit: 10_000 },
+  );
+
+  post(
+    "/api/auth/logout",
+    (c) => {
+      if (c.principal?.sessionHash) access.closeSession(c.principal.sessionHash);
+      return noContent().pipe(HttpServerResponse.setHeaders({ ...noStore, "set-cookie": sessionCookie(c, "", 0) }));
+    },
+    { guard: "session" },
+  );
+
+  get("/api/auth/me", (c) => json(describePrincipal(c.principal as Principal)).pipe(HttpServerResponse.setHeaders(noStore)), {
+    guard: "session",
+  });
+
+  const inviteBody = z.object({ token: z.string().trim().min(1).max(200) });
+  post(
+    "/api/auth/invite",
+    (c) =>
+      Effect.gen(function* () {
+        const body = inviteBody.safeParse(yield* c.body);
+        const member = body.success ? access.memberByInvite(body.data.token) : null;
+        if (!member) return json({ error: "This invitation is invalid or has expired" }, 404);
+        return json({ email: member.email, name: member.name }).pipe(HttpServerResponse.setHeaders(noStore));
+      }),
+    { guard: "public", limit: 10_000 },
+  );
+
+  post(
+    "/api/auth/accept",
+    (c) =>
+      Effect.gen(function* () {
+        const body = inviteBody.extend({ password: passwordSchema }).safeParse(yield* c.body);
+        if (!body.success) {
+          const issue = body.error.issues.find((i) => i.path[0] === "password");
+          return json({ error: issue?.message ?? "This invitation is invalid or has expired" }, 400);
+        }
+        const member = yield* Effect.promise(() => access.acceptInvite(body.data.token, body.data.password));
+        if (!member) return json({ error: "This invitation is invalid or has expired" }, 404);
+        const secret = access.openSession(member.id);
+        return signedIn(c, access.memberPrincipal(member, ""), secret);
+      }),
+    { guard: "public", limit: 10_000 },
+  );
+
+  // ───────── Members and API tokens (/api/access, admins only) ─────────
+
+  const knownApps = (ids: string[]) => ids.every((id) => appById.get(id) !== undefined);
+  /** Members cannot lock themselves out: another admin or the owner changes their access. */
+  const isSelf = (c: Ctx) => c.principal?.kind === "member" && c.principal.id === c.param("memberId");
+  const selfChange = () => json({ error: "You cannot change your own access" }, 409);
+  const appIdList = z.array(z.string().min(1).max(100)).max(500).nullable();
+
+  get("/api/access/members", () => json(access.listMembers()), { guard: "admin" });
+
+  add(
+    "POST",
+    "/api/access/members",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z
+          .object({
+            email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+            name: z.string().trim().min(1).max(80),
+            role: z.enum(ROLES),
+            appIds: appIdList.default(null),
+          })
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Enter a name, a valid email and a role" }, 400);
+        if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
+        if (db.prepare("SELECT 1 FROM members WHERE email = ?").get(body.data.email))
+          return json({ error: "That email already has access" }, 409);
+        return json(access.createMember(body.data), 201);
+      }),
+    { guard: "admin" },
+  );
+
+  add(
+    "PATCH",
+    "/api/access/members/:memberId",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z
+          .object({
+            name: z.string().trim().min(1).max(80).optional(),
+            role: z.enum(ROLES).optional(),
+            appIds: appIdList.optional(),
+          })
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid data" }, 400);
+        if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
+        if (isSelf(c) && (body.data.role !== undefined || body.data.appIds !== undefined)) return selfChange();
+        const member = access.updateMember(c.param("memberId"), body.data);
+        return member ? json(member) : json({ error: "not found" }, 404);
+      }),
+    { guard: "admin" },
+  );
+
+  add(
+    "POST",
+    "/api/access/members/:memberId/invite",
+    (c) => {
+      if (isSelf(c)) return selfChange();
+      const result = access.resetMember(c.param("memberId"));
+      return result ? json(result) : json({ error: "not found" }, 404);
+    },
+    { guard: "admin" },
+  );
+
+  add(
+    "DELETE",
+    "/api/access/members/:memberId",
+    (c) => {
+      if (isSelf(c)) return selfChange();
+      return access.deleteMember(c.param("memberId")) ? noContent() : json({ error: "not found" }, 404);
+    },
+    { guard: "admin" },
+  );
+
+  get("/api/access/tokens", () => json(access.listTokens()), { guard: "admin" });
+
+  add(
+    "POST",
+    "/api/access/tokens",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z
+          .object({
+            name: z.string().trim().min(1).max(80),
+            scopes: z.array(z.enum(TOKEN_SCOPES)).min(1),
+            appIds: appIdList.default(null),
+            expiresInDays: z.number().int().min(1).max(3650).nullable().default(90),
+          })
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Enter a name and at least one scope" }, 400);
+        if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
+        const principal = c.principal as Principal;
+        return json(access.createToken({ ...body.data, createdBy: principal.email ?? principal.id }), 201);
+      }),
+    { guard: "admin" },
+  );
+
+  add(
+    "DELETE",
+    "/api/access/tokens/:tokenId",
+    (c) => (access.revokeToken(c.param("tokenId")) ? noContent() : json({ error: "not found" }, 404)),
+    { guard: "admin" },
+  );
+
+  // ───────── Dashboard API (/api, requires a signed-in principal) ─────────
 
   const days = (c: Ctx) => Number(c.query("days") ?? 30);
-  const publicApp = (a: AppRow) => ({
+  /** App settings. The RevenueCat webhook secret is only shown to principals that can manage apps. */
+  const publicApp = (a: AppRow, principal: Principal | null) => ({
     id: a.id,
     name: a.name,
     publicKey: a.public_key,
     createdAt: a.created_at,
     revenueCat: {
       webhookUrl: `${config.publicUrl.replace(/\/+$/, "")}/v1/integrations/revenuecat/${a.id}`,
-      authorizationHeader: a.rc_webhook_auth,
+      authorizationHeader: principal?.permissions.has("manage") ? a.rc_webhook_auth : null,
       signingSecretConfigured: !!a.rc_signing_secret,
     },
   });
   const requireApp = (c: Ctx) => appById.get(c.param("appId")) as AppRow | undefined;
 
-  get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)))));
+  get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)), c.principal?.appIds ?? null)));
 
-  get("/api/apps", () => json((db.prepare("SELECT * FROM apps ORDER BY created_at").all() as AppRow[]).map(publicApp)));
+  get("/api/apps", (c) =>
+    json(
+      (db.prepare("SELECT * FROM apps ORDER BY created_at").all() as AppRow[])
+        .filter((a) => !c.principal || canAccessApp(c.principal, a.id))
+        .map((a) => publicApp(a, c.principal)),
+    ),
+  );
 
-  add("POST", "/api/apps", (c) =>
-    Effect.gen(function* () {
-      const body = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(yield* c.body);
-      if (!body.success) return json({ error: "Name is required" }, 400);
-      const row: AppRow = {
-        id: shortId(),
-        name: body.data.name,
-        public_key: token("pk_"),
-        rc_webhook_auth: token("rcw_", 24),
-        rc_signing_secret: null,
-        created_at: Date.now(),
-      };
-      db.prepare(
-        "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      ).run(row.id, row.name, row.public_key, row.rc_webhook_auth, row.rc_signing_secret, row.created_at);
-      return json(publicApp(row), 201);
-    }),
+  add(
+    "POST",
+    "/api/apps",
+    (c) =>
+      Effect.gen(function* () {
+        // A principal limited to some apps cannot create more.
+        if (c.principal?.appIds !== null) return json({ error: "forbidden" }, 403);
+        const body = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Name is required" }, 400);
+        const row: AppRow = {
+          id: shortId(),
+          name: body.data.name,
+          public_key: token("pk_"),
+          rc_webhook_auth: token("rcw_", 24),
+          rc_signing_secret: null,
+          created_at: Date.now(),
+        };
+        db.prepare(
+          "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        ).run(row.id, row.name, row.public_key, row.rc_webhook_auth, row.rc_signing_secret, row.created_at);
+        return json(publicApp(row, c.principal), 201);
+      }),
+    { guard: "manage" },
   );
 
   get("/api/apps/:appId", (c) => {
     const a = requireApp(c);
-    return a ? json(publicApp(a)) : json({ error: "not found" }, 404);
+    return a ? json(publicApp(a, c.principal)) : json({ error: "not found" }, 404);
   });
 
-  add("PATCH", "/api/apps/:appId", (c) =>
-    Effect.gen(function* () {
-      const a = requireApp(c);
-      if (!a) return json({ error: "not found" }, 404);
-      const body = z
-        .object({ name: z.string().trim().min(1).max(80).optional(), rcSigningSecret: z.string().max(200).nullable().optional() })
-        .safeParse(yield* c.body);
-      if (!body.success) return json({ error: "Invalid data" }, 400);
-      if (body.data.name) db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(body.data.name, a.id);
-      if (body.data.rcSigningSecret !== undefined)
-        db.prepare("UPDATE apps SET rc_signing_secret = ? WHERE id = ?").run(body.data.rcSigningSecret || null, a.id);
-      return json(publicApp(appById.get(a.id) as AppRow));
-    }),
+  add(
+    "PATCH",
+    "/api/apps/:appId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = z
+          .object({
+            name: z.string().trim().min(1).max(80).optional(),
+            rcSigningSecret: z.string().max(200).nullable().optional(),
+          })
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid data" }, 400);
+        if (body.data.name) db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(body.data.name, a.id);
+        if (body.data.rcSigningSecret !== undefined)
+          db.prepare("UPDATE apps SET rc_signing_secret = ? WHERE id = ?").run(body.data.rcSigningSecret || null, a.id);
+        return json(publicApp(appById.get(a.id) as AppRow, c.principal));
+      }),
+    { guard: "manage" },
   );
 
-  add("POST", "/api/apps/:appId/rotate-key", (c) => {
-    const a = requireApp(c);
-    if (!a) return json({ error: "not found" }, 404);
-    db.prepare("UPDATE apps SET public_key = ? WHERE id = ?").run(token("pk_"), a.id);
-    return json(publicApp(appById.get(a.id) as AppRow));
-  });
+  add(
+    "POST",
+    "/api/apps/:appId/rotate-key",
+    (c) => {
+      const a = requireApp(c);
+      if (!a) return json({ error: "not found" }, 404);
+      db.prepare("UPDATE apps SET public_key = ? WHERE id = ?").run(token("pk_"), a.id);
+      return json(publicApp(appById.get(a.id) as AppRow, c.principal));
+    },
+    { guard: "manage" },
+  );
 
-  add("DELETE", "/api/apps/:appId", (c) => {
-    const a = requireApp(c);
-    if (!a) return json({ error: "not found" }, 404);
-    db.prepare("DELETE FROM apps WHERE id = ?").run(a.id);
-    return noContent();
-  });
+  add(
+    "DELETE",
+    "/api/apps/:appId",
+    (c) => {
+      const a = requireApp(c);
+      if (!a) return json({ error: "not found" }, 404);
+      db.prepare("DELETE FROM apps WHERE id = ?").run(a.id);
+      return noContent();
+    },
+    { guard: "manage" },
+  );
 
   const scoped = (path: string, handler: (c: Ctx, a: AppRow) => Response | Effect.Effect<Response, BodyTooLarge>) =>
     get(`/api/apps/:appId/${path}`, (c) => {
@@ -358,7 +666,7 @@ export const createApp = (db: DB, config: Config) => {
         );
         return noContent();
       }),
-    { limit: 25_000_000 },
+    { limit: 25_000_000, guard: "sourcemaps" },
   );
 
   scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
@@ -389,16 +697,20 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
-  add("DELETE", "/api/apps/:appId/users/:userKey", (c) =>
-    Effect.gen(function* () {
-      const a = requireApp(c),
-        key = c.param("userKey");
-      if (!a) return json({ error: "not found" }, 404);
-      const confirmation = (yield* c.body) as { confirm?: string } | undefined;
-      if (!key || confirmation?.confirm !== key) return json({ error: "Confirm the user ID" }, 400);
-      eraseUser(db, a.id, key);
-      return noContent();
-    }),
+  add(
+    "DELETE",
+    "/api/apps/:appId/users/:userKey",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c),
+          key = c.param("userKey");
+        if (!a) return json({ error: "not found" }, 404);
+        const confirmation = (yield* c.body) as { confirm?: string } | undefined;
+        if (!key || confirmation?.confirm !== key) return json({ error: "Confirm the user ID" }, 400);
+        eraseUser(db, a.id, key);
+        return noContent();
+      }),
+    { guard: "manage" },
   );
   scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
   scoped("feedback", (c, a) => {
@@ -424,24 +736,29 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("flags", (c, a) => json(loadFlags(a.id)));
 
-  add("POST", "/api/apps/:appId/funnel", (c) =>
-    Effect.gen(function* () {
-      const a = requireApp(c);
-      if (!a) return json({ error: "not found" }, 404);
-      const body = z
-        .object({
-          steps: z.array(z.string().min(1).max(120)).min(2).max(10),
-          days: z.number().default(30),
-          windowHours: z
-            .number()
-            .min(1)
-            .max(24 * 90)
-            .default(24),
-        })
-        .safeParse(yield* c.body);
-      if (!body.success) return json({ error: "Choose between 2 and 10 funnel steps" }, 400);
-      return json(metrics.funnel(a.id, body.data.steps, rangeOf(body.data.days), body.data.windowHours * 3_600_000));
-    }),
+  // Computing a funnel only reads data, even though the steps travel in a POST body.
+  add(
+    "POST",
+    "/api/apps/:appId/funnel",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = z
+          .object({
+            steps: z.array(z.string().min(1).max(120)).min(2).max(10),
+            days: z.number().default(30),
+            windowHours: z
+              .number()
+              .min(1)
+              .max(24 * 90)
+              .default(24),
+          })
+          .safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Choose between 2 and 10 funnel steps" }, 400);
+        return json(metrics.funnel(a.id, body.data.steps, rangeOf(body.data.days), body.data.windowHours * 3_600_000));
+      }),
+    { guard: "read" },
   );
 
   add("PATCH", "/api/apps/:appId/issues/:issueId", (c) =>
@@ -500,7 +817,7 @@ export const createApp = (db: DB, config: Config) => {
   });
 
   get("/health", () => json({ ok: true }));
-  add("*", "/api/*", () => json({ error: "not found" }, 404));
+  add("*", "/api/*", () => json({ error: "not found" }, 404), { guard: "session" });
 
   /** Route layer, to be served with HttpRouter.serve. */
   const layer = HttpRouter.addAll(routes);
