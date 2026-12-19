@@ -236,8 +236,7 @@ export const tx = <T>(db: DB, fn: () => T): T => {
   }
 };
 
-export const json = (value: unknown): string | null =>
-  value === undefined || value === null ? null : JSON.stringify(value);
+export const json = (value: unknown): string | null => (value === undefined || value === null ? null : JSON.stringify(value));
 
 export const parse = <T = unknown>(text: unknown): T | null => {
   if (typeof text !== "string" || text === "") return null;

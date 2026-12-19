@@ -47,7 +47,7 @@ export const go = (path: string) => {
   window.location.hash = path;
 };
 
-export const useStored = <T,>(key: string, initial: T) => {
+export const useStored = <T>(key: string, initial: T) => {
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(key);

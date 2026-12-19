@@ -95,13 +95,15 @@ export const createApp = (db: DB, config: Config) => {
       const params = yield* HttpRouter.params;
       const url = new URL(request.url, "http://localhost");
       const header = (name: string) => request.headers[name.toLowerCase()];
-      if (url.pathname.startsWith("/api/") && !authorized(header("authorization")))
-        return json({ error: "unauthorized" }, 401);
+      if (url.pathname.startsWith("/api/") && !authorized(header("authorization"))) return json({ error: "unauthorized" }, 401);
       if (Number(header("content-length") ?? 0) > limit) return tooLarge();
       const bytes = request.arrayBuffer.pipe(
         Effect.map((buffer) => new Uint8Array(buffer)),
         Effect.orElseSucceed(() => new Uint8Array()),
-        Effect.filterOrFail((data) => data.byteLength <= limit, () => new BodyTooLarge()),
+        Effect.filterOrFail(
+          (data) => data.byteLength <= limit,
+          () => new BodyTooLarge(),
+        ),
         Effect.cached,
       );
       const read = yield* bytes;
@@ -113,27 +115,26 @@ export const createApp = (db: DB, config: Config) => {
         param: (name) => params[name] ?? "",
         bytes: read,
         text,
-        body: text.pipe(Effect.map((raw) => {
-          try {
-            return JSON.parse(raw) as unknown;
-          } catch {
-            return undefined;
-          }
-        })),
+        body: text.pipe(
+          Effect.map((raw) => {
+            try {
+              return JSON.parse(raw) as unknown;
+            } catch {
+              return undefined;
+            }
+          }),
+        ),
       };
       const result = handler(ctx);
       return HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
     }).pipe(Effect.catchTag("BodyTooLarge", () => Effect.succeed(tooLarge())));
     routes.push(
-      HttpRouter.route(
-        method,
-        path,
-        path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run,
-      ),
+      HttpRouter.route(method, path, path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run),
     );
   };
   const get = (path: HttpRouter.PathInput, handler: Handler) => add("GET", path, handler);
-  const post = (path: HttpRouter.PathInput, handler: Handler, options?: Parameters<typeof add>[3]) => add("POST", path, handler, options);
+  const post = (path: HttpRouter.PathInput, handler: Handler, options?: Parameters<typeof add>[3]) =>
+    add("POST", path, handler, options);
 
   // ───────── Public SDK API (/v1) ─────────
 
@@ -315,7 +316,7 @@ export const createApp = (db: DB, config: Config) => {
     if (!name || !goal) return json({ error: "Specify a flag and a conversion event" }, 400);
     return json(experiment(db, a.id, name, goal, rangeOf(days(c))));
   });
-  scoped("sdk-health", (c,a)=>json(health.list(a.id)));
+  scoped("sdk-health", (c, a) => json(health.list(a.id)));
   scoped("live", (c, a) =>
     json(
       db
@@ -326,28 +327,37 @@ export const createApp = (db: DB, config: Config) => {
     ),
   );
 
-  add("PUT", "/api/apps/:appId/maps", (c) =>
-    Effect.gen(function* () {
-      const a = requireApp(c);
-      if (!a) return json({ error: "not found" }, 404);
-      const schema = z.object({
-        release: z.string().min(1),
-        platform: z.string().min(1),
-        file: z.string().regex(/^[^/]+$/),
-        map: z.object({
-          version: z.literal(3),
-          sources: z.array(z.string()),
-          names: z.array(z.string()).default([]),
-          mappings: z.string(),
-          sourceRoot: z.string().optional(),
-        }),
-      });
-      const result = schema.safeParse((yield* c.body) ?? null);
-      if (!result.success) return json({ error: "A flat v3 source map is required" }, 400);
-      const { release, platform, file, map } = result.data;
-      db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(a.id, release, platform, file, JSON.stringify(map));
-      return noContent();
-    }),
+  add(
+    "PUT",
+    "/api/apps/:appId/maps",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const schema = z.object({
+          release: z.string().min(1),
+          platform: z.string().min(1),
+          file: z.string().regex(/^[^/]+$/),
+          map: z.object({
+            version: z.literal(3),
+            sources: z.array(z.string()),
+            names: z.array(z.string()).default([]),
+            mappings: z.string(),
+            sourceRoot: z.string().optional(),
+          }),
+        });
+        const result = schema.safeParse((yield* c.body) ?? null);
+        if (!result.success) return json({ error: "A flat v3 source map is required" }, 400);
+        const { release, platform, file, map } = result.data;
+        db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(
+          a.id,
+          release,
+          platform,
+          file,
+          JSON.stringify(map),
+        );
+        return noContent();
+      }),
     { limit: 25_000_000 },
   );
 
@@ -356,9 +366,7 @@ export const createApp = (db: DB, config: Config) => {
     const r = rangeOf(days(c));
     return json({ track: metrics.topEvents(a.id, r, "track", 100), screen: metrics.topEvents(a.id, r, "screen", 100) });
   });
-  scoped("events/:name", (c, a) =>
-    json(metrics.eventDetail(a.id, c.param("name") ?? "", rangeOf(days(c)), c.query("prop"))),
-  );
+  scoped("events/:name", (c, a) => json(metrics.eventDetail(a.id, c.param("name") ?? "", rangeOf(days(c)), c.query("prop"))));
   scoped("retention", (c, a) => json(metrics.retention(a.id, Math.min(Math.max(Number(c.query("weeks") ?? 8), 2), 26))));
   scoped("payer-alerts", (c, a) => {
     const r = rangeOf(days(c));

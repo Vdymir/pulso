@@ -17,14 +17,19 @@ export const flagSchema = z
     enabled: z.boolean().default(true),
     description: z.string().max(500).optional(),
     /** La primera regla cuyas condiciones se cumplen todas decide el valor. */
-    rules: z.array(z.object({ conditions: z.array(conditionSchema).max(20), value: flagValue })).max(50).default([]),
+    rules: z
+      .array(z.object({ conditions: z.array(conditionSchema).max(20), value: flagValue }))
+      .max(50)
+      .default([]),
     /** Reparto gradual por usuario (o id anónimo): `percentage` % recibe `value`. */
-    rollout: z.object({ percentage: z.number().min(0).max(100), value: flagValue }).nullable().default(null),
+    rollout: z
+      .object({ percentage: z.number().min(0).max(100), value: flagValue })
+      .nullable()
+      .default(null),
   })
   .superRefine((f, ctx) => {
     const values = [f.defaultValue, ...f.rules.map((r) => r.value), ...(f.rollout ? [f.rollout.value] : [])];
-    if (values.some((v) => typeof v !== f.type))
-      ctx.addIssue({ code: "custom", message: `All values must have type ${f.type}` });
+    if (values.some((v) => typeof v !== f.type)) ctx.addIssue({ code: "custom", message: `All values must have type ${f.type}` });
   });
 
 export type FlagDef = z.infer<typeof flagSchema> & { key: string };
@@ -32,7 +37,11 @@ export type EvalContext = Record<string, string | undefined>;
 
 const matches = (cond: z.infer<typeof conditionSchema>, ctx: EvalContext): boolean => {
   const actual = ctx[cond.attr];
-  const list = Array.isArray(cond.value) ? cond.value : String(cond.value).split(",").map((s) => s.trim());
+  const list = Array.isArray(cond.value)
+    ? cond.value
+    : String(cond.value)
+        .split(",")
+        .map((s) => s.trim());
   switch (cond.op) {
     case "eq":
       return actual !== undefined && actual === String(cond.value);

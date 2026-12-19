@@ -8,8 +8,20 @@ import { createServer, resolveBaseUrl, type ServerOptions } from "../src/server.
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const TOKEN = "admin-secret-token-123";
-const PUBLIC_TOOLS = ["pulso_generate_typed_events", "pulso_integration_guide", "pulso_send_test_event", "pulso_validate_tracking_plan"];
-const ADMIN_TOOLS = ["pulso_app_overview", "pulso_list_apps", "pulso_list_flags", "pulso_list_issues", "pulso_live_events", "pulso_sdk_health"];
+const PUBLIC_TOOLS = [
+  "pulso_generate_typed_events",
+  "pulso_integration_guide",
+  "pulso_send_test_event",
+  "pulso_validate_tracking_plan",
+];
+const ADMIN_TOOLS = [
+  "pulso_app_overview",
+  "pulso_list_apps",
+  "pulso_list_flags",
+  "pulso_list_issues",
+  "pulso_live_events",
+  "pulso_sdk_health",
+];
 
 type Call = { url: string; init: RequestInit };
 function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
@@ -21,7 +33,8 @@ function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
   }) as typeof globalThis.fetch;
   return { calls, fetch };
 }
-const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 async function connect(options: ServerOptions = {}) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -50,7 +63,8 @@ describe("configuration", () => {
   });
 
   it("registers admin tools only with an admin token", async () => {
-    const names = async (options: ServerOptions) => (await (await connect(options)).client.listTools()).tools.map((t) => t.name).sort();
+    const names = async (options: ServerOptions) =>
+      (await (await connect(options)).client.listTools()).tools.map((t) => t.name).sort();
     expect(await names({})).toEqual(PUBLIC_TOOLS);
     expect(await names({ adminToken: "  " })).toEqual(PUBLIC_TOOLS);
     expect(await names({ adminToken: TOKEN })).toEqual([...PUBLIC_TOOLS, ...ADMIN_TOOLS].sort());
@@ -62,7 +76,12 @@ describe("pulso_integration_guide", () => {
     web: ["createPulso(", "setConsent(", "captureException(", "flush()"],
     "react-native": ["appState: AppState", "nativeCrashes()", "markAppReady()"],
     expo: ["createExpoPulso(", "PulsoProvider", "nativeCrashes()", "upload-map"],
-    swift: ["try Pulso(publicKey:", "await client.collectNativeCrashes()", "configureConsent(analytics:", "await client.background()"],
+    swift: [
+      "try Pulso(publicKey:",
+      "await client.collectNativeCrashes()",
+      "configureConsent(analytics:",
+      "await client.background()",
+    ],
     android: ["includeBuild(", "client.installCrashHandler()", "client.collectNativeCrashes(this)", "client.close()"],
     flutter: ["await Pulso.create(", "captureUnhandled: true", "await client.collectNativeCrashes()", "navigatorObserver"],
     kmp: ["dev.pulso.shared.Pulso(", "installCrashHandler()", "collectNativeCrashes(context)", "pulso.flush()"],
@@ -71,7 +90,8 @@ describe("pulso_integration_guide", () => {
     const { call } = await connect();
     const { text, result } = await call("pulso_integration_guide", { platform });
     expect(result.isError).toBeFalsy();
-    for (const step of ["Install", "Initialize", "Track", "Consent", "Errors and crashes", "Flush and lifecycle"]) expect(text).toContain(step);
+    for (const step of ["Install", "Initialize", "Track", "Consent", "Errors and crashes", "Flush and lifecycle"])
+      expect(text).toContain(step);
     for (const snippet of snippets) expect(text).toContain(snippet);
   });
 
@@ -112,7 +132,13 @@ describe("tracking plans", () => {
   it("generates the same files as node protocol/events.mjs", async () => {
     const { call } = await connect();
     const plan = repo("protocol/events.json");
-    const files = { typescript: "events.ts", swift: "Events.swift", kotlin: "Events.kt", kmp: "SharedEvents.kt", dart: "events.dart" };
+    const files = {
+      typescript: "events.ts",
+      swift: "Events.swift",
+      kotlin: "Events.kt",
+      kmp: "SharedEvents.kt",
+      dart: "events.dart",
+    };
     for (const [language, file] of Object.entries(files)) {
       const { texts } = await call("pulso_generate_typed_events", { plan, language });
       expect(texts[0]).toContain(file);
@@ -128,7 +154,12 @@ describe("pulso_send_test_event", () => {
     const { call } = await connect({ url: "https://pulso.example.com", fetch });
     const { text, result } = await call("pulso_send_test_event", { publicKey: "pk_abc-123", name: "checkout_test" });
     expect(result.isError).toBe(false);
-    expect(JSON.parse(text)).toMatchObject({ accepted: true, status: 200, counts: { accepted: 1, rejected: 0 }, event: { name: "checkout_test" } });
+    expect(JSON.parse(text)).toMatchObject({
+      accepted: true,
+      status: 200,
+      counts: { accepted: 1, rejected: 0 },
+      event: { name: "checkout_test" },
+    });
 
     const [{ url, init }] = calls as [Call];
     expect(url).toBe("https://pulso.example.com/v1/ingest?key=pk_abc-123");
@@ -156,7 +187,8 @@ describe("pulso_send_test_event", () => {
   it("refuses anything that is not a public key", async () => {
     const { calls, fetch } = fakeFetch(() => reply({ accepted: 1, rejected: 0 }));
     const { call } = await connect({ fetch });
-    for (const publicKey of ["sk_secret", TOKEN, "pk_"]) expect((await call("pulso_send_test_event", { publicKey })).result.isError).toBe(true);
+    for (const publicKey of ["sk_secret", TOKEN, "pk_"])
+      expect((await call("pulso_send_test_event", { publicKey })).result.isError).toBe(true);
     expect(calls).toHaveLength(0);
   });
 });
@@ -168,7 +200,11 @@ describe("admin tools", () => {
       name: "Demo",
       publicKey: "pk_demo",
       createdAt: 1,
-      revenueCat: { webhookUrl: "https://pulso.example.com/v1/integrations/revenuecat/app1", authorizationHeader: "rcw_secret", signingSecretConfigured: false },
+      revenueCat: {
+        webhookUrl: "https://pulso.example.com/v1/integrations/revenuecat/app1",
+        authorizationHeader: "rcw_secret",
+        signingSecretConfigured: false,
+      },
     },
   ];
 
@@ -177,7 +213,11 @@ describe("admin tools", () => {
     const { call } = await connect({ url: "https://pulso.example.com", adminToken: TOKEN, fetch });
     const listed = await call("pulso_list_apps");
     expect(listed.text).not.toContain("rcw_secret");
-    expect(JSON.parse(listed.text)[0]).toMatchObject({ id: "app1", publicKey: "pk_demo", revenueCat: { signingSecretConfigured: false } });
+    expect(JSON.parse(listed.text)[0]).toMatchObject({
+      id: "app1",
+      publicKey: "pk_demo",
+      revenueCat: { signingSecretConfigured: false },
+    });
 
     await call("pulso_app_overview", { appId: "app1", days: 7 });
     await call("pulso_live_events", { appId: "app/1" });

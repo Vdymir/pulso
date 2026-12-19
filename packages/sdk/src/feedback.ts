@@ -60,24 +60,26 @@ export const createFeedback = (opts: {
       if (e instanceof PulsoClosedError) throw e;
       throw new RetryableError(e instanceof Error ? e.message : String(e), e instanceof TimeoutError);
     });
-    if (reply.status === 408 || reply.status === 429 || reply.status >= 500)
-      throw new RetryableError(`HTTP ${reply.status}`);
+    if (reply.status === 408 || reply.status === 429 || reply.status >= 500) throw new RetryableError(`HTTP ${reply.status}`);
     if (reply.ok && !delivered(reply)) throw new RetryableError("unexpected 2xx response from outside Pulso");
     const data = reply.data as { id?: unknown; message?: unknown } | null;
     if (!reply.ok) {
-      throw new Error(
-        (typeof data?.message === "string" && data.message) || `Could not send feedback (HTTP ${reply.status})`,
-      );
+      throw new Error((typeof data?.message === "string" && data.message) || `Could not send feedback (HTTP ${reply.status})`);
     }
     return { id: typeof data?.id === "string" ? data.id : "" };
   };
 
   const schedule = (delay?: number) => {
     if (timer || opts.isClosed() || queue.length === 0) return;
-    timer = unref(setTimeout(() => {
-      timer = null;
-      void flush();
-    }, delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS)));
+    timer = unref(
+      setTimeout(
+        () => {
+          timer = null;
+          void flush();
+        },
+        delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS),
+      ),
+    );
   };
 
   /** Reintenta en orden; se detiene en el primer fallo de red. */
@@ -128,7 +130,12 @@ export const createFeedback = (opts: {
         schedule(2000);
       }
     },
-    build(kind: FeedbackKind, payload: FeedbackPayload, ctx: Omit<FeedbackBody, "id" | "kind" | "message" | "metadata">, extra: Props): FeedbackBody {
+    build(
+      kind: FeedbackKind,
+      payload: FeedbackPayload,
+      ctx: Omit<FeedbackBody, "id" | "kind" | "message" | "metadata">,
+      extra: Props,
+    ): FeedbackBody {
       const body: FeedbackBody = {
         id: randomId(),
         kind,

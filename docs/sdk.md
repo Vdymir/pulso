@@ -83,23 +83,23 @@ Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavi
 
 ## Client API
 
-| Method | Purpose |
-|---|---|
-| `track(name, props?)`, `screen(name, props?)` | Record a product event or screen view |
-| `screenDuration(name, ms)` | Record foreground time without another screen view |
-| `setSuperProperties(props)` | Add properties to subsequent events and views |
-| `identify(userId, traits?)` | Associate prior anonymous activity with the user and refresh flags |
-| `reset()` | Sign out, rotate the anonymous ID and start a new session |
-| `linkRevenueCat(appUserId)` | Link a RevenueCat customer ID |
-| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)` | Read feature flags or observe changes |
-| `captureException(error, options?)`, `captureMessage(message)` | Report errors with optional tags, extra context or grouping fingerprints |
-| `addBreadcrumb({ category, message, data })` | Attach context to subsequent errors |
-| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)` | Record performance measurements |
-| `markAppReady({ startedAt })` | Record `app.start` once. The argument is optional. |
-| `sendFeedback`, `requestFeature`, `reportBug` | Submit feedback. Offline submissions return `{ queued: true }`. |
-| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)` | Read, update or observe collection preferences |
-| `setAnalytics(bool)`, `setErrorReporting(bool)` | Toggle analytics and error reporting individually |
-| `flush({ keepalive })`, `close()` | Attempt delivery or release resources. Await flush before closing. |
+| Method                                                                          | Purpose                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `track(name, props?)`, `screen(name, props?)`                                   | Record a product event or screen view                                    |
+| `screenDuration(name, ms)`                                                      | Record foreground time without another screen view                       |
+| `setSuperProperties(props)`                                                     | Add properties to subsequent events and views                            |
+| `identify(userId, traits?)`                                                     | Associate prior anonymous activity with the user and refresh flags       |
+| `reset()`                                                                       | Sign out, rotate the anonymous ID and start a new session                |
+| `linkRevenueCat(appUserId)`                                                     | Link a RevenueCat customer ID                                            |
+| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)`                    | Read feature flags or observe changes                                    |
+| `captureException(error, options?)`, `captureMessage(message)`                  | Report errors with optional tags, extra context or grouping fingerprints |
+| `addBreadcrumb({ category, message, data })`                                    | Attach context to subsequent errors                                      |
+| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)` | Record performance measurements                                          |
+| `markAppReady({ startedAt })`                                                   | Record `app.start` once. The argument is optional.                       |
+| `sendFeedback`, `requestFeature`, `reportBug`                                   | Submit feedback. Offline submissions return `{ queued: true }`.          |
+| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)`                    | Read, update or observe collection preferences                           |
+| `setAnalytics(bool)`, `setErrorReporting(bool)`                                 | Toggle analytics and error reporting individually                        |
+| `flush({ keepalive })`, `close()`                                               | Attempt delivery or release resources. Await flush before closing.       |
 
 React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`, `useFeedback`, `useFeatureRequest` and `useBugReport`. Feedback hooks expose the states `idle`, `sending`, `sent`, `queued` and `error`.
 
@@ -118,7 +118,8 @@ declare module "@pulso/sdk" {
 
 ```ts
 createPulso({
-  endpoint, publicKey,
+  endpoint,
+  publicKey,
   consent: { analytics: false, performance: false, crashes: true },
   anonymousId: false,
   errorSampleRate: 0.5,
@@ -139,10 +140,10 @@ Return `null` from `beforeSend` to discard an event. Use opaque internal identif
 
 All SDK requests use POST with `?key=pk_…`. The default body is JSON sent as `text/plain`. User IDs travel in the body. Enable `compression: true` only after updating the server. Eligible ingestion batches may use `&gzip=1` and a gzip body.
 
-| Path | Request body | Response |
-|---|---|---|
-| `/v1/ingest` | `{ device?, events: PulsoEvent[] }` up to 200 events and 1 MB | `{ accepted, rejected }` |
-| `/v1/flags` | `{ context, etag? }` | `{ flags, etag }` or `{ notModified: true }` |
-| `/v1/feedback` | `{ id, kind, message, … }` | `{ id }` or HTTP 422 with a message |
+| Path           | Request body                                                  | Response                                     |
+| -------------- | ------------------------------------------------------------- | -------------------------------------------- |
+| `/v1/ingest`   | `{ device?, events: PulsoEvent[] }` up to 200 events and 1 MB | `{ accepted, rejected }`                     |
+| `/v1/flags`    | `{ context, etag? }`                                          | `{ flags, etag }` or `{ notModified: true }` |
+| `/v1/feedback` | `{ id, kind, message, … }`                                    | `{ id }` or HTTP 422 with a message          |
 
 Event IDs allow the server to deduplicate retries. The SDK treats unexpected HTML responses from captive portals as delivery failures.

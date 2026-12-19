@@ -51,7 +51,7 @@ const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProp
   { id: "feedback", label: "Feedback", ranged: false, Component: FeedbackTab },
   { id: "users", label: tr("Users", "Usuarios"), ranged: false, Component: UsersTab },
   { id: "flags", label: "Flags", ranged: false, Component: FlagsTab },
-  { id: "sdk-health", label:tr("SDK health","Salud del SDK"),ranged:false,Component:HealthTab },
+  { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), ranged: false, Component: HealthTab },
   { id: "settings", label: tr("Settings", "Ajustes"), ranged: false, Component: SettingsTab },
 ];
 

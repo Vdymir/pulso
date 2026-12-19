@@ -13,8 +13,24 @@ if (!existsSync(root) || !statSync(root).isDirectory()) {
 }
 
 const SKIP = new Set([
-  "node_modules", ".git", ".hg", "build", "dist", "out", "Pods", "DerivedData", ".build",
-  ".dart_tool", ".gradle", ".idea", ".vscode", ".expo", ".next", "vendor", "target", "coverage",
+  "node_modules",
+  ".git",
+  ".hg",
+  "build",
+  "dist",
+  "out",
+  "Pods",
+  "DerivedData",
+  ".build",
+  ".dart_tool",
+  ".gradle",
+  ".idea",
+  ".vscode",
+  ".expo",
+  ".next",
+  "vendor",
+  "target",
+  "coverage",
 ]);
 const MAX_DEPTH = 3;
 
@@ -95,9 +111,7 @@ function inspect(dir) {
     }
   }
 
-  const gradleFiles = entries
-    .filter((e) => e.isFile() && /^(build|settings)\.gradle(\.kts)?$/.test(e.name))
-    .map((e) => e.name);
+  const gradleFiles = entries.filter((e) => e.isFile() && /^(build|settings)\.gradle(\.kts)?$/.test(e.name)).map((e) => e.name);
   if (gradleFiles.length) {
     const text = gradleFiles.map((f) => read(join(dir, f))).join("\n");
     if (/kotlin\(\s*["']multiplatform["']\s*\)|org\.jetbrains\.kotlin\.multiplatform|kotlinMultiplatform/.test(text)) {

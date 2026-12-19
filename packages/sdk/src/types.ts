@@ -260,7 +260,16 @@ export interface Span {
 export interface PulsoClient<F extends Flags = RegisteredFlags> {
   readonly enabled: boolean;
   clearInspector?: () => void;
-  inspect?: () => { session:string; user:string|null; version?:string; premium?:boolean; pending: number; sent: number; events: readonly PulsoEvent[]; online: boolean };
+  inspect?: () => {
+    session: string;
+    user: string | null;
+    version?: string;
+    premium?: boolean;
+    pending: number;
+    sent: number;
+    events: readonly PulsoEvent[];
+    online: boolean;
+  };
   simulateFlag?: (key: string, value?: FlagValue) => void;
   /** Resolves when the local cache is loaded, without waiting for the network. */
   readonly ready: Promise<void>;

@@ -33,7 +33,12 @@ const guides: Record<Platform, Guide> = {
     name: "Web (browser, React)",
     summary: "@pulso/sdk has no runtime dependencies. Create one client per app outside your UI.",
     steps: [
-      { title: "Install", text: "Build and pack the local packages, then let the CLI install them and create pulso.ts.", code: localPackages, lang: "sh" },
+      {
+        title: "Install",
+        text: "Build and pack the local packages, then let the CLI install them and create pulso.ts.",
+        code: localPackages,
+        lang: "sh",
+      },
       {
         title: "Initialize",
         text: "A missing endpoint or public key, a secret key (sk_) or enabled: false returns a disabled client. Use React bindings from @pulso/sdk/react.",
@@ -56,22 +61,42 @@ export const Root = () => (
 );`,
         lang: "tsx",
       },
-      { title: "Track", text: "Use template screen names and opaque user IDs. In React, useScreen and useTrack wrap the same calls.", code: jsTrack, lang: "ts" },
-      { title: "Consent", text: "Revoking a category removes its queued events. Performance requires analytics. Defer client creation to prevent all activity before consent.", code: jsConsent, lang: "ts" },
+      {
+        title: "Track",
+        text: "Use template screen names and opaque user IDs. In React, useScreen and useTrack wrap the same calls.",
+        code: jsTrack,
+        lang: "ts",
+      },
+      {
+        title: "Consent",
+        text: "Revoking a category removes its queued events. Performance requires analytics. Defer client creation to prevent all activity before consent.",
+        code: jsConsent,
+        lang: "ts",
+      },
       {
         title: "Errors and crashes",
         text: "Unhandled errors and rejections are captured by default (captureUnhandled). Report handled errors explicitly. Upload flat v3 source maps from CI with the CLI upload-map command.",
         code: `try { await sync(); } catch (error) { pulso.captureException(error, { tags: { job: "sync" } }); }`,
         lang: "ts",
       },
-      { title: "Flush and lifecycle", text: "The browser integration attempts a keepalive flush when the page becomes hidden. Await flush before close in short-lived contexts.", code: `await pulso.flush();\npulso.close();`, lang: "ts" },
+      {
+        title: "Flush and lifecycle",
+        text: "The browser integration attempts a keepalive flush when the page becomes hidden. Await flush before close in short-lived contexts.",
+        code: `await pulso.flush();\npulso.close();`,
+        lang: "ts",
+      },
     ],
   },
   "react-native": {
     name: "React Native (without Expo Router)",
     summary: "Use @pulso/sdk with explicit storage, AppState and build information.",
     steps: [
-      { title: "Install", text: "Build and pack the local packages, then run the CLI from your app. Install @react-native-async-storage/async-storage (or use mmkvStorage).", code: localPackages, lang: "sh" },
+      {
+        title: "Install",
+        text: "Build and pack the local packages, then run the CLI from your app. Install @react-native-async-storage/async-storage (or use mmkvStorage).",
+        code: localPackages,
+        lang: "sh",
+      },
       {
         title: "Initialize",
         text: "Pass appState so sessions follow foreground and background transitions.",
@@ -90,7 +115,12 @@ export const pulso = createPulso({
 });`,
         lang: "ts",
       },
-      { title: "Track", text: "Call screen on navigation and markAppReady when the first useful screen renders.", code: jsTrack + "\npulso.markAppReady();", lang: "ts" },
+      {
+        title: "Track",
+        text: "Call screen on navigation and markAppReady when the first useful screen renders.",
+        code: jsTrack + "\npulso.markAppReady();",
+        lang: "ts",
+      },
       { title: "Consent", text: "Persist consent in your app and pass it at initialization.", code: jsConsent, lang: "ts" },
       {
         title: "Errors and crashes",
@@ -98,14 +128,24 @@ export const pulso = createPulso({
         code: `pulso.captureException(error, { tags: { screen: "checkout" } });`,
         lang: "ts",
       },
-      { title: "Flush and lifecycle", text: "AppState transitions end sessions and flush automatically. Flush explicitly before critical exits.", code: `await pulso.flush();`, lang: "ts" },
+      {
+        title: "Flush and lifecycle",
+        text: "AppState transitions end sessions and flush automatically. Flush explicitly before critical exits.",
+        code: `await pulso.flush();`,
+        lang: "ts",
+      },
     ],
   },
   expo: {
     name: "Expo Router",
     summary: "@pulso/expo adds automatic screens, startup, network, install and open tracking on top of @pulso/sdk.",
     steps: [
-      { title: "Install", text: "Build and pack the local packages, then run the CLI. It installs native dependencies through Expo and creates pulso.ts.", code: localPackages, lang: "sh" },
+      {
+        title: "Install",
+        text: "Build and pack the local packages, then run the CLI. It installs native dependencies through Expo and creates pulso.ts.",
+        code: localPackages,
+        lang: "sh",
+      },
       {
         title: "Initialize",
         text: "Mount exactly one root provider so screens are not tracked twice.",
@@ -130,8 +170,18 @@ export default function Layout() {
 }`,
         lang: "tsx",
       },
-      { title: "Track", text: "Expo Router screens are tracked automatically with template routes such as /users/[id]. Use excludeScreens for sensitive routes.", code: `pulso.track("paywall_viewed", { source: "home" });\nawait pulso.identify(user.id);\npulso.reset(); // on sign-out`, lang: "ts" },
-      { title: "Consent", text: "Pass the stored choice at creation and update it later.", code: jsConsent.replace("createPulso", "createExpoPulso"), lang: "ts" },
+      {
+        title: "Track",
+        text: "Expo Router screens are tracked automatically with template routes such as /users/[id]. Use excludeScreens for sensitive routes.",
+        code: `pulso.track("paywall_viewed", { source: "home" });\nawait pulso.identify(user.id);\npulso.reset(); // on sign-out`,
+        lang: "ts",
+      },
+      {
+        title: "Consent",
+        text: "Pass the stored choice at creation and update it later.",
+        code: jsConsent.replace("createPulso", "createExpoPulso"),
+        lang: "ts",
+      },
       {
         title: "Errors and crashes",
         text: "JS errors are captured automatically. Install the @pulso/native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps with the CLI using updateId as the release for OTA bundles.",
@@ -139,7 +189,12 @@ export default function Layout() {
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map`,
         lang: "sh",
       },
-      { title: "Flush and lifecycle", text: "The provider wires AppState; backgrounding ends the session and flushes. Mount <PulsoDebugger client={pulso} /> from @pulso/expo/debugger.js only in debug builds.", code: `await pulso.flush();`, lang: "ts" },
+      {
+        title: "Flush and lifecycle",
+        text: "The provider wires AppState; backgrounding ends the session and flushes. Mount <PulsoDebugger client={pulso} /> from @pulso/expo/debugger.js only in debug builds.",
+        code: `await pulso.flush();`,
+        lang: "ts",
+      },
     ],
   },
   swift: {
@@ -162,8 +217,18 @@ export default function Layout() {
 let client = try Pulso(publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!)`,
         lang: "swift",
       },
-      { title: "Track", text: "Properties are [String: Any].", code: `await client.screen("Home")\nawait client.track("purchase_completed", ["product": "premium", "price": 9.99])\nawait client.identify("user-123")\nawait client.reset() // on sign-out`, lang: "swift" },
-      { title: "Consent", text: "Consent is persisted per public key and defaults to granted. Revoking analytics clears identity and queued events.", code: `await client.configureConsent(analytics: true, crashes: true, performance: false)\nawait client.setConsent(false) // revoke everything`, lang: "swift" },
+      {
+        title: "Track",
+        text: "Properties are [String: Any].",
+        code: `await client.screen("Home")\nawait client.track("purchase_completed", ["product": "premium", "price": 9.99])\nawait client.identify("user-123")\nawait client.reset() // on sign-out`,
+        lang: "swift",
+      },
+      {
+        title: "Consent",
+        text: "Consent is persisted per public key and defaults to granted. Revoking analytics clears identity and queued events.",
+        code: `await client.configureConsent(analytics: true, crashes: true, performance: false)\nawait client.setConsent(false) // revoke everything`,
+        lang: "swift",
+      },
       {
         title: "Errors and crashes",
         text: "collectNativeCrashes() subscribes to MetricKit on iOS 14+ and macOS 12+ and forwards reports once, with crash consent, outside the current session. MetricKit delivers late. Report handled errors with captureException.",
@@ -183,7 +248,8 @@ await client.flush()`,
   },
   android: {
     name: "Android (Kotlin)",
-    summary: "dev.pulso:pulso-kotlin is a composite Gradle build. Pass filesDir for persistence and close the client at the end of its lifetime.",
+    summary:
+      "dev.pulso:pulso-kotlin is a composite Gradle build. Pass filesDir for persistence and close the client at the end of its lifetime.",
     steps: [
       {
         title: "Install",
@@ -205,8 +271,18 @@ import dev.pulso.collectNativeCrashes
 private val client by lazy { Pulso("pk_demo", "https://example.invalid", filesDir) }`,
         lang: "kotlin",
       },
-      { title: "Track", text: "Properties are Map<String, Any?>.", code: `client.screen("Home")\nclient.track("purchase_completed", mapOf("product" to "premium", "price" to 9.99))\nclient.identify("user-123")\nclient.reset() // on sign-out`, lang: "kotlin" },
-      { title: "Consent", text: "Null arguments keep the current value. Revoking analytics clears identity and queued events.", code: `client.configureConsent(analytics = true, crashes = true, performance = false)\nclient.setConsent(false)`, lang: "kotlin" },
+      {
+        title: "Track",
+        text: "Properties are Map<String, Any?>.",
+        code: `client.screen("Home")\nclient.track("purchase_completed", mapOf("product" to "premium", "price" to 9.99))\nclient.identify("user-123")\nclient.reset() // on sign-out`,
+        lang: "kotlin",
+      },
+      {
+        title: "Consent",
+        text: "Null arguments keep the current value. Revoking analytics clears identity and queued events.",
+        code: `client.configureConsent(analytics = true, crashes = true, performance = false)\nclient.setConsent(false)`,
+        lang: "kotlin",
+      },
       {
         title: "Errors and crashes",
         text: "installCrashHandler() stores uncaught exception stacks on disk and sends them on the next launch; it returns an uninstaller. collectNativeCrashes(context) reads ApplicationExitInfo on Android 11+ (no stacks; Java exits are skipped while the handler is active). Call both once at startup.",
@@ -232,7 +308,12 @@ override fun onDestroy() { uninstall(); client.close(); super.onDestroy() }`,
     name: "Flutter (iOS and Android)",
     summary: "pulso_sdk is a Flutter plugin with bundled native crash collection.",
     steps: [
-      { title: "Install", text: "Add sdks/flutter as a path dependency. Add the INTERNET permission to the Android release manifest.", code: `dependencies:\n  pulso_sdk:\n    path: ../pulso/sdks/flutter`, lang: "yaml" },
+      {
+        title: "Install",
+        text: "Add sdks/flutter as a path dependency. Add the INTERNET permission to the Android release manifest.",
+        code: `dependencies:\n  pulso_sdk:\n    path: ../pulso/sdks/flutter`,
+        lang: "yaml",
+      },
       {
         title: "Initialize",
         text: "Initialize the binding before Pulso.create and register navigatorObserver for screen tracking.",
@@ -250,15 +331,30 @@ Future<void> main() async {
 }`,
         lang: "dart",
       },
-      { title: "Track", text: "Properties are Map<String, dynamic>.", code: `client.track('purchase_completed', {'product': 'premium', 'price': 9.99});\nclient.screen('Home');\nclient.identify('user-123');\nclient.reset(); // on sign-out`, lang: "dart" },
-      { title: "Consent", text: "Pass consent: false to Pulso.create to start revoked, then update granularly.", code: `client.configureConsent(analytics: true, crashes: true, performance: false);\nclient.setConsent(false);`, lang: "dart" },
+      {
+        title: "Track",
+        text: "Properties are Map<String, dynamic>.",
+        code: `client.track('purchase_completed', {'product': 'premium', 'price': 9.99});\nclient.screen('Home');\nclient.identify('user-123');\nclient.reset(); // on sign-out`,
+        lang: "dart",
+      },
+      {
+        title: "Consent",
+        text: "Pass consent: false to Pulso.create to start revoked, then update granularly.",
+        code: `client.configureConsent(analytics: true, crashes: true, performance: false);\nclient.setConsent(false);`,
+        lang: "dart",
+      },
       {
         title: "Errors and crashes",
         text: "captureUnhandled: true records Flutter and platform dispatcher errors. collectNativeCrashes() forwards iOS MetricKit and Android 11+ exit reports once, with crash consent, outside the current session.",
         code: `final forwarded = await client.collectNativeCrashes();`,
         lang: "dart",
       },
-      { title: "Flush and lifecycle", text: "With observe: true (default) the client ends the session and flushes when the app is paused.", code: `await client.flush();\nclient.close();`, lang: "dart" },
+      {
+        title: "Flush and lifecycle",
+        text: "With observe: true (default) the client ends the session and flushes when the app is paused.",
+        code: `await client.flush();\nclient.close();`,
+        lang: "dart",
+      },
     ],
   },
   kmp: {
@@ -281,8 +377,18 @@ implementation("dev.pulso:pulso-multiplatform:0.1.0")`,
     post = { url, body -> http.postJson(url, body) })`,
         lang: "kotlin",
       },
-      { title: "Track", text: "Properties are kotlinx.serialization JsonObject.", code: `pulso.screen("Home")\npulso.track("purchase_completed", buildJsonObject { put("product", "premium"); put("price", 9.99) })\npulso.identify("user-123")\npulso.reset() // on sign-out`, lang: "kotlin" },
-      { title: "Consent", text: "setConsent(false) erases queued events and identity.", code: `pulso.configureConsent(analytics = true, crashes = true, performance = false)\npulso.setConsent(false)`, lang: "kotlin" },
+      {
+        title: "Track",
+        text: "Properties are kotlinx.serialization JsonObject.",
+        code: `pulso.screen("Home")\npulso.track("purchase_completed", buildJsonObject { put("product", "premium"); put("price", 9.99) })\npulso.identify("user-123")\npulso.reset() // on sign-out`,
+        lang: "kotlin",
+      },
+      {
+        title: "Consent",
+        text: "setConsent(false) erases queued events and identity.",
+        code: `pulso.configureConsent(analytics = true, crashes = true, performance = false)\npulso.setConsent(false)`,
+        lang: "kotlin",
+      },
       {
         title: "Errors and crashes",
         text: "installCrashHandler() records unhandled Kotlin exceptions on JVM and iOS through persist and sends them on the next launch. collectNativeCrashes() forwards MetricKit on iOS; collectNativeCrashes(context) forwards ApplicationExitInfo on Android 11+.",

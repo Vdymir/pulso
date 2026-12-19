@@ -49,7 +49,10 @@ export const useFlags = (): Readonly<Flags> => {
 
 /** Subscribe to a single flag and rerender only when its value changes. */
 export function useFlag<K extends Extract<keyof RegisteredFlags, string>>(key: K): RegisteredFlags[K];
-export function useFlag<T extends FlagValue>(key: string, fallback: T): T extends boolean ? boolean : T extends number ? number : string;
+export function useFlag<T extends FlagValue>(
+  key: string,
+  fallback: T,
+): T extends boolean ? boolean : T extends number ? number : string;
 export function useFlag(key: string, fallback?: FlagValue): FlagValue | undefined {
   const client = usePulso<Flags>();
   const get = useCallback(

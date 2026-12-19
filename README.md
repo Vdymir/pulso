@@ -50,14 +50,14 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 
 ## What you can measure
 
-| Area | Dashboard |
-|---|---|
-| Portfolio | Net revenue, MRR, active users, subscriptions and open issues across apps |
-| Engagement | DAU, WAU, MAU, sessions, screens, funnels, weekly retention and user timelines |
-| Reliability | Crash-free users and sessions by release, grouped errors, regressions, breadcrumbs and affected paying users |
-| Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates |
-| Revenue | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
-| Product | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots |
+| Area        | Dashboard                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Portfolio   | Net revenue, MRR, active users, subscriptions and open issues across apps                                                         |
+| Engagement  | DAU, WAU, MAU, sessions, screens, funnels, weekly retention and user timelines                                                    |
+| Reliability | Crash-free users and sessions by release, grouped errors, regressions, breadcrumbs and affected paying users                      |
+| Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates                                                                   |
+| Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
+| Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
 
 ## Connect RevenueCat
 
@@ -78,24 +78,24 @@ docker compose up -d --build
 
 Store the admin token securely for future restarts. The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `ADMIN_TOKEN` | Temporary in development, required in production | Protects the dashboard and `/api`. Never embed it in an app. |
-| `PUBLIC_URL` | `http://localhost:4318` | Public base URL for webhook setup |
-| `DATABASE_PATH` | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file |
-| `PORT` | `4318` | HTTP port |
+| Variable        | Default                                                    | Purpose                                                      |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| `ADMIN_TOKEN`   | Temporary in development, required in production           | Protects the dashboard and `/api`. Never embed it in an app. |
+| `PUBLIC_URL`    | `http://localhost:4318`                                    | Public base URL for webhook setup                            |
+| `DATABASE_PATH` | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                  |
+| `PORT`          | `4318`                                                     | HTTP port                                                    |
 
 ## Development
 
-| Directory | Contents |
-|---|---|
-| `packages/sdk` | TypeScript client, React bindings and optional integrations |
-| `packages/expo`, `packages/native` | Expo Router tracking and OS crash diagnostics |
-| `packages/cli` | Project setup and source map uploads |
-| `packages/mcp` | [MCP server](docs/mcp.md) that helps AI agents integrate Pulso and read app metrics |
-| `skills/pulso-integration` | [Agent Skill](skills/README.md) that guides AI coding agents through SDK integration |
-| `apps/server` | Effect 4 HTTP API, embedded SQLite, webhooks and metrics |
-| `apps/dashboard` | React and Vite dashboard |
+| Directory                          | Contents                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------ |
+| `packages/sdk`                     | TypeScript client, React bindings and optional integrations                          |
+| `packages/expo`, `packages/native` | Expo Router tracking and OS crash diagnostics                                        |
+| `packages/cli`                     | Project setup and source map uploads                                                 |
+| `packages/mcp`                     | [MCP server](docs/mcp.md) that helps AI agents integrate Pulso and read app metrics  |
+| `skills/pulso-integration`         | [Agent Skill](skills/README.md) that guides AI coding agents through SDK integration |
+| `apps/server`                      | Effect 4 HTTP API, embedded SQLite, webhooks and metrics                             |
+| `apps/dashboard`                   | React and Vite dashboard                                                             |
 
 ```sh
 bun run test

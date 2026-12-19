@@ -31,14 +31,14 @@ compiles.
 If tools named `pulso_*` are available (Pulso MCP server, see `docs/mcp.md` in the Pulso repo),
 prefer them over manual steps:
 
-| Need | Tool (arguments) |
-|---|---|
-| Platform guide (cross-check with references/) | `pulso_integration_guide` (`platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter`, `kmp`) |
-| Check / generate the tracking plan | `pulso_validate_tracking_plan` (`plan`), `pulso_generate_typed_events` (`plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp`, `dart`) |
-| Prove the endpoint + key work | `pulso_send_test_event` (`publicKey`, `name?`) |
-| Find the app ID | `pulso_list_apps` |
-| Verify the app's own events arrived | `pulso_live_events` (`appId`), `pulso_sdk_health` (`appId`) |
-| After integration | `pulso_app_overview`, `pulso_list_issues`, `pulso_list_flags` (`appId`) |
+| Need                                          | Tool (arguments)                                                                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform guide (cross-check with references/) | `pulso_integration_guide` (`platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter`, `kmp`)                                 |
+| Check / generate the tracking plan            | `pulso_validate_tracking_plan` (`plan`), `pulso_generate_typed_events` (`plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp`, `dart`) |
+| Prove the endpoint + key work                 | `pulso_send_test_event` (`publicKey`, `name?`)                                                                                              |
+| Find the app ID                               | `pulso_list_apps`                                                                                                                           |
+| Verify the app's own events arrived           | `pulso_live_events` (`appId`), `pulso_sdk_health` (`appId`)                                                                                 |
+| After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_list_flags` (`appId`)                                                                     |
 
 The `pulso_list_*`, `pulso_live_events`, `pulso_sdk_health` and `pulso_app_overview` tools exist
 only when the MCP server has an admin token; that token stays in the agent's environment and must
@@ -62,15 +62,15 @@ Copy this checklist into your notes and tick items as you go:
 Run `node <skill-dir>/scripts/detect_platform.mjs <project-dir>` (add `--json` for machine output),
 or inspect manually:
 
-| Evidence | Platform | Reference |
-|---|---|---|
-| `package.json` with `expo` + `expo-router` | Expo Router | [expo-react-native.md](references/expo-react-native.md) |
-| `package.json` with `expo` or `react-native` | React Native / Expo | [expo-react-native.md](references/expo-react-native.md) |
-| `package.json` with `react`/`next`/`vite`, or plain Node | Web / Node.js | [javascript.md](references/javascript.md) |
-| `pubspec.yaml` with `flutter` | Flutter | [flutter.md](references/flutter.md) |
-| `build.gradle(.kts)` with `kotlin("multiplatform")` | Kotlin Multiplatform | [kmp.md](references/kmp.md) |
-| `build.gradle(.kts)` with `com.android.application` | Android | [android.md](references/android.md) |
-| `Package.swift`, `*.xcodeproj`, `*.xcworkspace` | Swift | [swift.md](references/swift.md) |
+| Evidence                                                 | Platform             | Reference                                               |
+| -------------------------------------------------------- | -------------------- | ------------------------------------------------------- |
+| `package.json` with `expo` + `expo-router`               | Expo Router          | [expo-react-native.md](references/expo-react-native.md) |
+| `package.json` with `expo` or `react-native`             | React Native / Expo  | [expo-react-native.md](references/expo-react-native.md) |
+| `package.json` with `react`/`next`/`vite`, or plain Node | Web / Node.js        | [javascript.md](references/javascript.md)               |
+| `pubspec.yaml` with `flutter`                            | Flutter              | [flutter.md](references/flutter.md)                     |
+| `build.gradle(.kts)` with `kotlin("multiplatform")`      | Kotlin Multiplatform | [kmp.md](references/kmp.md)                             |
+| `build.gradle(.kts)` with `com.android.application`      | Android              | [android.md](references/android.md)                     |
+| `Package.swift`, `*.xcodeproj`, `*.xcworkspace`          | Swift                | [swift.md](references/swift.md)                         |
 
 `ios/` and `android/` folders inside React Native or Flutter projects are host shells: use the
 JS/Flutter SDK, not Swift/Kotlin. In a KMP repo, the shared module uses `kmp.md`; an Android-only
@@ -79,6 +79,7 @@ app module may use `android.md`. Read **only** the reference file(s) you need.
 ### 2. Get the endpoint and public key
 
 Ask the user (or use `pulso_list_apps` if available) for:
+
 - the server URL, e.g. `https://example.invalid` (local dev server: `http://localhost:4318`);
 - the app's public key `pk_…` from the dashboard: **New app** creates one; it is shown in
   **Settings**. Use a separate Pulso app/key per environment (dev/staging/prod).
@@ -107,14 +108,14 @@ before tracking anything. To send nothing at all before consent, delay creating 
 
 ### 6. Screens and navigation
 
-| Platform | Mechanism |
-|---|---|
-| Expo Router | `PulsoProvider` from `@pulso/expo` at the root layout (auto screens + durations) |
-| React (web) | `useScreen("Name")` or `pulso.screen(pathname)` on route change |
-| React Navigation | `pulso.screen(route.name)` in `NavigationContainer.onStateChange` |
-| Swift | `await pulso.screen("Name")` in `.task`/`.onAppear` |
-| Android | `pulso.screen("Name")` per destination/activity |
-| Flutter | `navigatorObservers: [pulso.navigatorObserver]` (named routes only) |
+| Platform         | Mechanism                                                                        |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Expo Router      | `PulsoProvider` from `@pulso/expo` at the root layout (auto screens + durations) |
+| React (web)      | `useScreen("Name")` or `pulso.screen(pathname)` on route change                  |
+| React Navigation | `pulso.screen(route.name)` in `NavigationContainer.onStateChange`                |
+| Swift            | `await pulso.screen("Name")` in `.task`/`.onAppear`                              |
+| Android          | `pulso.screen("Name")` per destination/activity                                  |
+| Flutter          | `navigatorObservers: [pulso.navigatorObserver]` (named routes only)              |
 
 Use route templates, not raw URLs with IDs. Numeric/UUID segments are normalized to `[id]`.
 Never track the same screen both automatically and manually.
@@ -134,13 +135,13 @@ stringly-typed calls. Rules, generated file per platform and CI check:
 
 ### 9. Crashes
 
-| Client | Unhandled errors | OS crash reports (call once at startup) |
-|---|---|---|
-| JS / RN / Expo | automatic (`captureUnhandled` on by default) | `nativeCrashes()` from `@pulso/native` in `integrations` (dev build, not Expo Go) |
-| Swift | MetricKit only | `await pulso.collectNativeCrashes()` |
-| Android | `pulso.installCrashHandler()` (needs `filesDir`) | `pulso.collectNativeCrashes(context)` (`import dev.pulso.collectNativeCrashes`) |
-| Flutter | `captureUnhandled: true` in `Pulso.create` | `await pulso.collectNativeCrashes()` |
-| KMP | `installCrashHandler()` (JVM, iOS) | `collectNativeCrashes()` iOS / `collectNativeCrashes(context)` Android |
+| Client         | Unhandled errors                                 | OS crash reports (call once at startup)                                           |
+| -------------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| JS / RN / Expo | automatic (`captureUnhandled` on by default)     | `nativeCrashes()` from `@pulso/native` in `integrations` (dev build, not Expo Go) |
+| Swift          | MetricKit only                                   | `await pulso.collectNativeCrashes()`                                              |
+| Android        | `pulso.installCrashHandler()` (needs `filesDir`) | `pulso.collectNativeCrashes(context)` (`import dev.pulso.collectNativeCrashes`)   |
+| Flutter        | `captureUnhandled: true` in `Pulso.create`       | `await pulso.collectNativeCrashes()`                                              |
+| KMP            | `installCrashHandler()` (JVM, iOS)               | `collectNativeCrashes()` iOS / `collectNativeCrashes(context)` Android            |
 
 OS reports need crash consent, are forwarded once, are not attributed to the current user or
 session, and arrive late on iOS (MetricKit). Add breadcrumbs for key actions and

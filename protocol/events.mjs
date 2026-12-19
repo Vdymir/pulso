@@ -30,14 +30,15 @@ export function generate(registry) {
       validate(key);
       if (typeof type !== "string" || !Object.hasOwn(types, type)) throw Error("Invalid type for " + key);
     }
-    const join = (fn, sep = ", ") => fields.map(([k,t]) => fn(k,types[t])).join(sep);
+    const join = (fn, sep = ", ") => fields.map(([k, t]) => fn(k, types[t])).join(sep);
     const method = "track_" + name;
-    const args = i => join((k,t) => "p_" + k + ": " + t[i]);
-    const map = join(k => '"' + k + '": p_' + k);
-    const pair = join(k => '"' + k + '" to p_' + k);
-    const puts = join(k => 'put("' + k + '", p_' + k + ')', '\n    ');
-    const dart = join((k,t) => "required " + t[3] + " p_" + k);
-    output["events.ts"] += `export function ${method}(client: { track(name: string, props: Record<string, string | number | boolean>): void }${fields.length ? ", " + args(0) : ""}) {
+    const args = (i) => join((k, t) => "p_" + k + ": " + t[i]);
+    const map = join((k) => '"' + k + '": p_' + k);
+    const pair = join((k) => '"' + k + '" to p_' + k);
+    const puts = join((k) => 'put("' + k + '", p_' + k + ")", "\n    ");
+    const dart = join((k, t) => "required " + t[3] + " p_" + k);
+    output["events.ts"] +=
+      `export function ${method}(client: { track(name: string, props: Record<string, string | number | boolean>): void }${fields.length ? ", " + args(0) : ""}) {
   client.track("${name}", {${map}});
 }
 `;
@@ -46,7 +47,7 @@ export function generate(registry) {
     output["SharedEvents.kt"] += `fun Pulso.${method}(${args(2)}) = track("${name}", buildJsonObject {
     ${puts}
 })
-`.replace(/ +\n/g,"\n");
+`.replace(/ +\n/g, "\n");
     output["events.dart"] += `  void ${method}(${dart ? "{" + dart + "}" : ""}) => track("${name}", {${map}});\n`;
   }
   output["Events.swift"] += "}\n";
@@ -55,8 +56,7 @@ export function generate(registry) {
 }
 
 if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [input = "protocol/events.json", dir = "examples/generated"] =
-    process.argv.slice(2).filter(arg => arg !== "--check");
+  const [input = "protocol/events.json", dir = "examples/generated"] = process.argv.slice(2).filter((arg) => arg !== "--check");
   const files = generate(JSON.parse(readFileSync(input, "utf8")));
   for (const [name, content] of Object.entries(files)) {
     const path = resolve(dir, name);

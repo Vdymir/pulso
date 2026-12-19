@@ -125,13 +125,17 @@ describe("Events", () => {
     const c = make(
       options({
         fetch: server.fetch,
-        beforeSend: (e: any) => (e.kind === "track" && e.name === "secret" ? null : { ...e, props: { ...e.props, scrubbed: true } }),
+        beforeSend: (e: any) =>
+          e.kind === "track" && e.name === "secret" ? null : { ...e, props: { ...e.props, scrubbed: true } },
       }),
     );
     c.track("secret");
     c.track("public");
     await c.flush();
-    const names = server.events().filter((e: any) => e.kind === "track").map((e: any) => [e.name, e.props?.scrubbed]);
+    const names = server
+      .events()
+      .filter((e: any) => e.kind === "track")
+      .map((e: any) => [e.name, e.props?.scrubbed]);
     expect(names).toEqual([["public", true]]);
   });
 });
@@ -152,7 +156,11 @@ describe("Errors", () => {
   it("attaches breadcrumbs and tolerates unusual values", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch }));
-    const evil = { get message(): string { throw new Error("getter") } };
+    const evil = {
+      get message(): string {
+        throw new Error("getter");
+      },
+    };
     const circular: any = { a: 1 };
     circular.self = circular;
     c.screen("Home");
@@ -171,7 +179,9 @@ describe("Errors", () => {
     const server = fakeServer(() => "network-error");
     const c = make(options({ fetch: server.fetch, storage }));
     c.captureException(new Error("crash"), { fatal: true }); // antes de `ready`
-    const saved = [await storage.getItem("pulso:pk_test_123:queue"), await storage.getItem("pulso:pk_test_123:emergency")].join("");
+    const saved = [await storage.getItem("pulso:pk_test_123:queue"), await storage.getItem("pulso:pk_test_123:emergency")].join(
+      "",
+    );
     expect(saved).toContain("crash");
   });
 });
@@ -278,7 +288,9 @@ describe("Feedback", () => {
   });
 
   it("rejects with the server message on a 4xx response", async () => {
-    const server = fakeServer((path) => (path === "/v1/feedback" ? { status: 422, json: { message: "mensaje vacío" } } : { json: {} }));
+    const server = fakeServer((path) =>
+      path === "/v1/feedback" ? { status: 422, json: { message: "mensaje vacío" } } : { json: {} },
+    );
     const c = make(options({ fetch: server.fetch }));
     await expect(c.requestFeature({ message: "" })).rejects.toThrow("mensaje vacío");
   });

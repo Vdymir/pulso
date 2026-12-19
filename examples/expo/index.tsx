@@ -1,6 +1,14 @@
 import { Button } from "react-native";
 import { usePulso } from "@pulso/sdk/react";
-export default function Home(){
+export default function Home() {
   const client = usePulso();
-  return <Button title="Send demo event" onPress={()=>{client.track("demo_tap");void client.flush();}}/>;
+  return (
+    <Button
+      title="Send demo event"
+      onPress={() => {
+        client.track("demo_tap");
+        void client.flush();
+      }}
+    />
+  );
 }

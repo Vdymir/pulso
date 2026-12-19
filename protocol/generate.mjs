@@ -1,26 +1,52 @@
-import {schemas} from "../apps/server/src/protocol.ts";
-import {writeFileSync, readFileSync} from "node:fs";
-function emit(file,object){
-  const path=new URL(file,import.meta.url), data=JSON.stringify(object,null,2)+"\n";
-  if(process.argv.includes("--check")){
-    if(readFileSync(path,"utf8")!==data) throw Error("Outdated contract: "+file);
-  } else writeFileSync(path,data);
+import { schemas } from "../apps/server/src/protocol.ts";
+import { writeFileSync, readFileSync } from "node:fs";
+function emit(file, object) {
+  const path = new URL(file, import.meta.url),
+    data = JSON.stringify(object, null, 2) + "\n";
+  if (process.argv.includes("--check")) {
+    if (readFileSync(path, "utf8") !== data) throw Error("Outdated contract: " + file);
+  } else writeFileSync(path, data);
 }
-for(const [name,schema] of Object.entries(schemas)) emit("schemas/"+name+".json",schema);
-const object=(properties)=>({type:"object",properties,required:Object.keys(properties)});
-const responses={
- ingest:object({accepted:{type:"integer"},rejected:{type:"integer"}}),
- flags:{oneOf:[object({flags:{type:"object",additionalProperties:{type:["boolean","number","string"]}},etag:{type:"string"}}),object({notModified:{const:true}})]},
- feedback:object({id:{type:"string"}})
+for (const [name, schema] of Object.entries(schemas)) emit("schemas/" + name + ".json", schema);
+const object = (properties) => ({ type: "object", properties, required: Object.keys(properties) });
+const responses = {
+  ingest: object({ accepted: { type: "integer" }, rejected: { type: "integer" } }),
+  flags: {
+    oneOf: [
+      object({
+        flags: { type: "object", additionalProperties: { type: ["boolean", "number", "string"] } },
+        etag: { type: "string" },
+      }),
+      object({ notModified: { const: true } }),
+    ],
+  },
+  feedback: object({ id: { type: "string" } }),
 };
-const paths={};
-for(const [route,key] of Object.entries({ingest:"batch",flags:"flags",feedback:"feedback"})){
- const body={schema:{$ref:"./schemas/"+key+".json"}};
- paths["/v1/"+route]={post:{operationId:route,security:[{queryKey:[]},{headerKey:[]}],
- requestBody:{required:true,content:{"application/json":body,"text/plain":body}},
- responses:{"200":{description:"Processed",content:{"application/json":{schema:responses[route]}}},
- "401":{description:"Invalid public key"},"413":{description:"Payload too large"},default:{description:"Invalid request or server error"}}}};
+const paths = {};
+for (const [route, key] of Object.entries({ ingest: "batch", flags: "flags", feedback: "feedback" })) {
+  const body = { schema: { $ref: "./schemas/" + key + ".json" } };
+  paths["/v1/" + route] = {
+    post: {
+      operationId: route,
+      security: [{ queryKey: [] }, { headerKey: [] }],
+      requestBody: { required: true, content: { "application/json": body, "text/plain": body } },
+      responses: {
+        200: { description: "Processed", content: { "application/json": { schema: responses[route] } } },
+        401: { description: "Invalid public key" },
+        413: { description: "Payload too large" },
+        default: { description: "Invalid request or server error" },
+      },
+    },
+  };
 }
-emit("openapi.yaml",{openapi:"3.1.0",info:{title:"Pulso client protocol",version:"1.0.0"},paths,components:{securitySchemes:{
- queryKey:{type:"apiKey",in:"query",name:"key"},headerKey:{type:"apiKey",in:"header",name:"x-pulso-key"}
-}}});
+emit("openapi.yaml", {
+  openapi: "3.1.0",
+  info: { title: "Pulso client protocol", version: "1.0.0" },
+  paths,
+  components: {
+    securitySchemes: {
+      queryKey: { type: "apiKey", in: "query", name: "key" },
+      headerKey: { type: "apiKey", in: "header", name: "x-pulso-key" },
+    },
+  },
+});

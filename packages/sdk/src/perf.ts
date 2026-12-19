@@ -104,7 +104,7 @@ export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) 
   const original = g.fetch;
   if (!original) return noop;
   const wrapped: FetchLike = async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input).url;
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.startsWith(skipPrefix)) return original(input, init);
     const method = (init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
     const start = monotonic();

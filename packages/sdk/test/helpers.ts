@@ -10,7 +10,9 @@ export interface Call {
 
 /** Servidor falso: `handler` decide la respuesta por ruta. */
 export const fakeServer = (
-  handler: (path: string, body: any) => { status?: number; json?: unknown; text?: string } | "network-error" = () => ({ json: { ok: true } }),
+  handler: (path: string, body: any) => { status?: number; json?: unknown; text?: string } | "network-error" = () => ({
+    json: { ok: true },
+  }),
 ) => {
   const calls: Call[] = [];
   const fetch = (async (input: string, init: RequestInit) => {

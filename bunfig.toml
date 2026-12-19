@@ -23,3 +23,9 @@ __DEV__ = "readonly"
 # Tests read loosely typed JSON, stub async APIs without awaiting and reject with SDK-shaped objects.
 files = ["**/test/**", "**/*.test.*"]
 rules = { "@typescript-eslint/no-explicit-any" = "off", "@typescript-eslint/require-await" = "off", "@typescript-eslint/no-base-to-string" = "off", "@typescript-eslint/prefer-promise-reject-errors" = "off" }
+
+[fmt]
+# Prettier defaults except the line length, which matches how the code was already written.
+printWidth = 130
+# Generators write these files and their --check modes compare them byte for byte.
+ignorePatterns = ["examples/generated/", "protocol/schemas/", "protocol/openapi.yaml"]

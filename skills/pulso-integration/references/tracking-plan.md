@@ -49,13 +49,13 @@ Without arguments it reads `protocol/events.json` and writes `examples/generated
 current directory (that is the Pulso repo's own plan). Generation (re)writes five files in the
 output directory; copy or reference only the one for your platform:
 
-| File | Platform | Usage |
-|---|---|---|
-| `events.ts` | JS / React / RN / Expo | `import { track_purchase_completed } from "./generated/events";` `track_purchase_completed(pulso, "premium", 9.99)` |
-| `Events.swift` | Swift (`public extension Pulso`) | `await pulso.track_purchase_completed(p_product: "premium", p_price: 9.99)` |
-| `Events.kt` | Android (`package dev.pulso.events`) | `import dev.pulso.events.*` → `pulso.track_purchase_completed(p_product = "premium", p_price = 9.99)` |
-| `SharedEvents.kt` | KMP (`dev.pulso.shared.Pulso`) | same call as Kotlin, props built with `buildJsonObject` |
-| `events.dart` | Flutter (`extension PulsoEvents on Pulso`) | `pulso.track_purchase_completed(p_product: 'premium', p_price: 9.99);` |
+| File              | Platform                                   | Usage                                                                                                               |
+| ----------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `events.ts`       | JS / React / RN / Expo                     | `import { track_purchase_completed } from "./generated/events";` `track_purchase_completed(pulso, "premium", 9.99)` |
+| `Events.swift`    | Swift (`public extension Pulso`)           | `await pulso.track_purchase_completed(p_product: "premium", p_price: 9.99)`                                         |
+| `Events.kt`       | Android (`package dev.pulso.events`)       | `import dev.pulso.events.*` → `pulso.track_purchase_completed(p_product = "premium", p_price = 9.99)`               |
+| `SharedEvents.kt` | KMP (`dev.pulso.shared.Pulso`)             | same call as Kotlin, props built with `buildJsonObject`                                                             |
+| `events.dart`     | Flutter (`extension PulsoEvents on Pulso`) | `pulso.track_purchase_completed(p_product: 'premium', p_price: 9.99);`                                              |
 
 Helper names are `track_<event>`; parameters get a `p_` prefix (avoids language keywords). Wire
 names are unchanged. Events with no properties become `track_demo_tap()` (JS: `track_demo_tap(pulso)`).

@@ -35,12 +35,12 @@ pública (`pk_…`) y la URL del webhook de RevenueCat.
 Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
 `bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
 
-| Variable | Por defecto | Para qué |
-|---|---|---|
-| `ADMIN_TOKEN` | uno temporal en desarrollo; **obligatorio** en producción | Acceso al panel y a `/api` |
-| `PUBLIC_URL` | `http://localhost:4318` | URL pública (la del webhook que ves en Ajustes) |
-| `DATABASE_PATH` | `apps/server/pulso.db` | Fichero SQLite |
-| `PORT` | `4318` | Puerto |
+| Variable        | Por defecto                                               | Para qué                                        |
+| --------------- | --------------------------------------------------------- | ----------------------------------------------- |
+| `ADMIN_TOKEN`   | uno temporal en desarrollo; **obligatorio** en producción | Acceso al panel y a `/api`                      |
+| `PUBLIC_URL`    | `http://localhost:4318`                                   | URL pública (la del webhook que ves en Ajustes) |
+| `DATABASE_PATH` | `apps/server/pulso.db`                                    | Fichero SQLite                                  |
+| `PORT`          | `4318`                                                    | Puerto                                          |
 
 ### Producción
 
@@ -61,17 +61,17 @@ import { createPulso } from "@pulso/sdk";
 export const pulso = createPulso({
   endpoint: "https://pulso.midominio.com",
   publicKey: "pk_…",
-  app: { version: "1.4.0" },          // la plataforma se detecta sola
+  app: { version: "1.4.0" }, // la plataforma se detecta sola
   defaults: { "new-paywall": "control" },
 });
 
 pulso.track("workout_completed", { minutes: 32 });
 pulso.screen("Progress");
 await pulso.identify(user.id, { plan: "free" });
-pulso.getFlag("new-paywall");             // "control" hasta que responda la red
-pulso.captureException(error);            // los no controlados se capturan solos
+pulso.getFlag("new-paywall"); // "control" hasta que responda la red
+pulso.captureException(error); // los no controlados se capturan solos
 await pulso.measure("checkout.load", () => loadCheckout());
-pulso.markAppReady();                     // tiempo de arranque
+pulso.markAppReady(); // tiempo de arranque
 await pulso.reportBug({ message, screenshot });
 ```
 
@@ -83,9 +83,9 @@ Para que tu agente de programación integre el SDK paso a paso, instala la [skil
 
 ## Conectar RevenueCat
 
-1. En el panel: **App → Ajustes** copia la *URL del webhook* y el *Authorization header*.
+1. En el panel: **App → Ajustes** copia la _URL del webhook_ y el _Authorization header_.
 2. En RevenueCat: **Project settings → Integrations → Webhooks → Add**, pega ambos valores
-   (opcional: activa la firma y pega el *signing secret* en Ajustes).
+   (opcional: activa la firma y pega el _signing secret_ en Ajustes).
 3. Une las identidades. Lo más sencillo es usar el mismo id en los dos sitios:
    ```ts
    await Purchases.logIn(user.id);
@@ -104,14 +104,14 @@ el último precio de cada suscripción activa (sin contar trials).
 
 ## Qué mide
 
-| Área | Métricas |
-|---|---|
-| Uso | Usuarios activos, DAU/WAU/MAU, nuevos, sesiones, duración, top eventos y pantallas, propiedades de eventos, embudos, retención por cohortes, línea de tiempo por usuario |
-| Calidad | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
-| Rendimiento | Arranque de la app, Web Vitals (LCP, INP, CLS, FCP, TTFB), spans propios, rutas HTTP (p50/p95, tasa de error) |
-| Ingresos | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma |
-| Producto | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas) |
-| Portafolio | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias |
+| Área        | Métricas                                                                                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uso         | Usuarios activos, DAU/WAU/MAU, nuevos, sesiones, duración, top eventos y pantallas, propiedades de eventos, embudos, retención por cohortes, línea de tiempo por usuario                       |
+| Calidad     | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
+| Rendimiento | Arranque de la app, Web Vitals (LCP, INP, CLS, FCP, TTFB), spans propios, rutas HTTP (p50/p95, tasa de error)                                                                                  |
+| Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
+| Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
+| Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
 
 ## Respecto a Nexo
 

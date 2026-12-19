@@ -55,7 +55,11 @@ import { PulsoProvider } from "@pulso/expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
-  return <PulsoProvider client={pulso}><Stack /></PulsoProvider>;
+  return (
+    <PulsoProvider client={pulso}>
+      <Stack />
+    </PulsoProvider>
+  );
 }
 ```
 
@@ -75,7 +79,15 @@ import { usePulso, useFlag } from "@pulso/sdk/react";
 export default function Home() {
   const client = usePulso();
   const variant = useFlag("new-paywall", "control");
-  return <Button title="Send demo event" onPress={() => { client.track("demo_tap", { variant }); void client.flush(); }} />;
+  return (
+    <Button
+      title="Send demo event"
+      onPress={() => {
+        client.track("demo_tap", { variant });
+        void client.flush();
+      }}
+    />
+  );
 }
 ```
 

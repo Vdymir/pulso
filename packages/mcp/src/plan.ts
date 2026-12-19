@@ -12,8 +12,7 @@ export const languages = {
 export type Language = keyof typeof languages;
 
 export type PlanResult =
-  | { valid: true; registry: Record<string, unknown>; events: string[]; errors: [] }
-  | { valid: false; errors: string[] };
+  { valid: true; registry: Record<string, unknown>; events: string[]; errors: [] } | { valid: false; errors: string[] };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

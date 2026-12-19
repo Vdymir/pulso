@@ -4,8 +4,8 @@
 
 Esta carpeta contiene [Agent Skills](https://agentskills.io) que enseñan a los agentes de programación con IA a trabajar con Pulso.
 
-| Skill | Qué hace |
-|---|---|
+| Skill                                             | Qué hace                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`pulso-integration`](pulso-integration/SKILL.md) | Integra el SDK de Pulso en una app: detecta la plataforma (web, Node.js, React Native, Expo, Swift, Android, Flutter, Kotlin Multiplatform), instala e inicializa el SDK, configura el consentimiento, las pantallas, la identidad, los eventos tipados, el reporte de errores y de crashes nativos, la vinculación con RevenueCat y el envío en segundo plano, y luego verifica los datos en el panel. |
 
 Una skill es una carpeta con un archivo `SKILL.md` (frontmatter YAML e instrucciones), una

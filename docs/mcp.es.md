@@ -19,12 +19,12 @@ Un servidor MCP lo resuelve con herramientas que los agentes descubren automáti
 
 ### Alternativas consideradas
 
-| Opción | Ventajas | Límites para Pulso |
-| --- | --- | --- |
-| Solo una skill o instrucciones | No hay proceso que ejecutar. Útil para flujos de trabajo y convenciones. | Texto estático. No puede validar un plan, generar código de forma determinista, enviar un evento de prueba ni leer datos en vivo. El contenido puede quedar desfasado en cada cliente. |
-| Solo un documento OpenAPI | `protocol/openapi.yaml` ya describe la API del SDK. | Cubre el protocolo de red, no el uso de los SDK. Los agentes llamarían a HTTP directamente sin salvaguardas, y la API de administración requeriría el token en el contexto del agente con endpoints de escritura y borrado a su alcance. |
-| CLI (`packages/cli`) | Funciona en cualquier terminal y en CI. Ya configura proyectos y sube mapas de código. | Los agentes tienen que saber que existe e interpretar una salida pensada para personas. Sin descubrimiento, entradas tipadas ni recursos navegables. |
-| **Servidor MCP** | Herramientas tipadas y descubribles, resultados estructurados, documentación como recursos y una sola configuración para todos los clientes MCP. El acceso de administración se reduce a una lista cerrada de lectura. | Un proceso local más que configurar. |
+| Opción                         | Ventajas                                                                                                                                                                                                               | Límites para Pulso                                                                                                                                                                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solo una skill o instrucciones | No hay proceso que ejecutar. Útil para flujos de trabajo y convenciones.                                                                                                                                               | Texto estático. No puede validar un plan, generar código de forma determinista, enviar un evento de prueba ni leer datos en vivo. El contenido puede quedar desfasado en cada cliente.                                                   |
+| Solo un documento OpenAPI      | `protocol/openapi.yaml` ya describe la API del SDK.                                                                                                                                                                    | Cubre el protocolo de red, no el uso de los SDK. Los agentes llamarían a HTTP directamente sin salvaguardas, y la API de administración requeriría el token en el contexto del agente con endpoints de escritura y borrado a su alcance. |
+| CLI (`packages/cli`)           | Funciona en cualquier terminal y en CI. Ya configura proyectos y sube mapas de código.                                                                                                                                 | Los agentes tienen que saber que existe e interpretar una salida pensada para personas. Sin descubrimiento, entradas tipadas ni recursos navegables.                                                                                     |
+| **Servidor MCP**               | Herramientas tipadas y descubribles, resultados estructurados, documentación como recursos y una sola configuración para todos los clientes MCP. El acceso de administración se reduce a una lista cerrada de lectura. | Un proceso local más que configurar.                                                                                                                                                                                                     |
 
 ### Decisión
 
@@ -40,10 +40,10 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 
 ## Configuración
 
-| Variable | Valor por defecto | Uso |
-| --- | --- | --- |
-| `PULSO_URL` | `http://localhost:4318` | URL base del servidor de Pulso |
-| `PULSO_ADMIN_TOKEN` | sin definir | Activa las herramientas de administración de solo lectura |
+| Variable            | Valor por defecto       | Uso                                                       |
+| ------------------- | ----------------------- | --------------------------------------------------------- |
+| `PULSO_URL`         | `http://localhost:4318` | URL base del servidor de Pulso                            |
+| `PULSO_ADMIN_TOKEN` | sin definir             | Activa las herramientas de administración de solo lectura |
 
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
@@ -56,23 +56,23 @@ El servidor lee `protocol/events.mjs` y la documentación del repositorio, así 
 
 ## Referencia de herramientas
 
-| Herramienta | Argumentos | Resultado |
-| --- | --- | --- |
-| `pulso_integration_guide` | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` o `kmp` | Markdown con los pasos de instalación, inicialización, seguimiento, consentimiento, errores y fallos, y envío y ciclo de vida, con código |
-| `pulso_validate_tracking_plan` | `plan`: cadena JSON u objeto con el formato de [events.json](../protocol/events.json) | `{ valid, events }` o `{ valid: false, errors }` con cada evento no válido |
-| `pulso_generate_typed_events` | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart` | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `bun protocol/events.mjs` |
-| `pulso_send_test_event` | `publicKey` (`pk_…`), `name` (por defecto `pulso_test`) | `{ accepted, status, counts, event }`. Envía un evento `track` del protocolo v1 a `POST /v1/ingest` como SDK `pulso-mcp` |
+| Herramienta                    | Argumentos                                                                            | Resultado                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` o `kmp`      | Markdown con los pasos de instalación, inicialización, seguimiento, consentimiento, errores y fallos, y envío y ciclo de vida, con código |
+| `pulso_validate_tracking_plan` | `plan`: cadena JSON u objeto con el formato de [events.json](../protocol/events.json) | `{ valid, events }` o `{ valid: false, errors }` con cada evento no válido                                                                |
+| `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart`                   | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `bun protocol/events.mjs`                                      |
+| `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (por defecto `pulso_test`)                               | `{ accepted, status, counts, event }`. Envía un evento `track` del protocolo v1 a `POST /v1/ingest` como SDK `pulso-mcp`                  |
 
 Herramientas de administración, registradas solo con `PULSO_ADMIN_TOKEN`:
 
-| Herramienta | Argumentos | Ruta de administración |
-| --- | --- | --- |
-| `pulso_list_apps` | ninguno | `GET /api/apps` sin secretos de webhook |
-| `pulso_app_overview` | `appId`, `days?` (1–365, por defecto 30) | `GET /api/apps/:appId/overview` |
-| `pulso_live_events` | `appId` | `GET /api/apps/:appId/live`, los últimos 50 eventos |
-| `pulso_list_issues` | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues` |
-| `pulso_sdk_health` | `appId` | `GET /api/apps/:appId/sdk-health` |
-| `pulso_list_flags` | `appId` | `GET /api/apps/:appId/flags` |
+| Herramienta          | Argumentos                                                               | Ruta de administración                              |
+| -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
+| `pulso_list_apps`    | ninguno                                                                  | `GET /api/apps` sin secretos de webhook             |
+| `pulso_app_overview` | `appId`, `days?` (1–365, por defecto 30)                                 | `GET /api/apps/:appId/overview`                     |
+| `pulso_live_events`  | `appId`                                                                  | `GET /api/apps/:appId/live`, los últimos 50 eventos |
+| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues`                       |
+| `pulso_sdk_health`   | `appId`                                                                  | `GET /api/apps/:appId/sdk-health`                   |
+| `pulso_list_flags`   | `appId`                                                                  | `GET /api/apps/:appId/flags`                        |
 
 Recursos: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan` y `pulso://docs/mcp`.
 

@@ -87,9 +87,7 @@ export const safeTags = (tags: Record<string, unknown> | undefined): Record<stri
   return Object.keys(out).length > 0 ? out : undefined;
 };
 
-export const safeAttrs = (
-  attrs: Record<string, unknown> | undefined,
-): Record<string, string | number | boolean> | undefined => {
+export const safeAttrs = (attrs: Record<string, unknown> | undefined): Record<string, string | number | boolean> | undefined => {
   if (!attrs) return undefined;
   const out: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(attrs).slice(0, 30)) {

@@ -11,7 +11,10 @@ export const unref = <T>(timer: T): T => {
 export const randomId = (): string => {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
   if (c?.randomUUID) return c.randomUUID();
-  const hex = () => Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0");
+  const hex = () =>
+    Math.floor(Math.random() * 0x100000000)
+      .toString(16)
+      .padStart(8, "0");
   return `${hex()}-${hex().slice(0, 4)}-4${hex().slice(0, 3)}-${hex().slice(0, 4)}-${hex()}${hex().slice(0, 4)}`;
 };
 

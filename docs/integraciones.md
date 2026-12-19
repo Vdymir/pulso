@@ -1,6 +1,7 @@
 # Integrar Pulso en una app
 
 [English](integrations.md) · Español
+
 ## Instalar desde este repositorio
 
 Los paquetes de este árbol son locales. Desde la raíz, con Bun 1.5 o superior, ejecuta lo siguiente.
@@ -29,7 +30,11 @@ import { PulsoProvider } from "@pulso/expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
-  return <PulsoProvider client={pulso}><Stack /></PulsoProvider>;
+  return (
+    <PulsoProvider client={pulso}>
+      <Stack />
+    </PulsoProvider>
+  );
 }
 ```
 
@@ -59,14 +64,15 @@ Los segmentos de Expo Router conservan plantillas como /users/[id]. screen.durat
 import { createTypedPulso, forEnvironment, mmkvStorage } from "@pulso/sdk";
 type Events = { paywall_viewed: { source: "home" | "settings" } };
 const client = createTypedPulso<Events>({
-  endpoint, publicKey,
+  endpoint,
+  publicKey,
   consent: { analytics: false, performance: false, crashes: false },
   eventSampleRates: { paywall_viewed: 1 },
   compression: true,
   storage: mmkvStorage(mmkv),
 });
-client.setConsent({analytics:true,performance:true});
-client.track("paywall_viewed",{source:"home"});
+client.setConsent({ analytics: true, performance: true });
+client.track("paywall_viewed", { source: "home" });
 ```
 
 Usa una instancia MMKV con getString, set y remove. AsyncStorage también funciona. El núcleo sigue admitiendo createPulso con su genérico de flags. Para separar desarrollo, staging y producción registra tres apps con claves diferentes y crea un solo cliente mediante `forEnvironment(env, {dev, staging, prod}, {endpoint})`.
@@ -83,7 +89,7 @@ Configura Purchases antes de iniciar Pulso. Añade la integración al array inte
 
 ```ts
 import { revenueCat, commerce } from "@pulso/sdk/revenuecat";
-const integration = revenueCat({purchases: Purchases, entitlement:"pro"});
+const integration = revenueCat({ purchases: Purchases, entitlement: "pro" });
 // Al crear el cliente, usa integrations: [integration].
 const shop = commerce(pulso);
 await shop.paywall(() => RevenueCatUI.presentPaywall());

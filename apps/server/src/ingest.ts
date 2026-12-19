@@ -166,8 +166,8 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
     q.backfillEvents.run(userId, appId, anonymousId, anonKey);
     q.backfillSessions.run(userId, appId, anonymousId, anonKey);
     q.backfillRevenue.run(userId, appId, anonKey);
-    for (const table of ["rc_aliases","errors","perf","feedback"]) {
-      db.prepare(`UPDATE ${table} SET user_key=? WHERE app_id=? AND user_key=?`).run(userId,appId,anonKey);
+    for (const table of ["rc_aliases", "errors", "perf", "feedback"]) {
+      db.prepare(`UPDATE ${table} SET user_key=? WHERE app_id=? AND user_key=?`).run(userId, appId, anonKey);
     }
   };
 
@@ -193,15 +193,36 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
         const version = e.ctx?.appVersion ?? null;
         if (e.sessionId && e.kind !== "alias") {
           q.touchSession.run(
-            appId, e.sessionId, userKey, e.userId ?? null, e.anonymousId ?? null, platform, version, ts, ts,
+            appId,
+            e.sessionId,
+            userKey,
+            e.userId ?? null,
+            e.anonymousId ?? null,
+            platform,
+            version,
+            ts,
+            ts,
             e.kind === "track" || e.kind === "screen" ? 1 : 0,
           );
         }
         switch (e.kind) {
           case "track":
           case "screen":
-            q.insertEvent.run(e.id, appId, e.kind, e.name, ts, now, e.sessionId ?? null, userKey, e.userId ?? null,
-              e.anonymousId ?? null, platform, version, json(e.props));
+            q.insertEvent.run(
+              e.id,
+              appId,
+              e.kind,
+              e.name,
+              ts,
+              now,
+              e.sessionId ?? null,
+              userKey,
+              e.userId ?? null,
+              e.anonymousId ?? null,
+              platform,
+              version,
+              json(e.props),
+            );
             break;
           case "session_start":
             break; // touchSession ya la creó
@@ -209,7 +230,19 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
             if (e.sessionId) q.sessionDuration.run(Math.round(e.durationMs), appId, e.sessionId);
             break;
           case "perf":
-            q.insertPerf.run(e.id, appId, ts, e.name, e.value, e.unit, e.sessionId ?? null, userKey, platform, version, json(e.attrs));
+            q.insertPerf.run(
+              e.id,
+              appId,
+              ts,
+              e.name,
+              e.value,
+              e.unit,
+              e.sessionId ?? null,
+              userKey,
+              platform,
+              version,
+              json(e.attrs),
+            );
             break;
           case "identify":
             if (e.userId) q.upsertUser.run(appId, e.userId, json(e.traits ?? {}), ts, ts);
@@ -228,8 +261,23 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
               q.insertIssue.run(issue.id, appId, fingerprint, e.type, e.message.slice(0, 500), culprit, ts, ts, version, version);
             }
             const inserted = q.insertError.run(
-              e.id, appId, issue.id, ts, e.type, e.message, e.stack ?? null, e.fatal ? 1 : 0, e.handled ? 1 : 0,
-              e.sessionId ?? null, userKey, platform, version, json({...e.tags,updateId:e.ctx?.updateId,build:e.ctx?.buildNumber}), json(e.extra), json(e.breadcrumbs), json(device),
+              e.id,
+              appId,
+              issue.id,
+              ts,
+              e.type,
+              e.message,
+              e.stack ?? null,
+              e.fatal ? 1 : 0,
+              e.handled ? 1 : 0,
+              e.sessionId ?? null,
+              userKey,
+              platform,
+              version,
+              json({ ...e.tags, updateId: e.ctx?.updateId, build: e.ctx?.buildNumber }),
+              json(e.extra),
+              json(e.breadcrumbs),
+              json(device),
             );
             if (inserted.changes > 0) q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
             if (e.fatal && e.sessionId) q.crashSession.run(appId, e.sessionId);
@@ -244,8 +292,20 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
 
   const ingestFeedback = (appId: string, f: z.infer<typeof feedbackSchema>) => {
     const now = Date.now();
-    q.insertFeedback.run(f.id, appId, f.kind, f.message, f.email ?? null, f.screenshot ?? null, userKeyOf(appId, f),
-      f.sessionId ?? null, f.platform ?? null, f.appVersion ?? null, json(f.metadata), now);
+    q.insertFeedback.run(
+      f.id,
+      appId,
+      f.kind,
+      f.message,
+      f.email ?? null,
+      f.screenshot ?? null,
+      userKeyOf(appId, f),
+      f.sessionId ?? null,
+      f.platform ?? null,
+      f.appVersion ?? null,
+      json(f.metadata),
+      now,
+    );
     return { id: f.id };
   };
 

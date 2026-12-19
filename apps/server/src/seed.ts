@@ -29,7 +29,8 @@ const rand = () => {
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
 const chance = (p: number) => rand() < p;
 const between = (a: number, b: number) => a + rand() * (b - a);
-const lognormal = (median: number, spread = 0.5) => median * Math.exp(spread * Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand()));
+const lognormal = (median: number, spread = 0.5) =>
+  median * Math.exp(spread * Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand()));
 let n = 0;
 const uid = () => `seed-${(++n).toString(36)}-${Math.floor(rand() * 1e9).toString(36)}`;
 
@@ -49,14 +50,22 @@ interface AppSpec {
   web?: boolean;
 }
 
-const stack = (fn: string, file: string) => `Error\n    at ${fn} (${file}:${Math.floor(between(10, 400))}:${Math.floor(between(2, 60))})\n    at commitRoot (node_modules/react-native/Libraries/Renderer.js:1:1)`;
+const stack = (fn: string, file: string) =>
+  `Error\n    at ${fn} (${file}:${Math.floor(between(10, 400))}:${Math.floor(between(2, 60))})\n    at commitRoot (node_modules/react-native/Libraries/Renderer.js:1:1)`;
 
 const APPS: AppSpec[] = [
   {
     name: "FitTrack",
     users: 900,
-    platforms: [{ name: "ios", weight: 0.62 }, { name: "android", weight: 0.38 }],
-    versions: [{ v: "3.1.0", day: 0 }, { v: "3.2.0", day: 24 }, { v: "3.2.1", day: 41 }],
+    platforms: [
+      { name: "ios", weight: 0.62 },
+      { name: "android", weight: 0.38 },
+    ],
+    versions: [
+      { v: "3.1.0", day: 0 },
+      { v: "3.2.0", day: 24 },
+      { v: "3.2.1", day: 41 },
+    ],
     screens: ["Home", "Workout", "Progress", "Profile", "Settings"],
     actions: ["workout_started", "workout_completed", "goal_set", "share_progress"],
     products: [
@@ -72,17 +81,40 @@ const APPS: AppSpec[] = [
       { method: "GET", host: "api.fittrack.app", path: "/v1/users/:id/stats", ms: 420 },
     ],
     errors: [
-      { type: "TypeError", message: () => "Cannot read property 'duration' of undefined", stack: stack("WorkoutSummary", "app/screens/Workout.tsx"), p: 0.03 },
-      { type: "NetworkError", message: () => `Request timeout after ${Math.floor(between(10, 30))}000 ms`, stack: stack("fetchStats", "app/api/client.ts"), p: 0.04 },
+      {
+        type: "TypeError",
+        message: () => "Cannot read property 'duration' of undefined",
+        stack: stack("WorkoutSummary", "app/screens/Workout.tsx"),
+        p: 0.03,
+      },
+      {
+        type: "NetworkError",
+        message: () => `Request timeout after ${Math.floor(between(10, 30))}000 ms`,
+        stack: stack("fetchStats", "app/api/client.ts"),
+        p: 0.04,
+      },
       // Regresión de la 3.2.0, corregida en la 3.2.1.
-      { type: "RangeError", message: () => "Maximum call stack size exceeded", stack: stack("useProgressChart", "app/hooks/useProgress.ts"), p: 0.06, fatal: true, onlyVersion: "3.2.0" },
+      {
+        type: "RangeError",
+        message: () => "Maximum call stack size exceeded",
+        stack: stack("useProgressChart", "app/hooks/useProgress.ts"),
+        p: 0.06,
+        fatal: true,
+        onlyVersion: "3.2.0",
+      },
     ],
   },
   {
     name: "Recipes+",
     users: 650,
-    platforms: [{ name: "ios", weight: 0.45 }, { name: "android", weight: 0.55 }],
-    versions: [{ v: "1.8.2", day: 0 }, { v: "1.9.0", day: 30 }],
+    platforms: [
+      { name: "ios", weight: 0.45 },
+      { name: "android", weight: 0.55 },
+    ],
+    versions: [
+      { v: "1.8.2", day: 0 },
+      { v: "1.9.0", day: 30 },
+    ],
     screens: ["Home", "Recipe", "Search", "Favorites", "ShoppingList"],
     actions: ["recipe_viewed", "recipe_saved", "search", "shopping_list_add"],
     products: [{ id: "recetas_premium_monthly", price: 3.99, periodDays: 30, trialDays: 3, weight: 1 }],
@@ -95,15 +127,28 @@ const APPS: AppSpec[] = [
       { method: "GET", host: "api.recetas.plus", path: "/search", ms: 650 },
     ],
     errors: [
-      { type: "Error", message: () => `Image failed to load: https://cdn.recetas.plus/img/${Math.floor(rand() * 9999)}.jpg`, stack: stack("RecipeImage", "src/components/RecipeImage.tsx"), p: 0.05 },
-      { type: "SyntaxError", message: () => "JSON Parse error: Unexpected token <", stack: stack("parseSearch", "src/api/search.ts"), p: 0.015 },
+      {
+        type: "Error",
+        message: () => `Image failed to load: https://cdn.recetas.plus/img/${Math.floor(rand() * 9999)}.jpg`,
+        stack: stack("RecipeImage", "src/components/RecipeImage.tsx"),
+        p: 0.05,
+      },
+      {
+        type: "SyntaxError",
+        message: () => "JSON Parse error: Unexpected token <",
+        stack: stack("parseSearch", "src/api/search.ts"),
+        p: 0.015,
+      },
     ],
   },
   {
     name: "Notes Pro",
     users: 420,
     platforms: [{ name: "web", weight: 1 }],
-    versions: [{ v: "2026.11.3", day: 0 }, { v: "2026.12.1", day: 40 }],
+    versions: [
+      { v: "2026.11.3", day: 0 },
+      { v: "2026.12.1", day: 40 },
+    ],
     screens: ["/notes", "/notes/:id", "/search", "/settings", "/billing"],
     actions: ["note_created", "note_shared", "export_pdf"],
     products: [
@@ -119,7 +164,12 @@ const APPS: AppSpec[] = [
       { method: "POST", host: "notas.pro", path: "/api/export", ms: 1800 },
     ],
     errors: [
-      { type: "ChunkLoadError", message: () => `Loading chunk ${Math.floor(rand() * 40)} failed.`, stack: stack("requireEnsure", "/assets/index.js"), p: 0.02 },
+      {
+        type: "ChunkLoadError",
+        message: () => `Loading chunk ${Math.floor(rand() * 40)} failed.`,
+        stack: stack("requireEnsure", "/assets/index.js"),
+        p: 0.02,
+      },
       { type: "TypeError", message: () => "Failed to fetch", stack: stack("saveNote", "/assets/editor.js"), p: 0.03 },
     ],
     web: true,
@@ -130,28 +180,49 @@ const NOW = Date.now();
 const DAYS = 60;
 const start = Math.floor(NOW / DAY) * DAY - (DAYS - 1) * DAY;
 
-const insertApp = db.prepare("INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, NULL, ?)");
+const insertApp = db.prepare(
+  "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
+);
 const insertFlag = db.prepare(
   "INSERT OR REPLACE INTO flags (app_id, key, type, default_value, enabled, rules, rollout, description, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
 );
 
 for (const spec of APPS) {
   const previousName = spec.name === "Recipes+" ? "Recetas+" : spec.name === "Notes Pro" ? "Notas Pro" : spec.name;
-  if (db.prepare("SELECT 1 FROM apps WHERE name IN (?, ?)").get(spec.name,previousName)) {
+  if (db.prepare("SELECT 1 FROM apps WHERE name IN (?, ?)").get(spec.name, previousName)) {
     console.log(`· ${spec.name} already exists, skipping`);
     continue;
   }
   const appId = token("", 6);
   const publicKey = token("pk_");
   insertApp.run(appId, spec.name, publicKey, token("rcw_", 24), start - DAY);
-  insertFlag.run(appId, "new-paywall", "string", JSON.stringify("control"), JSON.stringify([]), JSON.stringify({ percentage: 50, value: "v2" }), "Paywall A/B test", NOW);
-  insertFlag.run(appId, "offline-mode", "boolean", "false", JSON.stringify([{ conditions: [{ attr: "platform", op: "eq", value: spec.platforms[0]?.name }], value: true }]), null, "Offline mode by platform", NOW);
+  insertFlag.run(
+    appId,
+    "new-paywall",
+    "string",
+    JSON.stringify("control"),
+    JSON.stringify([]),
+    JSON.stringify({ percentage: 50, value: "v2" }),
+    "Paywall A/B test",
+    NOW,
+  );
+  insertFlag.run(
+    appId,
+    "offline-mode",
+    "boolean",
+    "false",
+    JSON.stringify([{ conditions: [{ attr: "platform", op: "eq", value: spec.platforms[0]?.name }], value: true }]),
+    null,
+    "Offline mode by platform",
+    NOW,
+  );
 
   const events: IngestEvent[] = [];
   const revenue: Record<string, unknown>[] = [];
   let rejected = 0;
   const flush = () => {
-    for (let i = 0; i < events.length; i += 500) rejected += ingest.ingestEvents(appId, { model: "demo" }, events.slice(i, i + 500)).rejected;
+    for (let i = 0; i < events.length; i += 500)
+      rejected += ingest.ingestEvents(appId, { model: "demo" }, events.slice(i, i + 500)).rejected;
     events.length = 0;
   };
 
@@ -184,14 +255,30 @@ for (const spec of APPS) {
         const sessionStart = t;
         const base = () => ({ id: uid(), ts: Math.round(t), sessionId, anonymousId, ...(identified ? { userId } : {}), ctx });
         events.push({ ...base(), kind: "session_start" });
-        events.push({ ...base(), kind: "perf", name: spec.web ? "web.lcp" : "app.start", value: lognormal(spec.web ? 1900 : 1300 + (version === "3.2.0" ? 500 : 0), 0.35), unit: "ms" });
+        events.push({
+          ...base(),
+          kind: "perf",
+          name: spec.web ? "web.lcp" : "app.start",
+          value: lognormal(spec.web ? 1900 : 1300 + (version === "3.2.0" ? 500 : 0), 0.35),
+          unit: "ms",
+        });
         if (spec.web) {
           events.push({ ...base(), kind: "perf", name: "web.inp", value: lognormal(140, 0.6), unit: "ms" });
-          events.push({ ...base(), kind: "perf", name: "web.cls", value: Math.round(lognormal(0.05, 0.8) * 1000) / 1000, unit: "score" });
+          events.push({
+            ...base(),
+            kind: "perf",
+            name: "web.cls",
+            value: Math.round(lognormal(0.05, 0.8) * 1000) / 1000,
+            unit: "score",
+          });
         }
         if (!identified && chance(0.8)) {
           identified = true;
-          events.push({ ...base(), kind: "identify", traits: { plan: "free", locale: pick(["es-MX", "es-ES", "es-CO", "en-US"]) } });
+          events.push({
+            ...base(),
+            kind: "identify",
+            traits: { plan: "free", locale: pick(["es-MX", "es-ES", "es-CO", "en-US"]) },
+          });
           if (rcId !== userId) events.push({ ...base(), kind: "alias", provider: "revenuecat", externalId: rcId });
         }
         events.push({ ...base(), kind: "track", name: "app_opened" });
@@ -200,17 +287,39 @@ for (const spec of APPS) {
         for (let a = 0; a < actions && !crashed; a++) {
           t += between(5, 120) * 1000;
           events.push({ ...base(), kind: "screen", name: pick(spec.screens) });
-          if (chance(0.6)) events.push({ ...base(), kind: "track", name: pick(spec.actions), props: { source: pick(["home", "push", "deeplink"]) } });
+          if (chance(0.6))
+            events.push({
+              ...base(),
+              kind: "track",
+              name: pick(spec.actions),
+              props: { source: pick(["home", "push", "deeplink"]) },
+            });
           if (chance(0.5)) {
             const route = pick(spec.routes);
             const status = chance(0.02) ? pick([0, 500, 503]) : 200;
-            events.push({ ...base(), kind: "perf", name: "http.request", value: lognormal(route.ms, 0.45), unit: "ms", attrs: { method: route.method, host: route.host, path: route.path, status } });
+            events.push({
+              ...base(),
+              kind: "perf",
+              name: "http.request",
+              value: lognormal(route.ms, 0.45),
+              unit: "ms",
+              attrs: { method: route.method, host: route.host, path: route.path, status },
+            });
           }
           for (const err of spec.errors) {
             if (err.onlyVersion && err.onlyVersion !== version) continue;
             if (!chance(err.p / actions)) continue;
-            events.push({ ...base(), kind: "error", type: err.type, message: err.message(), stack: err.stack, fatal: !!err.fatal, handled: !err.fatal,
-              breadcrumbs: [{ ts: t - 2000, category: "navigation", message: pick(spec.screens) }], tags: { mechanism: err.fatal ? "ErrorUtils" : "manual" } });
+            events.push({
+              ...base(),
+              kind: "error",
+              type: err.type,
+              message: err.message(),
+              stack: err.stack,
+              fatal: !!err.fatal,
+              handled: !err.fatal,
+              breadcrumbs: [{ ts: t - 2000, category: "navigation", message: pick(spec.screens) }],
+              tags: { mechanism: err.fatal ? "ErrorUtils" : "manual" },
+            });
             if (err.fatal) crashed = true;
           }
           // Paywall → trial → (conversión | expira) → renovaciones → (cancelación) / reembolso.
@@ -229,28 +338,103 @@ for (const spec of APPS) {
               events.push({ ...base(), kind: "track", name: "trial_started", props: { product: product.id, variant } });
               const otx = uid();
               const country = pick(["MX", "ES", "CO", "AR", "US", "CL"]);
-              const common = { app_user_id: rcId, original_app_user_id: rcId, product_id: product.id, original_transaction_id: otx, store: spec.store(platform), environment: chance(0.03) ? "SANDBOX" : "PRODUCTION", currency: "USD", country_code: country, commission_percentage: 0.15, tax_percentage: 0.08 };
-              revenue.push({ ...common, id: uid(), type: "INITIAL_PURCHASE", period_type: "TRIAL", price: 0, purchased_at_ms: t, expiration_at_ms: t + product.trialDays * DAY, event_timestamp_ms: t });
+              const common = {
+                app_user_id: rcId,
+                original_app_user_id: rcId,
+                product_id: product.id,
+                original_transaction_id: otx,
+                store: spec.store(platform),
+                environment: chance(0.03) ? "SANDBOX" : "PRODUCTION",
+                currency: "USD",
+                country_code: country,
+                commission_percentage: 0.15,
+                tax_percentage: 0.08,
+              };
+              revenue.push({
+                ...common,
+                id: uid(),
+                type: "INITIAL_PURCHASE",
+                period_type: "TRIAL",
+                price: 0,
+                purchased_at_ms: t,
+                expiration_at_ms: t + product.trialDays * DAY,
+                event_timestamp_ms: t,
+              });
               let periodStart = t + product.trialDays * DAY;
               if (chance(0.45)) {
-                if (periodStart < NOW) revenue.push({ ...common, id: uid(), type: "EXPIRATION", period_type: "TRIAL", expiration_reason: "UNSUBSCRIBE", event_timestamp_ms: periodStart, expiration_at_ms: periodStart });
+                if (periodStart < NOW)
+                  revenue.push({
+                    ...common,
+                    id: uid(),
+                    type: "EXPIRATION",
+                    period_type: "TRIAL",
+                    expiration_reason: "UNSUBSCRIBE",
+                    event_timestamp_ms: periodStart,
+                    expiration_at_ms: periodStart,
+                  });
               } else {
                 let renewal = 1;
                 while (periodStart < NOW) {
                   const end = periodStart + product.periodDays * DAY;
-                  revenue.push({ ...common, id: uid(), type: "RENEWAL", period_type: "NORMAL", is_trial_conversion: renewal === 1, renewal_number: renewal, price: product.price, price_in_purchased_currency: product.price, purchased_at_ms: periodStart, expiration_at_ms: end, event_timestamp_ms: periodStart });
+                  revenue.push({
+                    ...common,
+                    id: uid(),
+                    type: "RENEWAL",
+                    period_type: "NORMAL",
+                    is_trial_conversion: renewal === 1,
+                    renewal_number: renewal,
+                    price: product.price,
+                    price_in_purchased_currency: product.price,
+                    purchased_at_ms: periodStart,
+                    expiration_at_ms: end,
+                    event_timestamp_ms: periodStart,
+                  });
                   if (chance(0.03)) {
                     const at = periodStart + between(1, 5) * DAY;
-                    if (at < NOW) revenue.push({ ...common, id: uid(), type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -product.price, price_in_purchased_currency: -product.price, expiration_at_ms: at, event_timestamp_ms: at });
+                    if (at < NOW)
+                      revenue.push({
+                        ...common,
+                        id: uid(),
+                        type: "CANCELLATION",
+                        cancel_reason: "CUSTOMER_SUPPORT",
+                        price: -product.price,
+                        price_in_purchased_currency: -product.price,
+                        expiration_at_ms: at,
+                        event_timestamp_ms: at,
+                      });
                     break;
                   }
                   if (chance(0.12)) {
                     const at = periodStart + between(2, product.periodDays - 1) * DAY;
-                    if (at < NOW) revenue.push({ ...common, id: uid(), type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE", expiration_at_ms: end, event_timestamp_ms: at });
-                    if (end < NOW) revenue.push({ ...common, id: uid(), type: "EXPIRATION", period_type: "NORMAL", expiration_reason: "UNSUBSCRIBE", expiration_at_ms: end, event_timestamp_ms: end });
+                    if (at < NOW)
+                      revenue.push({
+                        ...common,
+                        id: uid(),
+                        type: "CANCELLATION",
+                        cancel_reason: "UNSUBSCRIBE",
+                        expiration_at_ms: end,
+                        event_timestamp_ms: at,
+                      });
+                    if (end < NOW)
+                      revenue.push({
+                        ...common,
+                        id: uid(),
+                        type: "EXPIRATION",
+                        period_type: "NORMAL",
+                        expiration_reason: "UNSUBSCRIBE",
+                        expiration_at_ms: end,
+                        event_timestamp_ms: end,
+                      });
                     break;
                   }
-                  if (chance(0.03) && end > NOW) revenue.push({ ...common, id: uid(), type: "BILLING_ISSUE", event_timestamp_ms: NOW - between(0, 3) * DAY, expiration_at_ms: end });
+                  if (chance(0.03) && end > NOW)
+                    revenue.push({
+                      ...common,
+                      id: uid(),
+                      type: "BILLING_ISSUE",
+                      event_timestamp_ms: NOW - between(0, 3) * DAY,
+                      expiration_at_ms: end,
+                    });
                   periodStart = end;
                   renewal++;
                 }
@@ -268,7 +452,8 @@ for (const spec of APPS) {
   flush();
   tx(db, () => {
     for (const e of revenue.sort((a, b) => Number(a.event_timestamp_ms) - Number(b.event_timestamp_ms))) {
-      for (const k of ["purchased_at_ms", "expiration_at_ms", "event_timestamp_ms"]) if (typeof e[k] === "number") e[k] = Math.round(e[k]);
+      for (const k of ["purchased_at_ms", "expiration_at_ms", "event_timestamp_ms"])
+        if (typeof e[k] === "number") e[k] = Math.round(e[k]);
       rc.store(appId, { api_version: "1.0", event: e });
     }
   });
@@ -282,8 +467,13 @@ for (const spec of APPS) {
   ] as const;
   for (const [kind, message] of fb) {
     ingest.ingestFeedback(appId, {
-      id: uid(), kind, message, userId: `${spec.name.toLowerCase().replace(/\W/g, "")}_u${Math.floor(rand() * 50)}`,
-      platform: spec.platforms[0]?.name, appVersion: spec.versions.at(-1)?.v, metadata: { device: { model: "demo" } },
+      id: uid(),
+      kind,
+      message,
+      userId: `${spec.name.toLowerCase().replace(/\W/g, "")}_u${Math.floor(rand() * 50)}`,
+      platform: spec.platforms[0]?.name,
+      appVersion: spec.versions.at(-1)?.v,
+      metadata: { device: { model: "demo" } },
     });
   }
   if (rejected > 0) throw new Error(`${spec.name}: the server rejected ${rejected} simulated events`);

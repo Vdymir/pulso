@@ -4,18 +4,18 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 
 ## Repository map
 
-| Path | What lives there |
-| --- | --- |
-| `apps/server` | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite |
-| `apps/dashboard` | React + Vite dashboard (English default, Spanish via `locale.ts`) |
-| `packages/sdk` | Core JavaScript SDK (web, React Native, Node) |
-| `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations |
-| `packages/mcp` | MCP server for AI agents ([docs/mcp.md](docs/mcp.md)) |
-| `sdks/{swift,kotlin,flutter,kotlin-multiplatform}` | Native SDKs that implement the same protocol |
-| `protocol/` | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
-| `examples/` | Runnable samples per platform and generated typed event helpers |
-| `skills/pulso-integration` | Agent Skill that guides SDK integration in user apps |
-| `docs/` | Guides. English is primary, Spanish files end in `.es.md` |
+| Path                                                                           | What lives there                                                                          |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `apps/server`                                                                  | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite           |
+| `apps/dashboard`                                                               | React + Vite dashboard (English default, Spanish via `locale.ts`)                         |
+| `packages/sdk`                                                                 | Core JavaScript SDK (web, React Native, Node)                                             |
+| `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations                                                          |
+| `packages/mcp`                                                                 | MCP server for AI agents ([docs/mcp.md](docs/mcp.md))                                     |
+| `sdks/{swift,kotlin,flutter,kotlin-multiplatform}`                             | Native SDKs that implement the same protocol                                              |
+| `protocol/`                                                                    | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
+| `examples/`                                                                    | Runnable samples per platform and generated typed event helpers                           |
+| `skills/pulso-integration`                                                     | Agent Skill that guides SDK integration in user apps                                      |
+| `docs/`                                                                        | Guides. English is primary, Spanish files end in `.es.md`                                 |
 
 ## Ground rules
 
@@ -32,12 +32,12 @@ Code examples are part of the product. Treat them like source code.
 1. **Snippets must be real.** Every snippet in `docs/`, `README*`, `skills/` and `packages/mcp` must match the current API signatures. Check the SDK source before writing or editing one.
 2. **Runnable samples live in `examples/`.** When you change a public API, update the matching sample in the same commit and build it:
 
-   | Sample | Build command |
-   | --- | --- |
-   | `examples/swiftui` | `swift build --package-path examples/swiftui` |
-   | `examples/android-compose` | `gradle -p examples/android-compose assembleDebug` (Gradle 9.4.1, JDK 17) |
-   | `examples/flutter` | `flutter create --platforms=android,ios --no-pub .`, then `flutter analyze` and `flutter build apk --debug` |
-   | `examples/expo` | Copy into an Expo Router app as described in `examples/README.md` |
+   | Sample                     | Build command                                                                                               |
+   | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+   | `examples/swiftui`         | `swift build --package-path examples/swiftui`                                                               |
+   | `examples/android-compose` | `gradle -p examples/android-compose assembleDebug` (Gradle 9.4.1, JDK 17)                                   |
+   | `examples/flutter`         | `flutter create --platforms=android,ios --no-pub .`, then `flutter analyze` and `flutter build apk --debug` |
+   | `examples/expo`            | Copy into an Expo Router app as described in `examples/README.md`                                           |
 
 3. **Generated code is never edited by hand.** `examples/generated/*` comes from `protocol/events.json`:
 
@@ -70,14 +70,16 @@ Code examples are part of the product. Treat them like source code.
 Routes are registered with the `add`/`get`/`post` helpers in `apps/server/src/app.ts`. They handle `/api` bearer auth, `/v1` CORS and body limits for you. Use `Effect.gen` when the handler reads the body:
 
 ```ts
-post("/v1/feedback", (c) =>
-  Effect.gen(function* () {
-    const a = sdkApp(c);
-    if (!a) return json({ message: "invalid key" }, 401);
-    const parsed = feedbackSchema.safeParse(yield* c.body); // parsed JSON or undefined
-    if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
-    return json(ingest.ingestFeedback(a.id, parsed.data));
-  }),
+post(
+  "/v1/feedback",
+  (c) =>
+    Effect.gen(function* () {
+      const a = sdkApp(c);
+      if (!a) return json({ message: "invalid key" }, 401);
+      const parsed = feedbackSchema.safeParse(yield* c.body); // parsed JSON or undefined
+      if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
+      return json(ingest.ingestFeedback(a.id, parsed.data));
+    }),
   { tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
 );
 
@@ -101,12 +103,12 @@ Each new SDK capability follows the same checklist in all five clients:
 
 The workspace runs on Bun 1.5 and uses Bun's built-in tools. Shared settings live in `bunfig.toml`.
 
-| Task | Command | Notes |
-| --- | --- | --- |
-| Install | `bun install` | Workspaces and `bun.lock`; never commit another lockfile |
-| Type check | `bun run typecheck` | `bun check` in every package. `tsc` only builds the SDK's `.d.ts` files |
-| Lint | `bun run lint` | `bun lint` with type-aware rules, zero warnings allowed |
-| Test | `bun run test` | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |
+| Task       | Command             | Notes                                                                    |
+| ---------- | ------------------- | ------------------------------------------------------------------------ |
+| Install    | `bun install`       | Workspaces and `bun.lock`; never commit another lockfile                 |
+| Type check | `bun run typecheck` | `bun check` in every package. `tsc` only builds the SDK's `.d.ts` files  |
+| Lint       | `bun run lint`      | `bun lint` with type-aware rules, zero warnings allowed                  |
+| Test       | `bun run test`      | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |
 
 Fix lint findings in the code. When a rule is wrong for one line, disable it on that line with a reason (`// eslint-disable-next-line <rule> -- why`) and never for a whole file. Do not trust `bun lint --fix` blindly: it may drop type assertions that `noUncheckedIndexedAccess` still needs, so type check after it.
 

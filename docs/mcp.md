@@ -19,12 +19,12 @@ An MCP server fixes this with tools that agents discover automatically and call 
 
 ### Alternatives considered
 
-| Option | Strengths | Limits for Pulso |
-| --- | --- | --- |
-| Skill or instructions only | No process to run. Good for workflow and conventions. | Static text. Cannot validate a plan, generate code deterministically, send a test event or read live data. Content can go stale per client. |
-| OpenAPI document only | `protocol/openapi.yaml` already describes the SDK API. | Covers the wire protocol, not SDK usage. Agents would call HTTP directly with no guardrails, and the admin API would need the token in the agent's context with write and delete endpoints in reach. |
-| CLI (`packages/cli`) | Works in any terminal and CI. Already handles project setup and source maps. | Agents must know it exists and parse human-oriented output. No discovery, typed inputs or resource browsing. |
-| **MCP server** | Discoverable typed tools, structured results, docs as resources, one configuration for every MCP client. Admin access is narrowed to a read-only allowlist. | One more local process to configure. |
+| Option                     | Strengths                                                                                                                                                   | Limits for Pulso                                                                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skill or instructions only | No process to run. Good for workflow and conventions.                                                                                                       | Static text. Cannot validate a plan, generate code deterministically, send a test event or read live data. Content can go stale per client.                                                          |
+| OpenAPI document only      | `protocol/openapi.yaml` already describes the SDK API.                                                                                                      | Covers the wire protocol, not SDK usage. Agents would call HTTP directly with no guardrails, and the admin API would need the token in the agent's context with write and delete endpoints in reach. |
+| CLI (`packages/cli`)       | Works in any terminal and CI. Already handles project setup and source maps.                                                                                | Agents must know it exists and parse human-oriented output. No discovery, typed inputs or resource browsing.                                                                                         |
+| **MCP server**             | Discoverable typed tools, structured results, docs as resources, one configuration for every MCP client. Admin access is narrowed to a read-only allowlist. | One more local process to configure.                                                                                                                                                                 |
 
 ### Decision
 
@@ -40,10 +40,10 @@ Build the MCP server and keep the other pieces as complements. The MCP server is
 
 ## Configuration
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PULSO_URL` | `http://localhost:4318` | Pulso server base URL |
-| `PULSO_ADMIN_TOKEN` | unset | Enables the read-only admin tools |
+| Variable            | Default                 | Purpose                           |
+| ------------------- | ----------------------- | --------------------------------- |
+| `PULSO_URL`         | `http://localhost:4318` | Pulso server base URL             |
+| `PULSO_ADMIN_TOKEN` | unset                   | Enables the read-only admin tools |
 
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
@@ -56,23 +56,23 @@ The server reads `protocol/events.mjs` and the docs from the repository, so run 
 
 ## Tool reference
 
-| Tool | Arguments | Result |
-| --- | --- | --- |
-| `pulso_integration_guide` | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` or `kmp` | Markdown with install, initialize, track, consent, errors and crashes, and flush and lifecycle steps with code |
-| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the [events.json](../protocol/events.json) format | `{ valid, events }` or `{ valid: false, errors }` listing every invalid event |
-| `pulso_generate_typed_events` | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart` | File name and usage, then the exact source `bun protocol/events.mjs` writes |
-| `pulso_send_test_event` | `publicKey` (`pk_…`), `name` (default `pulso_test`) | `{ accepted, status, counts, event }`. Sends one protocol v1 `track` event to `POST /v1/ingest` as SDK `pulso-mcp` |
+| Tool                           | Arguments                                                                          | Result                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` or `kmp`  | Markdown with install, initialize, track, consent, errors and crashes, and flush and lifecycle steps with code     |
+| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the [events.json](../protocol/events.json) format | `{ valid, events }` or `{ valid: false, errors }` listing every invalid event                                      |
+| `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`               | File name and usage, then the exact source `bun protocol/events.mjs` writes                                        |
+| `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                                | `{ accepted, status, counts, event }`. Sends one protocol v1 `track` event to `POST /v1/ingest` as SDK `pulso-mcp` |
 
 Admin tools, registered only with `PULSO_ADMIN_TOKEN`:
 
-| Tool | Arguments | Admin route |
-| --- | --- | --- |
-| `pulso_list_apps` | none | `GET /api/apps` without webhook secrets |
-| `pulso_app_overview` | `appId`, `days?` (1–365, default 30) | `GET /api/apps/:appId/overview` |
-| `pulso_live_events` | `appId` | `GET /api/apps/:appId/live`, the latest 50 events |
-| `pulso_list_issues` | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues` |
-| `pulso_sdk_health` | `appId` | `GET /api/apps/:appId/sdk-health` |
-| `pulso_list_flags` | `appId` | `GET /api/apps/:appId/flags` |
+| Tool                 | Arguments                                                                 | Admin route                                       |
+| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
+| `pulso_list_apps`    | none                                                                      | `GET /api/apps` without webhook secrets           |
+| `pulso_app_overview` | `appId`, `days?` (1–365, default 30)                                      | `GET /api/apps/:appId/overview`                   |
+| `pulso_live_events`  | `appId`                                                                   | `GET /api/apps/:appId/live`, the latest 50 events |
+| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues`                     |
+| `pulso_sdk_health`   | `appId`                                                                   | `GET /api/apps/:appId/sdk-health`                 |
+| `pulso_list_flags`   | `appId`                                                                   | `GET /api/apps/:appId/flags`                      |
 
 Resources: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan` and `pulso://docs/mcp`.
 

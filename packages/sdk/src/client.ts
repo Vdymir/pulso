@@ -204,7 +204,13 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     priority,
     restore: (e) => (allowedKind(e) ? e : null),
     send: async (events, keepalive) => {
-      const result = classify(await transport.post("/v1/ingest", { device, events, sdk:{name:"pulso-js",version:"0.1.0",language:"typescript",protocol:1} }, { keepalive }));
+      const result = classify(
+        await transport.post(
+          "/v1/ingest",
+          { device, events, sdk: { name: "pulso-js", version: "0.1.0", language: "typescript", protocol: 1 } },
+          { keepalive },
+        ),
+      );
       if (result === "sent") sent += events.length;
       return result;
     },
@@ -577,11 +583,18 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     enabled: true,
     ...(options.debug
       ? {
-          clearInspector: () => { history = []; },
+          clearInspector: () => {
+            history = [];
+          },
           inspect: () => ({
-            session: sessions.id, user:userId, version:ctx.appVersion,
+            session: sessions.id,
+            user: userId,
+            version: ctx.appVersion,
             premium: typeof superProps.premium === "boolean" ? superProps.premium : undefined,
-            pending: queue.size, sent, events: history, online
+            pending: queue.size,
+            sent,
+            events: history,
+            online,
           }),
           simulateFlag: (key: string, value?: FlagValue) => flagStore.simulate(key, value),
         }

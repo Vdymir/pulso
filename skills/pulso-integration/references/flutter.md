@@ -12,7 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   pulso_sdk:
-    path: ../pulso/sdks/flutter   # path to the Pulso checkout
+    path: ../pulso/sdks/flutter # path to the Pulso checkout
 ```
 
 Then `flutter pub get`. Android release builds need

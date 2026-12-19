@@ -4,8 +4,8 @@ English · [Español](README.es.md)
 
 This folder contains [Agent Skills](https://agentskills.io) that teach AI coding agents how to work with Pulso.
 
-| Skill | What it does |
-|---|---|
+| Skill                                             | What it does                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`pulso-integration`](pulso-integration/SKILL.md) | Adds the Pulso SDK to an app: detects the platform (web, Node.js, React Native, Expo, Swift, Android, Flutter, Kotlin Multiplatform), installs and initializes the SDK, wires consent, screens, identity, typed events, crash and native crash reporting, RevenueCat linking and flushing, then verifies data in the dashboard. |
 
 A skill is a folder with a `SKILL.md` file (YAML frontmatter plus instructions), `references/`

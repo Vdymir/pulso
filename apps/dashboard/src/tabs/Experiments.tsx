@@ -63,7 +63,12 @@ export function ExperimentsTab({ app, days }: TabProps) {
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
-          setQuery(new URLSearchParams({ key: (form.get("key") as string | null) ?? "", goal: (form.get("goal") as string | null) ?? "" }).toString());
+          setQuery(
+            new URLSearchParams({
+              key: (form.get("key") as string | null) ?? "",
+              goal: (form.get("goal") as string | null) ?? "",
+            }).toString(),
+          );
         }}
       >
         <input name="key" aria-label="Flag" placeholder="paywall_v2" required />

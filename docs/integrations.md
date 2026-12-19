@@ -32,7 +32,11 @@ import { PulsoProvider } from "@pulso/expo";
 import { pulso } from "../pulso";
 
 export default function Layout() {
-  return <PulsoProvider client={pulso}><Stack /></PulsoProvider>;
+  return (
+    <PulsoProvider client={pulso}>
+      <Stack />
+    </PulsoProvider>
+  );
 }
 ```
 
@@ -54,14 +58,14 @@ export const pulso = createExpoPulso({
 });
 ```
 
-| Signal | Interpretation |
-|---|---|
-| `screen.duration` | Foreground time until navigation or unmount. Expo Router preserves templates such as `/users/[id]`. |
-| `app.start` | Time from SDK creation to provider mount. Disable automatic startup tracking and call `markAppReady` for a later milestone. |
-| `first_open` | First observed launch for this key and storage. Clearing app data can reset the count. |
-| `app_open` | Initial launch or return from the background |
-| `connectivity_changed` | NetInfo connectivity changes. Uploads pause offline. |
-| `js.stall` | Delayed JS timer execution, which can include OS pauses |
+| Signal                 | Interpretation                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `screen.duration`      | Foreground time until navigation or unmount. Expo Router preserves templates such as `/users/[id]`.                         |
+| `app.start`            | Time from SDK creation to provider mount. Disable automatic startup tracking and call `markAppReady` for a later milestone. |
+| `first_open`           | First observed launch for this key and storage. Clearing app data can reset the count.                                      |
+| `app_open`             | Initial launch or return from the background                                                                                |
+| `connectivity_changed` | NetInfo connectivity changes. Uploads pause offline.                                                                        |
+| `js.stall`             | Delayed JS timer execution, which can include OS pauses                                                                     |
 
 ## Privacy and environments
 
@@ -69,7 +73,8 @@ export const pulso = createExpoPulso({
 import { createTypedPulso, mmkvStorage } from "@pulso/sdk";
 type Events = { paywall_viewed: { source: "home" | "settings" } };
 const client = createTypedPulso<Events>({
-  endpoint, publicKey,
+  endpoint,
+  publicKey,
   consent: { analytics: false, performance: false, crashes: false },
   eventSampleRates: { paywall_viewed: 1 },
   compression: true,

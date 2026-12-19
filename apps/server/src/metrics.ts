@@ -30,7 +30,7 @@ const fillDays = <E extends Row>(range: Range, rows: Row[], empty: () => E): (E 
 const round = (n: number | null, digits = 2) => (n === null || !Number.isFinite(n) ? null : Number(n.toFixed(digits)));
 const ratio = (part: number, total: number) => (total > 0 ? round(part / total, 4) : null);
 
-import {symbolicate} from "./maps.ts";
+import { symbolicate } from "./maps.ts";
 
 export const createMetrics = (db: DB) => {
   const all = (sql: string, ...params: (string | number | null)[]) => db.prepare(sql).all(...params) as Row[];
@@ -44,7 +44,9 @@ export const createMetrics = (db: DB) => {
               COUNT(DISTINCT CASE WHEN crashed = 1 THEN user_key END) crashed_users,
               AVG(MAX(duration_ms, last_seen - started_at)) avg_duration
        FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const active = (ms: number) =>
       Number(get("SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND last_seen >= ?", appId, r.to - ms).n ?? 0);
@@ -52,12 +54,16 @@ export const createMetrics = (db: DB) => {
       `SELECT f / ${DAY} day, COUNT(*) users FROM (
          SELECT user_key, MIN(started_at) f FROM sessions WHERE app_id = ? AND user_key IS NOT NULL GROUP BY user_key
        ) WHERE f BETWEEN ? AND ? GROUP BY day`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const daily = all(
       `SELECT started_at / ${DAY} day, COUNT(DISTINCT user_key) users, COUNT(*) sessions, SUM(crashed) crashed
        FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ? GROUP BY day`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const newByDay = new Map(newUsers.map((x) => [Number(x.day), Number(x.users)]));
     const sessions = Number(k.sessions ?? 0);
@@ -88,7 +94,9 @@ export const createMetrics = (db: DB) => {
               1.0 - CAST(SUM(crashed) AS REAL) / COUNT(*) crash_free
        FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?
        GROUP BY value ORDER BY sessions DESC LIMIT 15`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     ).map((x) => ({ ...x, crash_free: round(x.crash_free, 4) }));
 
   const topEvents = (appId: string, r: Range, kind: "track" | "screen", limit = 10) =>
@@ -96,25 +104,37 @@ export const createMetrics = (db: DB) => {
       `SELECT name, COUNT(*) count, COUNT(DISTINCT user_key) users, MAX(ts) last_seen
        FROM events WHERE app_id = ? AND kind = ? AND ts BETWEEN ? AND ?
        GROUP BY name ORDER BY count DESC LIMIT ?`,
-      appId, kind, r.from, r.to, limit,
+      appId,
+      kind,
+      r.from,
+      r.to,
+      limit,
     );
 
   const eventDetail = (appId: string, name: string, r: Range, prop?: string) => {
     const daily = all(
       `SELECT ts / ${DAY} day, COUNT(*) count, COUNT(DISTINCT user_key) users
        FROM events WHERE app_id = ? AND kind IN ('track', 'screen') AND name = ? AND ts BETWEEN ? AND ? GROUP BY day`,
-      appId, name, r.from, r.to,
+      appId,
+      name,
+      r.from,
+      r.to,
     );
     const props = all(
       `SELECT DISTINCT j.key FROM (SELECT props FROM events WHERE app_id = ? AND name = ? AND props IS NOT NULL ORDER BY ts DESC LIMIT 500) e,
        json_each(e.props) j`,
-      appId, name,
+      appId,
+      name,
     ).map((x) => String(x.key));
     const values = prop
       ? all(
           `SELECT COALESCE(json_extract(props, '$."' || ? || '"'), '(empty)') value, COUNT(*) count, COUNT(DISTINCT user_key) users
            FROM events WHERE app_id = ? AND name = ? AND ts BETWEEN ? AND ? GROUP BY value ORDER BY count DESC LIMIT 20`,
-          JSON.stringify(prop).slice(1, -1), appId, name, r.from, r.to,
+          JSON.stringify(prop).slice(1, -1),
+          appId,
+          name,
+          r.from,
+          r.to,
         )
       : [];
     return { name, daily: fillDays(r, daily, () => ({ count: 0, users: 0 })), props, values };
@@ -130,7 +150,10 @@ export const createMetrics = (db: DB) => {
       `SELECT user_key, name, ts FROM events
        WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
        ORDER BY user_key, ts`,
-      appId, ...steps, r.from, r.to,
+      appId,
+      ...steps,
+      r.from,
+      r.to,
     );
     const counts = steps.map(() => 0);
     const gaps: number[][] = steps.map(() => []);
@@ -159,7 +182,16 @@ export const createMetrics = (db: DB) => {
       users: counts[i] ?? 0,
       conversion: i === 0 ? 1 : ratio(counts[i] ?? 0, counts[0] ?? 0),
       stepConversion: i === 0 ? 1 : ratio(counts[i] ?? 0, counts[i - 1] ?? 0),
-      medianSecFromPrev: i === 0 ? null : round((percentile([...(gaps[i] ?? [])].sort((a, b) => a - b), 0.5) ?? NaN) / 1000, 1),
+      medianSecFromPrev:
+        i === 0
+          ? null
+          : round(
+              (percentile(
+                [...(gaps[i] ?? [])].sort((a, b) => a - b),
+                0.5,
+              ) ?? NaN) / 1000,
+              1,
+            ),
     }));
   };
 
@@ -219,7 +251,9 @@ export const createMetrics = (db: DB) => {
     const daily = all(
       `SELECT ts / ${DAY} day, COUNT(*) events, COUNT(DISTINCT user_key) users FROM errors
        WHERE issue_id = ? AND ts BETWEEN ? AND ? GROUP BY day`,
-      issueId, r.from, r.to,
+      issueId,
+      r.from,
+      r.to,
     );
     const by = (col: string) =>
       all(
@@ -229,17 +263,31 @@ export const createMetrics = (db: DB) => {
     const payers = get(
       `SELECT COUNT(DISTINCT e.user_key) n FROM errors e
        WHERE e.issue_id = ? AND e.user_key IN (SELECT user_key FROM revenue_events WHERE app_id = ? AND price_usd > 0)`,
-      issueId, appId,
+      issueId,
+      appId,
     );
     return {
       issue,
       latest: latest.id
-        ? { ...latest, stack:symbolicate(db,appId,latest), rawStack:latest.stack, tags: parse(latest.tags), extra: parse(latest.extra), breadcrumbs: parse(latest.breadcrumbs), device: parse(latest.device) }
+        ? {
+            ...latest,
+            stack: symbolicate(db, appId, latest),
+            rawStack: latest.stack,
+            tags: parse(latest.tags),
+            extra: parse(latest.extra),
+            breadcrumbs: parse(latest.breadcrumbs),
+            device: parse(latest.device),
+          }
         : null,
       daily: fillDays(r, daily, () => ({ events: 0, users: 0 })),
-      releases: all(`SELECT app_version version, json_extract(tags,'$.updateId') ota,
+      releases: all(
+        `SELECT app_version version, json_extract(tags,'$.updateId') ota,
         min(ts) firstSeen, max(ts) lastSeen, count(*) events, count(distinct user_key) users
-        FROM errors WHERE issue_id=? AND ts BETWEEN ? AND ? GROUP BY version,ota ORDER BY lastSeen DESC LIMIT 30`,issueId,r.from,r.to),
+        FROM errors WHERE issue_id=? AND ts BETWEEN ? AND ? GROUP BY version,ota ORDER BY lastSeen DESC LIMIT 30`,
+        issueId,
+        r.from,
+        r.to,
+      ),
       versions: by("app_version"),
       platforms: by("platform"),
       users: Number(get("SELECT COUNT(DISTINCT user_key) n FROM errors WHERE issue_id = ?", issueId).n ?? 0),
@@ -252,21 +300,36 @@ export const createMetrics = (db: DB) => {
   const performance = (appId: string, r: Range) => {
     const names = all(
       `SELECT name, unit, COUNT(*) count FROM perf WHERE app_id = ? AND ts BETWEEN ? AND ? GROUP BY name, unit ORDER BY count DESC LIMIT 50`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const metrics = names.map((m) => {
       const values = all(
         "SELECT value FROM perf WHERE app_id = ? AND name = ? AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 20000",
-        appId, m.name, r.from, r.to,
+        appId,
+        m.name,
+        r.from,
+        r.to,
       )
         .map((x) => Number(x.value))
         .sort((a, b) => a - b);
-      return { name: m.name, unit: m.unit, count: m.count, p50: percentile(values, 0.5), p75: percentile(values, 0.75), p95: percentile(values, 0.95) };
+      return {
+        name: m.name,
+        unit: m.unit,
+        count: m.count,
+        p50: percentile(values, 0.5),
+        p75: percentile(values, 0.75),
+        p95: percentile(values, 0.95),
+      };
     });
     const dailyP75 = (name: string) => {
       const rows = all(
         `SELECT ts / ${DAY} day, value FROM perf WHERE app_id = ? AND name = ? AND ts BETWEEN ? AND ? ORDER BY day, value`,
-        appId, name, r.from, r.to,
+        appId,
+        name,
+        r.from,
+        r.to,
       );
       const byDay = new Map<number, number[]>();
       for (const row of rows) byDay.set(Number(row.day), [...(byDay.get(Number(row.day)) ?? []), Number(row.value)]);
@@ -280,12 +343,20 @@ export const createMetrics = (db: DB) => {
       `SELECT json_extract(attrs, '$.method') method, json_extract(attrs, '$.host') host, json_extract(attrs, '$.path') path,
               json_extract(attrs, '$.status') status, value
        FROM perf WHERE app_id = ? AND name = 'http.request' AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 50000`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const routes = new Map<string, { method: string; host: string; path: string; values: number[]; failures: number }>();
     for (const row of httpRows) {
       const key = `${row.method} ${row.host}${row.path}`;
-      const route = routes.get(key) ?? { method: String(row.method), host: String(row.host ?? ""), path: String(row.path), values: [] as number[], failures: 0 };
+      const route = routes.get(key) ?? {
+        method: String(row.method),
+        host: String(row.host ?? ""),
+        path: String(row.path),
+        values: [] as number[],
+        failures: 0,
+      };
       route.values.push(Number(row.value));
       if (Number(row.status) === 0 || Number(row.status) >= 500) route.failures++;
       routes.set(key, route);
@@ -293,7 +364,15 @@ export const createMetrics = (db: DB) => {
     const http = [...routes.values()]
       .map((x) => {
         const v = x.values.sort((a, b) => a - b);
-        return { method: x.method, host: x.host, path: x.path, count: v.length, p50: percentile(v, 0.5), p95: percentile(v, 0.95), errorRate: ratio(x.failures, v.length) };
+        return {
+          method: x.method,
+          host: x.host,
+          path: x.path,
+          count: v.length,
+          p50: percentile(v, 0.5),
+          p95: percentile(v, 0.95),
+          errorRate: ratio(x.failures, v.length),
+        };
       })
       .sort((a, b) => (b.p95 ?? 0) * b.count - (a.p95 ?? 0) * a.count)
       .slice(0, 25);
@@ -306,7 +385,8 @@ export const createMetrics = (db: DB) => {
   // ───────── Ingresos (RevenueCat) ─────────
 
   const PERIODS = [7, 30, 91, 182, 365];
-  const nearestPeriod = (days: number) => PERIODS.reduce((best, p) => (Math.abs(p - days) < Math.abs(best - days) ? p : best), 30);
+  const nearestPeriod = (days: number) =>
+    PERIODS.reduce((best, p) => (Math.abs(p - days) < Math.abs(best - days) ? p : best), 30);
   const DEFAULT_COMMISSION = 0.15;
 
   const subscriptions = (appId: string, includeSandbox: boolean, now = Date.now()) => {
@@ -315,17 +395,34 @@ export const createMetrics = (db: DB) => {
       appId,
     );
     type Sub = {
-      key: string; userKey: string | null; productId: string | null; store: string | null; status: string;
-      periodType: string | null; expiresAt: number | null; willRenew: boolean; billingIssue: boolean;
-      lastPrice: number | null; periodDays: number | null;
+      key: string;
+      userKey: string | null;
+      productId: string | null;
+      store: string | null;
+      status: string;
+      periodType: string | null;
+      expiresAt: number | null;
+      willRenew: boolean;
+      billingIssue: boolean;
+      lastPrice: number | null;
+      periodDays: number | null;
     };
     const subs = new Map<string, Sub>();
     for (const e of rows) {
       if (e.type === "NON_RENEWING_PURCHASE" || !e.product_id) continue;
       const key = e.original_transaction_id ?? `${e.app_user_id}|${e.product_id}`;
       const sub: Sub = subs.get(key) ?? {
-        key, userKey: e.user_key, productId: e.product_id, store: e.store, status: "active", periodType: e.period_type,
-        expiresAt: null, willRenew: true, billingIssue: false, lastPrice: null, periodDays: null,
+        key,
+        userKey: e.user_key,
+        productId: e.product_id,
+        store: e.store,
+        status: "active",
+        periodType: e.period_type,
+        expiresAt: null,
+        willRenew: true,
+        billingIssue: false,
+        lastPrice: null,
+        periodDays: null,
       };
       sub.userKey = e.user_key ?? sub.userKey;
       // Cada evento trae la expiración vigente (un reembolso la adelanta): manda la del más reciente.
@@ -411,7 +508,8 @@ export const createMetrics = (db: DB) => {
     const active = subs.filter((s) => s.status === "active" || s.status === "billing_issue");
     const mrr = active.reduce((sum, s) => sum + (s.lastPrice && s.periodDays ? (s.lastPrice * 30.4375) / s.periodDays : 0), 0);
     const activeUsers = Number(
-      get("SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?", appId, r.from, r.to).n ?? 0,
+      get("SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?", appId, r.from, r.to)
+        .n ?? 0,
     );
     const net = gross + refunds;
 
@@ -423,7 +521,9 @@ export const createMetrics = (db: DB) => {
     const byPlatform = new Map<string, number>();
     for (const e of inRange) {
       if (!(e.price_usd > 0)) continue;
-      const platform = e.user_key ? ((platformOf.get(appId, e.user_key) as Row | undefined)?.platform ?? "No usage data") : "No usage data";
+      const platform = e.user_key
+        ? ((platformOf.get(appId, e.user_key) as Row | undefined)?.platform ?? "No usage data")
+        : "No usage data";
       byPlatform.set(platform, (byPlatform.get(platform) ?? 0) + e.price_usd);
     }
     const activeKeys = active.map((s) => s.userKey).filter((k): k is string => !!k);
@@ -432,7 +532,10 @@ export const createMetrics = (db: DB) => {
           get(
             `SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND crashed = 1 AND started_at BETWEEN ? AND ?
              AND user_key IN (${activeKeys.map(() => "?").join(",")})`,
-            appId, r.from, r.to, ...activeKeys,
+            appId,
+            r.from,
+            r.to,
+            ...activeKeys,
           ).n ?? 0,
         )
       : 0;
@@ -441,7 +544,9 @@ export const createMetrics = (db: DB) => {
       .reduce((sum, s) => sum + (s.lastPrice && s.periodDays ? (s.lastPrice * 30.4375) / s.periodDays : 0), 0);
 
     const sortDesc = (m: Map<string, number>) =>
-      [...m.entries()].map(([key, value]) => ({ key, revenue: round(value) })).sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0));
+      [...m.entries()]
+        .map(([key, value]) => ({ key, revenue: round(value) }))
+        .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0));
 
     return {
       kpis: {
@@ -471,7 +576,9 @@ export const createMetrics = (db: DB) => {
         [...byDay.entries()].map(([day, v]) => ({ day, revenue: round(v.revenue), refunds: round(v.refunds) })),
         () => ({ revenue: 0, refunds: 0 }),
       ),
-      byProduct: [...byProduct.values()].map((p) => ({ ...p, revenue: round(p.revenue) })).sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0)),
+      byProduct: [...byProduct.values()]
+        .map((p) => ({ ...p, revenue: round(p.revenue) }))
+        .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0)),
       byStore: sortDesc(byStore),
       byCountry: sortDesc(byCountry).slice(0, 15),
       byPlatform: sortDesc(byPlatform),
@@ -490,11 +597,15 @@ export const createMetrics = (db: DB) => {
     const rev = revenue(appId, r);
     const errors = get(
       `SELECT COUNT(*) events, SUM(fatal) fatal, COUNT(DISTINCT issue_id) issues FROM errors WHERE app_id = ? AND ts BETWEEN ? AND ?`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const errorsDaily = all(
       `SELECT ts / ${DAY} day, COUNT(*) errors, SUM(fatal) fatal FROM errors WHERE app_id = ? AND ts BETWEEN ? AND ? GROUP BY day`,
-      appId, r.from, r.to,
+      appId,
+      r.from,
+      r.to,
     );
     const errByDay = new Map(errorsDaily.map((x) => [x.day as number, x]));
     const revByDay = new Map(rev.daily.map((x) => [x.day, x]));
@@ -503,7 +614,9 @@ export const createMetrics = (db: DB) => {
         ...u.kpis,
         errors: Number(errors.events ?? 0),
         fatalErrors: Number(errors.fatal ?? 0),
-        openIssues: Number(get("SELECT COUNT(*) n FROM issues WHERE app_id = ? AND status IN ('open', 'regressed')", appId).n ?? 0),
+        openIssues: Number(
+          get("SELECT COUNT(*) n FROM issues WHERE app_id = ? AND status IN ('open', 'regressed')", appId).n ?? 0,
+        ),
         newFeedback: Number(get("SELECT COUNT(*) n FROM feedback WHERE app_id = ? AND status = 'new'", appId).n ?? 0),
         netRevenue: rev.kpis.netRevenue,
         mrr: rev.kpis.mrr,
@@ -541,14 +654,22 @@ export const createMetrics = (db: DB) => {
         mrr: rev.kpis.mrr ?? 0,
         activeSubscriptions: rev.kpis.activeSubscriptions,
         arpu: rev.kpis.arpu,
-        openIssues: Number(get("SELECT COUNT(*) n FROM issues WHERE app_id = ? AND status IN ('open', 'regressed')", a.id).n ?? 0),
+        openIssues: Number(
+          get("SELECT COUNT(*) n FROM issues WHERE app_id = ? AND status IN ('open', 'regressed')", a.id).n ?? 0,
+        ),
         newFeedback: Number(get("SELECT COUNT(*) n FROM feedback WHERE app_id = ? AND status = 'new'", a.id).n ?? 0),
         daily: u.daily.map((d, i) => ({ day: d.day, users: d.users, revenue: rev.daily[i]?.revenue ?? 0 })),
       };
     });
-    const sum = (k: "netRevenue" | "mrr" | "activeUsers" | "activeSubscriptions") => round(rows.reduce((s, x) => s + Number(x[k] ?? 0), 0));
+    const sum = (k: "netRevenue" | "mrr" | "activeUsers" | "activeSubscriptions") =>
+      round(rows.reduce((s, x) => s + Number(x[k] ?? 0), 0));
     return {
-      totals: { netRevenue: sum("netRevenue"), mrr: sum("mrr"), activeUsers: sum("activeUsers"), activeSubscriptions: sum("activeSubscriptions") },
+      totals: {
+        netRevenue: sum("netRevenue"),
+        mrr: sum("mrr"),
+        activeUsers: sum("activeUsers"),
+        activeSubscriptions: sum("activeSubscriptions"),
+      },
       apps: rows,
     };
   };
@@ -560,7 +681,8 @@ export const createMetrics = (db: DB) => {
       `SELECT COUNT(*) sessions, MIN(started_at) first_seen, MAX(last_seen) last_seen, SUM(crashed) crashes,
               GROUP_CONCAT(DISTINCT platform) platforms, GROUP_CONCAT(DISTINCT app_version) versions
        FROM sessions WHERE app_id = ? AND user_key = ?`,
-      appId, userKey,
+      appId,
+      userKey,
     );
     const timeline = all(
       `SELECT * FROM (
@@ -569,7 +691,14 @@ export const createMetrics = (db: DB) => {
          UNION ALL SELECT ts, 'revenue', type || ' ' || COALESCE(product_id, ''), CAST(price_usd AS TEXT), NULL FROM revenue_events WHERE app_id = ? AND user_key = ?
          UNION ALL SELECT created_at, 'feedback', kind || ': ' || substr(message, 1, 120), id, session_id FROM feedback WHERE app_id = ? AND user_key = ?
        ) ORDER BY ts DESC LIMIT 300`,
-      appId, userKey, appId, userKey, appId, userKey, appId, userKey,
+      appId,
+      userKey,
+      appId,
+      userKey,
+      appId,
+      userKey,
+      appId,
+      userKey,
     );
     const ltv = get("SELECT SUM(price_usd) n FROM revenue_events WHERE app_id = ? AND user_key = ?", appId, userKey);
     return {
@@ -581,5 +710,18 @@ export const createMetrics = (db: DB) => {
     };
   };
 
-  return { overview, usage, topEvents, eventDetail, funnel, retention, issues, issueDetail, performance, revenue, portfolio, userTimeline };
+  return {
+    overview,
+    usage,
+    topEvents,
+    eventDetail,
+    funnel,
+    retention,
+    issues,
+    issueDetail,
+    performance,
+    revenue,
+    portfolio,
+    userTimeline,
+  };
 };

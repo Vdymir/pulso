@@ -9,76 +9,89 @@ async function reference() {
   const events = [];
   let sdk;
   const client = createPulso({
-    publicKey: "pk_demo", endpoint: "https://example.invalid", storage: memoryStorage(),
-    captureUnhandled: false, refreshIntervalMs: 0, debug: true,
+    publicKey: "pk_demo",
+    endpoint: "https://example.invalid",
+    storage: memoryStorage(),
+    captureUnhandled: false,
+    refreshIntervalMs: 0,
+    debug: true,
     fetch: async (url, init) => {
-      if (new URL(url).pathname === "/v1/flags") return Response.json({flags:{test:"A"},etag:"v1"});
+      if (new URL(url).pathname === "/v1/flags") return Response.json({ flags: { test: "A" }, etag: "v1" });
       const batch = JSON.parse(init.body);
       sdk = batch.sdk;
       events.push(...batch.events);
-      return Response.json({accepted:batch.events.length,rejected:0});
-    }
+      return Response.json({ accepted: batch.events.length, rejected: 0 });
+    },
   });
   try {
     await client.ready;
     await client.identify("tester");
-    client.setSuperProperties({plan:"pro"});
-    client.screen("Home?token=private",{password:"hidden"});
-    client.addBreadcrumb({category:"ui",message:"tap"});
+    client.setSuperProperties({ plan: "pro" });
+    client.screen("Home?token=private", { password: "hidden" });
+    client.addBreadcrumb({ category: "ui", message: "tap" });
     client.captureMessage("oops");
-    client.captureNativeCrash({type:"Crash",ts:1700000000000});
-    client.screenDuration("Home",42);
+    client.captureNativeCrash({ type: "Crash", ts: 1700000000000 });
+    client.screenDuration("Home", 42);
     client.markAppReady();
     client.markAppReady();
     await client.refreshFlags();
-    client.simulateFlag("test","B");
-    assert.equal(client.getAssignment("test"),undefined);
+    client.simulateFlag("test", "B");
+    assert.equal(client.getAssignment("test"), undefined);
     client.simulateFlag("test");
-    client.track("experiment_exposure",{experiment:"test",variant:client.getAssignment("test")});
-    const stop = revenueCat({purchases:{
-      async getAppUserID(){return "rc";},
-      async getCustomerInfo(){return {entitlements:{active:{pro:{}}}};},
-      addCustomerInfoUpdateListener(){},removeCustomerInfoUpdateListener(){}
-    }})(client);
-    await new Promise(resolve=>setImmediate(resolve));
-    await commerce(client).purchase("pro",async()=>42);
+    client.track("experiment_exposure", { experiment: "test", variant: client.getAssignment("test") });
+    const stop = revenueCat({
+      purchases: {
+        async getAppUserID() {
+          return "rc";
+        },
+        async getCustomerInfo() {
+          return { entitlements: { active: { pro: {} } } };
+        },
+        addCustomerInfoUpdateListener() {},
+        removeCustomerInfoUpdateListener() {},
+      },
+    })(client);
+    await new Promise((resolve) => setImmediate(resolve));
+    await commerce(client).purchase("pro", async () => 42);
     stop();
     await client.flush();
-    return {sdk,events};
-  } finally {client.close();}
+    return { sdk, events };
+  } finally {
+    client.close();
+  }
 }
 
 function check(raw) {
-  const {sdk,events} = contracts.batch.parse(raw);
-  assert.equal(new Set(events.map(e=>e.id)).size,events.length);
-  const one = (kind,name) => {
-    const matches=events.filter(e=>e.kind===kind && (!name || e.name===name));
-    assert.equal(matches.length,1,sdk.name+" "+(name??kind));
+  const { sdk, events } = contracts.batch.parse(raw);
+  assert.equal(new Set(events.map((e) => e.id)).size, events.length);
+  const one = (kind, name) => {
+    const matches = events.filter((e) => e.kind === kind && (!name || e.name === name));
+    assert.equal(matches.length, 1, sdk.name + " " + (name ?? kind));
     return matches[0];
   };
   one("session_start");
-  assert.equal(one("identify").userId,"tester");
-  assert.equal(one("screen","Home").props.plan,"pro");
-  assert.equal(one("screen","Home").props.password,"[redacted]");
+  assert.equal(one("identify").userId, "tester");
+  assert.equal(one("screen", "Home").props.plan, "pro");
+  assert.equal(one("screen", "Home").props.password, "[redacted]");
   assert.ok(!JSON.stringify(events).includes("token=private"));
-  const crash=events.find(e=>e.kind==="error" && e.fatal);
-  assert.equal(crash.ts,1700000000000);
-  assert.equal(crash.handled,false);
-  assert.equal(crash.tags.source,"native");
-  for(const key of ["anonymousId","sessionId","userId"]) assert.equal(crash[key],undefined);
-  const error=events.find(e=>e.kind==="error" && !e.fatal);
-  assert.equal(error.message,"oops");
-  assert.ok(error.breadcrumbs.some(c=>c.category==="ui" && c.message==="tap"));
-  assert.equal(one("perf","screen.duration").attrs.screen,"Home");
-  assert.equal(one("perf","screen.duration").value,42);
-  assert.ok(one("perf","app.start").value>=0);
-  assert.equal(one("track","experiment_exposure").props.variant,"A");
-  assert.equal(one("alias").externalId,"rc");
-  assert.deepEqual(one("track","subscription_status").props.entitlements,["pro"]);
-  for(const name of ["purchase_started","purchase_completed"]) {
-    assert.deepEqual(one("track",name).props,{product:"pro",plan:"pro",premium:true});
+  const crash = events.find((e) => e.kind === "error" && e.fatal);
+  assert.equal(crash.ts, 1700000000000);
+  assert.equal(crash.handled, false);
+  assert.equal(crash.tags.source, "native");
+  for (const key of ["anonymousId", "sessionId", "userId"]) assert.equal(crash[key], undefined);
+  const error = events.find((e) => e.kind === "error" && !e.fatal);
+  assert.equal(error.message, "oops");
+  assert.ok(error.breadcrumbs.some((c) => c.category === "ui" && c.message === "tap"));
+  assert.equal(one("perf", "screen.duration").attrs.screen, "Home");
+  assert.equal(one("perf", "screen.duration").value, 42);
+  assert.ok(one("perf", "app.start").value >= 0);
+  assert.equal(one("track", "experiment_exposure").props.variant, "A");
+  assert.equal(one("alias").externalId, "rc");
+  assert.deepEqual(one("track", "subscription_status").props.entitlements, ["pro"]);
+  for (const name of ["purchase_started", "purchase_completed"]) {
+    assert.deepEqual(one("track", name).props, { product: "pro", plan: "pro", premium: true });
   }
-  console.log(sdk.name,"passed shared SDK scenarios");
+  console.log(sdk.name, "passed shared SDK scenarios");
 }
 check(await reference());
-for(const file of process.argv.slice(2)) check(JSON.parse(readFileSync(file,"utf8")));
+for (const file of process.argv.slice(2)) check(JSON.parse(readFileSync(file, "utf8")));

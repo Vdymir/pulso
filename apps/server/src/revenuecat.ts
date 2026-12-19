@@ -73,12 +73,32 @@ export const createRevenueCat = (db: DB) => {
     if (type === "TEST") return { stored: false, type };
     const ts = n(e.event_timestamp_ms) ?? Date.now();
     const result = q.insert.run(
-      id, appId, type, s(e.app_user_id), s(e.original_app_user_id), resolveUserKey(appId, e), s(e.product_id),
-      s(e.period_type), s(e.store), s(e.environment), n(e.price), n(e.price_in_purchased_currency), s(e.currency),
-      n(e.tax_percentage), n(e.commission_percentage), ts, n(e.purchased_at_ms), n(e.expiration_at_ms),
-      s(e.transaction_id), s(e.original_transaction_id),
+      id,
+      appId,
+      type,
+      s(e.app_user_id),
+      s(e.original_app_user_id),
+      resolveUserKey(appId, e),
+      s(e.product_id),
+      s(e.period_type),
+      s(e.store),
+      s(e.environment),
+      n(e.price),
+      n(e.price_in_purchased_currency),
+      s(e.currency),
+      n(e.tax_percentage),
+      n(e.commission_percentage),
+      ts,
+      n(e.purchased_at_ms),
+      n(e.expiration_at_ms),
+      s(e.transaction_id),
+      s(e.original_transaction_id),
       typeof e.is_trial_conversion === "boolean" ? (e.is_trial_conversion ? 1 : 0) : null,
-      s(e.cancel_reason), s(e.expiration_reason), s(e.country_code), json(payload) ?? "{}", Date.now(),
+      s(e.cancel_reason),
+      s(e.expiration_reason),
+      s(e.country_code),
+      json(payload) ?? "{}",
+      Date.now(),
     );
     return { stored: result.changes > 0, type };
   };

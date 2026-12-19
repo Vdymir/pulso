@@ -128,7 +128,10 @@ export function createServer(options: ServerOptions = {}): McpServer {
         "Sends one protocol v1 track event to POST /v1/ingest with the app's public key and reports whether the server accepted " +
         "it. The event appears in Live. Only uses the public key, never the admin token.",
       inputSchema: {
-        publicKey: z.string().regex(/^pk_[A-Za-z0-9_-]{1,200}$/, "Expected a public key starting with pk_").describe("App public key (pk_…)"),
+        publicKey: z
+          .string()
+          .regex(/^pk_[A-Za-z0-9_-]{1,200}$/, "Expected a public key starting with pk_")
+          .describe("App public key (pk_…)"),
         name: z.string().min(1).max(120).default("pulso_test").describe("Event name, default pulso_test"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -216,20 +219,35 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     () =>
       get("/apps", {}, (apps) =>
-        (apps as Array<{ revenueCat?: { webhookUrl?: string; signingSecretConfigured?: boolean } }>).map(({ revenueCat, ...rest }) => ({
-          ...rest,
-          revenueCat: revenueCat && { webhookUrl: revenueCat.webhookUrl, signingSecretConfigured: revenueCat.signingSecretConfigured },
-        })),
+        (apps as Array<{ revenueCat?: { webhookUrl?: string; signingSecretConfigured?: boolean } }>).map(
+          ({ revenueCat, ...rest }) => ({
+            ...rest,
+            revenueCat: revenueCat && {
+              webhookUrl: revenueCat.webhookUrl,
+              signingSecretConfigured: revenueCat.signingSecretConfigured,
+            },
+          }),
+        ),
       ),
   );
   server.registerTool(
     "pulso_app_overview",
-    { title: "App overview", description: "Users, sessions, crash-free rates and revenue summary for an app.", inputSchema: { appId, days }, annotations: readOnly },
+    {
+      title: "App overview",
+      description: "Users, sessions, crash-free rates and revenue summary for an app.",
+      inputSchema: { appId, days },
+      annotations: readOnly,
+    },
     ({ appId: id, days: d }) => get(`${app(id)}/overview`, { days: d }),
   );
   server.registerTool(
     "pulso_live_events",
-    { title: "Live events", description: "The latest 50 events received for an app. Use it to verify a new integration.", inputSchema: { appId }, annotations: readOnly },
+    {
+      title: "Live events",
+      description: "The latest 50 events received for an app. Use it to verify a new integration.",
+      inputSchema: { appId },
+      annotations: readOnly,
+    },
     ({ appId: id }) => get(`${app(id)}/live`),
   );
   server.registerTool(
@@ -244,12 +262,22 @@ export function createServer(options: ServerOptions = {}): McpServer {
   );
   server.registerTool(
     "pulso_sdk_health",
-    { title: "SDK health", description: "Delivery by SDK name, version and platform: accepted and rejected events, latency and available updates.", inputSchema: { appId }, annotations: readOnly },
+    {
+      title: "SDK health",
+      description: "Delivery by SDK name, version and platform: accepted and rejected events, latency and available updates.",
+      inputSchema: { appId },
+      annotations: readOnly,
+    },
     ({ appId: id }) => get(`${app(id)}/sdk-health`),
   );
   server.registerTool(
     "pulso_list_flags",
-    { title: "List feature flags", description: "Feature flag definitions with defaults, rules and rollouts.", inputSchema: { appId }, annotations: readOnly },
+    {
+      title: "List feature flags",
+      description: "Feature flag definitions with defaults, rules and rollouts.",
+      inputSchema: { appId },
+      annotations: readOnly,
+    },
     ({ appId: id }) => get(`${app(id)}/flags`),
   );
   return server;
