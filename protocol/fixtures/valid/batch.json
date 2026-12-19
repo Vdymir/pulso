@@ -1,0 +1,10 @@
+{"sdk":{"name":"pulso-test","version":"0.1.0","language":"test","protocol":1},"events":[
+{"kind":"track","name":"purchase_completed","props":{"product":"premium","price":9.99},"id":"ev1","ts":1700000000000},
+{"kind":"screen","name":"Home","id":"ev2","ts":1700000000001},
+{"kind":"session_start","id":"ev3","ts":1700000000002},
+{"kind":"session_end","durationMs":100,"id":"ev4","ts":1700000000102},
+{"kind":"alias","provider":"revenuecat","externalId":"rc","id":"ev5","ts":1700000000004},
+{"kind":"identify","userId":"buyer","id":"ev6","ts":1700000000005},
+{"kind":"perf","name":"app.start","value":90,"unit":"ms","id":"ev7","ts":1700000000006},
+{"kind":"error","type":"Error","message":"Test","fatal":false,"id":"ev8","ts":1700000000007}
+]}
