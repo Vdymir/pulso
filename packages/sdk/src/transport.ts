@@ -69,7 +69,7 @@ export const createTransport = (opts: {
     async post(path, body, { keepalive = false } = {}) {
       if (closed) throw new PulsoClosedError();
       const text = JSON.stringify(body);
-      let payload: BodyInit = text;
+      let payload: string | ArrayBuffer = text;
       if (opts.compression && path === "/v1/ingest" && !keepalive && text.length >= 4096 && typeof CompressionStream !== "undefined") {
         try {
           const blob = new Blob([text]);

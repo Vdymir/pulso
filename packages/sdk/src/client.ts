@@ -123,7 +123,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (options.debug) console.log("[pulso]", ...args);
   };
   const writer = createWriter(storage, log);
-  let online = globalThis.navigator?.onLine !== false;
+  const browser = globalThis as unknown as { navigator?: {onLine?: boolean}; window?: EventTarget };
+  const window = browser.window;
+  let online = browser.navigator?.onLine !== false;
   const transport = createTransport({ endpoint, publicKey, compression: options.compression, fetch: (...args) =>
     online ? doFetch(...args) : Promise.reject(new Error("offline")) });
   const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
@@ -304,7 +306,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
   network(online);
   if (options.connectivity) cleanups.push(options.connectivity(network));
-  else if (typeof window !== "undefined" && window.addEventListener) {
+  else if (window) {
     const up = () => network(true), down = () => network(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
