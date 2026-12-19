@@ -44,6 +44,10 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: org.jetbrains.kotlin.*
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Each kotlinx.serialization minor targets a newer Kotlin and brings its standard library, and the
+      # multiplatform SDK exposes it to apps through api(), so it follows the same rule.
+      - dependency-name: org.jetbrains.kotlinx:kotlinx-serialization-*
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   # The sample includes sdks/kotlin as a build, so Dependabot also sees the SDK's dependencies here.
   # Those are updated from the SDK entry above, so ignore them to avoid duplicate pull requests.
   - package-ecosystem: gradle
