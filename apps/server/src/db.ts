@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS apps (
 );
 
 -- Analítica: track y screen.
+CREATE TABLE IF NOT EXISTS source_maps (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  release TEXT NOT NULL, platform TEXT NOT NULL, file TEXT NOT NULL, payload TEXT NOT NULL,
+  PRIMARY KEY(app_id,release,platform,file)
+);
+
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,

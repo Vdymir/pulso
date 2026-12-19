@@ -28,6 +28,8 @@ const fillDays = <E extends Row>(range: Range, rows: Row[], empty: () => E): (E 
 const round = (n: number | null, digits = 2) => (n === null || !Number.isFinite(n) ? null : Number(n.toFixed(digits)));
 const ratio = (part: number, total: number) => (total > 0 ? round(part / total, 4) : null);
 
+import {symbolicate} from "./maps.ts";
+
 export const createMetrics = (db: DB) => {
   const all = (sql: string, ...params: (string | number | null)[]) => db.prepare(sql).all(...params) as Row[];
   const get = (sql: string, ...params: (string | number | null)[]) => (db.prepare(sql).get(...params) ?? {}) as Row;
@@ -230,7 +232,7 @@ export const createMetrics = (db: DB) => {
     return {
       issue,
       latest: latest.id
-        ? { ...latest, tags: parse(latest.tags), extra: parse(latest.extra), breadcrumbs: parse(latest.breadcrumbs), device: parse(latest.device) }
+        ? { ...latest, stack:symbolicate(db,appId,latest), rawStack:latest.stack, tags: parse(latest.tags), extra: parse(latest.extra), breadcrumbs: parse(latest.breadcrumbs), device: parse(latest.device) }
         : null,
       daily: fillDays(r, daily, () => ({ events: 0, users: 0 })),
       releases: all(`SELECT app_version version, json_extract(tags,'$.updateId') ota,

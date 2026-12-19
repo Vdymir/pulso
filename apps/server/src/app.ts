@@ -202,6 +202,20 @@ export const createApp = (db: DB, config: Config) => {
     "SELECT id,received_at,kind,name,platform,app_version,props FROM events WHERE app_id=? ORDER BY received_at DESC,rowid DESC LIMIT 50"
   ).all(a.id)));
 
+  app.put("/api/apps/:appId/maps", bodyLimit({maxSize:25_000_000}), async c=>{
+    const a=requireApp(c);
+    if (!a) return c.json({error:"not found"},404);
+    const schema=z.object({
+      release:z.string().min(1),platform:z.string().min(1),file:z.string().regex(/^[^/]+$/),
+      map:z.object({version:z.literal(3),sources:z.array(z.string()),names:z.array(z.string()).default([]),mappings:z.string(),sourceRoot:z.string().optional()})
+    });
+    const result=schema.safeParse(await c.req.json().catch(()=>null));
+    if (!result.success) return c.json({error:"Se requiere un mapa v3 plano"},400);
+    const {release,platform,file,map}=result.data;
+    db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(a.id,release,platform,file,JSON.stringify(map));
+    return c.body(null,204);
+  });
+
   scoped("overview", (c, a) => c.json(metrics.overview(a.id, rangeOf(days(c)))));
   scoped("events", (c, a) => {
     const r = rangeOf(days(c));

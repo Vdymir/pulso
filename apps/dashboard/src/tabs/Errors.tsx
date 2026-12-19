@@ -109,6 +109,7 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
             <span className="muted">Usuario:</span> <UserLink appId={appId} userKey={latest.user_key} />
           </div>
           <h3>Stack trace</h3>
+          {latest.rawStack && latest.stack!==latest.rawStack && <details><summary>Traza original</summary><pre>{latest.rawStack}</pre></details>}
           {latest.stack ? <pre>{latest.stack}</pre> : <span className="muted">Sin stack</span>}
           <h3>Breadcrumbs</h3>
           {latest.breadcrumbs?.length ? (
