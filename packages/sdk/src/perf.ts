@@ -1,3 +1,4 @@
+import type { FetchLike } from "./types.js";
 import { monotonic, noop } from "./util.js";
 
 type Report = (name: string, value: number, unit: "ms" | "score") => void;
@@ -96,10 +97,10 @@ export interface HttpInfo {
 
 /** Envuelve `fetch` global para medir las llamadas de la app; ignora las que van a `skipPrefix`. */
 export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) => void): (() => void) => {
-  const g = globalThis as { fetch?: typeof fetch };
+  const g = globalThis as { fetch?: FetchLike };
   const original = g.fetch;
   if (!original) return noop;
-  const wrapped: typeof fetch = async (input, init) => {
+  const wrapped: FetchLike = async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
     if (url.startsWith(skipPrefix)) return original(input, init);
     const method = (init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();

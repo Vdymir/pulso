@@ -175,7 +175,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   /** Device model and OS. Avoid personal data. */
   device?: Props;
   storage?: StorageAdapter;
-  fetch?: typeof fetch;
+  fetch?: FetchLike;
   debug?: boolean;
   integrations?: readonly Integration[];
   compression?: boolean;
@@ -317,3 +317,6 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   flush: (opts?: { keepalive?: boolean }) => Promise<void>;
   close: () => void;
 }
+
+/** The subset of `fetch` Pulso calls. Runtime-specific extras such as Bun's `fetch.preconnect` are not required. */
+export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;

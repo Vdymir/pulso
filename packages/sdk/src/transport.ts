@@ -1,3 +1,4 @@
+import type { FetchLike } from "./types.js";
 import { isRecord, unref } from "./util.js";
 
 export const REQUEST_TIMEOUT_MS = 15_000;
@@ -61,7 +62,7 @@ export const createTransport = (opts: {
   compression?: boolean;
   endpoint: string;
   publicKey: string;
-  fetch: typeof fetch;
+  fetch: FetchLike;
 }): Transport => {
   const controllers = new Set<AbortController>();
   let closed = false;

@@ -10,6 +10,7 @@ import { createSessions } from "./session.js";
 import { createWriter, defaultStorage, readJson } from "./storage.js";
 import { classify, createTransport, PulsoClosedError, PulsoDisabledError } from "./transport.js";
 import type {
+  FetchLike,
   Attrs,
   CaptureOptions,
   EventContext,
@@ -123,7 +124,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const publicKey = (options.publicKey as string).trim();
   const endpoint = (options.endpoint as string).trim().replace(/\/+$/, "");
   const storage = options.storage ?? defaultStorage();
-  const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
+  const doFetch: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const log = (...args: unknown[]) => {
     if (options.debug) console.log("[pulso]", ...args);
   };
