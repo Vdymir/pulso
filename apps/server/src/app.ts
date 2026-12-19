@@ -6,6 +6,7 @@ import { z } from "zod";
 import { type DB, json, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
+import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf } from "./metrics.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
@@ -215,6 +216,14 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("performance", (c, a) => c.json(metrics.performance(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => c.json(metrics.revenue(a.id, rangeOf(days(c)), c.req.query("sandbox") === "1")));
+  app.delete("/api/apps/:appId/users/:userKey", async c => {
+    const a=requireApp(c), key=c.req.param("userKey");
+    if (!a) return c.json({error:"not found"},404);
+    const confirmation=await c.req.json().catch(()=>null);
+    if (!key || confirmation?.confirm !== key) return c.json({error:"Confirma el identificador"},400);
+    eraseUser(db,a.id,key);
+    return c.body(null,204);
+  });
   scoped("users/:userKey", (c, a) => c.json(metrics.userTimeline(a.id, c.req.param("userKey") ?? "")));
   scoped("feedback", (c, a) => {
     const status = c.req.query("status");

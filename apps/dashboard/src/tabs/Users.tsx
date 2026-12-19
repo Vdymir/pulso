@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
-import type { UserTimeline } from "../api.ts";
+import { api, type UserTimeline } from "../api.ts";
 import { DataTable } from "../charts.tsx";
 import { date, int, money } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
@@ -29,6 +29,14 @@ export const UsersTab = ({ app, sub }: TabProps) => {
         <div className={`stack${loading ? " loading" : ""}`}>
           <section className="card stack">
             <h2>{data.userKey}</h2>
+            <button disabled={loading || data.userKey!==userKey} onClick={async()=>{
+              if (prompt("Se borrarán los datos de Pulso, incluidos ingresos asociados. Escribe el identificador para confirmar.")!==userKey) return;
+              try {
+                await api("/api/apps/"+app.id+"/users/"+encodeURIComponent(userKey),{method:"DELETE",body:{confirm:userKey}});
+                setValue("");
+                go("/apps/"+app.id+"/usuarios");
+              } catch { alert("No se pudo completar el borrado."); }
+            }}>Eliminar datos de este usuario</button>
             <dl className="kv">
               <dt>Sesiones</dt>
               <dd>
