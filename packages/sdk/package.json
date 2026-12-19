@@ -19,6 +19,7 @@
     "./performance": { "types": "./dist/performance.d.ts", "default": "./dist/performance.js" },
     "./revenuecat": { "types": "./dist/revenuecat.d.ts", "default": "./dist/revenuecat.js" },
     "./devtools": { "types": "./dist/devtools.d.ts", "default": "./dist/devtools.js" },
+    "./experiments": { "types": "./dist/experiments.d.ts", "default": "./dist/experiments.js" },
     "./package.json": "./package.json"
   },
   "files": [
