@@ -30,6 +30,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench": "pnpm build && node --expose-gc bench.mjs",
     "test": "vitest run"
   },
   "peerDependencies": {
