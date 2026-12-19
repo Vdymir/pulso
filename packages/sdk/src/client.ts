@@ -124,7 +124,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
   const writer = createWriter(storage, log);
   const transport = createTransport({ endpoint, publicKey, fetch: doFetch });
-  const ns = `pulso:${publicKey.slice(0, 16)}`;
+  const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
   const keys = {
     flags: `${ns}:flags`,
     queue: `${ns}:queue`,

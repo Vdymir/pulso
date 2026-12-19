@@ -184,6 +184,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   storage?: StorageAdapter;
   fetch?: typeof fetch;
   debug?: boolean;
+  namespace?: string;
   redact?: boolean;
 
   // Flags

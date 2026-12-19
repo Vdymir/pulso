@@ -2,6 +2,11 @@ import { createPulso } from "./client.js";
 import type { PulsoClient, PulsoOptions, Props } from "./types.js";
 export { createPulso };
 
+export function forEnvironment<T extends string>(environment: T, keys: Record<T, string>, options: Omit<PulsoOptions,"publicKey">) {
+  if (new Set(Object.values(keys)).size !== Object.keys(keys).length) throw new Error("Usa una clave distinta por entorno");
+  return createPulso({ ...options, publicKey: keys[environment], namespace: environment });
+}
+
 export function createTypedPulso<E extends Record<string, Props>>(options: PulsoOptions): Omit<PulsoClient, "track"> & {
   track: <K extends keyof E & string>(name: K, props: E[K]) => void;
 } {
