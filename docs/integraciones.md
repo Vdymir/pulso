@@ -3,13 +3,13 @@
 [English](integrations.md) · Español
 ## Instalar desde este repositorio
 
-Los paquetes de este árbol son locales. Desde la raíz, con Node 22.13 o superior y pnpm, ejecuta lo siguiente.
+Los paquetes de este árbol son locales. Desde la raíz, con Bun 1.5 o superior, ejecuta lo siguiente.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm --filter @pulso/sdk build
+bun install --frozen-lockfile
+bun run --filter @pulso/sdk build
 mkdir -p dist/packages
-pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
 ```
 
@@ -116,4 +116,4 @@ El servidor descarta sourcesContent y conserva la traza original. Los mapas no s
 
 ## Rendimiento
 
-Ejecuta `pnpm --filter @pulso/sdk bench` y después `pnpm --filter @pulso/dashboard bench:sdk`. El primer comando usa Node, memoria y transporte simulado. El segundo mide con Vite y suma los archivos gzip que necesita el punto de entrada. El tamaño diferido incluye feedback e instrumentación web. El resultado de memoria depende del recolector de basura. Para validar el presupuesto móvil, mide arranque frío, uso de memoria y actividad de red en builds de producción de cada plataforma.
+Ejecuta `bun run --filter @pulso/sdk bench` y después `bun run --filter @pulso/dashboard bench:sdk`. El primer comando usa Node (además de Bun), memoria y transporte simulado. El segundo mide con Vite y suma los archivos gzip que necesita el punto de entrada. El tamaño diferido incluye feedback e instrumentación web. El resultado de memoria depende del recolector de basura. Para validar el presupuesto móvil, mide arranque frío, uso de memoria y actividad de red en builds de producción de cada plataforma.

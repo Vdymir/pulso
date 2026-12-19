@@ -28,9 +28,9 @@ Call these once at startup. Each report is forwarded once, needs crash consent a
 Edit [events.json](../protocol/events.json). Event and property names must start with a lowercase ASCII letter and contain only lowercase letters, digits or underscores, up to 120 characters. Properties are required and support string, number and boolean. From the repository root run:
 
 ```sh
-node protocol/events.mjs
-node protocol/events.mjs --check
-node --test protocol/events.test.mjs
+bun protocol/events.mjs
+bun protocol/events.mjs --check
+bun test protocol/events.test.mjs
 ```
 
 Pass a registry path and output directory as positional arguments to use your own plan. Generation replaces the five named output files. Copy the matching [generated file](../examples/generated) into your application. For Kotlin use Events.kt for Android or SharedEvents.kt for KMP and import dev.pulso.events.*. The p_ prefix protects parameter names from language keywords. Wire names remain unchanged.

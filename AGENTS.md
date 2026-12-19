@@ -42,8 +42,8 @@ Code examples are part of the product. Treat them like source code.
 3. **Generated code is never edited by hand.** `examples/generated/*` comes from `protocol/events.json`:
 
    ```sh
-   node protocol/events.mjs          # regenerate helpers
-   node protocol/events.mjs --check  # CI fails if they are stale
+   bun protocol/events.mjs          # regenerate helpers
+   bun protocol/events.mjs --check  # CI fails if they are stale
    ```
 
 4. **Show the same thing on every platform.** A feature documented for one SDK should show the equivalent call for the others, for example native crash collection:
@@ -100,14 +100,14 @@ Each new SDK capability follows the same checklist in all five clients:
 ## Verification before committing
 
 ```sh
-pnpm typecheck && pnpm test                       # server, dashboard, JS SDK, MCP
-node protocol/generate.mjs --check                # protocol schemas match validators
+bun run typecheck && bun run test                       # server, dashboard, JS SDK, MCP
+bun protocol/generate.mjs --check                # protocol schemas match validators
 swift test --package-path sdks/swift
 sdks/kotlin/gradlew -p sdks/kotlin test
 sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosSimulatorArm64
 (cd sdks/flutter && flutter analyze && flutter test)
 PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift
-node protocol/conformance/check.mjs /tmp/*.json   # captured requests vs server schema
+bun protocol/conformance/check.mjs /tmp/*.json   # captured requests vs server schema
 ```
 
 Run the commands that match what you touched, and report any you could not run.
@@ -115,8 +115,8 @@ Run the commands that match what you touched, and report any you could not run.
 ## Running locally
 
 ```sh
-pnpm install
-pnpm --filter @pulso/server seed   # demo data
-pnpm dev                            # API + built dashboard on http://localhost:4318
-pnpm dev:dashboard                  # dashboard with hot reload
+bun install
+bun run --filter @pulso/server seed   # demo data
+bun run dev                            # API + built dashboard on http://localhost:4318
+bun run dev:dashboard                  # dashboard with hot reload
 ```

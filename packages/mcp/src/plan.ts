@@ -1,5 +1,5 @@
 // Tracking plan validation and code generation. Both reuse protocol/events.mjs, the same module
-// behind `node protocol/events.mjs`, so the rules and generated files never drift from the CLI.
+// behind `bun protocol/events.mjs`, so the rules and generated files never drift from the CLI.
 import { generate } from "../../../protocol/events.mjs";
 
 export const languages = {

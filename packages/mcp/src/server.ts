@@ -86,7 +86,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Validate a tracking plan",
       description:
-        "Checks a plan in the protocol/events.json format with the same rules as `node protocol/events.mjs`: event and property " +
+        "Checks a plan in the protocol/events.json format with the same rules as `bun protocol/events.mjs`: event and property " +
         "names match ^[a-z][a-z0-9_]{0,119}$, properties are required and typed string, number or boolean.",
       inputSchema: { plan: planSchema },
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -102,7 +102,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: "Generate typed event helpers",
       description:
-        "Generates the same helper file as `node protocol/events.mjs` for one language. Helpers are named track_<event> and " +
+        "Generates the same helper file as `bun protocol/events.mjs` for one language. Helpers are named track_<event> and " +
         "parameters use a p_ prefix; wire names are unchanged. Use kotlin for Android and kmp for Kotlin Multiplatform.",
       inputSchema: { plan: planSchema, language: z.enum(Object.keys(languages) as [Language, ...Language[]]) },
       annotations: { readOnlyHint: true, openWorldHint: false },

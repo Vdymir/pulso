@@ -7,11 +7,11 @@ export type Platform = (typeof platforms)[number];
 type Step = { title: string; text: string; code?: string; lang?: string };
 type Guide = { name: string; summary: string; steps: Step[] };
 
-const localPackages = `# In the Pulso repository (Node.js 22.13+ and pnpm)
-pnpm install --frozen-lockfile
-pnpm --filter @pulso/sdk build
+const localPackages = `# In the Pulso repository (Bun 1.5+)
+bun install --frozen-lockfile
+bun run --filter @pulso/sdk build
 mkdir -p dist/packages
-pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
 
 # In your app directory (same shell). --test sends a real pulso_test event.

@@ -5,13 +5,18 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
-    "dev": "pnpm --filter @pulso/server dev",
-    "dev:dashboard": "pnpm --filter @pulso/dashboard dev"
+    "build": "bun run --filter '*' build",
+    "test": "bun run --filter '*' test",
+    "typecheck": "bun run --filter '*' typecheck",
+    "dev": "bun run --filter @pulso/server dev",
+    "dev:dashboard": "bun run --filter @pulso/dashboard dev"
   },
   "engines": {
-    "node": ">=22.13"
-  }
+    "bun": ">=1.5.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "packageManager": "bun@1.5.0"
 }

@@ -17,23 +17,23 @@ apps/dashboard    Panel (React + Vite): portafolio de apps y detalle por app
 
 ## Arrancar en local
 
-Requisitos: Node ≥ 22.13 (SQLite y TypeScript nativos) y pnpm.
+Requisitos: Bun 1.5 o superior (SQLite y TypeScript nativos).
 
 ```bash
-pnpm install
-pnpm --filter @pulso/dashboard build          # el servidor sirve el panel compilado
+bun install
+bun run --filter @pulso/dashboard build          # el servidor sirve el panel compilado
 
 # Datos de demostración (3 apps, 60 días, SIMULADOS) — opcional
-cd apps/server && node src/seed.ts && cd ../..
+cd apps/server && bun src/seed.ts && cd ../..
 
-ADMIN_TOKEN=elige-un-token-largo pnpm dev      # → http://localhost:4318
+ADMIN_TOKEN=elige-un-token-largo bun run dev      # → http://localhost:4318
 ```
 
 Abre `http://localhost:4318`, entra con tu `ADMIN_TOKEN` y crea una app: obtienes su clave
 pública (`pk_…`) y la URL del webhook de RevenueCat.
 
-Para trabajar en el panel con recarga en caliente: `pnpm dev` en una terminal y
-`pnpm dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
+Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
+`bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
@@ -132,8 +132,8 @@ portales cautivos, envío uno a uno ante un 400 y cliente desactivado con la mis
 ## Desarrollo
 
 ```bash
-pnpm test        # SDK (unitarios) + servidor (de extremo a extremo con el SDK real)
-pnpm typecheck
+bun run test        # SDK (unitarios) + servidor (de extremo a extremo con el SDK real)
+bun run typecheck
 ```
 
 ## Limitaciones conocidas y siguientes pasos

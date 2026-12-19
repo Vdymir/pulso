@@ -1,20 +1,19 @@
-# Imagen única: API + dashboard en el mismo puerto. Datos en /data (monta un volumen).
-FROM node:26-slim AS build
+# Single image: API and dashboard on one port. Data lives in /data (mount a volume).
+FROM oven/bun:1.5 AS build
 WORKDIR /app
-RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @pulso/dashboard build
+RUN bun install --frozen-lockfile && bun run --filter @pulso/dashboard build
 
-FROM node:26-slim
+FROM oven/bun:1.5-slim
 WORKDIR /app
-RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY packages/sdk/package.json packages/sdk/
-COPY apps/dashboard/package.json apps/dashboard/
-COPY apps/server ./apps/server
-RUN pnpm install --prod --frozen-lockfile --filter @pulso/server
+COPY --from=build /app/package.json /app/bun.lock ./
+COPY --from=build /app/packages ./packages
+COPY --from=build /app/apps/server ./apps/server
+COPY --from=build /app/apps/dashboard/package.json ./apps/dashboard/package.json
 COPY --from=build /app/apps/dashboard/dist ./apps/dashboard/dist
+RUN rm -rf node_modules packages/*/node_modules apps/*/node_modules \
+  && bun install --production --frozen-lockfile --filter @pulso/server
 ENV NODE_ENV=production PORT=4318 DATABASE_PATH=/data/pulso.db
 VOLUME /data
 EXPOSE 4318
-CMD ["node", "apps/server/src/index.ts"]
+CMD ["bun", "apps/server/src/index.ts"]

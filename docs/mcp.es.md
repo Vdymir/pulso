@@ -2,7 +2,7 @@
 
 [English](mcp.md) · Español · [SDK por plataforma](platforms.md) · [Protocolo v1](../protocol/README.md)
 
-`packages/mcp` es un servidor [Model Context Protocol](https://modelcontextprotocol.io) que permite a los agentes de programación con IA (Claude Code, Cursor, VS Code, Codex y otros clientes MCP) instrumentar apps con Pulso y leer sus métricas. Se ejecuta en local por stdio con Node.js 22.13 o posterior.
+`packages/mcp` es un servidor [Model Context Protocol](https://modelcontextprotocol.io) que permite a los agentes de programación con IA (Claude Code, Cursor, VS Code, Codex y otros clientes MCP) instrumentar apps con Pulso y leer sus métricas. Se ejecuta en local por stdio con Bun 1.5 o posterior.
 
 ## Evaluación
 
@@ -48,8 +48,8 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
 ```sh
-pnpm install --frozen-lockfile
-PULSO_URL=https://pulso.example.com node --experimental-strip-types packages/mcp/src/index.ts
+bun install --frozen-lockfile
+PULSO_URL=https://pulso.example.com bun packages/mcp/src/index.ts
 ```
 
 El servidor lee `protocol/events.mjs` y la documentación del repositorio, así que ejecútalo desde una copia de este repositorio.
@@ -60,7 +60,7 @@ El servidor lee `protocol/events.mjs` y la documentación del repositorio, así 
 | --- | --- | --- |
 | `pulso_integration_guide` | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` o `kmp` | Markdown con los pasos de instalación, inicialización, seguimiento, consentimiento, errores y fallos, y envío y ciclo de vida, con código |
 | `pulso_validate_tracking_plan` | `plan`: cadena JSON u objeto con el formato de [events.json](../protocol/events.json) | `{ valid, events }` o `{ valid: false, errors }` con cada evento no válido |
-| `pulso_generate_typed_events` | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart` | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `node protocol/events.mjs` |
+| `pulso_generate_typed_events` | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart` | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `bun protocol/events.mjs` |
 | `pulso_send_test_event` | `publicKey` (`pk_…`), `name` (por defecto `pulso_test`) | `{ accepted, status, counts, event }`. Envía un evento `track` del protocolo v1 a `POST /v1/ingest` como SDK `pulso-mcp` |
 
 Herramientas de administración, registradas solo con `PULSO_ADMIN_TOKEN`:
@@ -88,7 +88,7 @@ Sustituye `/path/to/pulso` por la ruta absoluta de tu copia. Omite `PULSO_ADMIN_
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
   --env PULSO_ADMIN_TOKEN="$PULSO_ADMIN_TOKEN" \
-  -- node --experimental-strip-types /path/to/pulso/packages/mcp/src/index.ts
+  -- bun /path/to/pulso/packages/mcp/src/index.ts
 ```
 
 El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido, referencia el token como `${PULSO_ADMIN_TOKEN}` en lugar de guardarlo en el repositorio:
@@ -97,8 +97,8 @@ El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido
 {
   "mcpServers": {
     "pulso": {
-      "command": "node",
-      "args": ["--experimental-strip-types", "/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bun",
+      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${PULSO_ADMIN_TOKEN}" }
     }
   }
@@ -113,8 +113,8 @@ Añade a `.cursor/mcp.json` en el proyecto o a `~/.cursor/mcp.json`:
 {
   "mcpServers": {
     "pulso": {
-      "command": "node",
-      "args": ["--experimental-strip-types", "/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bun",
+      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${env:PULSO_ADMIN_TOKEN}" }
     }
   }
@@ -131,8 +131,8 @@ Añade a `.vscode/mcp.json`. VS Code pide el token una vez y lo guarda de forma 
   "servers": {
     "pulso": {
       "type": "stdio",
-      "command": "node",
-      "args": ["--experimental-strip-types", "/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bun",
+      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_ADMIN_TOKEN": "${input:pulso-admin-token}" }
     }
   }
@@ -145,19 +145,19 @@ Añade a `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.pulso]
-command = "node"
-args = ["--experimental-strip-types", "/path/to/pulso/packages/mcp/src/index.ts"]
+command = "bun"
+args = ["/path/to/pulso/packages/mcp/src/index.ts"]
 env = { PULSO_URL = "https://pulso.example.com" }
 env_vars = ["PULSO_ADMIN_TOKEN"]
 ```
 
-`env_vars` reenvía `PULSO_ADMIN_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- node --experimental-strip-types /path/to/pulso/packages/mcp/src/index.ts`.
+`env_vars` reenvía `PULSO_ADMIN_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
 
 ## Desarrollo
 
 ```sh
-pnpm --filter @pulso/mcp typecheck
-pnpm --filter @pulso/mcp test
+bun run --filter @pulso/mcp typecheck
+bun run --filter @pulso/mcp test
 ```
 
 Las pruebas conectan un cliente mediante el transporte en memoria del SDK e inyectan `fetch`, así que no hacen peticiones de red. Cuando cambie una API de un SDK, actualiza `packages/mcp/src/guides.ts` junto con la documentación de plataformas.

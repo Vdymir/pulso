@@ -4,13 +4,13 @@ English · [Español](integraciones.md) · [SDK reference](sdk.md)
 
 ## Install local packages
 
-From the repository root, run these commands with Node.js 22.13 or newer and pnpm.
+From the repository root, run these commands with Bun 1.5 or newer.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm --filter @pulso/sdk build
+bun install --frozen-lockfile
+bun run --filter @pulso/sdk build
 mkdir -p dist/packages
-pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
 ```
 
@@ -126,4 +126,4 @@ The server strips `sourcesContent` and retains the original stack. JavaScript so
 
 ## Performance checks
 
-Run `pnpm --filter @pulso/sdk bench` followed by `pnpm --filter @pulso/dashboard bench:sdk`. The first uses Node.js with memory storage and simulated requests. The second measures all initially required gzip files with Vite and reports deferred modules separately. Heap estimates depend on garbage collection. Validate cold starts, memory and network traffic in production builds on target devices.
+Run `bun run --filter @pulso/sdk bench` followed by `bun run --filter @pulso/dashboard bench:sdk`. The first uses Node.js (installed alongside Bun) with memory storage and simulated requests. The second measures all initially required gzip files with Vite and reports deferred modules separately. Heap estimates depend on garbage collection. Validate cold starts, memory and network traffic in production builds on target devices.

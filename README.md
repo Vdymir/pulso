@@ -12,21 +12,21 @@ Connect RevenueCat to see which issues affect paying customers and how much reve
 
 ## Run locally
 
-Use Node.js 22.13 or later and pnpm. From the repository root, run the following commands.
+Use Bun 1.5 or later. From the repository root, run the following commands.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm --filter @pulso/dashboard build
+bun install --frozen-lockfile
+bun run --filter @pulso/dashboard build
 # Optional demo with three simulated apps and 60 days of activity
-(cd apps/server && node src/seed.ts)
-pnpm dev
+(cd apps/server && bun src/seed.ts)
+bun run dev
 ```
 
 Open [localhost:4318](http://localhost:4318) and enter the temporary admin token printed by the server. Select **New app** to get a public SDK key and a RevenueCat webhook URL.
 
 The dashboard defaults to English. Select **Español** on the sign-in screen or in the header to switch languages. Pulso remembers the preference in that browser. Language changes leave event names, app data and user feedback untouched.
 
-For hot reload, keep `pnpm dev` running and run `pnpm dev:dashboard` in another terminal. Vite proxies `/api` and `/v1` to the server.
+For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in another terminal. Vite proxies `/api` and `/v1` to the server.
 
 ## Instrument an app
 
@@ -98,11 +98,11 @@ Store the admin token securely for future restarts. The container serves the API
 | `apps/dashboard` | React and Vite dashboard |
 
 ```sh
-pnpm test
-pnpm typecheck
-pnpm build
-pnpm --filter @pulso/sdk bench
-pnpm --filter @pulso/dashboard bench:sdk
+bun run test
+bun run typecheck
+bun run build
+bun run --filter @pulso/sdk bench
+bun run --filter @pulso/dashboard bench:sdk
 ```
 
 Time series use UTC days. The dashboard uses one administrator token. JavaScript symbolication supports flat v3 source maps. Native binaries require platform-specific symbols. For fatal errors, use persistent synchronous storage where possible.

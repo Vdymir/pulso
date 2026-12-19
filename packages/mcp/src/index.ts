@@ -1,4 +1,4 @@
-// Stdio entry point: node --experimental-strip-types src/index.ts
+// Stdio entry point: bun src/index.ts
 // Configuration: PULSO_URL (default http://localhost:4318) and optional PULSO_ADMIN_TOKEN.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer } from "./server.ts";

@@ -12,10 +12,10 @@ pointing at the checkout:
 
 ```sh
 # once, in the Pulso checkout
-pnpm install --frozen-lockfile
-pnpm --filter @pulso/sdk build
+bun install --frozen-lockfile
+bun run --filter @pulso/sdk build
 mkdir -p dist/packages
-pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 
 # in the app directory: detects the package manager, installs, writes pulso.ts or pulso.mjs
 node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" \
