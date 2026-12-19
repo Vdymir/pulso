@@ -1,6 +1,6 @@
 import type { SendResult } from "./transport.js";
 import type { StorageAdapter } from "./types.js";
-import { backoff, byteLength, unref, within } from "./util.js";
+import { randomId, backoff, byteLength, unref, within } from "./util.js";
 
 const LOAD_TIMEOUT_MS = 4_000;
 import { readJson, type Writer } from "./storage.js";
@@ -37,6 +37,8 @@ export interface QueueOptions<T extends { id: string }> {
  */
 export class PersistentQueue<T extends { id: string }> {
   private items: T[] = [];
+  private blocks: { key: string; items: T[] }[] = [];
+  private generation = 0;
   private sending = new Set<T>();
   private loaded = false;
   private wroteEmergency = false;
@@ -70,7 +72,17 @@ export class PersistentQueue<T extends { id: string }> {
       within(readJson(this.o.storage, this.o.key), LOAD_TIMEOUT_MS, null),
       within(readJson(this.o.storage, this.o.emergencyKey), LOAD_TIMEOUT_MS, null),
     ]);
-    const restored = [...(Array.isArray(stored) ? stored : []), ...(Array.isArray(emergency) ? emergency : [])] as T[];
+    let saved: T[] = Array.isArray(stored) ? stored : [];
+    const manifest = (stored as {blocks?:unknown} | null)?.blocks;
+    if (Array.isArray(manifest)) {
+      const keys = manifest.filter((k): k is string => typeof k === "string" && k.startsWith(this.o.key + ":")).slice(0, this.o.maxItems);
+      this.blocks = await Promise.all(keys.map(async key => {
+        const data = await within(readJson(this.o.storage,key), LOAD_TIMEOUT_MS, null);
+        return {key, items: Array.isArray(data) ? data as T[] : []};
+      }));
+      saved = this.blocks.flatMap(b => b.items);
+    }
+    const restored = [...saved, ...(Array.isArray(emergency) ? emergency : [])] as T[];
     const seen = new Set(this.items.map((e) => e.id));
     const fresh: T[] = [];
     for (const raw of restored) {
@@ -83,7 +95,7 @@ export class PersistentQueue<T extends { id: string }> {
     this.trim();
     this.loaded = true;
     if (restored.length > 0 || this.items.length > 0) void this.persist();
-    if (this.wroteEmergency || Array.isArray(emergency)) void this.o.writer.remove(this.o.emergencyKey);
+    if (Array.isArray(emergency)) this.wroteEmergency = true;
     if (this.items.length > 0) this.schedule(fresh.length > 0 ? 0 : this.o.flushDelayMs);
   }
 
@@ -193,7 +205,35 @@ export class PersistentQueue<T extends { id: string }> {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     if (!this.loaded) return Promise.resolve();
-    return this.o.writer.json(this.o.key, () => this.items);
+    const { storage, key, writer } = this.o;
+    return writer.enqueue(key, async () => {
+      const generation = this.generation;
+      const snapshot = this.items.slice();
+      const next: typeof this.blocks = [];
+      const width = 25;
+      for (let i = 0; i < snapshot.length; i += width) {
+        const items = snapshot.slice(i, i + width);
+        const old = this.blocks.find(b => b.items.length === items.length && items.every((v,j) => v === b.items[j]));
+        if (old) { next.push(old); continue; }
+        const block = { key: key + ":" + randomId(), items };
+        await storage.setItem(block.key, JSON.stringify(items));
+        next.push(block);
+      }
+      const remove = (k:string) => storage.removeItem ? storage.removeItem(k) : storage.setItem(k,"");
+      if (generation !== this.generation) {
+        for (const b of next) if (!this.blocks.includes(b)) await remove(b.key);
+        return;
+      }
+      // Publicar el índice sólo después de escribir todos sus bloques.
+      await storage.setItem(key, JSON.stringify({ blocks: next.map(b => b.key) }));
+      const prev = this.blocks;
+      this.blocks = next;
+      for (const b of prev) if (!next.includes(b)) await remove(b.key);
+      if (generation === this.generation && this.wroteEmergency) {
+        this.wroteEmergency = false;
+        await remove(this.o.emergencyKey);
+      }
+    });
   }
 
   private schedulePersist(): void {
@@ -208,8 +248,10 @@ export class PersistentQueue<T extends { id: string }> {
 
   /** Escritura síncrona: un crash puede matar el proceso en cuanto vuelve el handler. */
   private persistNow(): void {
-    if (!this.loaded) this.wroteEmergency = true;
-    this.o.writer.now(this.loaded ? this.o.key : this.o.emergencyKey, this.items);
+    this.generation++;
+    this.wroteEmergency = true;
+    this.o.writer.now(this.o.emergencyKey, this.items);
+    if (this.loaded) void this.persist();
   }
 
   private schedule(delay = this.o.flushDelayMs): void {

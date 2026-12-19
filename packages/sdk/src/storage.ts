@@ -56,6 +56,7 @@ export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) 
     return chain;
   };
   return {
+    enqueue,
     json: (key: string, value: () => unknown) => enqueue(key, () => storage.setItem(key, JSON.stringify(value()))),
     raw: (key: string, value: string) => enqueue(key, () => storage.setItem(key, value)),
     remove: (key: string) =>
