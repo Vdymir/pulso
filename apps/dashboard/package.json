@@ -9,8 +9,8 @@
     "dev": "vite",
     "bench:sdk": "node sdk-size.mjs",
     "test": "bun test",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "bun check && vite build",
+    "typecheck": "bun check",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -23,7 +23,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "21.0.4",
-    "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }
 }

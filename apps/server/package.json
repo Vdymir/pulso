@@ -9,7 +9,7 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "seed": "bun src/seed.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "bun check",
     "test": "bun test"
   },
   "dependencies": {
@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
-    "@types/node": "^26.6.12",
-    "typescript": "^7.1.2"
+    "@types/node": "^26.6.12"
   }
 }

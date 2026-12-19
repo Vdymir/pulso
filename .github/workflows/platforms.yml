@@ -70,7 +70,7 @@ jobs:
           bun protocol/generate.mjs --check
           bun protocol/events.mjs --check
           bun test protocol/events.test.mjs
-          cd packages/sdk && bunx tsc --ignoreConfig --strict --skipLibCheck --noEmit ../../examples/generated/events.ts
+          bun check --strict --skipLibCheck examples/generated/events.ts
       - uses: actions/download-artifact@v4
         with:
           pattern: capture-*
