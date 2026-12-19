@@ -54,4 +54,8 @@ Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `
 
 Compose monta el volumen pulso-data en `/data`. Respalda `/data/pulso.db` con una herramienta compatible con SQLite. Prueba la restauración en un entorno separado antes de actualizar. Conserva el volumen al reemplazar el contenedor.
 
+## Conservación de datos
+
+Pulso lo conserva todo hasta que lo borres. En su sección **Privacidad**, cada app puede hacer caducar la analítica, los errores, el feedback, las capturas y los ingresos tras un número de días, y limpiar los datos personales antes de guardarlos. Las copias de seguridad hechas antes de un borrado siguen conteniendo los datos borrados, así que define también un plazo para ellas. Consulta [Privacidad y protección de datos](/es/docs/reference/privacy/).
+
 [Política de seguridad](/es/docs/reference/security/)

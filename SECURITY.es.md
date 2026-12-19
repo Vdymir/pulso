@@ -45,3 +45,4 @@ Fuera de alcance:
 - Sirve Pulso por HTTPS y define `PUBLIC_URL=https://…`, o reenvía `X-Forwarded-Proto: https` desde tu proxy, para que las cookies de sesión se marquen como `Secure`.
 - Activa la firma de los webhooks de RevenueCat y guarda el signing secret en Pulso.
 - Rota la clave pública de una app en **Ajustes** si se usa de forma indebida.
+- Mantén activada la limpieza en el servidor y elige plazos de conservación en la sección **Privacidad** de cada app. Define también un plazo para tus copias de seguridad: conservan los datos borrados después de hacerlas. Consulta [Privacidad y protección de datos](docs/privacy.es.md).

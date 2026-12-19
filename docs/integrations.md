@@ -90,7 +90,7 @@ Persist consent in your app and pass it at initialization. Revoking a category r
 
 Default redaction masks common sensitive keys, email addresses in text and bearer credentials. Use opaque internal IDs, `beforeSend` for product-specific rules and `normalizeScreen` for identifying routes. Review screenshots, messages and contact emails before submitting feedback.
 
-Under **Users**, confirm the user ID to delete linked records. The administrative endpoint `DELETE /api/apps/:appId/users/:userKey` requires a JSON body with `confirm` matching the ID. Deletion removes linked local revenue, changes historical totals and recalculates affected issues. It does not erase backups, free text in unrelated records, device storage or RevenueCat data. New events can recreate a profile.
+Under **Users**, confirm the user ID to delete linked records. The administrative endpoint `DELETE /api/apps/:appId/users/:userKey` requires a JSON body with `confirm` matching the ID. Deletion removes linked local revenue, changes historical totals and recalculates affected issues. It does not erase backups, free text in unrelated records, device storage or RevenueCat data. New events can recreate a profile. To export a user's data, set retention periods or configure server-side scrubbing, see [Privacy and data protection](privacy.md).
 
 ## RevenueCat
 
