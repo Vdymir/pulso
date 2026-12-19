@@ -2,7 +2,9 @@
 
 English · [Español](README.es.md)
 
-Pulso is a self-hosted analytics platform for web, React Native, Expo and Node.js apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
+[Platform SDKs and typed events](docs/platforms.md) · [Samples](examples/README.md) · [Protocol v1](protocol/README.md)
+
+Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, Swift, Android and Flutter apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
 
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 

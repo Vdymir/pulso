@@ -1,6 +1,9 @@
 # Pulso
 
 [English](README.md) · Español
+
+[SDK por plataforma y eventos tipados](docs/platforms.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md)
+
 Plataforma propia para medir tus apps: **analítica, sesiones, rendimiento, errores, feature flags,
 feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada app.
 

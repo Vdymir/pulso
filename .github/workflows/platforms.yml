@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - if: matrix.platform == 'swift'
-        run: swift test --package-path sdks/swift && swift build --package-path examples/swiftui
+        run: |
+          cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
+          swift test --package-path sdks/swift && swift build --package-path examples/swiftui
       - if: matrix.platform == 'kotlin' || matrix.platform == 'kmp'
         uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
@@ -24,14 +26,18 @@ jobs:
       - if: matrix.platform == 'kotlin'
         run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
+          cp examples/generated/Events.kt examples/android-compose/src/main/java/
           gradle -p examples/android-compose assembleDebug
       - if: matrix.platform == 'kmp'
-        run: sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+        run: |
+          cp examples/generated/SharedEvents.kt sdks/kotlin-multiplatform/src/commonMain/kotlin/
+          sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
       - if: matrix.platform == 'flutter'
         uses: subosito/flutter-action@v2
         with: {channel: stable}
       - if: matrix.platform == 'flutter'
         run: |
+          cp examples/generated/events.dart examples/flutter/lib/
           cd sdks/flutter
           flutter pub get
           flutter analyze
@@ -60,6 +66,9 @@ jobs:
           pnpm typecheck
           pnpm test
           node protocol/generate.mjs --check
+          node protocol/events.mjs --check
+          node --test protocol/events.test.mjs
+          pnpm --filter @pulso/sdk exec tsc --ignoreConfig --strict --skipLibCheck --noEmit ../../examples/generated/events.ts
       - uses: actions/download-artifact@v4
         with:
           pattern: capture-*
