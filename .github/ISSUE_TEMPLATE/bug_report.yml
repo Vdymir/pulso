@@ -1,0 +1,75 @@
+name: Bug report
+description: Report something in Pulso that doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. You can write in English or Spanish.
+        To report a security vulnerability, use [private vulnerability reporting](https://github.com/Vdymir/pulso/security/advisories/new) instead.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Server
+        - Dashboard
+        - JavaScript SDK or integration package
+        - Swift SDK
+        - Kotlin SDK
+        - Flutter SDK
+        - Kotlin Multiplatform SDK
+        - MCP server
+        - CLI
+        - Protocol
+        - Docs or examples
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: SDK version, server version or commit.
+      placeholder: "@pulso/sdk 0.1.0, server at commit abc1234"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: OS, device or browser, and the runtime version.
+      placeholder: iOS 26.1 on iPhone 16, Bun 1.5.0
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Call pulso.track("signup_completed")
+        2. Open the Events tab
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant server logs or SDK output.
+      render: text
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed keys, tokens and personal data from this report.
+          required: true

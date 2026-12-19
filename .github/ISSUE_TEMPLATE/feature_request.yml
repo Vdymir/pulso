@@ -1,0 +1,44 @@
+name: Feature request
+description: Propose a new capability or a change in behavior.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the solution, so the design can be agreed on before anyone writes code. You can write in English or Spanish.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can't you measure or do today, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work, including any change to the protocol, an API route or an SDK signature.
+    validations:
+      required: true
+  - type: dropdown
+    id: areas
+    attributes:
+      label: Affected areas
+      multiple: true
+      options:
+        - Server
+        - Dashboard
+        - JavaScript SDK or integration package
+        - Swift SDK
+        - Kotlin SDK
+        - Flutter SDK
+        - Kotlin Multiplatform SDK
+        - MCP server
+        - CLI
+        - Protocol
+        - Docs or examples
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other approaches or workarounds you considered.
