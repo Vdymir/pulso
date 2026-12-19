@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS events (
   app_version TEXT,
   props TEXT
 );
+CREATE INDEX IF NOT EXISTS events_received ON events(app_id,received_at);
 CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
 CREATE INDEX IF NOT EXISTS events_app_name_ts ON events(app_id, kind, name, ts);
 CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);

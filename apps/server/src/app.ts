@@ -191,6 +191,10 @@ export const createApp = (db: DB, config: Config) => {
       return a ? handler(c, a) : c.json({ error: "not found" }, 404);
     });
 
+  scoped("live", (c,a) => c.json(db.prepare(
+    "SELECT id,received_at,kind,name,platform,app_version,props FROM events WHERE app_id=? ORDER BY received_at DESC,rowid DESC LIMIT 50"
+  ).all(a.id)));
+
   scoped("overview", (c, a) => c.json(metrics.overview(a.id, rangeOf(days(c)))));
   scoped("events", (c, a) => {
     const r = rangeOf(days(c));
