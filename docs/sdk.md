@@ -1,5 +1,7 @@
 # SDK de Pulso
 
+Ver también [instalación local, automatización de Expo, privacidad e integraciones](integraciones.md).
+
 `@pulso/sdk` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
 bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, con una clave
 secreta `sk_…` o con `enabled: false`, devuelve un cliente desactivado con la misma API (no hace
@@ -76,7 +78,7 @@ pulso.markAppReady();
 ```
 
 Los crashes de JS (`ErrorUtils`) y las promesas rechazadas en Hermes se capturan solos. Un crash
-fatal se guarda de inmediato en el storage y se envía en el siguiente arranque.
+fatal intenta persistirse de inmediato. AsyncStorage puede perder la escritura si el proceso termina antes de completarla. Usa un adaptador síncrono como MMKV para reducir ese riesgo.
 
 ## Node
 
@@ -144,8 +146,10 @@ no un email.
 
 ## Contrato de red
 
-Todas las peticiones son `POST {endpoint}{ruta}?key=pk_…` con `content-type: text/plain` y cuerpo
+Con la configuración predeterminada todas las peticiones son `POST {endpoint}{ruta}?key=pk_…` con `content-type: text/plain` y cuerpo
 JSON. Así son *simple requests*: el navegador no hace preflight CORS.
+
+Con `compression: true` la ingesta puede añadir `&gzip=1` y enviar bytes gzip. Actualiza primero el servidor.
 
 | Ruta | Cuerpo | Respuesta |
 |---|---|---|

@@ -1,0 +1,118 @@
+# Integrar Pulso en una app
+
+## Instalar desde este repositorio
+
+Los paquetes de este árbol son locales. Desde la raíz, con Node 22.13 o superior y pnpm, ejecuta lo siguiente.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @pulso/sdk build
+mkdir -p dist/packages
+pnpm -r --filter './packages/*' pack --pack-destination "$PWD/dist/packages"
+export PULSO_REPO="$PWD"
+```
+
+Cambia al directorio de la app destino. Conserva la variable PULSO_REPO y ejecuta la CLI. Solicitará la URL del servidor y la clave pública de Ajustes. El parámetro --test envía un evento real llamado pulso_test.
+
+```sh
+node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" --test
+```
+
+La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.md). El endpoint de una app física debe ser accesible desde el teléfono.
+
+## Expo Router
+
+```tsx
+import { Stack } from "expo-router";
+import { PulsoProvider } from "@pulso/expo";
+import { pulso } from "../pulso";
+
+export default function Layout() {
+  return <PulsoProvider client={pulso}><Stack /></PulsoProvider>;
+}
+```
+
+También puedes pasar apiKey y endpoint al proveedor en vez de crear el cliente aparte. Monta un único proveedor raíz. Elige una sola estrategia de seguimiento de pantallas para evitar duplicados.
+
+```ts
+import { createExpoPulso } from "@pulso/expo";
+import { stalls } from "@pulso/sdk/performance";
+import { AppState } from "react-native";
+
+export const pulso = createExpoPulso({
+  endpoint: "https://pulso.example.com",
+  publicKey: "pk_ejemplo",
+  debug: __DEV__,
+  autoTrack: { device: false, screens: true, startup: true, network: true, install: true, opens: true },
+  excludeScreens: ["/checkout/card"],
+  performance: { instrumentFetch: true, sampleRate: 0.2 },
+  integrations: [stalls({ appState: AppState, threshold: 500 })],
+});
+```
+
+Los segmentos de Expo Router conservan plantillas como /users/[id]. screen.duration suma tiempo en primer plano hasta desmontar o cambiar la ruta. app.start mide desde la creación del cliente hasta el montaje del proveedor. Para medir la primera vista útil desactiva startup y llama a markAppReady cuando esté visible. first_open indica primera apertura observada con ese almacenamiento y clave. Reinstalar o borrar datos puede cambiar el conteo. app_open registra arranque y retorno del fondo. NetInfo pausa envíos y registra connectivity_changed. Los bloqueos js.stall son retrasos del temporizador de JS y pueden incluir pausas del sistema.
+
+## Tipos, entornos y consentimiento
+
+```ts
+import { createTypedPulso, forEnvironment, mmkvStorage } from "@pulso/sdk";
+type Events = { paywall_viewed: { source: "home" | "settings" } };
+const client = createTypedPulso<Events>({
+  endpoint, publicKey,
+  consent: { analytics: false, performance: false, crashes: false },
+  eventSampleRates: { paywall_viewed: 1 },
+  compression: true,
+  storage: mmkvStorage(mmkv),
+});
+client.setConsent({analytics:true,performance:true});
+client.track("paywall_viewed",{source:"home"});
+```
+
+Usa una instancia MMKV con getString, set y remove. AsyncStorage también funciona. El núcleo sigue admitiendo createPulso con su genérico de flags. Para separar desarrollo, staging y producción registra tres apps con claves diferentes y crea un solo cliente mediante `forEnvironment(env, {dev, staging, prod}, {endpoint})`.
+
+Conserva las preferencias de consentimiento en la app y pásalas antes de inicializar. Revocar una categoría elimina los eventos pendientes correspondientes. Las solicitudes ya enviadas no se pueden retirar. Rendimiento depende de analítica. Los flags, los identificadores de sesión y el feedback explícito tienen un ciclo independiente. Si necesitas cero actividad antes del consentimiento, retrasa la creación del cliente. Usa reset al cerrar sesión y espera a identify antes de registrar actividad de otra cuenta.
+
+El filtro predeterminado oculta campos sensibles comunes, emails en texto y credenciales Bearer. Los identificadores de identidad se conservan para correlación. Usa identificadores internos sin datos personales. Configura beforeSend para reglas del producto y normalizeScreen para rutas con nombres propios. Las capturas, el mensaje y el email explícito del formulario de feedback requieren revisión de la app.
+
+En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:appId/users/:userKey requiere autenticación administrativa y un cuerpo JSON con confirm igual al identificador. Elimina datos vinculados, incluidas transacciones locales, y recalcula incidencias. Afecta los totales históricos. No cubre copias de seguridad, datos incrustados en texto libre, dispositivos ni RevenueCat. Los eventos nuevos pueden recrear el perfil.
+
+## RevenueCat
+
+Configura Purchases antes de iniciar Pulso. Añade la integración al array integrations del cliente. Mantén las llamadas de autenticación de Purchases y Pulso coordinadas. Usa el mismo identificador interno en ambos.
+
+```ts
+import { revenueCat, commerce } from "@pulso/sdk/revenuecat";
+const integration = revenueCat({purchases: Purchases, entitlement:"pro"});
+// Al crear el cliente, usa integrations: [integration].
+const shop = commerce(pulso);
+await shop.paywall(() => RevenueCatUI.presentPaywall());
+await shop.purchase(productId, () => Purchases.purchasePackage(selected));
+await shop.restore(() => Purchases.restorePurchases());
+```
+
+Cada línea representa una acción independiente en su manejador. El listener sincroniza el alias, premium y cambios de derechos. Los envoltorios registran la apertura y el cierre, o los resultados de operaciones que pasen por ellos. No interceptan las compras internas de un paywall presentado por terceros. Los importes provienen exclusivamente del webhook. Comprueba las cancelaciones y restauraciones con una cuenta sandbox antes de lanzar.
+
+## Experimentos e inspección
+
+En Flags configura un flag de texto con valor de control y reparto gradual del 50 % para la variante. Usa una clave nueva por experimento. Llama a `useExperiment("paywall_v2")` de @pulso/sdk/experiments dentro de PulsoProvider en la vista expuesta. Evita asignar variantes locales como defaults y espera una asignación antes de mostrar el experimento. Las simulaciones del inspector no se contabilizan como exposiciones.
+
+En Experimentos elige la clave y el evento objetivo. Se cuenta una conversión por usuario desde su primera exposición, limitada a cohortes que entraron en el período. Los ingresos incluyen reembolsos y excluyen sandbox. Los intervalos de Wilson y la diferencia de Newcombe entre dos variantes son aproximaciones a horizonte fijo. Define de antemano el período, el objetivo y el tamaño de muestra. No hay corrección por consultas repetidas o comparaciones múltiples.
+
+Con debug activo monta `<Debugger client={pulso} />` de @pulso/sdk/devtools en web o `<PulsoDebugger client={pulso} />` de @pulso/expo/debugger.js en móvil. El historial local conserva 50 eventos. Limpiarlo no altera la cola. Mantén debug desactivado en producción. En vivo consulta los últimos 50 eventos y vistas cada tres segundos mientras la pestaña esté visible. Errores muestra alertas en el panel cuando una incidencia abierta afecta a usuarios con compras de producción, además de la versión y OTA.
+
+## Diagnóstico nativo y mapas
+
+Instala el tarball @pulso/native, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
+
+Sube mapas JavaScript v3 planos desde CI con PULSO_ADMIN_TOKEN en el entorno del proceso, nunca en la app. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
+
+```sh
+node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \
+  --app APP_ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
+```
+
+El servidor descarta sourcesContent y conserva la traza original. Los mapas no simbolizan binarios nativos.
+
+## Rendimiento
+
+Ejecuta `pnpm --filter @pulso/sdk bench` y después `pnpm --filter @pulso/dashboard bench:sdk`. El primer comando usa Node, memoria y transporte simulado. El segundo mide con Vite y suma los archivos gzip que necesita el punto de entrada. El tamaño diferido incluye feedback e instrumentación web. El resultado de memoria depende del recolector de basura. Para validar el presupuesto móvil, mide arranque frío, uso de memoria y actividad de red en builds de producción de cada plataforma.

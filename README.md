@@ -49,6 +49,8 @@ persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y l
 
 ## Usar el SDK
 
+Consulta la [guía de integración modular](docs/integraciones.md) para instalar paquetes locales con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
+
 ```ts
 import { createPulso } from "@pulso/sdk";
 
@@ -132,7 +134,7 @@ pnpm typecheck
   modesto). Al crecer, mueve los eventos a ClickHouse o Postgres con TimescaleDB. Todo el SQL está
   en `apps/server/src/db.ts`, `ingest.ts` y `metrics.ts`.
 - **Un solo administrador** (`ADMIN_TOKEN`). Para un equipo hacen falta usuarios y roles.
-- **Stacks sin simbolizar**: falta subir source maps (web) y mapas de Hermes (RN).
+- **Simbolización** de JavaScript mediante mapas v3 planos. Los binarios nativos necesitan sus propias herramientas de símbolos.
 - **Días en UTC** en las series.
 - **Histórico de RevenueCat**: solo llega lo que pase después de configurar el webhook. Para
   rellenar el pasado, importa desde la API REST v2 de RevenueCat o desde un export CSV.
