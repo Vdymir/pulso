@@ -16,4 +16,9 @@ bun run dev
 
 Open [localhost:4318](http://localhost:4318) and sign in with the temporary admin token printed by the server. Choose **New app** to get a public key. Keep the admin token out of your client.
 
-[Connect an app](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md) · [Platform SDKs](https://github.com/Vdymir/pulso/blob/main/docs/platforms.md) · [Deploy](https://github.com/Vdymir/pulso#deploy)
+## Next steps
+
+- [Send your first event](/docs/first-event/)
+- [Explore the demo](/docs/analysis/)
+- [Choose a platform](/docs/platforms/)
+- [Deploy with Docker](/docs/deploy/)

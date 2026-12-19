@@ -16,4 +16,9 @@ bun run dev
 
 Abre [localhost:4318](http://localhost:4318) e inicia sesión con el token temporal que imprime el servidor. Elige **Nueva app** para obtener una clave pública. Mantén el token de administración fuera del cliente.
 
-[Conecta una app](https://github.com/Vdymir/pulso/blob/main/docs/integraciones.md) · [SDK por plataforma](https://github.com/Vdymir/pulso/blob/main/docs/platforms.md) · [Despliegue](https://github.com/Vdymir/pulso#deploy)
+## Siguientes pasos
+
+- [Envía tu primer evento](/es/docs/first-event/)
+- [Explora la demo](/es/docs/analysis/)
+- [Elige una plataforma](/es/docs/platforms/)
+- [Despliega con Docker](/es/docs/deploy/)
