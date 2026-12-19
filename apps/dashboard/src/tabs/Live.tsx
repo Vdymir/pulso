@@ -1,3 +1,4 @@
+import { tr, locale } from "../locale.ts";
 import { useState, useEffect } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { useApi } from "../hooks.ts";
@@ -15,15 +16,15 @@ export function LiveTab({ app }: TabProps) {
   return (
     <section className="card stack">
       <div className="row">
-        <h2>Últimos 50 eventos y pantallas</h2>
-        <button onClick={() => pause(!paused)}>{paused ? "Reanudar" : "Pausar"}</button>
+        <h2>{tr("Last 50 events and screen views", "Últimos 50 eventos y pantallas")}</h2>
+        <button onClick={() => pause(!paused)}>{paused ? tr("Resume", "Reanudar") : tr("Pause", "Pausar")}</button>
       </div>
       {error && <div className="error-box">{error}</div>}
-      {data?.length === 0 && <p>Esperando el primer evento…</p>}
+      {data?.length === 0 && <p>{tr("Waiting for the first event…", "Esperando el primer evento…")}</p>}
       {data?.map((row) => (
         <details key={row.id}>
           <summary>
-            {new Date(row.received_at).toLocaleTimeString()} · {row.kind} · <strong>{row.name}</strong> · {row.platform}{" "}
+            {new Date(row.received_at).toLocaleTimeString(locale)} · {row.kind} · <strong>{row.name}</strong> · {row.platform}{" "}
             {row.app_version}
           </summary>
           <pre>{row.props ?? "{}"}</pre>

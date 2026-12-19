@@ -1,3 +1,4 @@
+import { tr } from "../locale.ts";
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import type { EventDetail, EventStat } from "../api.ts";
@@ -11,40 +12,40 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
     `/api/apps/${appId}/events/${encodeURIComponent(name)}?days=${days}${prop ? `&prop=${encodeURIComponent(prop)}` : ""}`,
   );
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       <div className="row">
-        <button onClick={() => go(`/apps/${appId}/eventos`)}>← Eventos</button>
+        <button onClick={() => go(`/apps/${appId}/events`)}>{tr("← Events", "← Eventos")}</button>
         <h2>{name}</h2>
       </div>
       <ChartCard
-        title="Ocurrencias"
-        subtitle="por día"
+        title={tr("Occurrences", "Ocurrencias")}
+        subtitle={tr("per day", "por día")}
         table={{
           rows: data.daily,
           columns: [
-            { key: "d", label: "Día", render: (r) => r.day },
-            { key: "c", label: "Veces", num: true, render: (r) => int(r.count) },
-            { key: "u", label: "Usuarios", num: true, render: (r) => int(r.users) },
+            { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
+            { key: "c", label: tr("Count", "Veces"), num: true, render: (r) => int(r.count) },
+            { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
           ],
         }}
       >
         <LineChart
           data={data.daily}
           series={[
-            { key: "count", label: "Veces", color: "var(--series-1)" },
-            { key: "users", label: "Usuarios", color: "var(--series-2)" },
+            { key: "count", label: tr("Count", "Veces"), color: "var(--series-1)" },
+            { key: "users", label: tr("Users", "Usuarios"), color: "var(--series-2)" },
           ]}
           format={(v) => int(v)}
         />
       </ChartCard>
       <section className="card">
         <div className="card-head">
-          <h2>Desglose por propiedad</h2>
+          <h2>{tr("Breakdown by property", "Desglose por propiedad")}</h2>
           <span className="spacer" />
-          <select value={prop} onChange={(e) => setProp(e.target.value)} aria-label="Propiedad">
-            <option value="">Elige una propiedad…</option>
+          <select value={prop} onChange={(e) => setProp(e.target.value)} aria-label={tr("Property", "Propiedad")}>
+            <option value="">{tr("Select a property…", "Elige una propiedad…")}</option>
             {data.props.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -53,11 +54,17 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
           </select>
         </div>
         {data.props.length === 0 ? (
-          <div className="empty">Este evento no tiene propiedades</div>
+          <div className="empty">{tr("This event has no properties", "Este evento no tiene propiedades")}</div>
         ) : prop ? (
-          <BarList rows={data.values} label={(r) => String(r.value)} value={(r) => r.count} format={compact} detail={(r) => `${int(r.count)} veces · ${int(r.users)} usuarios`} />
+          <BarList
+            rows={data.values}
+            label={(r) => String(r.value)}
+            value={(r) => r.count}
+            format={compact}
+            detail={(r) => `${int(r.count)}${tr(" occurrences · ", " veces · ")}${int(r.users)}${tr(" users", " usuarios")}`}
+          />
         ) : (
-          <div className="empty">Elige una propiedad para ver sus valores</div>
+          <div className="empty">{tr("Select a property to see its values", "Elige una propiedad para ver sus valores")}</div>
         )}
       </section>
     </div>
@@ -65,29 +72,31 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
 };
 
 export const EventsTab = ({ app, days, sub }: TabProps) => {
-  const { data, error, loading } = useApi<{ track: EventStat[]; screen: EventStat[] }>(sub[0] ? null : `/api/apps/${app.id}/events?days=${days}`);
+  const { data, error, loading } = useApi<{ track: EventStat[]; screen: EventStat[] }>(
+    sub[0] ? null : `/api/apps/${app.id}/events?days=${days}`,
+  );
   if (sub[0]) return <Detail appId={app.id} name={sub[0]} days={days} />;
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const columns = [
-    { key: "n", label: "Nombre", render: (r: EventStat) => r.name },
-    { key: "c", label: "Veces", num: true, render: (r: EventStat) => int(r.count) },
-    { key: "u", label: "Usuarios", num: true, render: (r: EventStat) => int(r.users) },
-    { key: "l", label: "Último", num: true, render: (r: EventStat) => ago(r.last_seen) },
+    { key: "n", label: tr("Name", "Nombre"), render: (r: EventStat) => r.name },
+    { key: "c", label: tr("Count", "Veces"), num: true, render: (r: EventStat) => int(r.count) },
+    { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: EventStat) => int(r.users) },
+    { key: "l", label: tr("Last seen", "Último"), num: true, render: (r: EventStat) => ago(r.last_seen) },
   ];
-  const open = (r: EventStat) => go(`/apps/${app.id}/eventos/${encodeURIComponent(r.name)}`);
+  const open = (r: EventStat) => go(`/apps/${app.id}/events/${encodeURIComponent(r.name)}`);
   return (
     <div className={`grid cols-2${loading ? " loading" : ""}`}>
       <section className="card">
         <div className="card-head">
-          <h2>Eventos</h2>
+          <h2>{tr("Events", "Eventos")}</h2>
           <span className="sub">track</span>
         </div>
         <DataTable rows={data.track} columns={columns} onRowClick={open} />
       </section>
       <section className="card">
         <div className="card-head">
-          <h2>Pantallas</h2>
+          <h2>{tr("Screens", "Pantallas")}</h2>
           <span className="sub">screen</span>
         </div>
         <DataTable rows={data.screen} columns={columns} onRowClick={open} />

@@ -1,3 +1,4 @@
+import { tr } from "../locale.ts";
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api } from "../api.ts";
@@ -9,7 +10,7 @@ const Snippet = ({ code }: { code: string }) => {
     <div style={{ position: "relative" }}>
       <pre>{code}</pre>
       <button type="button" style={{ position: "absolute", top: 8, right: 8 }} onClick={() => copy(code)}>
-        {copied === code ? "Copiado" : "Copiar"}
+        {copied === code ? tr("Copied", "Copiado") : tr("Copy", "Copiar")}
       </button>
     </div>
   );
@@ -22,7 +23,7 @@ export const SettingsTab = ({ app, reloadApp }: TabProps) => {
 
   const web = `pnpm add @pulso/sdk
 
-// pulso.ts — créalo una vez, fuera de React
+// pulso.ts — ${tr("create once outside React", "créalo una vez, fuera de React")}
 import { createPulso } from "@pulso/sdk";
 
 export const pulso = createPulso({
@@ -48,7 +49,7 @@ export const pulso = createPulso({
   endpoint: "${endpoint}",
   publicKey: "${app.publicKey}",
   storage: AsyncStorage,
-  appState: AppState, // sesiones al ir a segundo plano
+  appState: AppState, // ${tr("track background sessions", "sesiones al ir a segundo plano")}
   app: {
     version: Application.nativeApplicationVersion,
     buildNumber: Application.nativeBuildVersion,
@@ -57,31 +58,43 @@ export const pulso = createPulso({
   },
 });
 
-// Al iniciar sesión: el MISMO id en Pulso y en RevenueCat cruza ingresos con uso.
+// ${tr("Use the same ID for Pulso and RevenueCat at sign-in.", "Al iniciar sesión: el MISMO id en Pulso y en RevenueCat cruza ingresos con uso.")}
 await Purchases.logIn(user.id);
 await pulso.identify(user.id, { plan: "free" });
 
-// Usuarios anónimos de RevenueCat: enlaza su appUserID.
+// ${tr("Link anonymous RevenueCat users by appUserID.", "Usuarios anónimos de RevenueCat: enlaza su appUserID.")}
 pulso.linkRevenueCat(await Purchases.getAppUserID());
 
-// En la raíz
+// ${tr("At the root", "En la raíz")}
 <PulsoProvider client={pulso}>
-  <PulsoErrorBoundary fallback={<Text>Algo salió mal</Text>}>
+  <PulsoErrorBoundary fallback={<Text>${tr("Something went wrong", "Algo salió mal")}</Text>}>
     <App />
   </PulsoErrorBoundary>
 </PulsoProvider>;
 
-// En cada pantalla
+// ${tr("On each screen", "En cada pantalla")}
 useScreen("Paywall");`;
 
   const saveSecret = async (value: string | null) => {
     await api(`/api/apps/${app.id}`, { method: "PATCH", body: { rcSigningSecret: value } });
     setSecret("");
-    setMsg(value ? "Secreto de firma guardado" : "Secreto de firma eliminado");
+    setMsg(
+      value
+        ? tr("Signing secret saved", "Secreto de firma guardado")
+        : tr("Signing secret removed", "Secreto de firma eliminado"),
+    );
     reloadApp();
   };
   const rotate = async () => {
-    if (!confirm("¿Rotar la clave pública? Las versiones de la app con la clave antigua dejarán de enviar datos.")) return;
+    if (
+      !confirm(
+        tr(
+          "Rotate the public key? App versions using the old key will stop sending data.",
+          "¿Rotar la clave pública? Las versiones de la app con la clave antigua dejarán de enviar datos.",
+        ),
+      )
+    )
+      return;
     await api(`/api/apps/${app.id}/rotate-key`, { method: "POST" });
     reloadApp();
   };
@@ -89,14 +102,17 @@ useScreen("Paywall");`;
   return (
     <div className="stack">
       <section className="card stack">
-        <h2>Clave pública</h2>
+        <h2>{tr("Public key", "Clave pública")}</h2>
         <CopyField value={app.publicKey} />
         <p className="muted small" style={{ margin: 0 }}>
-          Es pública (va dentro de la app) y solo permite enviar datos y leer flags. El dashboard usa el ADMIN_TOKEN, que nunca va en la app.
+          {tr(
+            "Embed this key in your app to send data and read flags. Keep the dashboard’s ADMIN_TOKEN out of your app.",
+            "Es pública (va dentro de la app) y solo permite enviar datos y leer flags. El dashboard usa el ADMIN_TOKEN, que nunca va en la app.",
+          )}
         </p>
         <div>
           <button className="danger" onClick={rotate}>
-            Rotar clave
+            {tr("Rotate key", "Rotar clave")}
           </button>
         </div>
       </section>
@@ -109,28 +125,50 @@ useScreen("Paywall");`;
         <Snippet code={expo} />
       </section>
       <section className="card stack">
-        <h2>Conectar RevenueCat</h2>
+        <h2>{tr("Connect RevenueCat", "Conectar RevenueCat")}</h2>
         <ol style={{ margin: 0, paddingLeft: 20 }}>
-          <li>En RevenueCat: Project settings → Integrations → Webhooks → Add new configuration.</li>
-          <li>Pega la URL y el Authorization header de abajo. Elige el entorno (producción y/o sandbox).</li>
-          <li>Pulsa «Send test event»: debe responder 200.</li>
           <li>
-            En la app, usa el mismo id en <code>Purchases.logIn(id)</code> y <code>pulso.identify(id)</code> (o <code>pulso.linkRevenueCat(appUserID)</code>{" "}
-            para usuarios anónimos).
+            {tr(
+              "In RevenueCat, open Project settings → Integrations → Webhooks → Add new configuration.",
+              "En RevenueCat: Project settings → Integrations → Webhooks → Add new configuration.",
+            )}
+          </li>
+          <li>
+            {tr(
+              "Paste the URL and authorization header below. Choose production, sandbox or both.",
+              "Pega la URL y el Authorization header de abajo. Elige el entorno (producción y/o sandbox).",
+            )}
+          </li>
+          <li>{tr("Click “Send test event” and check for a 200 response.", "Pulsa «Send test event»: debe responder 200.")}</li>
+          <li>
+            {tr("In your app, use the same ID in", "En la app, usa el mismo id en")} <code>Purchases.logIn(id)</code>{" "}
+            {tr("and", "y")} <code>pulso.identify(id)</code> {tr("(or", "(o")} <code>pulso.linkRevenueCat(appUserID)</code>{" "}
+            {tr("for anonymous users).", "para usuarios anónimos).")}
           </li>
         </ol>
         <CopyField label="Webhook URL" value={app.revenueCat.webhookUrl} />
         <CopyField label="Authorization header" value={app.revenueCat.authorizationHeader} />
         <div className="stack" style={{ gap: 4 }}>
           <span className="muted small">
-            Firma HMAC (opcional): {app.revenueCat.signingSecretConfigured ? "configurada ✓" : "sin configurar"}
+            {tr("HMAC signature (optional):", "Firma HMAC (opcional):")}{" "}
+            {app.revenueCat.signingSecretConfigured
+              ? tr("configured ✓", "configurada ✓")
+              : tr("not configured", "sin configurar")}
           </span>
           <div className="row">
-            <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Signing secret de RevenueCat" aria-label="Signing secret" />
+            <input
+              type="password"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+              placeholder={tr("RevenueCat signing secret", "Signing secret de RevenueCat")}
+              aria-label="Signing secret"
+            />
             <button disabled={!secret} onClick={() => void saveSecret(secret)}>
-              Guardar
+              {tr("Save", "Guardar")}
             </button>
-            {app.revenueCat.signingSecretConfigured && <button onClick={() => void saveSecret(null)}>Quitar</button>}
+            {app.revenueCat.signingSecretConfigured && (
+              <button onClick={() => void saveSecret(null)}>{tr("Remove", "Quitar")}</button>
+            )}
           </div>
           {msg && <span className="small">{msg}</span>}
         </div>

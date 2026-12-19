@@ -1,11 +1,17 @@
+import { tr } from "../locale.ts";
 import { useEffect, useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
 import { api, apiBlobUrl, type FeedbackItem } from "../api.ts";
 import { date } from "../format.ts";
 import { useApi } from "../hooks.ts";
 
-const KIND: Record<string, string> = { bug: "Bug", idea: "Mejora", other: "Otro" };
-const STATUS: Record<string, string> = { new: "Nuevo", planned: "Planificado", done: "Hecho", dismissed: "Descartado" };
+const KIND: Record<string, string> = { bug: "Bug", idea: tr("Feature request", "Mejora"), other: tr("Other", "Otro") };
+const STATUS: Record<string, string> = {
+  new: tr("New", "Nuevo"),
+  planned: tr("Planned", "Planificado"),
+  done: tr("Done", "Hecho"),
+  dismissed: tr("Dismissed", "Descartado"),
+};
 
 const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
   const [url, setUrl] = useState<string | null>(null);
@@ -25,10 +31,14 @@ const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
   if (!url) return null;
   return (
     <>
-      <img className="thumb" src={url} alt="Captura adjunta" onClick={() => setOpen(true)} />
+      <img className="thumb" src={url} alt={tr("Attached screenshot", "Captura adjunta")} onClick={() => setOpen(true)} />
       {open && (
         <div className="modal" onClick={() => setOpen(false)}>
-          <img src={url} alt="Captura adjunta" style={{ maxWidth: "90vw", maxHeight: "90vh", borderRadius: 8 }} />
+          <img
+            src={url}
+            alt={tr("Attached screenshot", "Captura adjunta")}
+            style={{ maxWidth: "90vw", maxHeight: "90vh", borderRadius: 8 }}
+          />
         </div>
       )}
     </>
@@ -38,9 +48,11 @@ const Screenshot = ({ appId, id }: { appId: string; id: string }) => {
 export const FeedbackTab = ({ app }: TabProps) => {
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
-  const { data, error, loading, setData } = useApi<FeedbackItem[]>(`/api/apps/${app.id}/feedback${status ? `?status=${status}` : ""}`);
+  const { data, error, loading, setData } = useApi<FeedbackItem[]>(
+    `/api/apps/${app.id}/feedback${status ? `?status=${status}` : ""}`,
+  );
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const rows = data.filter((f) => !kind || f.kind === kind);
   const update = async (f: FeedbackItem, next: string) => {
     await api(`/api/apps/${app.id}/feedback/${f.id}`, { method: "PATCH", body: { status: next } });
@@ -51,16 +63,16 @@ export const FeedbackTab = ({ app }: TabProps) => {
       <div className="row">
         <h2>Feedback</h2>
         <span className="spacer" />
-        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo">
-          <option value="">Todos los tipos</option>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tr("Type", "Tipo")}>
+          <option value="">{tr("All types", "Todos los tipos")}</option>
           {Object.entries(KIND).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
           ))}
         </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
-          <option value="">Todos los estados</option>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tr("Status", "Estado")}>
+          <option value="">{tr("All statuses", "Todos los estados")}</option>
           {Object.entries(STATUS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -68,9 +80,13 @@ export const FeedbackTab = ({ app }: TabProps) => {
           ))}
         </select>
       </div>
-      {rows.length === 0 && <div className="empty">Sin feedback</div>}
+      {rows.length === 0 && <div className="empty">{tr("No feedback", "Sin feedback")}</div>}
       {rows.map((f) => (
-        <article key={f.id} className="row" style={{ alignItems: "flex-start", borderBottom: "1px solid var(--grid)", paddingBottom: 12 }}>
+        <article
+          key={f.id}
+          className="row"
+          style={{ alignItems: "flex-start", borderBottom: "1px solid var(--grid)", paddingBottom: 12 }}
+        >
           {f.has_screenshot ? <Screenshot appId={app.id} id={f.id} /> : null}
           <div className="stack" style={{ gap: 4, flex: 1, minWidth: 240 }}>
             <div className="row small">
@@ -85,12 +101,16 @@ export const FeedbackTab = ({ app }: TabProps) => {
             <div style={{ whiteSpace: "pre-wrap" }}>{f.message}</div>
             {Array.isArray(f.metadata?.recentErrors) && (f.metadata.recentErrors as unknown[]).length > 0 && (
               <details>
-                <summary className="muted small">Errores recientes adjuntos</summary>
+                <summary className="muted small">{tr("Recent errors attached", "Errores recientes adjuntos")}</summary>
                 <pre>{JSON.stringify(f.metadata.recentErrors, null, 2)}</pre>
               </details>
             )}
           </div>
-          <select value={f.status} onChange={(e) => void update(f, e.target.value)} aria-label="Estado del feedback">
+          <select
+            value={f.status}
+            onChange={(e) => void update(f, e.target.value)}
+            aria-label={tr("Feedback status", "Estado del feedback")}
+          >
             {Object.entries(STATUS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}

@@ -1,3 +1,4 @@
+import { tr, decimal } from "../locale.ts";
 import { useState } from "react";
 import { useApi } from "../hooks.ts";
 import { money } from "../format.ts";
@@ -12,26 +13,34 @@ type Result = {
   revenue: number;
   arpu: number;
 };
-const pct = (x: number) => (100 * x).toFixed(1) + "%";
+const pct = (x: number) => decimal(100 * x, 1) + "%";
 function Difference({ a, b }: { a: Result; b: Result }) {
   // Newcombe, método 10, para dos proporciones independientes con intervalos de Wilson.
   const delta = b.rate - a.rate;
   const low = delta - Math.hypot(b.rate - b.low, a.high - a.rate);
   const high = delta + Math.hypot(b.high - b.rate, a.rate - a.low);
-  const pp = (x: number) => (x * 100).toFixed(2);
+  const pp = (x: number) => decimal(x * 100, 2);
   return (
     <div className="stack">
       <strong>
-        {b.variant} frente a {a.variant} · {pp(delta)} puntos porcentuales
+        {b.variant} {tr("vs.", "frente a")} {a.variant} · {pp(delta)} {tr("percentage points", "puntos porcentuales")}
       </strong>
       <div>
-        IC 95 % de Newcombe [{pp(low)}, {pp(high)}] puntos.
+        {tr("95% Newcombe CI [", "IC 95 % de Newcombe [")}
+        {pp(low)}, {pp(high)}
+        {tr("] points.", "] puntos.")}
       </div>
       <p>
         {low > 0 || high < 0
-          ? "La diferencia favorece a " + (low > 0 ? b.variant : a.variant) + "."
-          : "El intervalo incluye cero. Aún no se distingue una mejora."}{" "}
-        Interpreta el resultado al terminar el período previsto, con asignación aleatoria y sin revisiones secuenciales.
+          ? tr("The difference favors ", "La diferencia favorece a ") + (low > 0 ? b.variant : a.variant) + "."
+          : tr(
+              "The interval includes zero. There is no clear improvement yet.",
+              "El intervalo incluye cero. Aún no se distingue una mejora.",
+            )}{" "}
+        {tr(
+          "Evaluate the result at the planned end date. This interval assumes random assignment and no interim testing.",
+          "Interpreta el resultado al terminar el período previsto, con asignación aleatoria y sin revisiones secuenciales.",
+        )}
       </p>
     </div>
   );
@@ -42,10 +51,12 @@ export function ExperimentsTab({ app, days }: TabProps) {
   const { data, error } = useApi<Result[]>(query ? `/api/apps/${app.id}/experiments?days=${days}&${query}` : null);
   return (
     <section className="stack card">
-      <h2>Experimentos A/B</h2>
+      <h2>{tr("A/B experiments", "Experimentos A/B")}</h2>
       <p>
-        Configura un reparto en Flags. Se atribuyen las conversiones y los ingresos de producción desde la primera exposición por
-        usuario, si ocurrió en el período elegido.
+        {tr(
+          "Set the traffic split in Flags. Conversions and production revenue count from each user’s first exposure if it falls within the selected period.",
+          "Configura un reparto en Flags. Se atribuyen las conversiones y los ingresos de producción desde la primera exposición por usuario, si ocurrió en el período elegido.",
+        )}
       </p>
       <form
         className="row"
@@ -56,11 +67,16 @@ export function ExperimentsTab({ app, days }: TabProps) {
         }}
       >
         <input name="key" aria-label="Flag" placeholder="paywall_v2" required />
-        <input name="goal" aria-label="Evento de conversión" placeholder="purchase_completed" required />
-        <button className="primary">Comparar</button>
+        <input
+          name="goal"
+          aria-label={tr("Conversion event", "Evento de conversión")}
+          placeholder="purchase_completed"
+          required
+        />
+        <button className="primary">{tr("Compare", "Comparar")}</button>
       </form>
       {error && <div className="error-box">{error}</div>}
-      {data?.length === 0 && <p>Sin exposiciones para este período.</p>}
+      {data?.length === 0 && <p>{tr("No exposures in this period.", "Sin exposiciones para este período.")}</p>}
       {data?.map((r) => (
         <article key={r.variant} className="stack">
           <h3>
@@ -68,10 +84,11 @@ export function ExperimentsTab({ app, days }: TabProps) {
           </h3>
           <meter min={0} max={1} value={r.rate} style={{ width: "100%" }} />
           <div>
-            {r.converted} de {r.users} usuarios · IC 95 % de Wilson {pct(r.low)} – {pct(r.high)}
+            {r.converted} {tr("of", "de")} {r.users} {tr("users · 95% Wilson CI", "usuarios · IC 95 % de Wilson")} {pct(r.low)} –{" "}
+            {pct(r.high)}
           </div>
           <div>
-            {money(r.revenue)} netos · {money(r.arpu)} por usuario
+            {money(r.revenue)} {tr("net ·", "netos ·")} {money(r.arpu)} {tr("per user", "por usuario")}
           </div>
         </article>
       ))}

@@ -1,19 +1,25 @@
+import { tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Performance } from "../api.ts";
 import { ChartCard, DataTable, LineChart } from "../charts.tsx";
 import { int, ms, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 
-const TREND_LABEL: Record<string, string> = { "app.start": "Arranque de la app", "web.lcp": "LCP (web)", "web.inp": "INP (web)" };
+const TREND_LABEL: Record<string, string> = {
+  "app.start": tr("App startup", "Arranque de la app"),
+  "web.lcp": "LCP (web)",
+  "web.inp": "INP (web)",
+};
 
 export const PerformanceTab = ({ app, days }: TabProps) => {
   const { data, error, loading } = useApi<Performance>(`/api/apps/${app.id}/performance?days=${days}`);
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   if (data.metrics.length === 0)
     return (
       <div className="card empty">
-        Sin métricas de rendimiento. Llama a <code>pulso.markAppReady()</code>, usa <code>startSpan</code>/<code>measure</code> o activa{" "}
+        {tr("No performance metrics yet. Call", "Sin métricas de rendimiento. Llama a")} <code>pulso.markAppReady()</code>
+        {tr(", use", ", usa")} <code>startSpan</code>/<code>measure</code> {tr("or enable", "o activa")}{" "}
         <code>performance: {"{ instrumentFetch: true }"}</code>.
       </div>
     );
@@ -21,14 +27,14 @@ export const PerformanceTab = ({ app, days }: TabProps) => {
     <div className={`stack${loading ? " loading" : ""}`}>
       <section className="card">
         <div className="card-head">
-          <h2>Métricas</h2>
-          <span className="sub">percentiles del periodo</span>
+          <h2>{tr("Metrics", "Métricas")}</h2>
+          <span className="sub">{tr("percentiles for the selected period", "percentiles del periodo")}</span>
         </div>
         <DataTable
           rows={data.metrics}
           columns={[
-            { key: "n", label: "Métrica", render: (m) => m.name },
-            { key: "c", label: "Muestras", num: true, render: (m) => int(m.count) },
+            { key: "n", label: tr("Metric", "Métrica"), render: (m) => m.name },
+            { key: "c", label: tr("Samples", "Muestras"), num: true, render: (m) => int(m.count) },
             { key: "p50", label: "p50", num: true, render: (m) => ms(m.p50, m.unit) },
             { key: "p75", label: "p75", num: true, render: (m) => ms(m.p75, m.unit) },
             { key: "p95", label: "p95", num: true, render: (m) => ms(m.p95, m.unit) },
@@ -40,8 +46,14 @@ export const PerformanceTab = ({ app, days }: TabProps) => {
           <ChartCard
             key={name}
             title={TREND_LABEL[name] ?? name}
-            subtitle="p75 por día"
-            table={{ rows, columns: [{ key: "d", label: "Día", render: (r) => r.day }, { key: "p", label: "p75", num: true, render: (r) => ms(r.p75) }] }}
+            subtitle={tr("daily p75", "p75 por día")}
+            table={{
+              rows,
+              columns: [
+                { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
+                { key: "p", label: "p75", num: true, render: (r) => ms(r.p75) },
+              ],
+            }}
           >
             <LineChart data={rows} series={[{ key: "p75", label: "p75", color: "var(--series-1)" }]} format={(v) => ms(v)} area />
           </ChartCard>
@@ -49,18 +61,18 @@ export const PerformanceTab = ({ app, days }: TabProps) => {
       </div>
       <section className="card">
         <div className="card-head">
-          <h2>Peticiones HTTP</h2>
-          <span className="sub">rutas más lentas (p95 × volumen)</span>
+          <h2>{tr("HTTP requests", "Peticiones HTTP")}</h2>
+          <span className="sub">{tr("slowest routes (p95 × volume)", "rutas más lentas (p95 × volumen)")}</span>
         </div>
         <DataTable
           rows={data.http}
           columns={[
-            { key: "m", label: "Método", render: (r) => r.method },
-            { key: "p", label: "Ruta", render: (r) => <code>{`${r.host}${r.path}`}</code> },
-            { key: "c", label: "Peticiones", num: true, render: (r) => int(r.count) },
+            { key: "m", label: tr("Method", "Método"), render: (r) => r.method },
+            { key: "p", label: tr("Route", "Ruta"), render: (r) => <code>{`${r.host}${r.path}`}</code> },
+            { key: "c", label: tr("Requests", "Peticiones"), num: true, render: (r) => int(r.count) },
             { key: "p50", label: "p50", num: true, render: (r) => ms(r.p50) },
             { key: "p95", label: "p95", num: true, render: (r) => ms(r.p95) },
-            { key: "e", label: "Errores", num: true, render: (r) => pct(r.errorRate) },
+            { key: "e", label: tr("Errors", "Errores"), num: true, render: (r) => pct(r.errorRate) },
           ]}
         />
       </section>

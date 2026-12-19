@@ -1,3 +1,4 @@
+import { tr } from "../locale.ts";
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api, type UserTimeline } from "../api.ts";
@@ -6,11 +7,11 @@ import { date, int, money } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 
 const KIND: Record<string, string> = {
-  track: "Evento",
-  screen: "Pantalla",
+  track: tr("Event", "Evento"),
+  screen: tr("Screen", "Pantalla"),
   error: "Error",
   crash: "Crash",
-  revenue: "Compra",
+  revenue: tr("Purchase", "Compra"),
   feedback: "Feedback",
 };
 
@@ -26,20 +27,25 @@ export const UsersTab = ({ app, sub }: TabProps) => {
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          if (value.trim()) go(`/apps/${app.id}/usuarios/${encodeURIComponent(value.trim())}`);
+          if (value.trim()) go(`/apps/${app.id}/users/${encodeURIComponent(value.trim())}`);
         }}
       >
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="userId o anon:<id>"
+          placeholder={tr("userId or anon:<id>", "userId o anon:<id>")}
           style={{ minWidth: 280 }}
-          aria-label="Usuario"
+          aria-label={tr("User", "Usuario")}
         />
-        <button className="primary">Ver línea de tiempo</button>
+        <button className="primary">{tr("View timeline", "Ver línea de tiempo")}</button>
       </form>
       {!userKey && (
-        <div className="card empty">Busca un usuario para ver todo lo que hizo: eventos, errores, compras y feedback.</div>
+        <div className="card empty">
+          {tr(
+            "Find a user to see their events, errors, purchases and feedback.",
+            "Busca un usuario para ver todo lo que hizo: eventos, errores, compras y feedback.",
+          )}
+        </div>
       )}
       {error && <div className="error-box">{error}</div>}
       {userKey && data && (
@@ -51,7 +57,10 @@ export const UsersTab = ({ app, sub }: TabProps) => {
               onClick={async () => {
                 if (
                   prompt(
-                    "Se borrarán los datos de Pulso, incluidos ingresos asociados. Escribe el identificador para confirmar.",
+                    tr(
+                      "This will delete the user’s Pulso data, including associated revenue. Enter their ID to confirm.",
+                      "Se borrarán los datos de Pulso, incluidos ingresos asociados. Escribe el identificador para confirmar.",
+                    ),
                   ) !== userKey
                 )
                   return;
@@ -61,28 +70,28 @@ export const UsersTab = ({ app, sub }: TabProps) => {
                     body: { confirm: userKey },
                   });
                   setValue("");
-                  go("/apps/" + app.id + "/usuarios");
+                  go("/apps/" + app.id + "/users");
                 } catch {
-                  alert("No se pudo completar el borrado.");
+                  alert(tr("Could not delete user data.", "No se pudo completar el borrado."));
                 }
               }}
             >
-              Eliminar datos de este usuario
+              {tr("Delete this user’s data", "Eliminar datos de este usuario")}
             </button>
             <dl className="kv">
-              <dt>Sesiones</dt>
+              <dt>{tr("Sessions", "Sesiones")}</dt>
               <dd>
-                {int(data.summary.sessions)} ({int(data.summary.crashes ?? 0)} con crash)
+                {int(data.summary.sessions)} ({int(data.summary.crashes ?? 0)} {tr("with crashes)", "con crash)")}
               </dd>
-              <dt>Primera vez</dt>
+              <dt>{tr("First seen", "Primera vez")}</dt>
               <dd>{date(data.summary.first_seen)}</dd>
-              <dt>Última vez</dt>
+              <dt>{tr("Last seen", "Última vez")}</dt>
               <dd>{date(data.summary.last_seen)}</dd>
-              <dt>Plataformas</dt>
+              <dt>{tr("Platforms", "Plataformas")}</dt>
               <dd>{data.summary.platforms ?? "—"}</dd>
-              <dt>Versiones</dt>
+              <dt>{tr("Versions", "Versiones")}</dt>
               <dd>{data.summary.versions ?? "—"}</dd>
-              <dt>Ingresos (LTV)</dt>
+              <dt>{tr("Revenue (LTV)", "Ingresos (LTV)")}</dt>
               <dd>{money(data.summary.ltv)}</dd>
               {Object.entries(data.traits).map(([k, v]) => (
                 <div key={k} style={{ display: "contents" }}>
@@ -95,29 +104,29 @@ export const UsersTab = ({ app, sub }: TabProps) => {
               <DataTable
                 rows={data.subscriptions}
                 columns={[
-                  { key: "p", label: "Producto", render: (s) => s.productId ?? "—" },
-                  { key: "s", label: "Estado", render: (s) => <span className="badge">{s.status}</span> },
-                  { key: "r", label: "Renueva", render: (s) => (s.willRenew ? "Sí" : "No") },
-                  { key: "e", label: "Expira", render: (s) => date(s.expiresAt) },
-                  { key: "pr", label: "Precio", num: true, render: (s) => money(s.lastPrice) },
+                  { key: "p", label: tr("Product", "Producto"), render: (s) => s.productId ?? "—" },
+                  { key: "s", label: tr("Status", "Estado"), render: (s) => <span className="badge">{s.status}</span> },
+                  { key: "r", label: tr("Renews", "Renueva"), render: (s) => (s.willRenew ? tr("Yes", "Sí") : "No") },
+                  { key: "e", label: tr("Expires", "Expira"), render: (s) => date(s.expiresAt) },
+                  { key: "pr", label: tr("Price", "Precio"), num: true, render: (s) => money(s.lastPrice) },
                 ]}
               />
             )}
           </section>
           <section className="card">
             <div className="card-head">
-              <h2>Línea de tiempo</h2>
-              <span className="sub">últimos 300 sucesos</span>
+              <h2>{tr("Timeline", "Línea de tiempo")}</h2>
+              <span className="sub">{tr("last 300 events", "últimos 300 sucesos")}</span>
             </div>
             <DataTable
               rows={data.timeline}
               onRowClick={(t) => {
-                if ((t.kind === "error" || t.kind === "crash") && t.detail) go(`/apps/${app.id}/errores/${t.detail}`);
+                if ((t.kind === "error" || t.kind === "crash") && t.detail) go(`/apps/${app.id}/errors/${t.detail}`);
               }}
               columns={[
-                { key: "t", label: "Fecha", render: (t) => date(t.ts) },
-                { key: "k", label: "Tipo", render: (t) => <span className="badge">{KIND[t.kind] ?? t.kind}</span> },
-                { key: "ti", label: "Detalle", render: (t) => t.title },
+                { key: "t", label: tr("Date", "Fecha"), render: (t) => date(t.ts) },
+                { key: "k", label: tr("Type", "Tipo"), render: (t) => <span className="badge">{KIND[t.kind] ?? t.kind}</span> },
+                { key: "ti", label: tr("Details", "Detalle"), render: (t) => t.title },
                 {
                   key: "d",
                   label: "",

@@ -1,5 +1,6 @@
 {
   "name": "@pulso/dashboard",
+  "description": "Pulso dashboard for product analytics, app health and subscription revenue.",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -7,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "bench:sdk": "node sdk-size.mjs",
+    "test": "vitest run",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "preview": "vite preview"
@@ -16,10 +18,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@testing-library/react": "16.3.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "21.0.4",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "5.1.2"
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Cohort } from "../api.ts";
 import { DataTable, rampCell } from "../charts.tsx";
@@ -9,34 +10,44 @@ export const RetentionTab = ({ app }: TabProps) => {
   const [showTable, setShowTable] = useStored("pulso:retention-table", false);
   const { data, error, loading } = useApi<Cohort[]>(`/api/apps/${app.id}/retention?weeks=${weeks}`);
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const maxK = Math.max(0, ...data.map((c) => c.retention.length));
   return (
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
-        <h2>Retención por cohortes semanales</h2>
-        <span className="sub">% de usuarios de cada cohorte que vuelven N semanas después</span>
+        <h2>{tr("Weekly cohort retention", "Retención por cohortes semanales")}</h2>
+        <span className="sub">
+          {tr(
+            "% of users in each cohort who return N weeks later",
+            "% de usuarios de cada cohorte que vuelven N semanas después",
+          )}
+        </span>
         <span className="spacer" />
-        <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} aria-label="Semanas">
+        <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} aria-label={tr("Weeks", "Semanas")}>
           {[4, 8, 12, 26].map((w) => (
             <option key={w} value={w}>
-              {w} semanas
+              {w} {tr("weeks", "semanas")}
             </option>
           ))}
         </select>
         <button type="button" className="link-button" onClick={() => setShowTable(!showTable)}>
-          {showTable ? "Ver mapa de calor" : "Ver tabla"}
+          {showTable ? tr("Show heatmap", "Ver mapa de calor") : tr("Show table", "Ver tabla")}
         </button>
       </div>
       {data.length === 0 ? (
-        <div className="empty">Aún no hay sesiones suficientes</div>
+        <div className="empty">{tr("Not enough sessions yet", "Aún no hay sesiones suficientes")}</div>
       ) : showTable ? (
         <DataTable
           rows={data}
           columns={[
-            { key: "w", label: "Cohorte", render: (c) => c.week },
-            { key: "s", label: "Usuarios", num: true, render: (c) => int(c.size) },
-            ...Array.from({ length: maxK }, (_, k) => ({ key: `k${k}`, label: `S${k}`, num: true, render: (c: Cohort) => pct(c.retention[k] ?? null) })),
+            { key: "w", label: tr("Cohort", "Cohorte"), render: (c) => c.week },
+            { key: "s", label: tr("Users", "Usuarios"), num: true, render: (c) => int(c.size) },
+            ...Array.from({ length: maxK }, (_, k) => ({
+              key: `k${k}`,
+              label: `${tr("W", "S")}${k}`,
+              num: true,
+              render: (c: Cohort) => pct(c.retention[k] ?? null),
+            })),
           ]}
         />
       ) : (
@@ -44,11 +55,12 @@ export const RetentionTab = ({ app }: TabProps) => {
           <table className="cohort">
             <thead>
               <tr>
-                <th>Cohorte</th>
-                <th className="num">Usuarios</th>
+                <th>{tr("Cohort", "Cohorte")}</th>
+                <th className="num">{tr("Users", "Usuarios")}</th>
                 {Array.from({ length: maxK }, (_, k) => (
                   <th key={k} className="num">
-                    S{k}
+                    {tr("W", "S")}
+                    {k}
                   </th>
                 ))}
               </tr>
@@ -56,13 +68,15 @@ export const RetentionTab = ({ app }: TabProps) => {
             <tbody>
               {data.map((c) => (
                 <tr key={c.week}>
-                  <td style={{ textAlign: "left" }}>semana del {shortDay(c.week)}</td>
+                  <td style={{ textAlign: "left" }}>
+                    {tr("week of", "semana del")} {shortDay(c.week)}
+                  </td>
                   <td className="num">{int(c.size)}</td>
                   {Array.from({ length: maxK }, (_, k) => {
                     const v = c.retention[k];
                     if (v === undefined) return <td key={k} />;
                     return (
-                      <td key={k} style={v === null ? undefined : rampCell(v)} title={`S${k}: ${pct(v)}`}>
+                      <td key={k} style={v === null ? undefined : rampCell(v)} title={`${tr("W", "S")}${k}: ${pct(v)}`}>
                         {pct(v)}
                       </td>
                     );

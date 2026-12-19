@@ -1,3 +1,4 @@
+import { tr } from "./locale.ts";
 import { useState } from "react";
 import type { AppInfo } from "./api.ts";
 import { go, useApi, useStored } from "./hooks.ts";
@@ -23,36 +24,49 @@ export interface TabProps {
   reloadApp: () => void;
 }
 
+const legacyTabs: Record<string, string> = {
+  resumen: "overview",
+  eventos: "events",
+  experimentos: "experiments",
+  embudos: "funnels",
+  retencion: "retention",
+  errores: "errors",
+  rendimiento: "performance",
+  ingresos: "revenue",
+  usuarios: "users",
+  ajustes: "settings",
+};
+
 const TABS: { id: string; label: string; ranged: boolean; Component: (p: TabProps) => React.ReactNode }[] = [
-  { id: "resumen", label: "Resumen", ranged: true, Component: OverviewTab },
-  { id: "eventos", label: "Eventos", ranged: true, Component: EventsTab },
-  { id: "live", label: "En vivo", ranged: false, Component: LiveTab },
-  { id: "experimentos", label: "Experimentos", ranged: true, Component: ExperimentsTab },
-  { id: "embudos", label: "Embudos", ranged: true, Component: FunnelsTab },
-  { id: "retencion", label: "Retención", ranged: false, Component: RetentionTab },
-  { id: "errores", label: "Errores", ranged: true, Component: ErrorsTab },
-  { id: "rendimiento", label: "Rendimiento", ranged: true, Component: PerformanceTab },
-  { id: "ingresos", label: "Ingresos", ranged: true, Component: RevenueTab },
+  { id: "overview", label: tr("Overview", "Resumen"), ranged: true, Component: OverviewTab },
+  { id: "events", label: tr("Events", "Eventos"), ranged: true, Component: EventsTab },
+  { id: "live", label: tr("Live", "En vivo"), ranged: false, Component: LiveTab },
+  { id: "experiments", label: tr("Experiments", "Experimentos"), ranged: true, Component: ExperimentsTab },
+  { id: "funnels", label: tr("Funnels", "Embudos"), ranged: true, Component: FunnelsTab },
+  { id: "retention", label: tr("Retention", "Retención"), ranged: false, Component: RetentionTab },
+  { id: "errors", label: tr("Errors", "Errores"), ranged: true, Component: ErrorsTab },
+  { id: "performance", label: tr("Performance", "Rendimiento"), ranged: true, Component: PerformanceTab },
+  { id: "revenue", label: tr("Revenue", "Ingresos"), ranged: true, Component: RevenueTab },
   { id: "feedback", label: "Feedback", ranged: false, Component: FeedbackTab },
-  { id: "usuarios", label: "Usuarios", ranged: false, Component: UsersTab },
+  { id: "users", label: tr("Users", "Usuarios"), ranged: false, Component: UsersTab },
   { id: "flags", label: "Flags", ranged: false, Component: FlagsTab },
-  { id: "ajustes", label: "Ajustes", ranged: false, Component: SettingsTab },
+  { id: "settings", label: tr("Settings", "Ajustes"), ranged: false, Component: SettingsTab },
 ];
 
 export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: string[] }) => {
   const { data: app, error, reload } = useApi<AppInfo>(`/api/apps/${encodeURIComponent(appId)}`);
   const [days, setDays] = useStored("pulso:days", 30);
   const [userSearch, setUserSearch] = useState("");
-  const current = TABS.find((t) => t.id === tab) ?? (TABS[0] as (typeof TABS)[number]);
+  const current = TABS.find((t) => t.id === (legacyTabs[tab] ?? tab)) ?? (TABS[0] as (typeof TABS)[number]);
 
   if (error) return <div className="error-box">{error}</div>;
-  if (!app || app.id !== appId) return <div className="empty">Cargando…</div>;
+  if (!app || app.id !== appId) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const Component = current.Component;
   return (
     <div>
       <div className="row">
         <a href="#/" className="muted">
-          Portafolio
+          {tr("Portfolio", "Portafolio")}
         </a>
         <span className="muted">/</span>
         <h1>{app.name}</h1>
@@ -71,16 +85,16 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
           className="row"
           onSubmit={(e) => {
             e.preventDefault();
-            if (userSearch.trim()) go(`/apps/${app.id}/usuarios/${encodeURIComponent(userSearch.trim())}`);
+            if (userSearch.trim()) go(`/apps/${app.id}/users/${encodeURIComponent(userSearch.trim())}`);
           }}
         >
           <input
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
-            placeholder="Buscar usuario (userId)"
-            aria-label="Buscar usuario"
+            placeholder={tr("Find a user by ID", "Buscar usuario (userId)")}
+            aria-label={tr("Find a user", "Buscar usuario")}
           />
-          <button type="submit">Ver</button>
+          <button type="submit">{tr("View", "Ver")}</button>
         </form>
       </div>
       <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
@@ -91,7 +105,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
 /** Enlace a la línea de tiempo de un usuario. */
 export const UserLink = ({ appId, userKey }: { appId: string; userKey: string | null | undefined }) =>
   userKey ? (
-    <a href={`#/apps/${appId}/usuarios/${encodeURIComponent(userKey)}`} onClick={(e) => e.stopPropagation()}>
+    <a href={`#/apps/${appId}/users/${encodeURIComponent(userKey)}`} onClick={(e) => e.stopPropagation()}>
       {userKey.length > 28 ? `${userKey.slice(0, 26)}…` : userKey}
     </a>
   ) : (

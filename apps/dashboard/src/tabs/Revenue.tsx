@@ -1,3 +1,4 @@
+import { tr } from "../locale.ts";
 import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
 import type { Revenue } from "../api.ts";
@@ -6,43 +7,48 @@ import { date, int, money, moneyCompact, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 
 const TYPE: Record<string, string> = {
-  INITIAL_PURCHASE: "Compra inicial",
-  RENEWAL: "Renovación",
-  CANCELLATION: "Cancelación",
-  UNCANCELLATION: "Reactivación",
-  NON_RENEWING_PURCHASE: "Compra única",
-  EXPIRATION: "Expiración",
-  BILLING_ISSUE: "Problema de cobro",
-  PRODUCT_CHANGE: "Cambio de producto",
-  SUBSCRIPTION_PAUSED: "Pausa",
-  SUBSCRIPTION_EXTENDED: "Extensión",
-  TRANSFER: "Transferencia",
-  REFUND_REVERSED: "Reembolso revertido",
+  INITIAL_PURCHASE: tr("Initial purchase", "Compra inicial"),
+  RENEWAL: tr("Renewal", "Renovación"),
+  CANCELLATION: tr("Cancellation", "Cancelación"),
+  UNCANCELLATION: tr("Reactivation", "Reactivación"),
+  NON_RENEWING_PURCHASE: tr("One-time purchase", "Compra única"),
+  EXPIRATION: tr("Expiration", "Expiración"),
+  BILLING_ISSUE: tr("Billing issue", "Problema de cobro"),
+  PRODUCT_CHANGE: tr("Product change", "Cambio de producto"),
+  SUBSCRIPTION_PAUSED: tr("Pause", "Pausa"),
+  SUBSCRIPTION_EXTENDED: tr("Extension", "Extensión"),
+  TRANSFER: tr("Transfer", "Transferencia"),
+  REFUND_REVERSED: tr("Refund reversed", "Reembolso revertido"),
 };
 
 export const RevenueTab = ({ app, days }: TabProps) => {
   const [sandbox, setSandbox] = useState(false);
   const { data, error, loading } = useApi<Revenue>(`/api/apps/${app.id}/revenue?days=${days}${sandbox ? "&sandbox=1" : ""}`);
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const k = data.kpis;
   const sandboxToggle = (
     <label className="row small">
-      <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} /> Incluir sandbox
+      <input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} />{" "}
+      {tr("Include sandbox", "Incluir sandbox")}
     </label>
   );
   if (data.recent.length === 0)
     return (
       <div className="card stack">
         <div className="row">
-          <h2>Ingresos (RevenueCat)</h2>
+          <h2>{tr("Revenue (RevenueCat)", "Ingresos (RevenueCat)")}</h2>
           <span className="spacer" />
           {sandboxToggle}
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          Aún no han llegado eventos de RevenueCat para esta app. Conecta el webhook en RevenueCat (Project settings → Integrations → Webhooks) con la URL y el
-          Authorization header de <a href={`#/apps/${app.id}/ajustes`}>Ajustes</a>, y usa el mismo id de usuario en <code>Purchases.logIn(userId)</code> y{" "}
-          <code>pulso.identify(userId)</code> para cruzar ingresos con uso.
+          {tr(
+            "This app has no RevenueCat events yet. Set up a webhook in RevenueCat (Project settings → Integrations → Webhooks) using the URL and authorization header from",
+            "Aún no han llegado eventos de RevenueCat para esta app. Conecta el webhook en RevenueCat (Project settings → Integrations → Webhooks) con la URL y el Authorization header de",
+          )}{" "}
+          <a href={`#/apps/${app.id}/settings`}>{tr("Settings", "Ajustes")}</a>
+          {tr(", then use the same user ID in", ", y usa el mismo id de usuario en")} <code>Purchases.logIn(userId)</code>{" "}
+          {tr("and", "y")} <code>pulso.identify(userId)</code> {tr("to link revenue to usage.", "para cruzar ingresos con uso.")}
         </p>
       </div>
     );
@@ -52,67 +58,120 @@ export const RevenueTab = ({ app, days }: TabProps) => {
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       <div className="row">
-        <span className="muted small">Datos de los webhooks de RevenueCat · precios en USD</span>
+        <span className="muted small">
+          {tr("RevenueCat webhook data · prices in USD", "Datos de los webhooks de RevenueCat · precios en USD")}
+        </span>
         <span className="spacer" />
         {sandboxToggle}
       </div>
       <div className="grid tiles">
-        <Tile label="Ingresos netos" value={moneyCompact(k.netRevenue)} hint={`Brutos ${money(k.grossRevenue)} · reembolsos ${money(k.refunds)}`} />
-        <Tile label="Proceeds (estimado)" value={moneyCompact(k.proceeds)} hint="tras comisión de la tienda e impuestos" />
+        <Tile
+          label={tr("Net revenue", "Ingresos netos")}
+          value={moneyCompact(k.netRevenue)}
+          hint={`${tr("Gross ", "Brutos ")}${money(k.grossRevenue)}${tr(" · refunds ", " · reembolsos ")}${money(k.refunds)}`}
+        />
+        <Tile
+          label={tr("Estimated proceeds", "Proceeds (estimado)")}
+          value={moneyCompact(k.proceeds)}
+          hint={tr("after store fees and taxes", "tras comisión de la tienda e impuestos")}
+        />
         <Tile label="MRR" value={moneyCompact(k.mrr)} hint={`ARR ${moneyCompact(k.arr)}`} />
-        <Tile label="Suscripciones activas" value={int(k.activeSubscriptions)} hint={`${int(k.activeTrials)} trials activos`} />
-        <Tile label="MRR en riesgo" value={moneyCompact(k.atRiskMrr)} hint={`${int(k.billingIssues)} con problema de cobro · ${int(k.cancelledButActive)} canceladas aún activas`} />
-        <Tile label="Nuevas de pago" value={int(k.newPaidSubscriptions)} hint={`${int(k.churned)} bajas (churn)`} />
-        <Tile label="Trials" value={int(k.trialsStarted)} hint={`${int(k.trialConversions)} conversiones`} />
-        <Tile label="ARPU / ARPPU" value={`${money(k.arpu)} / ${money(k.arppu)}`} hint={`${int(k.payingUsers)} pagadores`} />
-        <Tile label="Conversión a pago" value={pct(k.payerConversion)} hint="pagadores / usuarios activos" />
-        <Tile label="Pagadores con crashes" value={int(k.payersWithCrashes)} hint="suscriptores activos con una sesión fallida" />
+        <Tile
+          label={tr("Active subscriptions", "Suscripciones activas")}
+          value={int(k.activeSubscriptions)}
+          hint={`${int(k.activeTrials)}${tr(" active trials", " trials activos")}`}
+        />
+        <Tile
+          label={tr("MRR at risk", "MRR en riesgo")}
+          value={moneyCompact(k.atRiskMrr)}
+          hint={`${int(k.billingIssues)}${tr(" with billing issues · ", " con problema de cobro · ")}${int(k.cancelledButActive)}${tr(" canceled but still active", " canceladas aún activas")}`}
+        />
+        <Tile
+          label={tr("New paid subscriptions", "Nuevas de pago")}
+          value={int(k.newPaidSubscriptions)}
+          hint={`${int(k.churned)}${tr(" churned", " bajas (churn)")}`}
+        />
+        <Tile
+          label="Trials"
+          value={int(k.trialsStarted)}
+          hint={`${int(k.trialConversions)}${tr(" conversions", " conversiones")}`}
+        />
+        <Tile
+          label="ARPU / ARPPU"
+          value={`${money(k.arpu)} / ${money(k.arppu)}`}
+          hint={`${int(k.payingUsers)}${tr(" paying users", " pagadores")}`}
+        />
+        <Tile
+          label={tr("Paid conversion", "Conversión a pago")}
+          value={pct(k.payerConversion)}
+          hint={tr("paying users / active users", "pagadores / usuarios activos")}
+        />
+        <Tile
+          label={tr("Paying users with crashes", "Pagadores con crashes")}
+          value={int(k.payersWithCrashes)}
+          hint={tr("active subscribers who experienced a crash", "suscriptores activos con una sesión fallida")}
+        />
       </div>
       <ChartCard
-        title="Ingresos por día"
-        subtitle="ventas brutas"
+        title={tr("Daily revenue", "Ingresos por día")}
+        subtitle={tr("gross sales", "ventas brutas")}
         table={{
           rows: data.daily,
           columns: [
-            { key: "d", label: "Día", render: (r) => r.day },
-            { key: "r", label: "Ventas", num: true, render: (r) => money(r.revenue) },
-            { key: "f", label: "Reembolsos", num: true, render: (r) => money(r.refunds) },
+            { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
+            { key: "r", label: tr("Sales", "Ventas"), num: true, render: (r) => money(r.revenue) },
+            { key: "f", label: tr("Refunds", "Reembolsos"), num: true, render: (r) => money(r.refunds) },
           ],
         }}
       >
-        <ColumnChart data={data.daily} valueKey="revenue" label="Ventas" format={money} />
+        <ColumnChart data={data.daily} valueKey="revenue" label={tr("Sales", "Ventas")} format={money} />
       </ChartCard>
       <div className="grid cols-2">
-        <ChartCard title="Por producto">
+        <ChartCard title={tr("By product", "Por producto")}>
           <BarList
             rows={data.byProduct}
             label={(r) => r.product}
             value={(r) => r.revenue ?? 0}
             format={money}
-            detail={(r) => `${money(r.revenue)} · ${int(r.transactions)} transacciones`}
+            detail={(r) => `${money(r.revenue)} · ${int(r.transactions)}${tr(" transactions", " transacciones")}`}
           />
         </ChartCard>
-        <ChartCard title="Por plataforma" subtitle="según el uso de cada pagador">
+        <ChartCard
+          title={tr("By platform", "Por plataforma")}
+          subtitle={tr("based on each payer’s usage", "según el uso de cada pagador")}
+        >
           {byKey(data.byPlatform)}
         </ChartCard>
-        <ChartCard title="Por tienda">{byKey(data.byStore)}</ChartCard>
-        <ChartCard title="Por país">{byKey(data.byCountry)}</ChartCard>
+        <ChartCard title={tr("By store", "Por tienda")}>{byKey(data.byStore)}</ChartCard>
+        <ChartCard title={tr("By country", "Por país")}>{byKey(data.byCountry)}</ChartCard>
       </div>
       <section className="card">
         <div className="card-head">
-          <h2>Transacciones recientes</h2>
+          <h2>{tr("Recent transactions", "Transacciones recientes")}</h2>
         </div>
         <DataTable
           rows={data.recent}
           columns={[
-            { key: "t", label: "Fecha", render: (r) => date(r.ts) },
-            { key: "ty", label: "Tipo", render: (r) => `${TYPE[r.type] ?? r.type}${r.cancel_reason ? ` (${r.cancel_reason})` : ""}` },
-            { key: "u", label: "Usuario", render: (r) => <UserLink appId={app.id} userKey={r.user_key ?? r.app_user_id} /> },
-            { key: "p", label: "Producto", render: (r) => r.product_id ?? "—" },
-            { key: "pt", label: "Periodo", render: (r) => r.period_type ?? "—" },
-            { key: "s", label: "Tienda", render: (r) => `${r.store ?? "—"}${r.environment === "SANDBOX" ? " · sandbox" : ""}` },
-            { key: "c", label: "País", render: (r) => r.country ?? "—" },
-            { key: "pr", label: "Precio", num: true, render: (r) => money(r.price_usd) },
+            { key: "t", label: tr("Date", "Fecha"), render: (r) => date(r.ts) },
+            {
+              key: "ty",
+              label: tr("Type", "Tipo"),
+              render: (r) => `${TYPE[r.type] ?? r.type}${r.cancel_reason ? ` (${r.cancel_reason})` : ""}`,
+            },
+            {
+              key: "u",
+              label: tr("User", "Usuario"),
+              render: (r) => <UserLink appId={app.id} userKey={r.user_key ?? r.app_user_id} />,
+            },
+            { key: "p", label: tr("Product", "Producto"), render: (r) => r.product_id ?? "—" },
+            { key: "pt", label: tr("Period", "Periodo"), render: (r) => r.period_type ?? "—" },
+            {
+              key: "s",
+              label: tr("Store", "Tienda"),
+              render: (r) => `${r.store ?? "—"}${r.environment === "SANDBOX" ? " · sandbox" : ""}`,
+            },
+            { key: "c", label: tr("Country", "País"), render: (r) => r.country ?? "—" },
+            { key: "pr", label: tr("Price", "Precio"), num: true, render: (r) => money(r.price_usd) },
           ]}
         />
       </section>

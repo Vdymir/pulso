@@ -1,3 +1,4 @@
+import { tr, locale, decimal } from "./locale.ts";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { shortDay } from "./format.ts";
 
@@ -33,14 +34,15 @@ const niceTicks = (min: number, max: number, count = 4) => {
 
 const tickLabel = (v: number) => {
   const a = Math.abs(v);
-  if (a >= 1_000_000) return `${(v / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1)}M`;
+  if (a >= 1_000_000) return `${decimal(v / 1_000_000, a >= 10_000_000 ? 0 : 1)}M`;
   if (a >= 10_000) return `${Math.round(v / 1000)}K`;
-  return new Intl.NumberFormat("es").format(v);
+  return new Intl.NumberFormat(locale).format(v);
 };
 
 /** El servidor agrupa por día UTC: el día de hoy aún está en curso y no es comparable. */
 const isPartialDay = (day: string) => day === new Date().toISOString().slice(0, 10);
-const dayTitle = (day: string) => (isPartialDay(day) ? `${shortDay(day)} · hoy, en curso` : shortDay(day));
+const dayTitle = (day: string) =>
+  isPartialDay(day) ? `${shortDay(day)}${tr(" · today, in progress", " · hoy, en curso")}` : shortDay(day);
 
 // ───────── Tarjeta con "Ver tabla" ─────────
 
@@ -52,7 +54,7 @@ export interface Column<T> {
 }
 
 export function DataTable<T>({ rows, columns, onRowClick }: { rows: T[]; columns: Column<T>[]; onRowClick?: (row: T) => void }) {
-  if (rows.length === 0) return <div className="empty">Sin datos en este periodo</div>;
+  if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
   return (
     <div className="table-wrap">
       <table>
@@ -107,7 +109,7 @@ export function ChartCard<T>({
         <span className="spacer" />
         {table && (
           <button type="button" className="link-button" onClick={() => setShowTable((s) => !s)}>
-            {showTable ? "Ver gráfico" : "Ver tabla"}
+            {showTable ? tr("Show chart", "Ver gráfico") : tr("Show table", "Ver tabla")}
           </button>
         )}
       </div>
@@ -123,7 +125,11 @@ export const Legend = ({ items, kind = "line" }: { items: { label: string; color
     <div className="legend">
       {items.map((it) => (
         <span key={it.label}>
-          {kind === "line" ? <i className="line-key" style={{ background: it.color }} /> : <i className="swatch" style={{ background: it.color }} />}
+          {kind === "line" ? (
+            <i className="line-key" style={{ background: it.color }} />
+          ) : (
+            <i className="swatch" style={{ background: it.color }} />
+          )}
           {it.label}
         </span>
       ))}
@@ -217,7 +223,7 @@ export function LineChart<T extends { day: string }>({
         width={width}
         height={height}
         role="img"
-        aria-label={`Gráfico de ${series.map((s) => s.label).join(", ")}`}
+        aria-label={`${tr("Chart of ", "Gráfico de ")}${series.map((s) => s.label).join(", ")}`}
         tabIndex={0}
         onPointerMove={(e) => onMove(e.clientX)}
         onPointerLeave={() => setHover(null)}
@@ -230,7 +236,15 @@ export function LineChart<T extends { day: string }>({
         <g transform={`translate(${margin.left},${margin.top})`}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={0} x2={w} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--baseline)" : "var(--grid)"} strokeWidth={1} shapeRendering="crispEdges" />
+              <line
+                x1={0}
+                x2={w}
+                y1={y(t)}
+                y2={y(t)}
+                stroke={t === 0 ? "var(--baseline)" : "var(--grid)"}
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+              />
               <text className="axis-text" x={-8} y={y(t)} dy="0.32em" textAnchor="end">
                 {tickLabel(t)}
               </text>
@@ -249,10 +263,24 @@ export function LineChart<T extends { day: string }>({
               const s = series[0] as Series;
               const p = path(s.key);
               if (!p || data.length < 2) return null;
-              return <path d={`${p}L${x(data.length - 1)},${y(Math.max(lo, 0))}L${x(0)},${y(Math.max(lo, 0))}Z`} fill={s.color} opacity={0.1} />;
+              return (
+                <path
+                  d={`${p}L${x(data.length - 1)},${y(Math.max(lo, 0))}L${x(0)},${y(Math.max(lo, 0))}Z`}
+                  fill={s.color}
+                  opacity={0.1}
+                />
+              );
             })()}
           {series.map((s) => (
-            <path key={s.key} d={path(s.key)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <path
+              key={s.key}
+              d={path(s.key)}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
           ))}
           {partial &&
             series.map((s) => {
@@ -260,8 +288,18 @@ export function LineChart<T extends { day: string }>({
               const b = val(data[data.length - 1] as T, s.key);
               if (a === null || b === null) return null;
               return (
-                <line key={`${s.key}-partial`} x1={x(lastFull)} y1={y(a)} x2={x(data.length - 1)} y2={y(b)} stroke={s.color}
-                  strokeWidth={2} strokeDasharray="3 4" strokeLinecap="round" opacity={0.6} />
+                <line
+                  key={`${s.key}-partial`}
+                  x1={x(lastFull)}
+                  y1={y(a)}
+                  x2={x(data.length - 1)}
+                  y2={y(b)}
+                  stroke={s.color}
+                  strokeWidth={2}
+                  strokeDasharray="3 4"
+                  strokeLinecap="round"
+                  opacity={0.6}
+                />
               );
             })}
           {endLabels.map((e) => (
@@ -277,7 +315,9 @@ export function LineChart<T extends { day: string }>({
               <line x1={x(hover)} x2={x(hover)} y1={0} y2={h} stroke="var(--baseline)" strokeWidth={1} />
               {series.map((s) => {
                 const v = val(hoverRow, s.key);
-                return v === null ? null : <circle key={s.key} cx={x(hover)} cy={y(v)} r={4} fill={s.color} stroke="var(--surface-1)" strokeWidth={2} />;
+                return v === null ? null : (
+                  <circle key={s.key} cx={x(hover)} cy={y(v)} r={4} fill={s.color} stroke="var(--surface-1)" strokeWidth={2} />
+                );
               })}
             </g>
           )}
@@ -356,7 +396,7 @@ export function ColumnChart<T extends { day: string }>({
 
   return (
     <div className="chart" ref={ref}>
-      <svg width={width} height={height} role="img" aria-label={`Gráfico de columnas: ${label}`}>
+      <svg width={width} height={height} role="img" aria-label={`${tr("Column chart of ", "Gráfico de columnas: ")}${label}`}>
         <g transform={`translate(${margin.left},${margin.top})`}>
           {ticks.map((t) => (
             <g key={t}>
@@ -370,7 +410,11 @@ export function ColumnChart<T extends { day: string }>({
             const cx = (i + 0.5) * band;
             return (
               <g key={d.day}>
-                <path d={barPath(cx, num(d))} fill={color} opacity={(hover === null || hover === i ? 1 : 0.75) * (isPartialDay(d.day) ? 0.45 : 1)} />
+                <path
+                  d={barPath(cx, num(d))}
+                  fill={color}
+                  opacity={(hover === null || hover === i ? 1 : 0.75) * (isPartialDay(d.day) ? 0.45 : 1)}
+                />
                 {/* Zona de hover: toda la banda, mayor que la barra. */}
                 <rect
                   x={i * band}
@@ -397,7 +441,10 @@ export function ColumnChart<T extends { day: string }>({
         </g>
       </svg>
       {hoverRow && (
-        <div className="tooltip" style={{ top: 8, left: hx > width / 2 ? undefined : hx + 12, right: hx > width / 2 ? width - hx + 12 : undefined }}>
+        <div
+          className="tooltip"
+          style={{ top: 8, left: hx > width / 2 ? undefined : hx + 12, right: hx > width / 2 ? width - hx + 12 : undefined }}
+        >
           <div className="t-title">{dayTitle(hoverRow.day)}</div>
           <div className="t-row">
             <i className="swatch" style={{ background: color }} />
@@ -430,7 +477,7 @@ export function BarList<T>({
   max?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (rows.length === 0) return <div className="empty">Sin datos en este periodo</div>;
+  if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
   const top = max ?? Math.max(...rows.map((r) => Math.abs(value(r))), 1);
   return (
     <div className="barlist">
@@ -491,19 +538,39 @@ export const Hero = ({ label, value, hint }: { label: string; value: ReactNode; 
 /** Salud por crash-free: color de estado + icono + etiqueta (nunca solo color). */
 export const Health = ({ value }: { value: number | null | undefined }) => {
   if (value === null || value === undefined) return <span className="muted">—</span>;
-  const [cls, icon, text] = value >= 0.995 ? ["good", "✓", "Saludable"] : value >= 0.98 ? ["warning", "!", "Atención"] : ["critical", "✕", "Crítico"];
+  const [cls, icon, text] =
+    value >= 0.995
+      ? ["good", "✓", tr("Healthy", "Saludable")]
+      : value >= 0.98
+        ? ["warning", "!", tr("Needs attention", "Atención")]
+        : ["critical", "✕", tr("Critical", "Crítico")];
   return (
     <span className={`status ${cls}`} title={text}>
       <span className="icon" aria-hidden>
         {icon}
       </span>
-      {(value * 100).toFixed(1)} % <span className="muted small">{text}</span>
+      {decimal(value * 100, 1)}
+      {tr("%", " %")} <span className="muted small">{text}</span>
     </span>
   );
 };
 
 /** Rampa secuencial azul (palette.md), de "casi cero" a máximo. */
-const RAMP = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"];
+const RAMP = [
+  "#cce3fd",
+  "#b6d5f8",
+  "#9dc8f7",
+  "#84b9f3",
+  "#6aabf1",
+  "#519ced",
+  "#338ced",
+  "#257de0",
+  "#2370cd",
+  "#1b64be",
+  "#1757ac",
+  "#0f4a96",
+  "#0e3d7e",
+];
 export const rampCell = (ratio: number) => {
   const i = Math.min(RAMP.length - 1, Math.max(0, Math.round(ratio * (RAMP.length - 1))));
   return { background: RAMP[i], color: i >= 6 ? "#ffffff" : "#0b0b0b" };
@@ -533,7 +600,7 @@ export const CopyField = ({ value, label }: { value: string; label?: string }) =
       <div className="copy">
         <code>{value}</code>
         <button type="button" onClick={() => copy(value)}>
-          {copied === value ? "Copiado" : "Copiar"}
+          {copied === value ? tr("Copied", "Copiado") : tr("Copy", "Copiar")}
         </button>
       </div>
     </div>

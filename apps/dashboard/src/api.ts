@@ -1,3 +1,4 @@
+import {tr} from "./locale.ts";
 const TOKEN_KEY = "pulso:admin-token";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -12,6 +13,16 @@ export const onUnauthorized = (fn: () => void) => {
   return () => void listeners.delete(fn);
 };
 
+const messages: Record<string,string> = {
+  "Name is required": tr("Name is required", "Se requiere un nombre"),
+  "Invalid data": tr("Invalid data", "Datos no válidos"),
+  "Invalid status": tr("Invalid status", "Estado no válido"),
+  "Specify a flag and a conversion event": tr("Specify a flag and a conversion event","Indica el flag y el evento de conversión"),
+  "Choose between 2 and 10 funnel steps": tr("Choose between 2 and 10 funnel steps","Elige entre 2 y 10 pasos del embudo"),
+  "Invalid key (letters, numbers, _ . : -)": tr("Invalid key (letters, numbers, _ . : -)","Clave no válida (letras, números, _ . : -)"),
+  "not found": tr("Not found","No encontrado"),
+};
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(path, {
     method: init.method ?? "GET",
@@ -23,11 +34,14 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   });
   if (res.status === 401) {
     for (const l of listeners) l();
-    throw new UnauthorizedError("No autorizado");
+    throw new UnauthorizedError(tr("Unauthorized", "No autorizado"));
   }
   if (res.status === 204) return null as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((data as { error?: string; message?: string } | null)?.error ?? (data as any)?.message ?? `HTTP ${res.status}`);
+  if (!res.ok) {
+    const message = data?.error ?? data?.message ?? `HTTP ${res.status}`;
+    throw new Error(Object.hasOwn(messages, message) ? messages[message] : message);
+  }
   return data as T;
 }
 

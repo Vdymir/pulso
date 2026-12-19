@@ -1,3 +1,4 @@
+import { tr } from "./locale.ts";
 import { useState } from "react";
 import { type AppInfo, api, type Portfolio as PortfolioData } from "./api.ts";
 import { ChartCard, CopyField, DataTable, Health, Hero, LineChart, slot, Tile } from "./charts.tsx";
@@ -22,7 +23,7 @@ const NewApp = ({ onCreated }: { onCreated: () => void }) => {
   if (!open)
     return (
       <button className="primary" onClick={() => setOpen(true)}>
-        Nueva app
+        {tr("New app", "Nueva app")}
       </button>
     );
   return (
@@ -30,28 +31,41 @@ const NewApp = ({ onCreated }: { onCreated: () => void }) => {
       <div className="card stack">
         {created ? (
           <>
-            <h2>«{created.name}» creada</h2>
-            <CopyField label="Clave pública (SDK)" value={created.publicKey} />
-            <CopyField label="Webhook de RevenueCat" value={created.revenueCat.webhookUrl} />
-            <CopyField label="Authorization header del webhook" value={created.revenueCat.authorizationHeader} />
+            <h2>
+              {tr("“", "«")}
+              {created.name}
+              {tr("” created", "» creada")}
+            </h2>
+            <CopyField label={tr("Public key (SDK)", "Clave pública (SDK)")} value={created.publicKey} />
+            <CopyField label={tr("RevenueCat webhook", "Webhook de RevenueCat")} value={created.revenueCat.webhookUrl} />
+            <CopyField
+              label={tr("Webhook authorization header", "Authorization header del webhook")}
+              value={created.revenueCat.authorizationHeader}
+            />
             <div className="row">
-              <button className="primary" onClick={() => go(`/apps/${created.id}/ajustes`)}>
-                Ver instrucciones de instalación
+              <button className="primary" onClick={() => go(`/apps/${created.id}/settings`)}>
+                {tr("View setup instructions", "Ver instrucciones de instalación")}
               </button>
-              <button onClick={() => setOpen(false)}>Cerrar</button>
+              <button onClick={() => setOpen(false)}>{tr("Close", "Cerrar")}</button>
             </div>
           </>
         ) : (
           <form className="stack" onSubmit={create}>
-            <h2>Nueva app</h2>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre de la app" aria-label="Nombre de la app" />
+            <h2>{tr("New app", "Nueva app")}</h2>
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={tr("App name", "Nombre de la app")}
+              aria-label={tr("App name", "Nombre de la app")}
+            />
             {error && <div className="error-box">{error}</div>}
             <div className="row">
               <button className="primary" disabled={!name.trim()}>
-                Crear
+                {tr("Create", "Crear")}
               </button>
               <button type="button" onClick={() => setOpen(false)}>
-                Cancelar
+                {tr("Cancel", "Cancelar")}
               </button>
             </div>
           </form>
@@ -80,8 +94,8 @@ export const Portfolio = () => {
   return (
     <div className="stack">
       <div className="row">
-        <h1>Portafolio</h1>
-        <span className="muted">Lo que genera cada app</span>
+        <h1>{tr("Portfolio", "Portafolio")}</h1>
+        <span className="muted">{tr("Revenue by app", "Lo que genera cada app")}</span>
         <span className="spacer" />
         <RangeFilter days={days} onChange={setDays} />
         <NewApp onCreated={reload} />
@@ -89,16 +103,23 @@ export const Portfolio = () => {
       {error && <div className="error-box">{error}</div>}
       {data && apps.length === 0 && (
         <div className="card empty">
-          Aún no hay apps. Crea la primera con «Nueva app» y conecta el SDK con su clave pública.
+          {tr(
+            "No apps yet. Select “New app” and connect the SDK using its public key.",
+            "Aún no hay apps. Crea la primera con «Nueva app» y conecta el SDK con su clave pública.",
+          )}
         </div>
       )}
       {data && apps.length > 0 && (
         <div className={`stack${loading ? " loading" : ""}`}>
-          <Hero label={`Ingresos netos · últimos ${days} días`} value={money(data.totals.netRevenue)} hint={`${apps.length} apps`} />
+          <Hero
+            label={`${tr("Net revenue · last ", "Ingresos netos · últimos ")}${days}${tr(" days", " días")}`}
+            value={money(data.totals.netRevenue)}
+            hint={`${apps.length} apps`}
+          />
           <div className="grid tiles">
-            <Tile label="MRR total" value={moneyCompact(data.totals.mrr)} />
-            <Tile label="Usuarios activos" value={compact(data.totals.activeUsers)} />
-            <Tile label="Suscripciones activas" value={compact(data.totals.activeSubscriptions)} />
+            <Tile label={tr("Total MRR", "MRR total")} value={moneyCompact(data.totals.mrr)} />
+            <Tile label={tr("Active users", "Usuarios activos")} value={compact(data.totals.activeUsers)} />
+            <Tile label={tr("Active subscriptions", "Suscripciones activas")} value={compact(data.totals.activeSubscriptions)} />
           </div>
           <section className="card">
             <div className="card-head">
@@ -106,47 +127,74 @@ export const Portfolio = () => {
             </div>
             <DataTable
               rows={apps}
-              onRowClick={(a) => go(`/apps/${a.id}/resumen`)}
+              onRowClick={(a) => go(`/apps/${a.id}/overview`)}
               columns={[
                 { key: "name", label: "App", render: (a) => <strong>{a.name}</strong> },
-                { key: "au", label: "Usuarios activos", num: true, render: (a) => int(a.activeUsers) },
+                { key: "au", label: tr("Active users", "Usuarios activos"), num: true, render: (a) => int(a.activeUsers) },
                 { key: "mau", label: "MAU", num: true, render: (a) => int(a.mau) },
-                { key: "rev", label: "Ingresos netos", num: true, render: (a) => money(a.netRevenue) },
+                { key: "rev", label: tr("Net revenue", "Ingresos netos"), num: true, render: (a) => money(a.netRevenue) },
                 { key: "mrr", label: "MRR", num: true, render: (a) => money(a.mrr) },
-                { key: "subs", label: "Suscripciones", num: true, render: (a) => int(a.activeSubscriptions) },
+                {
+                  key: "subs",
+                  label: tr("Subscriptions", "Suscripciones"),
+                  num: true,
+                  render: (a) => int(a.activeSubscriptions),
+                },
                 { key: "arpu", label: "ARPU", num: true, render: (a) => money(a.arpu) },
-                { key: "cf", label: "Crash-free sesiones", render: (a) => <Health value={a.crashFreeSessions} /> },
-                { key: "iss", label: "Incidencias abiertas", num: true, render: (a) => int(a.openIssues) },
-                { key: "fb", label: "Feedback nuevo", num: true, render: (a) => int(a.newFeedback) },
+                {
+                  key: "cf",
+                  label: tr("Crash-free sessions", "Crash-free sesiones"),
+                  render: (a) => <Health value={a.crashFreeSessions} />,
+                },
+                { key: "iss", label: tr("Open issues", "Incidencias abiertas"), num: true, render: (a) => int(a.openIssues) },
+                { key: "fb", label: tr("New feedback", "Feedback nuevo"), num: true, render: (a) => int(a.newFeedback) },
               ]}
             />
           </section>
           <div className="grid cols-2">
             <ChartCard
-              title="Ingresos netos por app"
-              subtitle={folded ? "8 primeras apps" : "por día"}
+              title={tr("Net revenue by app", "Ingresos netos por app")}
+              subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
               table={{
                 rows: merged,
                 columns: [
-                  { key: "day", label: "Día", render: (r) => r.day },
-                  ...shown.map((a) => ({ key: a.id, label: a.name, num: true, render: (r: (typeof merged)[number]) => money(r[`rev_${a.id}`]) })),
+                  { key: "day", label: tr("Day", "Día"), render: (r) => r.day },
+                  ...shown.map((a) => ({
+                    key: a.id,
+                    label: a.name,
+                    num: true,
+                    render: (r: (typeof merged)[number]) => money(r[`rev_${a.id}`]),
+                  })),
                 ],
               }}
             >
-              <LineChart data={merged} series={shown.map((a, i) => ({ key: `rev_${a.id}`, label: a.name, color: slot(i) }))} format={(v) => money(v)} />
+              <LineChart
+                data={merged}
+                series={shown.map((a, i) => ({ key: `rev_${a.id}`, label: a.name, color: slot(i) }))}
+                format={(v) => money(v)}
+              />
             </ChartCard>
             <ChartCard
-              title="Usuarios activos por app"
-              subtitle={folded ? "8 primeras apps" : "por día"}
+              title={tr("Active users by app", "Usuarios activos por app")}
+              subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
               table={{
                 rows: merged,
                 columns: [
-                  { key: "day", label: "Día", render: (r) => r.day },
-                  ...shown.map((a) => ({ key: a.id, label: a.name, num: true, render: (r: (typeof merged)[number]) => int(r[`users_${a.id}`]) })),
+                  { key: "day", label: tr("Day", "Día"), render: (r) => r.day },
+                  ...shown.map((a) => ({
+                    key: a.id,
+                    label: a.name,
+                    num: true,
+                    render: (r: (typeof merged)[number]) => int(r[`users_${a.id}`]),
+                  })),
                 ],
               }}
             >
-              <LineChart data={merged} series={shown.map((a, i) => ({ key: `users_${a.id}`, label: a.name, color: slot(i) }))} format={(v) => int(v)} />
+              <LineChart
+                data={merged}
+                series={shown.map((a, i) => ({ key: `users_${a.id}`, label: a.name, color: slot(i) }))}
+                format={(v) => int(v)}
+              />
             </ChartCard>
           </div>
         </div>

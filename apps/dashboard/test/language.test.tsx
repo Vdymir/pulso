@@ -1,0 +1,38 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  vi.resetModules();
+});
+
+it.each([
+  [null, "en", "Sign in", "Language", "12.5%"],
+  ["fr", "en", "Sign in", "Language", "12.5%"],
+  ["es", "es", "Entrar", "Idioma", "12,5 %"],
+] as const)("uses the saved language or falls back to English (%s)", async (saved, lang, signIn, selector, percent) => {
+  if (saved) localStorage.setItem("pulso:language", saved);
+  const { App } = await import("../src/App.tsx");
+  const { pct } = await import("../src/format.ts");
+  render(<App />);
+  expect(document.documentElement.lang).toBe(lang);
+  expect(screen.getByRole("button", { name: signIn })).toBeTruthy();
+  expect((screen.getByRole("combobox", { name: selector }) as HTMLSelectElement).value).toBe(lang);
+  expect(pct(0.125)).toBe(percent);
+});
+
+it.each([
+  ["en", "ajustes", "Public key", "Settings"],
+  ["es", "settings", "Clave pública", "Ajustes"],
+])("renders settings in %s and preserves app names", async (lang, tab, title, label) => {
+  localStorage.setItem("pulso:language", lang!);
+  vi.stubGlobal("fetch", async () => Response.json({ id: "demo", name: "Mi aplicación", publicKey: "pk_test", revenueCat: {} }));
+  const { AppView } = await import("../src/AppView.tsx");
+  render(<AppView appId="demo" tab={tab!} sub={[]} />);
+  expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Mi aplicación" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe("#/apps/demo/settings");
+});

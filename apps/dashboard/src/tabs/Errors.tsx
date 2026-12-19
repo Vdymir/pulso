@@ -1,3 +1,4 @@
+import { tr, locale } from "../locale.ts";
 import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
 import { api, type Issue, type IssueDetail } from "../api.ts";
@@ -5,7 +6,12 @@ import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
 import { ago, date, int } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 
-const STATUS: Record<string, string> = { open: "Abierta", regressed: "Regresión", resolved: "Resuelta", ignored: "Ignorada" };
+const STATUS: Record<string, string> = {
+  open: tr("Open", "Abierta"),
+  regressed: tr("Regressed", "Regresión"),
+  resolved: tr("Resolved", "Resuelta"),
+  ignored: tr("Ignored", "Ignorada"),
+};
 
 const Json = ({ value }: { value: unknown }) =>
   value && typeof value === "object" && Object.keys(value).length > 0 ? (
@@ -20,7 +26,7 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
   );
   const [busy, setBusy] = useState(false);
   if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">Cargando…</div>;
+  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const setStatus = async (status: string) => {
     setBusy(true);
     try {
@@ -34,22 +40,22 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       <div className="row">
-        <button onClick={() => go(`/apps/${appId}/errores`)}>← Errores</button>
+        <button onClick={() => go(`/apps/${appId}/errors`)}>{tr("← Errors", "← Errores")}</button>
         <span className="badge">{STATUS[issue.status] ?? issue.status}</span>
         <span className="spacer" />
         {issue.status !== "resolved" && (
           <button disabled={busy} onClick={() => setStatus("resolved")}>
-            Resolver
+            {tr("Resolve", "Resolver")}
           </button>
         )}
         {issue.status !== "ignored" && (
           <button disabled={busy} onClick={() => setStatus("ignored")}>
-            Ignorar
+            {tr("Ignore", "Ignorar")}
           </button>
         )}
         {issue.status !== "open" && (
           <button disabled={busy} onClick={() => setStatus("open")}>
-            Reabrir
+            {tr("Reopen", "Reabrir")}
           </button>
         )}
       </div>
@@ -57,28 +63,32 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
         <h2>
           {issue.type}: {issue.message}
         </h2>
-        {issue.status === "regressed" && <strong>Regresión detectada tras marcar la incidencia como resuelta</strong>}
+        {issue.status === "regressed" && (
+          <strong>
+            {tr("This issue returned after it was resolved", "Regresión detectada tras marcar la incidencia como resuelta")}
+          </strong>
+        )}
         {data.releases.map((r) => (
           <div key={JSON.stringify([r.version, r.ota])}>
-            {r.version ?? "Sin versión"} · {r.ota ?? "Sin OTA"} · {r.events} errores · {r.users} usuarios · {date(r.firstSeen)} –{" "}
-            {date(r.lastSeen)}
+            {r.version ?? tr("Unknown version", "Sin versión")} · {r.ota ?? tr("No OTA update", "Sin OTA")} · {r.events}{" "}
+            {tr("errors ·", "errores ·")} {r.users} {tr("users ·", "usuarios ·")} {date(r.firstSeen)} – {date(r.lastSeen)}
           </div>
         ))}
         {issue.culprit && <code className="muted">{issue.culprit}</code>}
         <dl className="kv">
-          <dt>Eventos</dt>
+          <dt>{tr("Events", "Eventos")}</dt>
           <dd>
-            {int(issue.count)} ({int(issue.fatal_count)} fatales)
+            {int(issue.count)} ({int(issue.fatal_count)} {tr("fatal)", "fatales)")}
           </dd>
-          <dt>Usuarios afectados</dt>
+          <dt>{tr("Affected users", "Usuarios afectados")}</dt>
           <dd>{int(data.users)}</dd>
-          <dt>Usuarios de pago afectados</dt>
+          <dt>{tr("Paying users affected", "Usuarios de pago afectados")}</dt>
           <dd>{int(data.payingUsers)}</dd>
-          <dt>Primera vez</dt>
+          <dt>{tr("First seen", "Primera vez")}</dt>
           <dd>
             {date(issue.first_seen)} · {issue.first_release ?? "—"}
           </dd>
-          <dt>Última vez</dt>
+          <dt>{tr("Last seen", "Última vez")}</dt>
           <dd>
             {date(issue.last_seen)} · {issue.last_release ?? "—"}
           </dd>
@@ -86,54 +96,54 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
       </section>
       <div className="grid cols-2">
         <ChartCard
-          title="Eventos"
-          subtitle="por día"
+          title={tr("Events", "Eventos")}
+          subtitle={tr("per day", "por día")}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: "Día", render: (r) => r.day },
-              { key: "e", label: "Eventos", num: true, render: (r) => int(r.events) },
-              { key: "u", label: "Usuarios", num: true, render: (r) => int(r.users) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
+              { key: "e", label: tr("Events", "Eventos"), num: true, render: (r) => int(r.events) },
+              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
             ],
           }}
         >
-          <ColumnChart data={data.daily} valueKey="events" label="Eventos" format={int} />
+          <ColumnChart data={data.daily} valueKey="events" label={tr("Events", "Eventos")} format={int} />
         </ChartCard>
         <section className="card stack">
-          <h2>Versiones</h2>
+          <h2>{tr("Versions", "Versiones")}</h2>
           <BarList rows={data.versions} label={(r) => r.value} value={(r) => r.events} format={int} />
-          <h2>Plataformas</h2>
+          <h2>{tr("Platforms", "Plataformas")}</h2>
           <BarList rows={data.platforms} label={(r) => r.value} value={(r) => r.events} format={int} />
         </section>
       </div>
       {latest && (
         <section className="card stack">
           <div className="card-head" style={{ margin: 0 }}>
-            <h2>Último evento</h2>
+            <h2>{tr("Latest event", "Último evento")}</h2>
             <span className="sub">
               {date(latest.ts)} · {latest.platform ?? "—"} {latest.app_version ?? ""} ·{" "}
-              {latest.handled ? "controlado" : "no controlado"}
+              {latest.handled ? tr("handled", "controlado") : tr("unhandled", "no controlado")}
             </span>
           </div>
           <div className="row">
-            <span className="muted">Usuario:</span> <UserLink appId={appId} userKey={latest.user_key} />
+            <span className="muted">{tr("User:", "Usuario:")}</span> <UserLink appId={appId} userKey={latest.user_key} />
           </div>
           <h3>Stack trace</h3>
           {latest.rawStack && latest.stack !== latest.rawStack && (
             <details>
-              <summary>Traza original</summary>
+              <summary>{tr("Original stack trace", "Traza original")}</summary>
               <pre>{latest.rawStack}</pre>
             </details>
           )}
-          {latest.stack ? <pre>{latest.stack}</pre> : <span className="muted">Sin stack</span>}
+          {latest.stack ? <pre>{latest.stack}</pre> : <span className="muted">{tr("No stack trace", "Sin stack")}</span>}
           <h3>Breadcrumbs</h3>
           {latest.breadcrumbs?.length ? (
             <DataTable
               rows={latest.breadcrumbs}
               columns={[
-                { key: "t", label: "Hora", render: (b) => new Date(b.ts).toLocaleTimeString("es") },
-                { key: "c", label: "Categoría", render: (b) => b.category },
-                { key: "m", label: "Mensaje", render: (b) => b.message },
+                { key: "t", label: tr("Time", "Hora"), render: (b) => new Date(b.ts).toLocaleTimeString(locale) },
+                { key: "c", label: tr("Category", "Categoría"), render: (b) => b.category },
+                { key: "m", label: tr("Message", "Mensaje"), render: (b) => b.message },
               ]}
             />
           ) : (
@@ -145,7 +155,7 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
               <Json value={latest.tags} />
             </div>
             <div>
-              <h3>Dispositivo</h3>
+              <h3>{tr("Device", "Dispositivo")}</h3>
               <Json value={latest.device} />
             </div>
           </div>
@@ -170,16 +180,18 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
   return (
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
-        <h2>Incidencias</h2>
+        <h2>{tr("Issues", "Incidencias")}</h2>
         {alerts.data?.map((a) => (
-          <a key={a.id} className="badge" href={`#/apps/${app.id}/errores/${a.id}`}>
-            ⚠ {a.type} · {a.users} con compras
+          <a key={a.id} className="badge" href={`#/apps/${app.id}/errors/${a.id}`}>
+            ⚠ {a.type} · {a.users} {tr("paying users", "con compras")}
           </a>
         ))}
-        <span className="sub">errores agrupados · ordenadas por fatales y usuarios</span>
+        <span className="sub">
+          {tr("Grouped errors sorted by fatal events and affected users", "errores agrupados · ordenadas por fatales y usuarios")}
+        </span>
         <span className="spacer" />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
-          <option value="">Todos los estados</option>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tr("Status", "Estado")}>
+          <option value="">{tr("All statuses", "Todos los estados")}</option>
           {Object.entries(STATUS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -188,11 +200,11 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
         </select>
       </div>
       {!data ? (
-        <div className="empty">Cargando…</div>
+        <div className="empty">{tr("Loading…", "Cargando…")}</div>
       ) : (
         <DataTable
           rows={data}
-          onRowClick={(i) => go(`/apps/${app.id}/errores/${i.id}`)}
+          onRowClick={(i) => go(`/apps/${app.id}/errors/${i.id}`)}
           columns={[
             {
               key: "m",
@@ -204,12 +216,16 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
                 </div>
               ),
             },
-            { key: "s", label: "Estado", render: (i) => <span className="badge">{STATUS[i.status] ?? i.status}</span> },
-            { key: "e", label: "Eventos", num: true, render: (i) => int(i.events) },
-            { key: "f", label: "Fatales", num: true, render: (i) => int(i.fatal) },
-            { key: "u", label: "Usuarios", num: true, render: (i) => int(i.users) },
-            { key: "v", label: "Última versión", render: (i) => i.last_release ?? "—" },
-            { key: "l", label: "Última vez", num: true, render: (i) => ago(i.last_seen) },
+            {
+              key: "s",
+              label: tr("Status", "Estado"),
+              render: (i) => <span className="badge">{STATUS[i.status] ?? i.status}</span>,
+            },
+            { key: "e", label: tr("Events", "Eventos"), num: true, render: (i) => int(i.events) },
+            { key: "f", label: tr("Fatal", "Fatales"), num: true, render: (i) => int(i.fatal) },
+            { key: "u", label: tr("Users", "Usuarios"), num: true, render: (i) => int(i.users) },
+            { key: "v", label: tr("Latest version", "Última versión"), render: (i) => i.last_release ?? "—" },
+            { key: "l", label: tr("Last seen", "Última vez"), num: true, render: (i) => ago(i.last_seen) },
           ]}
         />
       )}
