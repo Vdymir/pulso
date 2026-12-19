@@ -234,6 +234,30 @@ CREATE TABLE IF NOT EXISTS app_privacy (
 CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
 CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
 
+-- Who changed what. Never holds secrets; end-user IDs are pseudonymised. Kept for 365 days.
+CREATE TABLE IF NOT EXISTS audit_log (
+  seq INTEGER PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  at INTEGER NOT NULL,
+  app_id TEXT,
+  actor_kind TEXT,
+  actor_id TEXT,
+  actor_name TEXT,
+  via TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  details TEXT,
+  client TEXT
+);
+CREATE INDEX IF NOT EXISTS audit_at ON audit_log(at);
+CREATE INDEX IF NOT EXISTS audit_action_at ON audit_log(action, at);
+
+-- Small server facts that must survive restarts, such as when ADMIN_TOKEN was last used as a bearer.
+CREATE TABLE IF NOT EXISTS server_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
 -- Dashboard access: members, sessions and API tokens. Secrets are stored only as hashes.
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,

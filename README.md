@@ -135,15 +135,16 @@ docker compose up -d --build
 
 Compose publishes only on `127.0.0.1:4318`. Before upgrading, check volume permissions for UID 1000 and proxy placement. See the [migration and secrets guide](apps/website/src/content/docs/docs/deploy.md).
 
-Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
+Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log and Security Center](SECURITY.md#audit-log-and-security-center). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
 
-| Variable           | Default                                                    | Purpose                                                                                                                     |
-| ------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`      | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it. |
-| `ADMIN_TOKEN_FILE` | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                          |
-| `PUBLIC_URL`       | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                     |
-| `DATABASE_PATH`    | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                 |
-| `PORT`             | `4318`                                                     | HTTP port                                                                                                                   |
+| Variable           | Default                                                    | Purpose                                                                                                                      |
+| ------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`      | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it.  |
+| `ADMIN_TOKEN_FILE` | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                           |
+| `PUBLIC_URL`       | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                      |
+| `TRUST_PROXY`      | Off                                                        | Set to `1` behind one reverse proxy that appends `X-Forwarded-For`, so sign-in limits and the audit log see client addresses |
+| `DATABASE_PATH`    | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
+| `PORT`             | `4318`                                                     | HTTP port                                                                                                                    |
 
 ## Development
 

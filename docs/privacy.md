@@ -21,8 +21,9 @@ Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in 
 | Revenue              | RevenueCat events: product, price, store, country, transaction IDs and the webhook payload without attributes | `revenueDays`     |
 | Dashboard team       | Member emails and names, password hashes, sessions and API token hashes                                       | Until removed     |
 | App setup            | App names, public keys, webhook secrets, feature flags and source maps                                        | Until removed     |
+| Audit log            | Dashboard and API actions: time, member email or token name, client address, target and details               | 365 days          |
 
-Pulso doesn't store the IP addresses of your app's users. The server uses the caller's address only in memory, to throttle failed dashboard sign-ins. Your reverse proxy may still log addresses, so include its logs in your own retention plan. The SDKs keep a queue, consent choices and an anonymous ID on the device. In the JavaScript SDK, `anonymousId: false` avoids persisting the anonymous ID.
+Pulso doesn't store the IP addresses of your app's users: it doesn't record SDK traffic or webhooks. For the dashboard and `/api`, the server uses the caller's address in memory to throttle failed sign-ins, and stores it in the [audit log](#audit-log) with each sign-in attempt and recorded action. Your reverse proxy may still log addresses, so include its logs in your own retention plan. The SDKs keep a queue, consent choices and an anonymous ID on the device. In the JavaScript SDK, `anonymousId: false` avoids persisting the anonymous ID.
 
 ## Privacy layers
 
@@ -107,7 +108,7 @@ Pulso isn't your accounting system. App Store, Google Play and RevenueCat keep t
 
 When someone asks for their data or for its deletion, find their user ID: the ID your app passes to `identify`. People who never signed in appear in **Users** as `anon:` followed by their anonymous ID.
 
-In the dashboard, open **Users** and select the person. **Download data (JSON)** exports everything Pulso stores about them, and **Delete this user’s data** erases it after you confirm the ID. Both require the `admin` role.
+In the dashboard, open **Users** and select the person. **Download data (JSON)** exports everything Pulso stores about them, and **Delete this user’s data** erases it after you confirm the ID. Both require the `admin` role, and both are recorded in the [audit log](#audit-log) with a pseudonym instead of the user ID.
 
 For scripts, create an API token under **Access** with the `manage` scope, limited to the app, and a short expiry. A bearer token doesn't need the dashboard's CSRF header. Replace the placeholders, and URL-encode the user ID if it contains reserved characters such as `/` or spaces.
 
@@ -138,6 +139,16 @@ curl -fsS -X PUT "$PULSO_URL/api/apps/$APP_ID/privacy" \
   -H "Authorization: Bearer $PULSO_TOKEN" -H "content-type: application/json" \
   -d '{"scrub":true,"scrubKeys":["address"],"retention":{"analyticsDays":395,"errorsDays":90,"feedbackDays":365,"screenshotDays":30,"revenueDays":null}}'
 ```
+
+## Audit log
+
+The audit log records who changed what in Pulso, so it holds personal data about your team rather than your app's users:
+
+- The email of the member who acted, or the name of the API token, and the client address the server saw. Behind a reverse proxy, that address is the proxy's unless `TRUST_PROXY=1` is set.
+- Member emails in the details of invites and member changes, and the email typed in each failed sign-in, which may belong to someone who isn't a member.
+- A pseudonym for each end user whose data was exported or erased: `sha256:` followed by the first 16 hex characters of the SHA-256 hash of the user ID. It isn't salted, so anyone who knows the ID can match it. Treat it as pseudonymised personal data, not as anonymous data.
+
+Passwords, tokens, session cookies, invite links and webhook secrets are never recorded. Entries are deleted after 365 days, when the server starts and then every hour. This period doesn't follow the apps' retention settings. Removing a member, deleting an app or erasing a user doesn't delete their entries, so the log can show that the erasure happened. Only the owner and admins can read the log. See [Audit log and Security Center](../SECURITY.md#audit-log-and-security-center) for the full list of actions.
 
 ## RevenueCat
 

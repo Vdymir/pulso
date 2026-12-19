@@ -39,13 +39,14 @@ pública (`pk_…`) y la URL del webhook de RevenueCat.
 Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
 `bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
 
-| Variable           | Por defecto                              | Para qué                                                                                                       |
-| ------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`      | Temporal en desarrollo si no hay archivo | Credencial del propietario para el panel y `/api`. Al rotarlo se cierran las sesiones abiertas con él.         |
-| `ADMIN_TOKEN_FILE` | Sin definir                              | Ruta a un archivo secreto. En producción define este valor o `ADMIN_TOKEN`, nunca ambos.                       |
-| `PUBLIC_URL`       | `http://localhost:4318`                  | URL pública (la del webhook que ves en Ajustes). Con `https://`, las cookies de sesión se marcan como `Secure` |
-| `DATABASE_PATH`    | `apps/server/pulso.db`                   | Fichero SQLite                                                                                                 |
-| `PORT`             | `4318`                                   | Puerto                                                                                                         |
+| Variable           | Por defecto                              | Para qué                                                                                                                                                                |
+| ------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`      | Temporal en desarrollo si no hay archivo | Credencial del propietario para el panel y `/api`. Al rotarlo se cierran las sesiones abiertas con él.                                                                  |
+| `ADMIN_TOKEN_FILE` | Sin definir                              | Ruta a un archivo secreto. En producción define este valor o `ADMIN_TOKEN`, nunca ambos.                                                                                |
+| `PUBLIC_URL`       | `http://localhost:4318`                  | URL pública (la del webhook que ves en Ajustes). Con `https://`, las cookies de sesión se marcan como `Secure`                                                          |
+| `TRUST_PROXY`      | Desactivado                              | Pon `1` detrás de un único proxy inverso que añada `X-Forwarded-For`, para que los límites de inicio de sesión y el registro de actividad vean la dirección del cliente |
+| `DATABASE_PATH`    | `apps/server/pulso.db`                   | Fichero SQLite                                                                                                                                                          |
+| `PORT`             | `4318`                                   | Puerto                                                                                                                                                                  |
 
 ### Producción
 
@@ -59,7 +60,7 @@ Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier si
 persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
 Haz copias de seguridad de la base de datos y elige [plazos de conservación](docs/privacy.es.md#conservación) para cada app.
 
-Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita a tu equipo como miembros con roles y da al servidor MCP y a CI sus propios tokens de API con alcances limitados, como se explica en [Acceso del equipo](apps/website/src/content/docs/es/docs/deploy.md#acceso-del-equipo). Nunca pongas un token en una app.
+Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita a tu equipo como miembros con roles y da al servidor MCP y a CI sus propios tokens de API con alcances limitados, como se explica en [Acceso del equipo](apps/website/src/content/docs/es/docs/deploy.md#acceso-del-equipo). En **Seguridad**, los administradores ven recomendaciones para el servidor y un registro de actividad con los inicios de sesión, los accesos denegados y los cambios, que se conserva 365 días. Consulta [Registro de actividad y Centro de seguridad](SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad). Nunca pongas un token en una app.
 
 ## Usar el SDK
 

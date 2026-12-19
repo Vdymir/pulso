@@ -1341,3 +1341,211 @@ button.primary[aria-disabled="true"]:hover {
   color: var(--danger-text);
   font-size: 12px;
 }
+
+/* Security Center */
+.security-tabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.security-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.security-tabs a + a {
+  border-left: 1px solid var(--border);
+}
+.security-tabs a:hover {
+  background: var(--hover-wash);
+}
+.security-tabs a[aria-current="page"] {
+  background: var(--selected);
+  font-weight: 600;
+}
+/* The segmented control clips overflow, so draw the focus ring inside. */
+.security-tabs a:focus-visible {
+  outline-offset: -2px;
+}
+.security-status,
+.security-summary,
+.check p {
+  margin: 0;
+}
+.security-summary {
+  font-size: 15px;
+  font-weight: 500;
+}
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.level-risk {
+  color: var(--danger-text);
+  border-color: var(--status-critical);
+}
+.level-warn {
+  border-color: var(--status-warning);
+}
+.level-info {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.level-ok {
+  color: var(--success-text);
+  border-color: var(--status-good);
+}
+.checks,
+.check-apps,
+.passing ul,
+.audit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.checks {
+  display: grid;
+  gap: 12px;
+}
+.check {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left-width: 4px;
+}
+.check-risk {
+  border-left-color: var(--status-critical);
+}
+.check-warn {
+  border-left-color: var(--status-warning);
+}
+.check-info {
+  border-left-color: var(--accent);
+}
+.check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.check-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.check-apps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.check-apps a:hover {
+  background: var(--hover-wash);
+}
+.passing summary {
+  font-weight: 600;
+}
+.passing ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.passing li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.passing li svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--success-text);
+}
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.audit-filters .field {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+.audit-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.audit-entry:last-child {
+  border-bottom: 0;
+}
+.audit-entry:focus-visible {
+  outline-offset: -2px;
+}
+.audit-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hover-wash);
+  color: var(--text-secondary);
+}
+.audit-icon.alert {
+  color: var(--danger-text);
+}
+.audit-text,
+.audit-meta {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.audit-meta {
+  margin-top: 2px;
+}
+.audit-time {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .topbar-link {
+    padding-inline: 8px;
+  }
+  .topbar-link svg {
+    display: none;
+  }
+  .audit-filters .field {
+    max-width: none;
+  }
+  .audit-entry {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .audit-time {
+    grid-column: 2;
+  }
+}
+/* Below 400px the brand keeps only its icon so the admin links fit on one row. */
+@media (max-width: 400px) {
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

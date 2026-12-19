@@ -16,6 +16,7 @@ import {
   SESSION_MAX_MS,
   TOKEN_SCOPES,
 } from "./access.ts";
+import { type AuditActor, createAudit, pseudonym } from "./audit.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
@@ -23,6 +24,7 @@ import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
+import { securityChecks } from "./security.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { shortId, token } from "./util.ts";
 
@@ -32,6 +34,13 @@ export interface Config {
   publicUrl: string;
   /** Clock for sessions, invites and tokens. Injected by tests. */
   now?: () => number;
+  /** Where ADMIN_TOKEN came from, for the Security Center. */
+  adminTokenSource?: "env" | "file" | "temporary";
+  /**
+   * Behind one reverse proxy that appends to X-Forwarded-For, take the client address from its last entry.
+   * Leave it off when clients reach Pulso directly: they could forge the header.
+   */
+  trustProxy?: boolean;
 }
 
 type AppRow = {
@@ -53,8 +62,10 @@ interface Ctx {
   readonly path: string;
   /** Who is calling /api. Null on public routes. */
   readonly principal: Principal | null;
-  /** Client address for rate limits, when the platform knows it. */
+  /** Client address for rate limits and the audit log, when the platform knows it. */
   readonly remote: string | undefined;
+  /** What the audit entry of this request records. Handlers fill in details, or the target and app of new things. */
+  readonly audit: { details: Record<string, unknown>; target?: string; appId?: string };
   query(name: string): string | undefined;
   header(name: string): string | undefined;
   param(name: string): string;
@@ -90,6 +101,7 @@ export const createApp = (db: DB, config: Config) => {
   const rc = createRevenueCat(db);
   const now = config.now ?? Date.now;
   const access = createAccess(db, config.adminToken, now);
+  const audit = createAudit(db, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
@@ -138,7 +150,13 @@ export const createApp = (db: DB, config: Config) => {
     method: Method,
     path: HttpRouter.PathInput,
     handler: Handler,
-    options: { limit?: number; tooLarge?: () => Response; guard?: Guard } = {},
+    options: {
+      limit?: number;
+      tooLarge?: () => Response;
+      guard?: Guard;
+      /** Audit action recorded when the request succeeds, such as "flag.update". */
+      audit?: string;
+    } = {},
   ) => {
     const { limit = 10_000_000, tooLarge = () => json({ error: "payload too large" }, 413) } = options;
     const guard: Guard = options.guard ?? (method === "GET" ? "read" : "write");
@@ -148,6 +166,17 @@ export const createApp = (db: DB, config: Config) => {
       const url = new URL(request.url, "http://localhost");
       const header = (name: string) => request.headers[name.toLowerCase()];
       let principal: Principal | null = null;
+      const forwarded = config.trustProxy ? header("x-forwarded-for")?.split(",").at(-1)?.trim() : undefined;
+      const remote = forwarded || Option.getOrUndefined(request.remoteAddress);
+      const denied = (reason: "permission" | "app", p: Principal) => {
+        audit.record({
+          action: "access.denied",
+          actor: p,
+          appId: params.appId ?? null,
+          details: { method, route: String(path), reason, ...(reason === "permission" ? { needs: guard } : {}) },
+          client: remote,
+        });
+      };
       if (url.pathname.startsWith("/api/")) {
         if (guard === "public") {
           // Public routes set cookies, so they need the CSRF header too.
@@ -156,9 +185,15 @@ export const createApp = (db: DB, config: Config) => {
           const result = authenticate(request.method, header, request.cookies);
           if (HttpServerResponse.isHttpServerResponse(result)) return result;
           principal = result;
-          if (guard !== "session" && !principal.permissions.has(guard)) return json({ error: "forbidden" }, 403);
+          if (guard !== "session" && !principal.permissions.has(guard)) {
+            denied("permission", principal);
+            return json({ error: "forbidden" }, 403);
+          }
           // An app outside the principal's reach looks the same as an app that does not exist.
-          if (params.appId !== undefined && !canAccessApp(principal, params.appId)) return json({ error: "not found" }, 404);
+          if (params.appId !== undefined && !canAccessApp(principal, params.appId)) {
+            denied("app", principal);
+            return json({ error: "not found" }, 404);
+          }
         }
       }
       if (Number(header("content-length") ?? 0) > limit) return tooLarge();
@@ -176,7 +211,8 @@ export const createApp = (db: DB, config: Config) => {
       const ctx: Ctx = {
         path: url.pathname,
         principal,
-        remote: Option.getOrUndefined(request.remoteAddress),
+        remote,
+        audit: { details: {} },
         query: (name) => url.searchParams.get(name) ?? undefined,
         header,
         param: (name) => params[name] ?? "",
@@ -193,7 +229,24 @@ export const createApp = (db: DB, config: Config) => {
         ),
       };
       const result = handler(ctx);
-      return HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
+      const response = HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
+      if (options.audit && principal && response.status < 400) {
+        // End-user IDs are pseudonymised; other path parameters name Pulso objects, never secrets.
+        const target =
+          ctx.audit.target ??
+          (params.userKey !== undefined
+            ? pseudonym(params.userKey)
+            : (params.memberId ?? params.tokenId ?? params.key ?? params.issueId ?? params.id ?? null));
+        audit.record({
+          action: options.audit,
+          actor: principal,
+          appId: ctx.audit.appId ?? params.appId ?? null,
+          target,
+          details: ctx.audit.details,
+          client: remote,
+        });
+      }
+      return response;
     }).pipe(Effect.catchTag("BodyTooLarge", () => Effect.succeed(tooLarge())));
     routes.push(
       HttpRouter.route(method, path, path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run),
@@ -321,6 +374,8 @@ export const createApp = (db: DB, config: Config) => {
   const failed = (keys: string[]) => {
     for (const k of keys) (k.startsWith("client:") ? clientLimit : accountLimit).fail(k);
   };
+  /** The owner as recorded when signing in to the dashboard (a session, not bearer use). */
+  const ownerSession: AuditActor = { kind: "owner", id: "owner", name: "Owner", sessionHash: "session" };
 
   post(
     "/api/auth/login",
@@ -339,13 +394,15 @@ export const createApp = (db: DB, config: Config) => {
           const blocked = throttled(keys);
           if (blocked) return blocked;
           // Only ADMIN_TOKEN opens a dashboard session; API tokens stay bearer-only.
-          const principal = body.data.token.startsWith("pat_") ? null : access.fromBearer(body.data.token);
+          const principal = body.data.token.startsWith("pat_") ? null : access.fromBearer(body.data.token, false);
           if (!principal) {
             failed(keys);
+            audit.record({ action: "auth.login_failed", actor: null, details: { method: "token" }, client: c.remote });
             return json({ error: "Invalid credentials" }, 401);
           }
           accountLimit.reset("owner");
           const secret = access.openSession(null);
+          audit.record({ action: "auth.login", actor: ownerSession, details: { method: "token" }, client: c.remote });
           return signedIn(c, access.ownerPrincipal(), secret);
         }
         const { email, password } = body.data;
@@ -355,11 +412,20 @@ export const createApp = (db: DB, config: Config) => {
         const member = yield* Effect.promise(() => access.verifyPassword(email, password));
         if (!member) {
           failed(keys);
+          audit.record({
+            action: "auth.login_failed",
+            actor: null,
+            target: email,
+            details: { method: "password" },
+            client: c.remote,
+          });
           return json({ error: "Invalid credentials" }, 401);
         }
         accountLimit.reset(`email:${email}`);
         const secret = access.openSession(member.id);
-        return signedIn(c, access.memberPrincipal(member, ""), secret);
+        const principal = access.memberPrincipal(member, "session");
+        audit.record({ action: "auth.login", actor: principal, details: { method: "password" }, client: c.remote });
+        return signedIn(c, principal, secret);
       }),
     { guard: "public", limit: 10_000 },
   );
@@ -370,7 +436,7 @@ export const createApp = (db: DB, config: Config) => {
       if (c.principal?.sessionHash) access.closeSession(c.principal.sessionHash);
       return noContent().pipe(HttpServerResponse.setHeaders({ ...noStore, "set-cookie": sessionCookie(c, "", 0) }));
     },
-    { guard: "session" },
+    { guard: "session", audit: "auth.logout" },
   );
 
   get("/api/auth/me", (c) => json(describePrincipal(c.principal as Principal)).pipe(HttpServerResponse.setHeaders(noStore)), {
@@ -402,7 +468,9 @@ export const createApp = (db: DB, config: Config) => {
         const member = yield* Effect.promise(() => access.acceptInvite(body.data.token, body.data.password));
         if (!member) return json({ error: "This invitation is invalid or has expired" }, 404);
         const secret = access.openSession(member.id);
-        return signedIn(c, access.memberPrincipal(member, ""), secret);
+        const principal = access.memberPrincipal(member, "session");
+        audit.record({ action: "auth.invite_accepted", actor: principal, target: member.id, client: c.remote });
+        return signedIn(c, principal, secret);
       }),
     { guard: "public", limit: 10_000 },
   );
@@ -434,9 +502,12 @@ export const createApp = (db: DB, config: Config) => {
         if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
         if (db.prepare("SELECT 1 FROM members WHERE email = ?").get(body.data.email))
           return json({ error: "That email already has access" }, 409);
-        return json(access.createMember(body.data), 201);
+        const created = access.createMember(body.data);
+        c.audit.target = created.member.id;
+        c.audit.details = { email: body.data.email, role: body.data.role, appIds: body.data.appIds };
+        return json(created, 201);
       }),
-    { guard: "admin" },
+    { guard: "admin", audit: "member.invite" },
   );
 
   add(
@@ -455,9 +526,10 @@ export const createApp = (db: DB, config: Config) => {
         if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
         if (isSelf(c) && (body.data.role !== undefined || body.data.appIds !== undefined)) return selfChange();
         const member = access.updateMember(c.param("memberId"), body.data);
+        c.audit.details = { ...body.data, email: member?.email };
         return member ? json(member) : json({ error: "not found" }, 404);
       }),
-    { guard: "admin" },
+    { guard: "admin", audit: "member.update" },
   );
 
   add(
@@ -466,9 +538,10 @@ export const createApp = (db: DB, config: Config) => {
     (c) => {
       if (isSelf(c)) return selfChange();
       const result = access.resetMember(c.param("memberId"));
+      c.audit.details = { email: result?.member.email };
       return result ? json(result) : json({ error: "not found" }, 404);
     },
-    { guard: "admin" },
+    { guard: "admin", audit: "member.reset" },
   );
 
   add(
@@ -476,9 +549,10 @@ export const createApp = (db: DB, config: Config) => {
     "/api/access/members/:memberId",
     (c) => {
       if (isSelf(c)) return selfChange();
+      c.audit.details = { email: access.findMember(c.param("memberId"))?.email };
       return access.deleteMember(c.param("memberId")) ? noContent() : json({ error: "not found" }, 404);
     },
-    { guard: "admin" },
+    { guard: "admin", audit: "member.remove" },
   );
 
   get("/api/access/tokens", () => json(access.listTokens()), { guard: "admin" });
@@ -499,16 +573,28 @@ export const createApp = (db: DB, config: Config) => {
         if (!body.success) return json({ error: "Enter a name and at least one scope" }, 400);
         if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
         const principal = c.principal as Principal;
-        return json(access.createToken({ ...body.data, createdBy: principal.email ?? principal.id }), 201);
+        const created = access.createToken({ ...body.data, createdBy: principal.email ?? principal.id });
+        c.audit.target = created.token.id;
+        c.audit.details = {
+          name: body.data.name,
+          scopes: created.token.scopes,
+          appIds: body.data.appIds,
+          expiresAt: created.token.expiresAt,
+        };
+        return json(created, 201);
       }),
-    { guard: "admin" },
+    { guard: "admin", audit: "token.create" },
   );
 
   add(
     "DELETE",
     "/api/access/tokens/:tokenId",
-    (c) => (access.revokeToken(c.param("tokenId")) ? noContent() : json({ error: "not found" }, 404)),
-    { guard: "admin" },
+    (c) => {
+      const name = access.listTokens().find((t) => t.id === c.param("tokenId"))?.name;
+      c.audit.details = { name };
+      return access.revokeToken(c.param("tokenId")) ? noContent() : json({ error: "not found" }, 404);
+    },
+    { guard: "admin", audit: "token.revoke" },
   );
 
   // ───────── Dashboard API (/api, requires a signed-in principal) ─────────
@@ -558,9 +644,12 @@ export const createApp = (db: DB, config: Config) => {
         db.prepare(
           "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         ).run(row.id, row.name, row.public_key, row.rc_webhook_auth, row.rc_signing_secret, row.created_at);
+        c.audit.target = row.id;
+        c.audit.appId = row.id;
+        c.audit.details = { name: row.name };
         return json(publicApp(row, c.principal), 201);
       }),
-    { guard: "manage" },
+    { guard: "manage", audit: "app.create" },
   );
 
   get("/api/apps/:appId", (c) => {
@@ -585,9 +674,14 @@ export const createApp = (db: DB, config: Config) => {
         if (body.data.name) db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(body.data.name, a.id);
         if (body.data.rcSigningSecret !== undefined)
           db.prepare("UPDATE apps SET rc_signing_secret = ? WHERE id = ?").run(body.data.rcSigningSecret || null, a.id);
+        // Record that the signing secret changed, never its value.
+        c.audit.details = {
+          ...(body.data.name ? { name: body.data.name } : {}),
+          ...(body.data.rcSigningSecret !== undefined ? { signingSecret: body.data.rcSigningSecret ? "set" : "removed" } : {}),
+        };
         return json(publicApp(appById.get(a.id) as AppRow, c.principal));
       }),
-    { guard: "manage" },
+    { guard: "manage", audit: "app.update" },
   );
 
   add(
@@ -599,7 +693,7 @@ export const createApp = (db: DB, config: Config) => {
       db.prepare("UPDATE apps SET public_key = ? WHERE id = ?").run(token("pk_"), a.id);
       return json(publicApp(appById.get(a.id) as AppRow, c.principal));
     },
-    { guard: "manage" },
+    { guard: "manage", audit: "app.rotate_key" },
   );
 
   add(
@@ -609,9 +703,10 @@ export const createApp = (db: DB, config: Config) => {
       const a = requireApp(c);
       if (!a) return json({ error: "not found" }, 404);
       db.prepare("DELETE FROM apps WHERE id = ?").run(a.id);
+      c.audit.details = { name: a.name };
       return noContent();
     },
-    { guard: "manage" },
+    { guard: "manage", audit: "app.delete" },
   );
 
   const scoped = (path: string, handler: (c: Ctx, a: AppRow) => Response | Effect.Effect<Response, BodyTooLarge>) =>
@@ -666,9 +761,10 @@ export const createApp = (db: DB, config: Config) => {
           file,
           JSON.stringify(map),
         );
+        c.audit.details = { release, platform, file };
         return noContent();
       }),
-    { limit: 25_000_000, guard: "sourcemaps" },
+    { limit: 25_000_000, guard: "sourcemaps", audit: "sourcemap.upload" },
   );
 
   scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
@@ -712,7 +808,7 @@ export const createApp = (db: DB, config: Config) => {
         eraseUser(db, a.id, key);
         return noContent();
       }),
-    { guard: "manage" },
+    { guard: "manage", audit: "user.erase" },
   );
   scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
   // Access and portability requests: everything stored about one user, as a JSON download.
@@ -727,7 +823,7 @@ export const createApp = (db: DB, config: Config) => {
         HttpServerResponse.setHeaders({ "cache-control": "no-store", "content-disposition": `attachment; filename="${name}"` }),
       );
     },
-    { guard: "manage" },
+    { guard: "manage", audit: "user.export" },
   );
 
   scoped("privacy", (_c, a) => json(privacy.settings(a.id)));
@@ -743,9 +839,10 @@ export const createApp = (db: DB, config: Config) => {
         privacy.save(a.id, body.data);
         // Apply shorter retention right away instead of waiting for the hourly sweep.
         const deleted = privacy.sweepApp(a.id);
+        c.audit.details = { ...body.data, deleted };
         return json({ ...privacy.settings(a.id), deleted });
       }),
-    { guard: "manage" },
+    { guard: "manage", audit: "privacy.update" },
   );
   scoped("feedback", (c, a) => {
     const status = c.query("status");
@@ -795,60 +892,114 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "read" },
   );
 
-  add("PATCH", "/api/apps/:appId/issues/:issueId", (c) =>
-    Effect.gen(function* () {
-      const body = z.object({ status: z.enum(["open", "resolved", "ignored"]) }).safeParse(yield* c.body);
-      if (!body.success) return json({ error: "Invalid status" }, 400);
-      const res = db
-        .prepare("UPDATE issues SET status = ? WHERE app_id = ? AND id = ?")
-        .run(body.data.status, c.param("appId"), c.param("issueId"));
-      return res.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
-    }),
+  add(
+    "PATCH",
+    "/api/apps/:appId/issues/:issueId",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z.object({ status: z.enum(["open", "resolved", "ignored"]) }).safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid status" }, 400);
+        const res = db
+          .prepare("UPDATE issues SET status = ? WHERE app_id = ? AND id = ?")
+          .run(body.data.status, c.param("appId"), c.param("issueId"));
+        c.audit.details = { status: body.data.status };
+        return res.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
+      }),
+    { audit: "issue.update" },
   );
 
-  add("PATCH", "/api/apps/:appId/feedback/:id", (c) =>
-    Effect.gen(function* () {
-      const body = z.object({ status: z.enum(["new", "planned", "done", "dismissed"]) }).safeParse(yield* c.body);
-      if (!body.success) return json({ error: "Invalid status" }, 400);
-      const res = db
-        .prepare("UPDATE feedback SET status = ? WHERE app_id = ? AND id = ?")
-        .run(body.data.status, c.param("appId"), c.param("id"));
-      return res.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
-    }),
+  add(
+    "PATCH",
+    "/api/apps/:appId/feedback/:id",
+    (c) =>
+      Effect.gen(function* () {
+        const body = z.object({ status: z.enum(["new", "planned", "done", "dismissed"]) }).safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid status" }, 400);
+        const res = db
+          .prepare("UPDATE feedback SET status = ? WHERE app_id = ? AND id = ?")
+          .run(body.data.status, c.param("appId"), c.param("id"));
+        c.audit.details = { status: body.data.status };
+        return res.changes ? json({ ok: true }) : json({ error: "not found" }, 404);
+      }),
+    { audit: "feedback.update" },
   );
 
-  add("PUT", "/api/apps/:appId/flags/:key", (c) =>
-    Effect.gen(function* () {
-      const a = requireApp(c);
-      if (!a) return json({ error: "not found" }, 404);
-      const key = c.param("key");
-      if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) return json({ error: "Invalid key (letters, numbers, _ . : -)" }, 400);
-      const parsed = flagSchema.safeParse(yield* c.body);
-      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Invalid flag" }, 400);
-      const f = parsed.data;
-      db.prepare(
-        `INSERT INTO flags (app_id, key, type, default_value, enabled, rules, rollout, description, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  add(
+    "PUT",
+    "/api/apps/:appId/flags/:key",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const key = c.param("key");
+        if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key)) return json({ error: "Invalid key (letters, numbers, _ . : -)" }, 400);
+        const parsed = flagSchema.safeParse(yield* c.body);
+        if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Invalid flag" }, 400);
+        const f = parsed.data;
+        db.prepare(
+          `INSERT INTO flags (app_id, key, type, default_value, enabled, rules, rollout, description, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (app_id, key) DO UPDATE SET type = excluded.type, default_value = excluded.default_value, enabled = excluded.enabled,
            rules = excluded.rules, rollout = excluded.rollout, description = excluded.description, updated_at = excluded.updated_at`,
-      ).run(
-        a.id,
-        key,
-        f.type,
-        JSON.stringify(f.defaultValue),
-        f.enabled ? 1 : 0,
-        JSON.stringify(f.rules),
-        toJson(f.rollout),
-        f.description ?? null,
-        Date.now(),
-      );
-      return json({ key, ...f });
-    }),
+        ).run(
+          a.id,
+          key,
+          f.type,
+          JSON.stringify(f.defaultValue),
+          f.enabled ? 1 : 0,
+          JSON.stringify(f.rules),
+          toJson(f.rollout),
+          f.description ?? null,
+          Date.now(),
+        );
+        c.audit.details = { type: f.type, enabled: f.enabled, rules: f.rules.length, rollout: f.rollout ?? null };
+        return json({ key, ...f });
+      }),
+    { audit: "flag.update" },
   );
 
-  add("DELETE", "/api/apps/:appId/flags/:key", (c) => {
-    db.prepare("DELETE FROM flags WHERE app_id = ? AND key = ?").run(c.param("appId"), c.param("key"));
-    return noContent();
-  });
+  add(
+    "DELETE",
+    "/api/apps/:appId/flags/:key",
+    (c) => {
+      db.prepare("DELETE FROM flags WHERE app_id = ? AND key = ?").run(c.param("appId"), c.param("key"));
+      return noContent();
+    },
+    { audit: "flag.delete" },
+  );
+
+  // ───────── Audit log and Security Center (admins only) ─────────
+
+  get(
+    "/api/audit",
+    (c) =>
+      json(
+        audit.list({
+          limit: Math.min(Math.max(Number(c.query("limit") ?? 50) || 50, 1), 200),
+          ...(c.query("before") ? { before: Number(c.query("before")) } : {}),
+          ...(c.query("action") ? { action: c.query("action") } : {}),
+          ...(c.query("appId") ? { appId: c.query("appId") } : {}),
+          ...(c.query("actorId") ? { actorId: c.query("actorId") } : {}),
+        }),
+      ).pipe(HttpServerResponse.setHeaders(noStore)),
+    { guard: "admin" },
+  );
+
+  get(
+    "/api/security",
+    () =>
+      json({
+        checkedAt: now(),
+        checks: securityChecks({
+          db,
+          audit,
+          publicUrl: config.publicUrl,
+          adminToken: config.adminToken,
+          adminTokenSource: config.adminTokenSource,
+          now,
+        }),
+      }).pipe(HttpServerResponse.setHeaders(noStore)),
+    { guard: "admin" },
+  );
 
   get("/health", () => json({ ok: true }));
   add("*", "/api/*", () => json({ error: "not found" }, 404), { guard: "session" });
@@ -859,5 +1010,5 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy };
+  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit };
 };

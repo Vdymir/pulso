@@ -1,0 +1,272 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "bun:test";
+import type { AuditEntry, Principal, SecurityReport } from "../src/api.ts";
+import { App } from "../src/App.tsx";
+import { SecurityScreen } from "../src/Security.tsx";
+import { AccessProvider } from "../src/session.tsx";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  window.location.hash = "";
+});
+
+const principal = (role: "admin" | "viewer", permissions: Principal["permissions"]): Principal => ({
+  kind: "member",
+  id: "self",
+  name: "Self",
+  email: "self@example.invalid",
+  role,
+  permissions,
+  appIds: role === "admin" ? null : ["app_1"],
+});
+const admin = principal("admin", ["read", "write", "sourcemaps", "manage", "admin"]);
+const viewer = principal("viewer", ["read"]);
+
+const app = {
+  id: "app_1",
+  name: "Demo",
+  publicKey: "pk_demo",
+  createdAt: 0,
+  revenueCat: { webhookUrl: "https://example.invalid/hook", authorizationHeader: null, signingSecretConfigured: false },
+};
+
+type Call = { method: string; path: string; query: URLSearchParams };
+const serve = (routes: Record<string, (call: Call) => Response>) => {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    const parsed = new URL(String(url), "http://localhost");
+    const call = { method: init.method ?? "GET", path: parsed.pathname, query: parsed.searchParams };
+    calls.push(call);
+    const route = routes[`${call.method} ${call.path}`];
+    return route ? route(call) : Response.json({ error: "unauthorized" }, { status: 401 });
+  });
+  return calls;
+};
+
+const renderScreen = (who: Principal, view?: string, sub: string[] = []) =>
+  render(
+    <AccessProvider principal={who}>
+      <SecurityScreen view={view} sub={sub} />
+    </AccessProvider>,
+  );
+
+const click = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+  });
+};
+
+it("shows the Security link and screen only to admins", async () => {
+  serve({
+    "GET /api/auth/me": () => Response.json(viewer),
+    "GET /api/portfolio": () => Response.json({ apps: [], totals: {} }),
+  });
+  const { unmount } = render(<App />);
+  await screen.findByRole("heading", { name: "Portfolio" });
+  expect(screen.queryByRole("link", { name: "Security" })).toBeNull();
+  unmount();
+
+  serve({
+    "GET /api/auth/me": () => Response.json(admin),
+    "GET /api/portfolio": () => Response.json({ apps: [], totals: {} }),
+  });
+  render(<App />);
+  expect((await screen.findByRole("link", { name: "Security" })).getAttribute("href")).toBe("#/security");
+  cleanup();
+
+  const calls = serve({});
+  renderScreen(viewer);
+  expect(screen.getByRole("alert").textContent).toContain("Only admins can see security.");
+  expect(calls).toHaveLength(0);
+});
+
+const report: SecurityReport = {
+  checkedAt: Date.UTC(2026, 11, 19, 10, 30),
+  checks: [
+    { id: "https", level: "risk", data: { publicUrl: "http://pulso.example.invalid" } },
+    { id: "tokens_no_expiry", level: "warn", count: 2 },
+    { id: "scrubbing_off", level: "warn", count: 1, apps: [{ id: "app_1", name: "Demo" }] },
+    { id: "passkeys_missing", level: "info", count: 3 },
+    { id: "team_accounts", level: "ok", count: 4 },
+    { id: "admins", level: "ok", count: 1 },
+  ],
+};
+
+it("explains each recommendation and collapses passing checks", async () => {
+  const calls = serve({ "GET /api/security": () => Response.json(report) });
+  renderScreen(admin);
+
+  const risk = (await screen.findByRole("heading", { name: "Pulso is not served over HTTPS" })).closest("article")!;
+  expect(within(risk).getByText("Risk")).toBeTruthy();
+  expect(within(risk).getByText(/http:\/\/pulso\.example\.invalid/)).toBeTruthy();
+  expect(
+    within(risk)
+      .getByRole("link", { name: /Deployment guide/ })
+      .getAttribute("target"),
+  ).toBe("_blank");
+  expect(screen.getByRole("heading", { name: "2 API tokens never expire" })).toBeTruthy();
+  const scrubbing = screen.getByRole("heading", { name: "Personal data scrubbing is off in 1 app" }).closest("article")!;
+  expect(within(scrubbing).getByRole("link", { name: "Demo: Privacy" }).getAttribute("href")).toBe("#/apps/app_1/privacy");
+  // A check from a newer server still renders, with generic words.
+  const unknown = screen.getByRole("heading", { name: "Check “passkeys_missing”" }).closest("article")!;
+  expect(within(unknown).getByText("Note")).toBeTruthy();
+  expect(within(unknown).getByText(/does not describe yet/)).toBeTruthy();
+
+  expect(screen.getByText("1 risk, 2 warnings and 1 note. 2 checks passed.")).toBeTruthy();
+  const passing = screen.getByText("Passing checks (2)").closest("details")!;
+  expect(passing.open).toBe(false);
+  expect(within(passing).getByText("People sign in with their own accounts")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: /admins/ })).toBeNull();
+
+  expect(screen.getByRole("status").textContent).toContain("Checked at");
+  await click(screen.getByRole("button", { name: "Check again" }));
+  expect(calls.filter((c) => c.path === "/api/security")).toHaveLength(2);
+});
+
+const entry = (overrides: Partial<AuditEntry> & Pick<AuditEntry, "id" | "action">): AuditEntry => ({
+  at: Date.now() - 60_000,
+  appId: null,
+  actor: { kind: "member", id: "m1", name: "ed@example.com", via: "session" },
+  target: null,
+  details: null,
+  client: null,
+  ...overrides,
+});
+
+const firstPage: AuditEntry[] = [
+  entry({
+    id: "e1",
+    action: "flag.update",
+    appId: "app_1",
+    target: "new_checkout",
+    details: { type: "boolean", enabled: true, rules: 0, rollout: null },
+  }),
+  entry({
+    id: "e2",
+    action: "member.invite",
+    target: "m1",
+    actor: { kind: "owner", id: "owner", name: "Owner", via: "bearer" },
+    details: { email: "ed@example.com", role: "editor", appIds: null },
+  }),
+  entry({
+    id: "e3",
+    action: "auth.login_failed",
+    actor: null,
+    target: "x@example.com",
+    details: { method: "password" },
+    client: "203.0.113.9",
+  }),
+  entry({
+    id: "e4",
+    action: "access.denied",
+    appId: "app_1",
+    details: { method: "DELETE", route: "/api/apps/:appId/flags/:key", reason: "permission", needs: "write" },
+  }),
+  entry({ id: "e5", action: "backup.create", target: "nightly" }),
+];
+
+it("describes activity in plain sentences", async () => {
+  serve({
+    "GET /api/apps": () => Response.json([app]),
+    "GET /api/audit": () => Response.json({ entries: firstPage, next: null }),
+  });
+  renderScreen(admin, "activity");
+  const log = await screen.findByRole("list", { name: "Activity" });
+  const items = within(log).getAllByRole("listitem");
+  expect(items.map((item) => item.querySelector(".audit-text")?.textContent)).toEqual([
+    "Changed flag new_checkout in Demo: enabled",
+    "Invited ed@example.com as editor for all apps",
+    "Failed sign-in for x@example.com",
+    "Denied DELETE /api/apps/:appId/flags/:key (needs write)",
+    "backup.create: nightly",
+  ]);
+  expect(items[0]!.textContent).toContain("ed@example.com (member)");
+  expect(items[0]!.textContent).toContain("Demo");
+  expect(items[1]!.textContent).toContain("Owner (admin token, via API)");
+  expect(items[2]!.textContent).toContain("Unknown");
+  expect(items[2]!.textContent).toContain("from 203.0.113.9");
+  expect(items[0]!.querySelector("time")?.textContent).toMatch(/^1 min ago/);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+it("filters by category and app, merging categories with several prefixes", async () => {
+  const calls = serve({
+    "GET /api/apps": () => Response.json([app]),
+    "GET /api/audit": ({ query }) => {
+      const action = query.get("action");
+      if (action === "issue")
+        return Response.json({
+          entries: [entry({ id: "i1", action: "issue.update", at: 1000, target: "iss_1", details: { status: "resolved" } })],
+          next: null,
+        });
+      if (action === "feedback")
+        return Response.json({
+          entries: [entry({ id: "f1", action: "feedback.update", at: 2000, target: "fb_1", details: { status: "planned" } })],
+          next: null,
+        });
+      return Response.json({ entries: firstPage, next: null });
+    },
+  });
+  renderScreen(admin, "activity");
+  await screen.findByRole("list", { name: "Activity" });
+
+  await act(async () => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Category" }), { target: { value: "flags" } });
+  });
+  const audits = () => calls.filter((c) => c.path === "/api/audit");
+  expect(audits().at(-1)!.query.get("action")).toBe("flag");
+
+  await act(async () => {
+    fireEvent.change(screen.getByRole("combobox", { name: "App" }), { target: { value: "app_1" } });
+  });
+  expect(audits().at(-1)!.query.get("appId")).toBe("app_1");
+
+  await act(async () => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Category" }), { target: { value: "issues" } });
+  });
+  expect(
+    audits()
+      .slice(-2)
+      .map((c) => c.query.get("action"))
+      .sort(),
+  ).toEqual(["feedback", "issue"]);
+  const items = within(await screen.findByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(items.map((item) => item.querySelector(".audit-text")?.textContent)).toEqual([
+    "Marked feedback fb_1 as planned",
+    "Marked issue iss_1 as resolved",
+  ]);
+});
+
+it("opens a category from the address and loads more entries on request", async () => {
+  // A full page, as the server sends when there is more.
+  const page = Array.from({ length: 50 }, (_, i) =>
+    entry({ id: `new${i}`, action: "auth.login", at: Date.now() - i * 1000, details: { method: "password" } }),
+  );
+  const calls = serve({
+    "GET /api/apps": () => Response.json([app]),
+    "GET /api/audit": ({ query }) =>
+      query.get("before") === "7"
+        ? Response.json({ entries: [entry({ id: "old", action: "auth.logout", at: 1000 })], next: null })
+        : Response.json({ entries: page, next: 7 }),
+  });
+  renderScreen(admin, "activity", ["auth"]);
+  expect((screen.getByRole("combobox", { name: "Category" }) as HTMLSelectElement).value).toBe("auth");
+  expect(await screen.findAllByText("Signed in")).toHaveLength(50);
+  expect(calls.filter((c) => c.path === "/api/audit")).toHaveLength(1);
+  expect(calls.find((c) => c.path === "/api/audit")!.query.get("action")).toBe("auth");
+
+  await click(screen.getByRole("button", { name: "Load more" }));
+  const last = calls.filter((c) => c.path === "/api/audit").at(-1)!;
+  expect(last.query.get("before")).toBe("7");
+  expect(last.query.get("action")).toBe("auth");
+  const items = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(items).toHaveLength(51);
+  expect(items[50]!.querySelector(".audit-text")?.textContent).toBe("Signed out");
+  // The first new entry takes focus, since the button is gone.
+  expect(document.activeElement).toBe(items[50]!);
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("1 more entry loaded");
+});
