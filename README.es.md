@@ -187,6 +187,8 @@ bun run lint        # bun lint, sin avisos
 bun fmt             # formato compatible con Prettier
 ```
 
+Antes de abrir un pull request, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
+
 ## Limitaciones conocidas y siguientes pasos
 
 - **Escala**: SQLite va bien para empezar (cientos de miles de eventos al día en un servidor
