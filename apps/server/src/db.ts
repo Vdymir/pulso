@@ -11,6 +11,8 @@ const SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
+-- Overwrite deleted rows so erased and expired data does not linger in free pages of the file.
+PRAGMA secure_delete = ON;
 
 CREATE TABLE IF NOT EXISTS apps (
   id TEXT PRIMARY KEY,
@@ -216,6 +218,22 @@ CREATE TABLE IF NOT EXISTS revenue_events (
 CREATE INDEX IF NOT EXISTS revenue_app_ts ON revenue_events(app_id, ts);
 CREATE INDEX IF NOT EXISTS revenue_app_user ON revenue_events(app_id, app_user_id);
 
+-- Privacy settings per app. No row means the defaults: scrubbing on, nothing expires.
+CREATE TABLE IF NOT EXISTS app_privacy (
+  app_id TEXT PRIMARY KEY REFERENCES apps(id) ON DELETE CASCADE,
+  scrub INTEGER NOT NULL DEFAULT 1,
+  scrub_keys TEXT NOT NULL DEFAULT '[]',
+  analytics_days INTEGER,
+  errors_days INTEGER,
+  feedback_days INTEGER,
+  screenshot_days INTEGER,
+  revenue_days INTEGER,
+  updated_at INTEGER NOT NULL,
+  last_sweep_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
+CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
+
 -- Dashboard access: members, sessions and API tokens. Secrets are stored only as hashes.
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
@@ -256,9 +274,19 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 );
 `;
 
+/**
+ * Data migrations that are safe to run on every start. RevenueCat webhooks used to be stored whole,
+ * including subscriber attributes (email, phone, name) that Pulso never reads.
+ */
+const MIGRATIONS = `
+UPDATE revenue_events SET raw = json_remove(raw, '$.event.subscriber_attributes')
+WHERE json_valid(raw) AND json_type(raw, '$.event.subscriber_attributes') IS NOT NULL;
+`;
+
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  db.exec(MIGRATIONS);
   return db;
 };
 

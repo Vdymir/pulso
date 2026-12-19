@@ -23,7 +23,8 @@ compiles.
 - **One client per app process**, created once at startup, shared everywhere.
 - HTTPS endpoint (native SDKs reject plain http except `localhost`/`127.0.0.1`, plus `10.0.2.2`
   on Android/Flutter).
-- No PII in event names/properties; use opaque internal user IDs, never emails.
+- No PII in event names/properties; use opaque internal user IDs, never emails. The Pulso server
+  also scrubs common personal data by default, but it stores IDs exactly as sent.
 - Respect consent: if the app needs opt-in, start with collection off and enable it after consent.
 - Follow the existing code style; do not restructure the app. Show the user the diff summary.
 

@@ -32,6 +32,13 @@ const sources = {
       "Instala la skill de integración de Pulso y guía a tu agente para configurar el SDK, el consentimiento y la verificación de eventos.",
     ],
   },
+  privacy: {
+    files: ["docs/privacy.md", "docs/privacy.es.md"],
+    descriptions: [
+      "Learn what Pulso stores, how it scrubs personal data, how long it keeps each kind of data and how to export or erase a user's data.",
+      "Descubre qué guarda Pulso, cómo limpia los datos personales, cuánto conserva cada tipo de dato y cómo exportar o borrar los datos de un usuario.",
+    ],
+  },
   security: {
     files: ["SECURITY.md", "SECURITY.es.md"],
     descriptions: [

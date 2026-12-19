@@ -32,8 +32,19 @@ const routes = existsSync(join(dashboard, "index.html"))
 
 const ready = Layer.effectDiscard(Effect.log(`Pulso running at http://localhost:${port}  (db: ${dbPath})`));
 
+// Apply each app's retention periods at start and then every hour.
+const retention = Layer.effectDiscard(
+  Effect.sync(() => app.privacy.sweep()).pipe(
+    Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
+    Effect.andThen(Effect.sleep("1 hour")),
+    Effect.forever,
+    Effect.forkScoped,
+  ),
+);
+
 HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
+  Layer.merge(retention),
   Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,
   BunRuntime.runMain,

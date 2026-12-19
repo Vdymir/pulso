@@ -45,3 +45,4 @@ Out of scope:
 - Serve Pulso over HTTPS and set `PUBLIC_URL=https://…`, or forward `X-Forwarded-Proto: https` from your proxy, so session cookies are marked `Secure`.
 - Enable RevenueCat webhook signing and save the signing secret in Pulso.
 - Rotate an app's public key in **Settings** if it is abused.
+- Keep server-side scrubbing on and choose retention periods in each app's **Privacy** section. Give your backups a retention period too: they keep data deleted after they were made. See [Privacy and data protection](docs/privacy.md).

@@ -58,6 +58,7 @@ const messages: Record<string, string> = {
   ),
   "Enter a name and at least one scope": tr("Enter a name and at least one scope", "Introduce un nombre y al menos un permiso"),
   "Unknown app": tr("One of the selected apps no longer exists", "Una de las apps elegidas ya no existe"),
+  "Invalid privacy settings": tr("Invalid privacy settings", "Ajustes de privacidad no válidos"),
 };
 
 /**
@@ -76,17 +77,57 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   });
   if (res.status === 204) return null as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const raw: string = data?.error ?? data?.message ?? `HTTP ${res.status}`;
-    const message = Object.hasOwn(messages, raw) ? (messages[raw] as string) : raw;
-    if (res.status === 401) {
-      if (!path.startsWith("/api/auth/")) for (const l of listeners) l();
-      throw new UnauthorizedError(message, 401);
-    }
-    const retryAfter = Number(res.headers.get("retry-after"));
-    throw new ApiError(message, res.status, retryAfter > 0 ? retryAfter : undefined);
-  }
+  if (!res.ok) throw failure(path, res, data);
   return data as T;
+}
+
+/** The error for a failed response, with the server message translated. A 401 also ends the session. */
+const failure = (path: string, res: Response, data: { error?: string; message?: string } | null): ApiError => {
+  const raw = data?.error ?? data?.message ?? `HTTP ${res.status}`;
+  const message = Object.hasOwn(messages, raw) ? (messages[raw] as string) : raw;
+  if (res.status === 401) {
+    if (!path.startsWith("/api/auth/")) for (const l of listeners) l();
+    return new UnauthorizedError(message, 401);
+  }
+  const retryAfter = Number(res.headers.get("retry-after"));
+  return new ApiError(message, res.status, retryAfter > 0 ? retryAfter : undefined);
+};
+
+/** The file name a `content-disposition: attachment` header suggests, if any. */
+export const attachmentName = (header: string | null): string | null => {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*(?:UTF-8'[^']*')?([^;]+)/i.exec(header)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim().replace(/^"|"$/g, ""));
+    } catch {
+      // Malformed encoding: fall back to the plain parameter.
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+  return (plain?.[1] ?? plain?.[2])?.trim() || null;
+};
+
+/**
+ * Downloads an authenticated file (such as a user data export) with the session cookie and saves it
+ * under the name the server suggests, or `fallbackName`.
+ */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const res = await fetch(path, { credentials: "same-origin", headers: CSRF_HEADERS });
+  if (!res.ok) throw failure(path, res, await res.json().catch(() => null));
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = attachmentName(res.headers.get("content-disposition")) ?? fallbackName;
+  link.hidden = true;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Give the browser a moment to start the download before the URL goes away.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 /** Downloads an authenticated binary (screenshots) and returns a blob URL. */
@@ -162,6 +203,33 @@ export interface ApiToken {
   createdAt: number;
   expiresAt: number | null;
   lastUsedAt: number | null;
+}
+
+// ───────── Privacy (apps/server/src/privacy.ts) ─────────
+
+export type RetentionKey = "analyticsDays" | "errorsDays" | "feedbackDays" | "screenshotDays" | "revenueDays";
+
+/** What PUT /api/apps/:appId/privacy takes. Days are 7 to 3650, or null to keep data forever. */
+export interface PrivacySettings {
+  scrub: boolean;
+  scrubKeys: string[];
+  retention: Record<RetentionKey, number | null>;
+}
+
+/** What GET /api/apps/:appId/privacy returns. */
+export interface PrivacyState extends PrivacySettings {
+  /** When retention last ran for this app, or null if it never did. */
+  lastSweepAt: number | null;
+}
+
+/** Rows a save deleted right away because a retention period got shorter. */
+export type PrivacyDeleted = Record<
+  "events" | "sessions" | "perf" | "users" | "errors" | "issues" | "feedback" | "screenshots" | "revenue",
+  number
+>;
+
+export interface PrivacySaved extends PrivacyState {
+  deleted: PrivacyDeleted;
 }
 
 // ───────── Tipos (apps/server/src/app.ts + metrics.ts) ─────────

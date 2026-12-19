@@ -22,6 +22,7 @@ import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
+import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { shortId, token } from "./util.ts";
 
@@ -83,7 +84,8 @@ const CSRF_VALUE = "pulso";
 
 export const createApp = (db: DB, config: Config) => {
   const health = sdkHealth(db);
-  const ingest = createIngest(db);
+  const privacy = createPrivacy(db, config.now);
+  const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor });
   const metrics = createMetrics(db);
   const rc = createRevenueCat(db);
   const now = config.now ?? Date.now;
@@ -713,6 +715,38 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "manage" },
   );
   scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
+  // Access and portability requests: everything stored about one user, as a JSON download.
+  get(
+    "/api/apps/:appId/users/:userKey/export",
+    (c) => {
+      const a = requireApp(c);
+      if (!a) return json({ error: "not found" }, 404);
+      const user = c.param("userKey");
+      const name = `pulso-${a.id}-${user.replace(/[^\w.-]+/g, "_").slice(0, 80)}.json`;
+      return json(privacy.exportUser(a.id, user)).pipe(
+        HttpServerResponse.setHeaders({ "cache-control": "no-store", "content-disposition": `attachment; filename="${name}"` }),
+      );
+    },
+    { guard: "manage" },
+  );
+
+  scoped("privacy", (_c, a) => json(privacy.settings(a.id)));
+  add(
+    "PUT",
+    "/api/apps/:appId/privacy",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = privacySchema.safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid privacy settings" }, 400);
+        privacy.save(a.id, body.data);
+        // Apply shorter retention right away instead of waiting for the hourly sweep.
+        const deleted = privacy.sweepApp(a.id);
+        return json({ ...privacy.settings(a.id), deleted });
+      }),
+    { guard: "manage" },
+  );
   scoped("feedback", (c, a) => {
     const status = c.query("status");
     const rows = db
@@ -825,5 +859,5 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  return { layer, fetch: web.handler, request, dispose: web.dispose };
+  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy };
 };

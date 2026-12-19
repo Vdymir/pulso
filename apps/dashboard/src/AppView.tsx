@@ -16,6 +16,7 @@ import {
   Radio,
   Search,
   Settings,
+  ShieldCheck,
   Users,
   Wallet,
   X,
@@ -33,6 +34,7 @@ import { FlagsTab } from "./tabs/Flags.tsx";
 import { FunnelsTab } from "./tabs/Funnels.tsx";
 import { OverviewTab } from "./tabs/Overview.tsx";
 import { PerformanceTab } from "./tabs/Performance.tsx";
+import { PrivacyTab } from "./tabs/Privacy.tsx";
 import { RetentionTab } from "./tabs/Retention.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
@@ -105,6 +107,7 @@ const groups: { label: string; sections: Section[] }[] = [
     label: tr("Configuration", "Configuración"),
     sections: [
       { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), icon: Activity, ranged: false, Component: HealthTab },
+      { id: "privacy", label: tr("Privacy", "Privacidad"), icon: ShieldCheck, ranged: false, Component: PrivacyTab },
       { id: "settings", label: tr("Settings", "Ajustes"), icon: Settings, ranged: false, Component: SettingsTab },
     ],
   },

@@ -57,6 +57,7 @@ Compose publica solo en `127.0.0.1:4318`. Antes de actualizar, revisa los permis
 
 Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier sitio con disco
 persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
+Haz copias de seguridad de la base de datos y elige [plazos de conservación](docs/privacy.es.md#conservación) para cada app.
 
 Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita a tu equipo como miembros con roles y da al servidor MCP y a CI sus propios tokens de API con alcances limitados, como se explica en [Acceso del equipo](apps/website/src/content/docs/es/docs/deploy.md#acceso-del-equipo). Nunca pongas un token en una app.
 
@@ -121,6 +122,8 @@ el último precio de cada suscripción activa (sin contar trials).
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
+
+Tus datos se quedan en tu servidor. Pulso limpia emails, tokens y números de tarjeta antes de guardarlos, permite que cada app haga caducar los datos antiguos y exporta o borra todo lo relativo a un usuario para atender solicitudes de acceso y supresión. Consulta [Privacidad y protección de datos](docs/privacy.es.md).
 
 ## Capturas
 

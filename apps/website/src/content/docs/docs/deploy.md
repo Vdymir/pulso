@@ -54,4 +54,8 @@ For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_T
 
 Compose mounts the pulso-data volume at `/data`. Back up `/data/pulso.db` using a SQLite-aware backup tool. Test a restore in a separate environment before upgrades. Avoid deleting the volume when replacing the container.
 
+## Data retention
+
+Pulso keeps everything until you delete it. In its **Privacy** section, each app can expire analytics, errors, feedback, screenshots and revenue after a number of days, and scrub personal data before storing it. Backups made before a deletion still hold the deleted data, so give them a retention period too. See [Privacy and data protection](/docs/reference/privacy/).
+
 [Security policy](/docs/reference/security/)

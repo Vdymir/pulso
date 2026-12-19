@@ -1,11 +1,55 @@
 import { tr } from "../locale.ts";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
-import { api, type UserTimeline } from "../api.ts";
+import { api, apiDownload, type UserTimeline } from "../api.ts";
 import { DataTable } from "../charts.tsx";
 import { date, int, money } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { useAccess } from "../session.tsx";
+
+/** Downloads everything Pulso stores about one user, for access and portability requests. */
+const ExportButton = ({ appId, userKey, disabled }: { appId: string; userKey: string; disabled: boolean }) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiDownload(
+        `/api/apps/${encodeURIComponent(appId)}/users/${encodeURIComponent(userKey)}/export`,
+        `pulso-${appId}-${userKey.replace(/[^\w.-]+/g, "_").slice(0, 80)}.json`,
+      );
+    } catch (err) {
+      setError(
+        tr("Could not download the user’s data: ", "No se pudieron descargar los datos del usuario: ") +
+          (err instanceof Error ? err.message : String(err)),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="with-icon"
+        disabled={disabled}
+        aria-disabled={busy || undefined}
+        onClick={() => void download()}
+      >
+        <Download size={16} aria-hidden="true" />
+        {busy ? tr("Preparing download…", "Preparando la descarga…") : tr("Download data (JSON)", "Descargar datos (JSON)")}
+      </button>
+      {error && (
+        <div className="error-box" role="alert" style={{ flexBasis: "100%", order: 1 }}>
+          {error}
+        </div>
+      )}
+    </>
+  );
+};
 
 const KIND: Record<string, string> = {
   track: tr("Event", "Evento"),
@@ -55,32 +99,35 @@ export const UsersTab = ({ app, sub }: TabProps) => {
           <section className="card stack">
             <h2>{data.userKey}</h2>
             {can("manage") && (
-              <button
-                disabled={loading || data.userKey !== userKey}
-                onClick={async () => {
-                  if (
-                    prompt(
-                      tr(
-                        "This will delete the user’s Pulso data, including associated revenue. Enter their ID to confirm.",
-                        "Se borrarán los datos de Pulso, incluidos ingresos asociados. Escribe el identificador para confirmar.",
-                      ),
-                    ) !== userKey
-                  )
-                    return;
-                  try {
-                    await api("/api/apps/" + app.id + "/users/" + encodeURIComponent(userKey), {
-                      method: "DELETE",
-                      body: { confirm: userKey },
-                    });
-                    setValue("");
-                    go("/apps/" + app.id + "/users");
-                  } catch {
-                    alert(tr("Could not delete user data.", "No se pudo completar el borrado."));
-                  }
-                }}
-              >
-                {tr("Delete this user’s data", "Eliminar datos de este usuario")}
-              </button>
+              <div className="row">
+                <ExportButton appId={app.id} userKey={userKey} disabled={loading || data.userKey !== userKey} />
+                <button
+                  disabled={loading || data.userKey !== userKey}
+                  onClick={async () => {
+                    if (
+                      prompt(
+                        tr(
+                          "This will delete the user’s Pulso data, including associated revenue. Enter their ID to confirm.",
+                          "Se borrarán los datos de Pulso, incluidos ingresos asociados. Escribe el identificador para confirmar.",
+                        ),
+                      ) !== userKey
+                    )
+                      return;
+                    try {
+                      await api("/api/apps/" + app.id + "/users/" + encodeURIComponent(userKey), {
+                        method: "DELETE",
+                        body: { confirm: userKey },
+                      });
+                      setValue("");
+                      go("/apps/" + app.id + "/users");
+                    } catch {
+                      alert(tr("Could not delete user data.", "No se pudo completar el borrado."));
+                    }
+                  }}
+                >
+                  {tr("Delete this user’s data", "Eliminar datos de este usuario")}
+                </button>
+              </div>
             )}
             <dl className="kv">
               <dt>{tr("Sessions", "Sesiones")}</dt>

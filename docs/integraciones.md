@@ -81,7 +81,7 @@ Conserva las preferencias de consentimiento en la app y pásalas antes de inicia
 
 El filtro predeterminado oculta campos sensibles comunes, emails en texto y credenciales Bearer. Los identificadores de identidad se conservan para correlación. Usa identificadores internos sin datos personales. Configura beforeSend para reglas del producto y normalizeScreen para rutas con nombres propios. Las capturas, el mensaje y el email explícito del formulario de feedback requieren revisión de la app.
 
-En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:appId/users/:userKey requiere autenticación administrativa y un cuerpo JSON con confirm igual al identificador. Elimina datos vinculados, incluidas transacciones locales, y recalcula incidencias. Afecta los totales históricos. No cubre copias de seguridad, datos incrustados en texto libre, dispositivos ni RevenueCat. Los eventos nuevos pueden recrear el perfil.
+En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:appId/users/:userKey requiere autenticación administrativa y un cuerpo JSON con confirm igual al identificador. Elimina datos vinculados, incluidas transacciones locales, y recalcula incidencias. Afecta los totales históricos. No cubre copias de seguridad, datos incrustados en texto libre, dispositivos ni RevenueCat. Los eventos nuevos pueden recrear el perfil. Para exportar los datos de un usuario, definir plazos de conservación o configurar la limpieza en el servidor, consulta [Privacidad y protección de datos](privacy.es.md).
 
 ## RevenueCat
 
