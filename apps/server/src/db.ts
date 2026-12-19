@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_app_started ON sessions(app_id, started_at);
 CREATE INDEX IF NOT EXISTS sessions_anon ON sessions(app_id, anonymous_id);
+-- Última plataforma conocida de cada pagador en el informe de ingresos.
+CREATE INDEX IF NOT EXISTS sessions_user_latest ON sessions(app_id, user_key, last_seen DESC) WHERE platform IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS issues (
   id TEXT PRIMARY KEY,
