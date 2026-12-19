@@ -265,6 +265,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   // Flags
   getFlag: GetFlag<F>;
   isEnabled: (key: Extract<keyof F, string>, fallback?: boolean) => boolean;
+  getAssignment: (key:string) => FlagValue | undefined;
   getFlags: () => Readonly<Flags>;
   subscribe: (listener: () => void) => () => void;
   refreshFlags: () => Promise<void>;

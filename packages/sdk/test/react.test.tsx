@@ -3,9 +3,22 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPulso } from "../src/index.js";
 import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen } from "../src/react.js";
+import {useExperiment} from "../src/experiments.js";
 import { fakeServer, options } from "./helpers.js";
 
 afterEach(() => vi.restoreAllMocks());
+
+it("registra una exposición real aunque coincida con el default y excluye simulaciones",async()=>{
+  const server=fakeServer(()=>({json:{flags:{offer:"a"}}}));
+  const client=createPulso(options({debug:true,fetch:server.fetch,defaults:{offer:"a"}}));
+  function Offer(){ return <p>{useExperiment("offer")}</p>; }
+  const view=render(<PulsoProvider client={client}><Offer/></PulsoProvider>);
+  await act(()=>client.refreshFlags());
+  act(()=>client.simulateFlag?.("offer","b"));
+  await client.flush();
+  expect(server.events().filter(e=>e.name==="experiment_exposure").map(e=>e.props.variant)).toEqual(["a"]);
+  view.unmount();client.close();
+});
 
 it("useFlag se actualiza cuando llegan los flags y useScreen registra la vista", async () => {
   const server = fakeServer((path) => (path === "/v1/flags" ? { json: { flags: { paywall: "v2" } } } : { json: {} }));

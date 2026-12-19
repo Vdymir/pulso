@@ -45,6 +45,7 @@ export const createFlagStore = (opts: {
 }) => {
   let flags: Flags = opts.defaults;
   let current: Flags = {};
+  let assigned: Flags = {};
   const overrides: Flags = Object.create(null);
   let etag: string | undefined;
   const listeners = new Set<() => void>();
@@ -54,8 +55,7 @@ export const createFlagStore = (opts: {
   const set = (next: Flags) => {
     current = next;
     const merged = { ...opts.defaults, ...next, ...overrides };
-    if (sameFlags(merged, flags)) return;
-    flags = merged;
+    if (!sameFlags(merged, flags)) flags = merged;
     for (const listener of listeners) {
       try {
         listener();
@@ -76,6 +76,7 @@ export const createFlagStore = (opts: {
       if (!isRecord(body.flags)) throw new Error("respuesta de flags no válida");
       const remote = body.flags as Flags;
       etag = typeof body.etag === "string" ? body.etag : undefined;
+      assigned = remote;
       set(remote);
       await opts.writer.json(opts.key, () => ({ flags: remote, etag, fetchedAt: Date.now(), ctx }));
     } catch (e) {
@@ -100,6 +101,7 @@ export const createFlagStore = (opts: {
   };
 
   return {
+    assigned: (key:string) => Object.hasOwn(overrides,key) ? undefined : own(assigned,key),
     simulate(key:string, value?:FlagValue) {
       if (value === undefined) delete overrides[key];
       else overrides[key] = value;
@@ -110,10 +112,12 @@ export const createFlagStore = (opts: {
       if (!isRecord(cached) || !isRecord(cached.flags)) return;
       if (cached.ctx !== ctxKey()) return;
       if (typeof cached.etag === "string") etag = cached.etag;
-      set(cached.flags as Flags);
+      assigned = cached.flags as Flags;
+      set(assigned);
     },
     resetEtag() {
       etag = undefined;
+      assigned = {};
       for (const key of Object.keys(overrides)) delete overrides[key];
       set({});
       void opts.writer.remove(opts.key);
