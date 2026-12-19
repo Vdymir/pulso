@@ -108,6 +108,17 @@ class DeliveryTest {
         fun getHistoricalProcessExitReasons(pkg: String, pid: Int, max: Int) = exits
     }
 
+    @Test
+    fun refusesSecretsAndPlainHttp() {
+        fun create(endpoint: String, key: String) = Pulso(endpoint, key, "android", null, {}) { _, _ -> error("never sent") }
+        for (key in listOf("sk_live_x", "pat_0123456789", "rcw_0123456789", "Bearer rcw_x", ""))
+            assertFailsWith<IllegalArgumentException> { create("https://example.invalid", key) }
+        for (endpoint in listOf("http://example.invalid", "http://localhost.example.invalid", "https://user@example.invalid", "ftp://x"))
+            assertFailsWith<IllegalArgumentException> { create(endpoint, "pk_demo") }
+        for (endpoint in listOf("https://example.invalid/pulso", "http://localhost:4318", "http://10.0.2.2:4318/"))
+            create(endpoint, "pk_demo").close()
+    }
+
     class FakeContext(private val exits: List<FakeExit>) {
         fun getPackageName() = "dev.app"
 

@@ -69,6 +69,62 @@ A pull request should include:
 
 Keep each pull request focused on one change. Large changes are easier to review as a series of smaller pull requests.
 
+## Dependencies and workflows
+
+Every runtime dependency ships to users, so the release audit only accepts the dependencies listed for each package in `ALLOWED_DEPENDENCIES` in `.github/ci/release.mjs`. Packages from `@pulso/` are always allowed. To add a runtime dependency (`dependencies` or `optionalDependencies`) to a published package:
+
+1. Prefer the platform or a small amount of code over a new dependency.
+2. Review the package: who maintains it, how recently and how often it is released, its own dependencies, its install scripts and its size.
+3. Add it with `bun add` in the package folder. `bunfig.toml` only lets Bun pick versions published at least three days ago.
+4. Add its name to the package's entry in `ALLOWED_DEPENDENCIES`, in the same pull request, and explain in the pull request why it is needed.
+5. Run `bun run --filter @pulso/sdk build`, then `bun .github/ci/release.mjs pack "$(mktemp -d)"` to audit the packages as a release would.
+
+Development dependencies don't ship and don't need an entry.
+
+When you change a file in `.github/workflows`, run [zizmor](https://docs.zizmor.sh) and fix what it finds. Pin every action to a full commit SHA with its version in a comment, keep the default `contents: read` permission and grant more only to the job that needs it. If a finding is wrong for one line, ignore it on that line with a reason, as the Gradle and Flutter cache lines in `platforms.yml` do.
+
+```sh
+uvx zizmor .github/workflows
+```
+
+## Releasing
+
+Maintainers release Pulso by tagging a commit on `main`. The `release` job in `.github/workflows/platforms.yml` builds, audits and attests the files, then drafts a GitHub release. See [Verify Pulso releases](SECURITY.md#verify-pulso-releases) for what a release contains.
+
+1. **Bump the version everywhere.** Set the new version, for example `1.2.3`, in every `packages/*/package.json` and in each file listed in `VERSION_SOURCES` in `.github/ci/release.mjs`. These include the JavaScript, Swift, Kotlin, Flutter and Kotlin Multiplatform clients, their build files, the podspec and the MCP server. The check lists every file that still differs:
+
+   ```sh
+   bun .github/ci/release.mjs check --tag v1.2.3
+   bun run --filter @pulso/sdk build
+   bun .github/ci/release.mjs pack "$(mktemp -d)"
+   ```
+
+2. **Merge the version bump through a pull request**, like any other change.
+3. **Tag the merged commit on `main` and push the tag.** Signed tags are recommended. The workflow refuses tags whose commit isn't on `main` or whose version differs from the packages:
+
+   ```sh
+   git fetch origin main
+   git tag -s v1.2.3 origin/main -m "Pulso v1.2.3"
+   git push origin v1.2.3
+   ```
+
+4. **Approve the `release` environment** once every platform check passes. The `github-release` job creates a draft release with generated notes and all the files.
+5. **Review the draft and publish it.** Check that it has ten `.tgz` files, `platform-sources.zip`, `source.spdx.json` and `SHA256SUMS`, verify them as users would, edit the notes and publish the release on GitHub or with `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
+6. **Approve the `npm` environment**, only if npm publishing is enabled. This job starts at the same time as the draft release, so approve it after you have reviewed the draft: a version published on npm can't be replaced.
+
+If the workflow fails before anything is published, delete the tag (`git push origin :refs/tags/v1.2.3` and `git tag -d v1.2.3`), fix the problem through a pull request and tag the new commit. Once a release or an npm version is published, never move its tag. Release a new version instead.
+
+### One-time setup
+
+- **Restrict who can create release tags.** In **Settings → Rules → Rulesets**, add a tag ruleset that targets `v*` and enables **Restrict creations**, **Restrict updates** and **Restrict deletions**, with only the maintainers in the bypass list.
+- **Protect the `release` and `npm` environments.** In **Settings → Environments**, give each one **Required reviewers** and limit its deployment branches and tags to the tag pattern `v*`.
+- **Configure npm trusted publishing.** npm publishing is off until you enable it. On npmjs.com, add a trusted publisher in the settings of each `@pulso/*` package: `@pulso/sdk`, `@pulso/react`, `@pulso/expo`, `@pulso/native`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/devtools`, `@pulso/experiments`, `@pulso/cli` and `@pulso/mcp`. Choose GitHub Actions with the user `Vdymir`, the repository `pulso`, the workflow `platforms.yml` and the environment `npm`, and allow `npm publish`, which the workflow uses. Then set each package to require two-factor authentication and disallow tokens. npm adds trusted publishers from the settings of a package that exists; for a package that has never been published, follow npm's [trusted publishing guide](https://docs.npmjs.com/trusted-publishers). Never store an npm token in the repository.
+- **Enable npm publishing** by setting the repository variable `NPM_PUBLISH` to `true`:
+
+  ```sh
+  gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso
+  ```
+
 ## Report a bug
 
 Include the SDK and its version, the platform and OS version, the Pulso server version and the steps to reproduce the problem. Redact keys, tokens and user identifiers from logs and screenshots before posting them.

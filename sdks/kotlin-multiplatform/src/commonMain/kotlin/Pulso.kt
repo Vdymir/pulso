@@ -112,7 +112,13 @@ class Pulso(
             )
 
     init {
-        require(publicKey.matches(Regex("[A-Za-z0-9_-]+")))
+        // Only the app's public key may ship in an app, and only over HTTPS (plain HTTP on the
+        // development machine or the Android emulator's alias for it), like the other SDKs.
+        require(publicKey.matches(Regex("pk_[A-Za-z0-9_-]+"))) { "publicKey must be the app's public key (pk_…)" }
+        require(
+            endpoint.matches(Regex("https://[^/?#@\\s]+(/.*)?")) ||
+                endpoint.matches(Regex("http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?(/.*)?"))
+        ) { "endpoint must use HTTPS" }
         require(platform.length in 1..80)
         restored?.let {
             val state = Json.parseToJsonElement(it).jsonObject

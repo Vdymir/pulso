@@ -21,8 +21,8 @@ compiles.
   variables. API tokens are only for CI (source map uploads, `sourcemaps` scope) and MCP tooling
   (`read` scope), each limited to the app it needs.
 - **One client per app process**, created once at startup, shared everywhere.
-- HTTPS endpoint (native SDKs reject plain http except `localhost`/`127.0.0.1`, plus `10.0.2.2`
-  on Android/Flutter).
+- HTTPS endpoint (the Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs reject plain http except
+  `localhost`/`127.0.0.1`, plus `10.0.2.2` on Android, Flutter and Kotlin Multiplatform).
 - No PII in event names/properties; use opaque internal user IDs, never emails. The Pulso server
   also scrubs common personal data by default, but it stores IDs exactly as sent.
 - Respect consent: if the app needs opt-in, start with collection off and enable it after consent.
@@ -191,8 +191,9 @@ with the URL and authorization header from Pulso **Settings** — this is the on
 
 - Creating the client inside a component/render or per screen → duplicate sessions and handlers.
 - Two root providers, or provider auto-tracking plus manual `screen()` → doubled screen views.
-- Admin token or `rcw_` header shipped in the app; `sk_` key used as the public key (JS silently
-  returns a disabled client; native SDKs throw).
+- Admin token or `rcw_` header shipped in the app, or a secret used as the public key. JS refuses
+  `sk_`, `pat_`, `rcw_` and `Bearer ` values: it logs `[pulso] disabled:` and returns a disabled
+  client. Swift, Kotlin, Flutter and Kotlin Multiplatform throw for any key without `pk_`.
 - `localhost` endpoint on a physical device, or plain http in release builds.
 - Kotlin: forgetting `directory = filesDir` (no persistence, crash handler is a no-op), forgetting
   `import dev.pulso.collectNativeCrashes`, calling `Future.get()` on the main thread, or `close()`

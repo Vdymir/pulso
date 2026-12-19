@@ -29,3 +29,8 @@ rules = { "@typescript-eslint/no-explicit-any" = "off", "@typescript-eslint/requ
 printWidth = 130
 # Generators write these files and their --check modes compare them byte for byte.
 ignorePatterns = ["examples/generated/", "protocol/schemas/", "protocol/openapi.yaml"]
+
+[install]
+# Only resolve package versions published at least three days ago, so a hijacked release has time to be
+# reported and pulled before `bun add` or `bun update` picks it up. `bun install --frozen-lockfile` is unaffected.
+minimumReleaseAge = 259200

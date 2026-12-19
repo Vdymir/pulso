@@ -75,7 +75,7 @@ client.setConsent({ analytics: true, performance: true });
 client.track("paywall_viewed", { source: "home" });
 ```
 
-Usa una instancia MMKV con getString, set y remove. AsyncStorage también funciona. El núcleo sigue admitiendo createPulso con su genérico de flags. Para separar desarrollo, staging y producción registra tres apps con claves diferentes y crea un solo cliente mediante `forEnvironment(env, {dev, staging, prod}, {endpoint})`.
+Usa una instancia MMKV con getString, set y remove. AsyncStorage también funciona. El núcleo sigue admitiendo createPulso con su genérico de flags. Para separar desarrollo, staging y producción registra tres apps con claves diferentes y crea un solo cliente mediante `forEnvironment(env, {dev, staging, prod}, {endpoint})`. Nunca pases como `publicKey` un token de API, el token de administración ni la autorización del webhook de RevenueCat: el SDK rechaza los valores que empiezan por `sk_`, `pat_`, `rcw_` o `Bearer ` y sigue desactivado.
 
 Conserva las preferencias de consentimiento en la app y pásalas antes de inicializar. Revocar una categoría elimina los eventos pendientes correspondientes. Las solicitudes ya enviadas no se pueden retirar. Rendimiento depende de analítica. Los flags, los identificadores de sesión y el feedback explícito tienen un ciclo independiente. Si necesitas cero actividad antes del consentimiento, retrasa la creación del cliente. Usa reset al cerrar sesión y espera a identify antes de registrar actividad de otra cuenta.
 

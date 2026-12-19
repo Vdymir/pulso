@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.author = "Vladimir Castañeda"
   s.license = "MIT"
   s.homepage = "https://github.com/Vdymir/pulso"
-  s.source = { :git => s.homepage + ".git" }
+  s.source = { :git => s.homepage + ".git", :tag => "v#{s.version}" }
   s.platform = :ios, "15.0"
   s.swift_version = "5.9"
   s.static_framework = true

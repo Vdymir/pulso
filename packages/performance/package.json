@@ -3,9 +3,27 @@
   "description": "Measure web performance, HTTP requests and JavaScript stalls with Pulso.",
   "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vdymir/pulso.git",
+    "directory": "packages/performance"
+  },
+  "homepage": "https://pulso.vdymirlabs.com",
+  "bugs": {
+    "url": "https://github.com/Vdymir/pulso/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
     "@pulso/sdk": "workspace:^"
   },

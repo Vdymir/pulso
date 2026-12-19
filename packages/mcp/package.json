@@ -3,14 +3,31 @@
   "description": "Model Context Protocol server that helps AI agents integrate Pulso and read app metrics.",
   "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vdymir/pulso.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://pulso.vdymirlabs.com",
+  "bugs": {
+    "url": "https://github.com/Vdymir/pulso/issues"
+  },
   "type": "module",
   "bin": {
     "pulso-mcp": "./src/index.ts"
   },
+  "files": [
+    "src",
+    "LICENSE"
+  ],
   "scripts": {
     "start": "bun src/index.ts",
     "typecheck": "bun check",
     "test": "bun test"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

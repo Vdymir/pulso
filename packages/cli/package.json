@@ -3,9 +3,26 @@
   "description": "Set up Pulso and upload JavaScript source maps.",
   "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vdymir/pulso.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://pulso.vdymirlabs.com",
+  "bugs": {
+    "url": "https://github.com/Vdymir/pulso/issues"
+  },
   "type": "module",
   "bin": {
     "pulso": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "engines": {
     "node": ">=22.13"

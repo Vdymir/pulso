@@ -28,6 +28,21 @@ describe("Configuration", () => {
     expect(server.calls).toHaveLength(0);
     expect(err).toHaveBeenCalledOnce();
   });
+
+  it("refuses API tokens and webhook secrets in place of the public key, without sending them", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const server = fakeServer();
+    for (const publicKey of ["pat_0123456789abcdef", " rcw_0123456789abcdef", "Bearer rcw_0123456789abcdef"]) {
+      const c = make(options({ fetch: server.fetch, publicKey }));
+      expect(c.enabled).toBe(false);
+      c.track("x");
+      await c.flush();
+    }
+    expect(server.calls).toHaveLength(0);
+    expect(err).toHaveBeenCalledTimes(3);
+    expect(String(err.mock.calls[0]?.[0])).toContain("Use the app's public key (pk_…)");
+    expect(JSON.stringify(err.mock.calls)).not.toContain("0123456789abcdef");
+  });
 });
 
 describe("Events", () => {

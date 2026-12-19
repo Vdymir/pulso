@@ -42,8 +42,8 @@ const sources = {
   security: {
     files: ["SECURITY.md", "SECURITY.es.md"],
     descriptions: [
-      "Learn how to report Pulso vulnerabilities privately, check supported versions and protect your deployment.",
-      "Aprende a reportar vulnerabilidades de Pulso en privado, consultar las versiones con soporte y proteger tu instalación.",
+      "Learn how to report Pulso vulnerabilities privately, protect your deployment, review the audit log and verify releases.",
+      "Aprende a reportar vulnerabilidades de Pulso en privado, proteger tu instalación, revisar la actividad y verificar las versiones.",
     ],
   },
 };

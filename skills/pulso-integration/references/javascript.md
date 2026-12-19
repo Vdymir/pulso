@@ -43,9 +43,9 @@ export const pulso = createPulso({
 });
 ```
 
-A missing endpoint/key, a secret `sk_` key, or `enabled: false` returns a disabled client (no
-requests, flags return local defaults) — useful for tests. Unhandled errors are captured by default
-(`captureUnhandled` defaults to on). For separate environments register one Pulso app per
+A missing endpoint/key, a secret (`sk_`, `pat_`, `rcw_` or `Bearer ` prefix), or `enabled: false`
+returns a disabled client (no requests, flags return local defaults) — useful for tests. Unhandled
+errors are captured by default (`captureUnhandled` defaults to on). For separate environments register one Pulso app per
 environment and use `forEnvironment(env, { dev: "pk_demo", staging: "pk_demo", prod: "pk_demo" }, { endpoint })`.
 
 ## React provider, screens, events, flags, errors
