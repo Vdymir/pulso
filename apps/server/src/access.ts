@@ -163,8 +163,11 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = Dat
     sessionHash,
   });
 
-  /** Resolves a bearer credential: an API token or the owner's ADMIN_TOKEN. */
-  const fromBearer = (secret: string): Principal | null => {
+  /**
+   * Resolves a bearer credential: an API token or the owner's ADMIN_TOKEN. `track` records owner bearer use;
+   * signing in to the dashboard with the token is not bearer use.
+   */
+  const fromBearer = (secret: string, track = true): Principal | null => {
     if (secret.startsWith("pat_")) {
       const t = tokenByHash.get(sha256(secret)) as TokenRow | undefined;
       const at = now();
@@ -180,7 +183,14 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = Dat
         appIds: appIdsOf(t.app_ids),
       };
     }
-    return safeEqual(secret, adminToken) ? ownerPrincipal() : null;
+    if (!safeEqual(secret, adminToken)) return null;
+    // Remembered for the Security Center, which recommends scoped tokens over sharing ADMIN_TOKEN.
+    const at = now();
+    const last = db.prepare("SELECT value FROM server_state WHERE key = 'owner_bearer_at'").get() as
+      { value: string } | undefined;
+    if (track && (!last || at - Number(last.value) > TOUCH_EVERY_MS))
+      db.prepare("INSERT OR REPLACE INTO server_state (key, value) VALUES ('owner_bearer_at', ?)").run(String(at));
+    return ownerPrincipal();
   };
 
   /** Resolves a session cookie, enforcing idle and absolute expiry and owner token rotation. */
