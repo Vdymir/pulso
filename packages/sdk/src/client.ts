@@ -76,6 +76,7 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     getSessionId: () => "",
     linkRevenueCat: noop,
     track: noop,
+    screenDuration: noop,
     screen: noop,
     setSuperProperties: noop,
     setConsent: noop,
@@ -470,6 +471,14 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
   };
 
+  const routeOf = (name:string) => {
+    if (options.excludeScreens?.includes(name)) return null;
+    try {
+      const route = options.normalizeScreen ? options.normalizeScreen(name) :
+        name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
+      return route && !options.excludeScreens?.includes(route) ? route : null;
+    } catch { return null; }
+  };
   const client: PulsoClient<F> = {
     enabled: true,
     ...(options.debug ? {
@@ -530,14 +539,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       emit({ ...base(), kind: "track", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
       breadcrumbs.add("track", name);
     },
+    screenDuration: (name,ms) => {
+      const route=routeOf(name);
+      if (route && ms>0) recordMetric("screen.duration",ms,"ms",{screen:route});
+    },
     screen: (name, props) => {
-      if (!analytics || closed || options.excludeScreens?.includes(name)) return;
-      try {
-        const route = options.normalizeScreen ? options.normalizeScreen(name) :
-          name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
-        if (!route || options.excludeScreens?.includes(route)) return;
-        name = route;
-      } catch { return; }
+      if (!analytics || closed) return;
+      const route=routeOf(name);
+      if (!route) return;
+      name = route;
       sessions.touch();
       const safe = safeRecord({ ...superProps, ...props });
       emit({ ...base(), kind: "screen", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });

@@ -284,6 +284,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
 
   // Analítica
   track: (name: string, props?: Props) => void;
+  screenDuration: (name: string, ms: number) => void;
   screen: (name: string, props?: Props) => void;
   /** Propiedades que se añaden a todos los `track`/`screen`. */
   setSuperProperties: (props: Props) => void;

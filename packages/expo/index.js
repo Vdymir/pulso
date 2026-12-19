@@ -80,7 +80,7 @@ export function PulsoProvider({client,children,autoTrack=true}) {
     return ()=>{
       stop();
       sub.remove();
-      if (elapsed>0) client.screen(route,{durationMs:elapsed,measurement:"duration"});
+      if (elapsed>0) client.screenDuration(route,elapsed);
     };
   },[client,route,screens]);
   return createElement(Provider,{client},children);
