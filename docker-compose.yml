@@ -2,12 +2,18 @@ services:
   pulso:
     build: .
     ports:
-      - "4318:4318"
+      - "${PULSO_BIND_ADDRESS:-127.0.0.1}:${PULSO_HOST_PORT:-4318}:4318"
     environment:
-      ADMIN_TOKEN: ${ADMIN_TOKEN:?define ADMIN_TOKEN}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4318}
     volumes:
       - pulso-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 volumes:
   pulso-data:

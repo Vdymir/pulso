@@ -129,14 +129,17 @@ export PUBLIC_URL="https://pulso.example.com"
 docker compose up -d --build
 ```
 
+Compose publishes only on `127.0.0.1:4318`. Before upgrading, check volume permissions for UID 1000 and proxy placement. See the [migration and secrets guide](apps/website/src/content/docs/docs/deploy.md).
+
 Store the admin token securely for future restarts. The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database.
 
-| Variable        | Default                                                    | Purpose                                                      |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| `ADMIN_TOKEN`   | Temporary in development, required in production           | Protects the dashboard and `/api`. Never embed it in an app. |
-| `PUBLIC_URL`    | `http://localhost:4318`                                    | Public base URL for webhook setup                            |
-| `DATABASE_PATH` | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                  |
-| `PORT`          | `4318`                                                     | HTTP port                                                    |
+| Variable           | Default                                                    | Purpose                                                                            |
+| ------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`      | Temporary in development when no file is configured        | Protects the dashboard and `/api`. Never embed it in an app.                       |
+| `ADMIN_TOKEN_FILE` | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both. |
+| `PUBLIC_URL`       | `http://localhost:4318`                                    | Public base URL for webhook setup                                                  |
+| `DATABASE_PATH`    | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                        |
+| `PORT`             | `4318`                                                     | HTTP port                                                                          |
 
 ## Development
 

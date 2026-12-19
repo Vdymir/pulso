@@ -1,5 +1,19 @@
-**/node_modules
-**/dist
-**/*.db
-**/*.db-*
-.git
+# Only send workspace manifests and the two applications needed by the image.
+**
+!package.json
+!bun.lock
+!tsconfig.base.json
+!packages/*/package.json
+!apps/*/package.json
+!apps/server/src/**
+!apps/dashboard/src/**
+!apps/dashboard/public/**
+!apps/dashboard/index.html
+!apps/dashboard/tsconfig.json
+!apps/dashboard/vite.config.ts
+**/.env*
+**/*.db*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/.npmrc

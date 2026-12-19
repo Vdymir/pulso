@@ -37,18 +37,21 @@ pública (`pk_…`) y la URL del webhook de RevenueCat.
 Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
 `bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
 
-| Variable        | Por defecto                                               | Para qué                                        |
-| --------------- | --------------------------------------------------------- | ----------------------------------------------- |
-| `ADMIN_TOKEN`   | uno temporal en desarrollo; **obligatorio** en producción | Acceso al panel y a `/api`                      |
-| `PUBLIC_URL`    | `http://localhost:4318`                                   | URL pública (la del webhook que ves en Ajustes) |
-| `DATABASE_PATH` | `apps/server/pulso.db`                                    | Fichero SQLite                                  |
-| `PORT`          | `4318`                                                    | Puerto                                          |
+| Variable           | Por defecto                              | Para qué                                                                                 |
+| ------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`      | Temporal en desarrollo si no hay archivo | Acceso al panel y a `/api`                                                               |
+| `ADMIN_TOKEN_FILE` | Sin definir                              | Ruta a un archivo secreto. En producción define este valor o `ADMIN_TOKEN`, nunca ambos. |
+| `PUBLIC_URL`       | `http://localhost:4318`                  | URL pública (la del webhook que ves en Ajustes)                                          |
+| `DATABASE_PATH`    | `apps/server/pulso.db`                   | Fichero SQLite                                                                           |
+| `PORT`             | `4318`                                   | Puerto                                                                                   |
 
 ### Producción
 
 ```bash
 ADMIN_TOKEN=… PUBLIC_URL=https://pulso.midominio.com docker compose up -d --build
 ```
+
+Compose publica solo en `127.0.0.1:4318`. Antes de actualizar, revisa los permisos del volumen para el UID 1000 y la ubicación del proxy. Consulta la [guía de migración y secretos](apps/website/src/content/docs/es/docs/deploy.md).
 
 Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier sitio con disco
 persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
