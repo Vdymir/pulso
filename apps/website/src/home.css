@@ -432,3 +432,81 @@ button:active {
 .shot[hidden] {
   display: none;
 }
+.faq {
+  padding: 65px 0 110px;
+  border-top: 1px solid var(--line);
+  max-width: 880px;
+}
+.faq h2 {
+  margin-bottom: 36px;
+}
+details {
+  border-bottom: 1px solid var(--line);
+  padding: 24px 0;
+}
+summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-weight: 570;
+  letter-spacing: -0.025em;
+  cursor: pointer;
+  font-size: clamp(19px, 2vw, 26px);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: "+";
+  color: var(--blue);
+}
+details[open] summary::after {
+  content: "−";
+}
+details p {
+  font-size: 18px;
+  margin: 16px 0;
+  max-width: 680px;
+}
+details a {
+  color: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  @supports (animation-timeline: scroll()) {
+    @keyframes retreat {
+      to {
+        transform: translateY(95px) scaleY(0.65);
+        opacity: 0.08;
+      }
+    }
+    @keyframes settle {
+      from {
+        transform: perspective(1600px) rotateX(9deg) scale(0.94);
+      }
+      to {
+        transform: none;
+      }
+    }
+    .wave {
+      animation: retreat linear both;
+      animation-timeline: scroll();
+      animation-range: 0px 560px;
+    }
+    #product {
+      animation: settle linear both;
+      animation-timeline: scroll();
+      animation-range: 0px 450px;
+      transform-origin: top;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .switch button {
+    transition: none;
+  }
+}
