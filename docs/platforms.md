@@ -10,7 +10,18 @@ All clients use [Protocol v1](../protocol/README.md). Start with a test app and 
 | Flutter mobile | Add sdks/flutter as a path dependency. Initialize the binding before Pulso.create and register navigatorObserver. |
 | Kotlin Multiplatform | [Host adapters for JVM and iOS](../sdks/kotlin-multiplatform/README.md) |
 
-The new clients are source integrations. See [samples](../examples/README.md) for initialization and lifecycle calls. Swift, Android and Flutter support explicit error reporting, metrics, flags, feedback and RevenueCat identity linking. Send revenue through the server webhook. The JavaScript debugger, automatic native crash collection and purchase wrappers are outside these clients. Obtain required consent before initializing tracking. Use reset on logout. Avoid sensitive properties.
+The new clients are source integrations. See [samples](../examples/README.md) for initialization and lifecycle calls. Swift, Android, Flutter and Kotlin Multiplatform share the JavaScript feature set: sessions, identity, granular consent, redaction, route normalization, sampling, flags and experiments with debug overrides, an event inspector, breadcrumbs and errors, performance spans, offline feedback, RevenueCat identity, subscription changes and purchase wrappers. Send revenue through the server webhook. The visual JavaScript debugger panel is web and React Native only; the other clients expose the same data through inspect. Obtain required consent before initializing tracking. Use reset on logout. Avoid sensitive properties.
+
+## Crash reports
+
+| Client | Unhandled exceptions | Operating system reports |
+| --- | --- | --- |
+| Swift | Reported by MetricKit | `await client.collectNativeCrashes()` reads MetricKit on iOS 14+ and macOS 12+ |
+| Android (Kotlin) | `client.installCrashHandler()` stores the stack on disk and sends it on the next launch | `client.collectNativeCrashes(context)` reads ApplicationExitInfo on Android 11+ |
+| Flutter | `captureUnhandled: true` in `Pulso.create` | `await client.collectNativeCrashes()` uses the bundled iOS and Android plugin code |
+| Kotlin Multiplatform | `installCrashHandler()` on JVM and iOS | `collectNativeCrashes()` on iOS, `collectNativeCrashes(context)` on Android |
+
+Call these once at startup. Each report is forwarded once, needs crash consent and is not attributed to the current user or session. MetricKit delivers reports late and dates them at the end of its reporting interval. Android exit records carry no stack. With the Android crash handler active, Java exits are skipped because the handler already sent the stack. None of these guarantee coverage of every native crash.
 
 ## Share a tracking plan
 

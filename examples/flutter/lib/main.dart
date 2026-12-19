@@ -10,6 +10,7 @@ Future<void> main() async {
     endpoint: 'https://example.invalid',
     captureUnhandled: true,
   );
+  await client.collectNativeCrashes();
   runApp(
     MaterialApp(
       navigatorObservers: [client.navigatorObserver],

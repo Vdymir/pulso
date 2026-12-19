@@ -17,7 +17,7 @@ jobs:
         run: |
           cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
           swift test --package-path sdks/swift && swift build --package-path examples/swiftui
-      - if: matrix.platform == 'kotlin' || matrix.platform == 'kmp'
+      - if: matrix.platform != 'swift'
         uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - if: matrix.platform == 'kotlin'
@@ -46,6 +46,8 @@ jobs:
           flutter pub get
           flutter analyze
           flutter build bundle
+          flutter create --platforms=android --project-name pulso_demo --org dev.pulso --no-pub .
+          flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
           name: capture-${{ matrix.platform }}

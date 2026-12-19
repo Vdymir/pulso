@@ -10,7 +10,10 @@ import Pulso
           await client.track("demo_tap")
           await client.flush()
         }
-      }.padding().task { await client.screen("Home") }
+      }.padding().task {
+        await client.collectNativeCrashes()
+        await client.screen("Home")
+      }
     }.onChange(of:phase) { value in
       if value == .background { Task { await client.background() } }
     }
