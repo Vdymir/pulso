@@ -4,6 +4,20 @@ import {money} from "../format.ts";
 import type {TabProps} from "../AppView.tsx";
 type Result = {variant:string; users:number; converted:number; rate:number; low:number; high:number; revenue:number; arpu:number};
 const pct = (x:number)=>(100*x).toFixed(1)+"%";
+function Difference({a,b}:{a:Result;b:Result}) {
+  // Newcombe, método 10, para dos proporciones independientes con intervalos de Wilson.
+  const delta=b.rate-a.rate;
+  const low=delta-Math.hypot(b.rate-b.low,a.high-a.rate);
+  const high=delta+Math.hypot(b.high-b.rate,a.rate-a.low);
+  const pp=(x:number)=>(x*100).toFixed(2);
+  return <div className="stack">
+    <strong>{b.variant} frente a {a.variant} · {pp(delta)} puntos porcentuales</strong>
+    <div>IC 95 % de Newcombe [{pp(low)}, {pp(high)}] puntos.</div>
+    <p>{low>0 || high<0 ? "La diferencia favorece a "+(low>0?b.variant:a.variant)+"." :
+      "El intervalo incluye cero. Aún no se distingue una mejora."} Interpreta el resultado al terminar el período previsto, con asignación aleatoria y sin revisiones secuenciales.</p>
+  </div>;
+}
+
 export function ExperimentsTab({app,days}:TabProps){
   const [query,setQuery]=useState("");
   const {data,error} = useApi<Result[]>(query ? `/api/apps/${app.id}/experiments?days=${days}&${query}` : null);
@@ -27,8 +41,6 @@ export function ExperimentsTab({app,days}:TabProps){
       <div>{r.converted} de {r.users} usuarios · IC 95 % de Wilson {pct(r.low)} – {pct(r.high)}</div>
       <div>{money(r.revenue)} netos · {money(r.arpu)} por usuario</div>
     </article>)}
-    {data?.length===2 && <p>{data[0]!.high < data[1]!.low || data[1]!.high < data[0]!.low ?
-      "Los intervalos no se superponen. Revisa la duración y el tamaño previstos antes de decidir." :
-      "Los intervalos se superponen. La comparación es descriptiva."}</p>}
+    {data?.length===2 && <Difference a={data[0]!} b={data[1]!}/>} 
   </section>;
 }
