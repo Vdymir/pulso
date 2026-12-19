@@ -88,6 +88,7 @@ export interface Issue {
   total: number; fatal_count: number; first_release: string | null; last_release: string | null; events: number; users: number; fatal: number;
 }
 export interface IssueDetail {
+  releases: {version:string|null;ota:string|null;firstSeen:number;lastSeen:number;events:number;users:number}[];
   issue: { id: string; type: string; message: string; culprit: string | null; status: string; first_seen: number; last_seen: number; count: number; fatal_count: number; first_release: string | null; last_release: string | null };
   latest: null | {
     id: string; ts: number; stack: string | null; fatal: number; handled: number; user_key: string | null; platform: string | null; app_version: string | null; session_id: string | null;

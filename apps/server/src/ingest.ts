@@ -226,7 +226,7 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
             }
             const inserted = q.insertError.run(
               e.id, appId, issue.id, ts, e.type, e.message, e.stack ?? null, e.fatal ? 1 : 0, e.handled ? 1 : 0,
-              e.sessionId ?? null, userKey, platform, version, json(e.tags), json(e.extra), json(e.breadcrumbs), json(device),
+              e.sessionId ?? null, userKey, platform, version, json({...e.tags,updateId:e.ctx?.updateId,build:e.ctx?.buildNumber}), json(e.extra), json(e.breadcrumbs), json(device),
             );
             if (inserted.changes > 0) q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
             if (e.fatal && e.sessionId) q.crashSession.run(appId, e.sessionId);

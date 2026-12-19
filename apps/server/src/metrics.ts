@@ -233,6 +233,9 @@ export const createMetrics = (db: DB) => {
         ? { ...latest, tags: parse(latest.tags), extra: parse(latest.extra), breadcrumbs: parse(latest.breadcrumbs), device: parse(latest.device) }
         : null,
       daily: fillDays(r, daily, () => ({ events: 0, users: 0 })),
+      releases: all(`SELECT app_version version, json_extract(tags,'$.updateId') ota,
+        min(ts) firstSeen, max(ts) lastSeen, count(*) events, count(distinct user_key) users
+        FROM errors WHERE issue_id=? AND ts BETWEEN ? AND ? GROUP BY version,ota ORDER BY lastSeen DESC LIMIT 30`,issueId,r.from,r.to),
       versions: by("app_version"),
       platforms: by("platform"),
       users: Number(get("SELECT COUNT(DISTINCT user_key) n FROM errors WHERE issue_id = ?", issueId).n ?? 0),

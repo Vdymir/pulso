@@ -51,6 +51,10 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
         <h2>
           {issue.type}: {issue.message}
         </h2>
+        {issue.status==="regressed" && <strong>Regresión detectada tras marcar la incidencia como resuelta</strong>}
+        {data.releases.map(r=><div key={JSON.stringify([r.version,r.ota])}>
+          {r.version ?? "Sin versión"} · {r.ota ?? "Sin OTA"} · {r.events} errores · {r.users} usuarios · {date(r.firstSeen)} – {date(r.lastSeen)}
+        </div>)}
         {issue.culprit && <code className="muted">{issue.culprit}</code>}
         <dl className="kv">
           <dt>Eventos</dt>
