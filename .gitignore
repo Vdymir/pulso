@@ -4,3 +4,11 @@ dist
 *.db-*
 .env
 .DS_Store
+.build/
+.swiftpm/
+.gradle/
+.kotlin/
+build/
+.dart_tool/
+.flutter-plugins-dependencies
+local.properties
