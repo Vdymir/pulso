@@ -16,6 +16,7 @@
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
     },
+    "./performance": { "types": "./dist/performance.d.ts", "default": "./dist/performance.js" },
     "./package.json": "./package.json"
   },
   "files": [
