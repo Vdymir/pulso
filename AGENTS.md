@@ -37,7 +37,7 @@ Code examples are part of the product. Treat them like source code.
    | Sample                     | Build command                                                                                               |
    | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
    | `examples/swiftui`         | `swift build --package-path examples/swiftui`                                                               |
-   | `examples/android-compose` | `gradle -p examples/android-compose assembleDebug` (Gradle 9.4.1, JDK 17)                                   |
+   | `examples/android-compose` | `sdks/kotlin/gradlew -p examples/android-compose assembleDebug` (JDK 17, Android SDK 36)                    |
    | `examples/flutter`         | `flutter create --platforms=android,ios --no-pub .`, then `flutter analyze` and `flutter build apk --debug` |
    | `examples/expo`            | Copy into an Expo Router app as described in `examples/README.md`                                           |
 

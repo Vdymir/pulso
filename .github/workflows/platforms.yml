@@ -201,12 +201,12 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with: { distribution: temurin, java-version: "17" }
       # Only this test job uses the Gradle cache; no released file comes from it.
+      # The sample builds with the SDK's wrapper, so Dependabot keeps one Gradle version for both.
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
-        with: { gradle-version: "9.4.1" }
       - run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
           cp examples/generated/Events.kt examples/android-compose/src/main/java/
-          gradle -p examples/android-compose assembleDebug
+          sdks/kotlin/gradlew -p examples/android-compose assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-kotlin
