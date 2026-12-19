@@ -73,6 +73,36 @@ it("rejects invalid gzip", async () => {
   expect(r.status).toBe(400);
 });
 
+it("keeps issue bounds right when older errors arrive late", async () => {
+  const now = Date.now();
+  const error = (id: string, ts: number, appVersion: string) => ({
+    kind: "error",
+    type: "TypeError",
+    message: "late",
+    fatal: false,
+    id,
+    ts,
+    ctx: { appVersion },
+  });
+  const send = (events: unknown[]) =>
+    app.request(`/v1/ingest?key=${created.publicKey}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ events }),
+    });
+  expect((await send([error("new", now - DAY, "2.0.0")])).status).toBe(200);
+  // An offline queue flushes an older error, then a middle one, after the newest was already stored.
+  expect((await send([error("old", now - 5 * DAY, "1.0.0"), error("mid", now - 3 * DAY, "1.5.0")])).status).toBe(200);
+  const [issue] = (await api("/api/apps/" + created.id + "/issues")).body;
+  expect(issue).toMatchObject({
+    total: 3,
+    first_seen: now - 5 * DAY,
+    last_seen: now - DAY,
+    first_release: "1.0.0",
+    last_release: "2.0.0",
+  });
+});
+
 it("symbolicates by OTA update and keeps the original stack", async () => {
   const c = sdk(created.publicKey, { app: { version: "1", platform: "ios", updateId: "ota1" } });
   await c.ready;

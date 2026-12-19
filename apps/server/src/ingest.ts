@@ -130,11 +130,15 @@ export const createIngest = (db: DB, opts: { maxAgeMs?: number } = {}) => {
       `INSERT OR IGNORE INTO errors (id, app_id, issue_id, ts, type, message, stack, fatal, handled, session_id, user_key, platform, app_version, tags, extra, breadcrumbs, device)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
+    // Batches can arrive out of order (offline queues, retries), so each bound only moves outward.
+    // SET expressions read the row as it was before the update.
     bumpIssue: db.prepare(
-      `UPDATE issues SET count = count + 1, fatal_count = fatal_count + ?, last_seen = MAX(last_seen, ?),
-         last_release = COALESCE(?, last_release),
+      `UPDATE issues SET count = count + 1, fatal_count = fatal_count + ?1,
+         first_release = CASE WHEN ?2 < first_seen THEN COALESCE(?3, first_release) ELSE first_release END,
+         last_release = CASE WHEN ?2 >= last_seen THEN COALESCE(?3, last_release) ELSE last_release END,
+         first_seen = MIN(first_seen, ?2), last_seen = MAX(last_seen, ?2),
          status = CASE WHEN status = 'resolved' THEN 'regressed' ELSE status END
-       WHERE id = ?`,
+       WHERE id = ?4`,
     ),
     insertPerf: db.prepare(
       `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs)
