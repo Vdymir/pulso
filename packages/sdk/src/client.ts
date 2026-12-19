@@ -80,6 +80,8 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     screenDuration: noop,
     screen: noop,
     setSuperProperties: noop,
+    getConsent:()=>({analytics:false,crashes:false,performance:false}),
+    onConsentChange:()=>noop,
     setConsent: noop,
     setAnalytics: noop,
     captureNativeCrash:noop,
@@ -506,6 +508,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       return route && !options.excludeScreens?.includes(route) ? route : null;
     } catch { return null; }
   };
+  const consentListeners = new Set<(value:ReturnType<PulsoClient["getConsent"]>)=>void>();
+  const notifyConsent = () => {
+    for (const listener of consentListeners) {
+      try { listener(client.getConsent()); } catch (e) { log("listener de consentimiento",e); }
+    }
+  };
   let identityRevision=0;
   const rotateIdentity = () => {
     userId = null;
@@ -599,10 +607,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     setSuperProperties: (props) => {
       superProps = { ...superProps, ...props };
     },
+    getConsent:()=>({analytics,crashes:reporting,performance:analytics && performanceAllowed}),
+    onConsentChange: listener=>{
+      consentListeners.add(listener);
+      return ()=>{consentListeners.delete(listener);};
+    },
     setConsent: (changes) => {
       if (changes.analytics !== undefined) client.setAnalytics(changes.analytics);
       if (changes.crashes !== undefined) client.setErrorReporting(changes.crashes);
-      if (changes.performance !== undefined) performanceAllowed = changes.performance;
+      if (changes.performance !== undefined) { performanceAllowed = changes.performance; notifyConsent(); }
       queue.clear(e => !allowedKind(e));
       history = [];
       breadcrumbs.clear();
@@ -615,6 +628,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         breadcrumbs.clear();
         history=[];
       } else if (anonymousId) sessions.rotate();
+      notifyConsent();
     },
 
     captureNativeCrash: report => {
@@ -638,6 +652,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         queue.clear((e) => e.kind === "error");
         recentErrors = [];
       }
+      notifyConsent();
     },
     getRecentErrors: () => [...recentErrors],
 
@@ -681,6 +696,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       for (const c of cleanups) try { c(); } catch (e) { log("error de cierre", e); }
       queue.close();
       feedback?.close();
+      consentListeners.clear();
       flagStore.clearListeners();
       transport.close();
     },

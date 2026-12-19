@@ -33,9 +33,11 @@ export function revenueCat({purchases, entitlement}: {purchases: Purchases; enti
   return client => {
     let revision = 0, last = "", id = "";
     const update = async (info?: Info) => {
+      if (!client.getConsent().analytics) return;
+      const session = client.getSessionId();
       const request = ++revision;
       const [current, customer] = await Promise.all([purchases.getAppUserID(), info ?? purchases.getCustomerInfo()]);
-      if (request !== revision) return;
+      if (request !== revision || session !== client.getSessionId() || !client.getConsent().analytics) return;
       if (current !== id) {
         id = current;
         client.linkRevenueCat(id);
@@ -50,7 +52,14 @@ export function revenueCat({purchases, entitlement}: {purchases: Purchases; enti
     };
     const listener = (info?: Info) => { void update(info).catch(() => undefined); };
     purchases.addCustomerInfoUpdateListener(listener);
+    let enabled=client.getConsent().analytics;
+    const stop=client.onConsentChange(c=>{
+      if (c.analytics===enabled) return;
+      enabled=c.analytics;
+      revision++; id=""; last="";
+      if (enabled) listener();
+    });
     listener();
-    return () => { revision++; purchases.removeCustomerInfoUpdateListener(listener); };
+    return () => { stop(); revision++; purchases.removeCustomerInfoUpdateListener(listener); };
   };
 }

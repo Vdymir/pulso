@@ -289,6 +289,8 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   screen: (name: string, props?: Props) => void;
   /** Propiedades que se añaden a todos los `track`/`screen`. */
   setSuperProperties: (props: Props) => void;
+  getConsent: () => Consent;
+  onConsentChange: (listener:(consent:Consent)=>void) => () => void;
   setConsent: (changes: Partial<Consent>) => void;
   setAnalytics: (enabled: boolean) => void;
 
