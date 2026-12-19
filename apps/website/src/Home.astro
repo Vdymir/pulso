@@ -3,13 +3,9 @@ import SharedHead from "./SharedHead.astro";
 import Footer from "./Footer.astro";
 import "./home.css";
 import Tour from "./Tour.astro";
-import { Activity, ArrowRight, ArrowUpRight, Globe, Menu, X, ChartNoAxesCombined, Bug, Wallet, Layers } from "@lucide/astro";
-import portfolio from "../../../docs/screenshots/01-portfolio.png";
-import revenue from "../../../docs/screenshots/11-revenue.png";
-import ingresos from "../../../docs/screenshots/18-revenue-es.png";
-import errors from "../../../docs/screenshots/08-errors.png";
-import analytics from "../../../docs/screenshots/02-overview.png";
-import detail from "../../../docs/screenshots/09-error-detail.png";
+import { Activity, ArrowRight, ArrowUpRight, Globe, Menu, X } from "@lucide/astro";
+import Preview from "./Preview.astro";
+import { reports } from "./reports";
 const { es = false } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
 const repo = "https://github.com/Vdymir/pulso";
@@ -25,21 +21,7 @@ const nav = [
   [t("AI agents", "Agentes IA"), "#agents"],
   ["GitHub", repo],
 ];
-const views = [
-  [Layers, t("Portfolio", "Portafolio"), portfolio],
-  [ChartNoAxesCombined, t("Usage", "Uso"), analytics],
-  [Bug, t("Errors", "Errores"), errors],
-  [Wallet, t("Revenue", "Ingresos"), es ? ingresos : revenue],
-] as const;
-const viewDescriptions = [
-  t(
-    "Compare net revenue, subscriptions and crash-free sessions across three apps.",
-    "Compara ingresos netos, suscripciones y sesiones sin errores de tres apps.",
-  ),
-  t("FitTrack activity and usage trends over 30 days.", "Actividad y tendencias de uso de FitTrack durante 30 días."),
-  t("FitTrack errors grouped by issue and affected users.", "Errores de FitTrack agrupados por problema y usuarios afectados."),
-  t("FitTrack subscriptions, trial conversions and revenue.", "Suscripciones, conversiones de prueba e ingresos de FitTrack."),
-];
+const { portfolio, detail } = reports(es);
 const description = t(
   "Track usage, crashes, and subscription revenue across all your apps in one self-hosted dashboard.",
   "Mide el uso, los errores y los ingresos por suscripciones de todas tus apps en un panel alojado en tu servidor.",
@@ -126,8 +108,8 @@ const description = t(
       <main id="content" tabindex="-1">
         <section class="hero">
           <svg class="wave" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="none">
-            {Array.from({ length: 48 }, (_, i) => {
-              const y = i * 3;
+            {Array.from({ length: 32 }, (_, i) => {
+              const y = i * 4.5;
               return (
                 <path
                   d={`M-20 ${130 + y} C 180 ${-180 + y * 2.5} 275 ${450 - y} 620 268 S 920 ${400 - y} 1140 ${200 + y * 0.7} S 1350 ${-15 + y * 1.7} 1490 ${100 + y}`}
@@ -140,7 +122,12 @@ const description = t(
             <br />
             <span>{t("all your apps.", "todas tus apps.")}</span>
           </h1>
-          <p>{description}</p>
+          <p>
+            {t(
+              "See which errors affect subscribers and compare usage and revenue across your apps, all on your own server.",
+              "Descubre qué errores afectan a tus suscriptores y compara el uso y los ingresos de tus apps desde tu servidor.",
+            )}
+          </p>
           <div class="cta">
             <a class="button" href={docs}>
               {start}
@@ -157,32 +144,7 @@ const description = t(
             </a>
           </div>
         </section>
-        <section id="product" class="wrap">
-          <div class="viewer">
-            <div class="switch" role="group" aria-label={t("Dashboard views", "Vistas del panel")}>
-              {views.map(([Icon, label], i) => (
-                <button aria-pressed={i === 0 ? "true" : "false"} aria-controls={"view-" + i}>
-                  <Icon size={17} />
-                  {label}
-                </button>
-              ))}
-            </div>
-            {views.map(([, label, img], i) => (
-              <a class="shot" id={"view-" + i} hidden={i !== 0} href={img.src}>
-                <img
-                  src={img.src}
-                  width={img.width}
-                  height={img.height}
-                  loading={i ? "lazy" : "eager"}
-                  alt={`${label}. ${viewDescriptions[i]} ${t("Open full size", "Ampliar captura")}`}
-                />
-              </a>
-            ))}
-          </div>
-          <small>
-            {t("Sample data · Select a screenshot to enlarge", "Datos de ejemplo · Selecciona una captura para ampliarla")}
-          </small>
-        </section>
+        <Preview es={es} />
         <Tour es={es} />
         <section class="wrap split">
           <div>
@@ -197,17 +159,12 @@ const description = t(
               {t("Connect RevenueCat", "Conectar RevenueCat")} <ArrowUpRight />
             </a>
           </div>
-          <a href={detail.src}>
-            <img
-              src={detail.src}
-              width={detail.width}
-              height={detail.height}
-              loading="lazy"
-              alt={t(
-                "Enlarge the FitTrack error report with affected releases and stack trace",
-                "Ampliar el informe de error de FitTrack con versiones afectadas y traza",
-              )}
-            />
+          <a class="error-sample" href={detail.src}>
+            <span class="error-title">RangeError <ArrowUpRight size={18} /></span>
+            <span>Maximum call stack size exceeded</span>
+            <code>useProgressChart<br />app/hooks/useProgress.ts</code>
+            <span class="error-count"><strong>42</strong>{t("paying users affected in 30 days", "usuarios de pago afectados en 30 días")}</span>
+            <span class="error-link">{t("View full report", "Ver informe completo")} · FitTrack 3.2.0</span>
           </a>
         </section>
         <section class="dark">
@@ -281,10 +238,10 @@ pulso.track(<b>"workout_completed"</b>, {
             [
               t("Can I try Pulso without connecting my app?", "¿Puedo probar Pulso sin conectar mi app?"),
               t(
-                "Yes. Seed a fresh local checkout to explore FitTrack and two other sample apps. The demo includes 60 days of simulated activity.",
-                "Sí. Genera la demo en una copia nueva del repositorio para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
+                "Yes. Run the optional demo in a separate database to explore FitTrack and two other apps with 60 days of simulated activity.",
+                "Sí. Ejecuta la demo opcional en una base de datos aparte para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
               ),
-              "analysis/",
+              t("#optional-demo", "#demo-opcional"),
             ],
             [
               t("Do I need RevenueCat?", "¿Necesito RevenueCat?"),
@@ -347,14 +304,6 @@ pulso.track(<b>"workout_completed"</b>, {
           menu.focus();
         }
       });
-      const buttons = document.querySelectorAll(".switch button");
-      const shots = document.querySelectorAll<HTMLElement>(".shot");
-      buttons.forEach((button, i) =>
-        button.addEventListener("click", () => {
-          buttons.forEach((item, j) => item.setAttribute("aria-pressed", String(i === j)));
-          shots.forEach((shot, j) => (shot.hidden = i !== j));
-        }),
-      );
     </script>
   </body>
 </html>

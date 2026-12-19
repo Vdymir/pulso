@@ -1,26 +1,25 @@
 ---
-import funnel from "../../../docs/screenshots/06-funnels.png";
-import experiment from "../../../docs/screenshots/05-experiments.png";
-import performance from "../../../docs/screenshots/10-performance.png";
+import { reports } from "./reports";
 import { ArrowUpRight } from "@lucide/astro";
 const { es } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
+const { funnels, experiments, performance } = reports(es);
 const steps = [
   {
     title: t("Where do users drop off?", "¿Dónde se pierden los usuarios?"),
     text: t(
-      "Of 882 people who opened FitTrack, 407 reached the paywall. Only 247 started a trial within 24 hours. The largest drop came before the offer.",
-      "De las 882 personas que abrieron FitTrack, 407 llegaron al paywall y 247 iniciaron una prueba en 24 horas. La mayor caída ocurrió antes de ver la oferta.",
+      "Of 886 people who opened FitTrack, 389 reached the paywall. Only 244 started a trial within 24 hours. The largest drop came before the offer.",
+      "De las 886 personas que abrieron FitTrack, 389 llegaron al paywall y 244 iniciaron una prueba en 24 horas. La mayor caída ocurrió antes de ver la oferta.",
     ),
     label: t("Trial funnel", "Embudo de prueba"),
-    metric: t("28%", "28 %"),
+    metric: t("27.5%", "27,5 %"),
     note: t("opened → started a trial", "apertura → inicio de prueba"),
     rows: [
-      ["app_opened", "882", 100],
-      ["paywall_viewed", "407", 46.1],
-      ["trial_started", "247", 28],
+      ["app_opened", "886", 100],
+      ["paywall_viewed", "389", 43.9],
+      ["trial_started", "244", 27.5],
     ],
-    image: funnel,
+    image: funnels,
   },
   {
     title: t("Is the new paywall better?", "¿Funciona mejor el nuevo paywall?"),
@@ -29,27 +28,27 @@ const steps = [
       "La nueva versión convirtió a más usuarios en esta muestra. El intervalo de confianza aún incluye el cero, así que es pronto para elegir una ganadora.",
     ),
     label: "new-paywall",
-    metric: t("+8.6 pp", "+8,6 pp"),
+    metric: t("+6.75 pp", "+6,75 pp"),
     note: t("difference in conversion", "diferencia de conversión"),
     rows: [
-      ["control", t("38.9%", "38,9 %"), 38.9],
+      ["control", t("40.8%", "40,8 %"), 40.8],
       ["v2", t("47.5%", "47,5 %"), 47.5],
     ],
-    image: experiment,
+    image: experiments,
   },
   {
     title: t("How long does launch take?", "¿Cuánto tarda en abrir la app?"),
     text: t(
-      "Half of launches took 1.48 seconds or less. At the 95th percentile the wait reached 2.81 seconds. Check the slower launches before shipping another release.",
-      "La mitad de los arranques tardó 1,48 segundos o menos. En el percentil 95 la espera llegó a 2,81 segundos. Revisa los arranques más lentos antes de publicar otra versión.",
+      "Half of launches took 1.48 seconds or less. At the 95th percentile the wait reached 2.84 seconds. Check the slower launches before shipping another release.",
+      "La mitad de los arranques tardó 1,48 segundos o menos. En el percentil 95 la espera llegó a 2,84 segundos. Revisa los arranques más lentos antes de publicar otra versión.",
     ),
     label: t("App startup", "Arranque de la app"),
     metric: t("1.93 s", "1,93 s"),
     note: t("75th percentile", "percentil 75"),
     rows: [
-      ["p50", t("1.48 s", "1,48 s"), 52.67],
-      ["p75", t("1.93 s", "1,93 s"), 68.68],
-      ["p95", t("2.81 s", "2,81 s"), 100],
+      ["p50", t("1.48 s", "1,48 s"), 52.11],
+      ["p75", t("1.93 s", "1,93 s"), 67.96],
+      ["p95", t("2.84 s", "2,84 s"), 100],
     ],
     image: performance,
   },
@@ -74,19 +73,21 @@ const steps = [
             </a>
           </div>
           <!-- Keep every report available to screen readers regardless of scroll position. -->
-          <table class="sr-only">
-            <caption>
-              {step.label} — {step.note}: {step.metric}
-            </caption>
-            <tbody>
-              {step.rows.map(([name, value]) => (
-                <tr>
-                  <th scope="row">{name}</th>
-                  <td>{value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div class="sr-only">
+            <table>
+              <caption>
+                {step.label} — {step.note}: {step.metric}
+              </caption>
+              <tbody>
+                {step.rows.map(([name, value]) => (
+                  <tr>
+                    <th scope="row">{name}</th>
+                    <td>{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div class="chart" aria-hidden="true">
             <div class="paper">
               <div class="meta">
@@ -161,18 +162,19 @@ const steps = [
     font-size: clamp(32px, 3.2vw, 52px);
     line-height: 1.06;
     letter-spacing: -0.025em;
-    font-weight: 580;
+    font-weight: 600;
     margin: 0;
     text-wrap: balance;
   }
   .narrative p {
     margin: 24px 0;
-    font-size: 19px;
+    font-size: clamp(17px, 1.5vw, 19px);
   }
   .narrative a {
     color: var(--blue);
   }
   .paper {
+    font-variant-numeric: tabular-nums;
     background: white;
     padding: clamp(22px, 3vw, 48px);
     border-radius: 22px;
@@ -188,17 +190,17 @@ const steps = [
   }
   .meta {
     color: #536887;
-    font-weight: 520;
+    font-weight: 500;
   }
   .meta span {
     color: var(--ink);
-    font-weight: 680;
+    font-weight: 600;
   }
   .paper strong {
     display: block;
     font-size: clamp(48px, 5vw, 80px);
     letter-spacing: -0.028em;
-    font-weight: 590;
+    font-weight: 600;
     margin-top: 24px;
   }
   .paper > span {
