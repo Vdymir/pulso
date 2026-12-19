@@ -55,6 +55,45 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12))
 
+  packages/devtools:
+    dependencies:
+      '@pulso/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      react:
+        specifier: '*'
+        version: 19.3.1
+
+  packages/experiments:
+    dependencies:
+      '@pulso/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      react:
+        specifier: '*'
+        version: 19.3.1
+
+  packages/performance:
+    dependencies:
+      '@pulso/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+
+  packages/react:
+    dependencies:
+      '@pulso/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      react:
+        specifier: '*'
+        version: 19.3.1
+
+  packages/revenuecat:
+    dependencies:
+      '@pulso/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+
   packages/sdk:
     devDependencies:
       '@testing-library/react':

@@ -1,0 +1,19 @@
+{
+  "name": "@pulso/devtools",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "dependencies": {
+    "@pulso/sdk": "workspace:^"
+  },
+  "peerDependencies": {
+    "react": "*"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}
