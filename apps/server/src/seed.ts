@@ -2,7 +2,7 @@
  * Datos de demostración: 3 apps con 60 días de uso, errores, rendimiento, feedback, flags y
  * suscripciones de RevenueCat (trials, conversiones, renovaciones, cancelaciones y reembolsos).
  *
- *   DATABASE_PATH=./demo.db node src/seed.ts
+ *   DATABASE_PATH=./demo.db bun src/seed.ts
  *
  * Todo es SIMULADO: sirve para ver el dashboard con datos, no para sacar conclusiones.
  */
@@ -241,6 +241,10 @@ for (const spec of APPS) {
     let paywallSeen = false;
     let subscribed = false;
     const rcId = chance(0.15) ? `$RCAnonymousID:${uid()}` : userId; // la mayoría usa Purchases.logIn(userId)
+    // The new-paywall flag rolls "v2" out to 50 % of users; each user keeps one variant.
+    const variant = chance(0.5) ? "v2" : "control";
+    // Plan changes (trial converts, expires or is refunded) reach the app's traits on the next open.
+    const planChanges: { at: number; plan: "pro" | "free" }[] = [];
 
     for (let d = firstDay; d < DAYS; d++) {
       const age = d - firstDay;
@@ -281,6 +285,9 @@ for (const spec of APPS) {
           });
           if (rcId !== userId) events.push({ ...base(), kind: "alias", provider: "revenuecat", externalId: rcId });
         }
+        let plan: string | undefined;
+        while (identified && planChanges[0] && planChanges[0].at <= t) plan = planChanges.shift()?.plan;
+        if (plan) events.push({ ...base(), kind: "identify", traits: { plan } });
         events.push({ ...base(), kind: "track", name: "app_opened" });
         const actions = Math.floor(between(2, 9));
         let crashed = false;
@@ -325,7 +332,8 @@ for (const spec of APPS) {
           // Paywall → trial → (conversión | expira) → renovaciones → (cancelación) / reembolso.
           if (!subscribed && identified && chance(spec.paywallRate / actions)) {
             paywallSeen = true;
-            const variant = chance(0.5) ? "v2" : "control";
+            // Same event as useExperiment("new-paywall") in the SDK.
+            events.push({ ...base(), kind: "track", name: "experiment_exposure", props: { experiment: "new-paywall", variant } });
             events.push({ ...base(), kind: "track", name: "paywall_viewed", props: { variant } });
             if (chance(spec.trialRate * (variant === "v2" ? 1.25 : 1))) {
               subscribed = true;
@@ -336,6 +344,7 @@ for (const spec of APPS) {
               })();
               t += between(15, 240) * 1000; // decidir lleva un rato
               events.push({ ...base(), kind: "track", name: "trial_started", props: { product: product.id, variant } });
+              events.push({ ...base(), kind: "identify", traits: { plan: "trial" } });
               const otx = uid();
               const country = pick(["MX", "ES", "CO", "AR", "US", "CL"]);
               const common = {
@@ -362,6 +371,7 @@ for (const spec of APPS) {
               });
               let periodStart = t + product.trialDays * DAY;
               if (chance(0.45)) {
+                planChanges.push({ at: periodStart, plan: "free" });
                 if (periodStart < NOW)
                   revenue.push({
                     ...common,
@@ -374,6 +384,7 @@ for (const spec of APPS) {
                   });
               } else {
                 let renewal = 1;
+                planChanges.push({ at: periodStart, plan: "pro" });
                 while (periodStart < NOW) {
                   const end = periodStart + product.periodDays * DAY;
                   revenue.push({
@@ -391,6 +402,7 @@ for (const spec of APPS) {
                   });
                   if (chance(0.03)) {
                     const at = periodStart + between(1, 5) * DAY;
+                    planChanges.push({ at, plan: "free" }); // refunded
                     if (at < NOW)
                       revenue.push({
                         ...common,
@@ -406,6 +418,7 @@ for (const spec of APPS) {
                   }
                   if (chance(0.12)) {
                     const at = periodStart + between(2, product.periodDays - 1) * DAY;
+                    planChanges.push({ at: end, plan: "free" }); // canceled: access lasts until the period ends
                     if (at < NOW)
                       revenue.push({
                         ...common,
