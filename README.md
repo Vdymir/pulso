@@ -1,3 +1,5 @@
+![Pulso — Self-hosted app analytics for usage, crashes and revenue](docs/brand/github-social-preview.png)
+
 # Pulso
 
 English · [Español](README.es.md)
