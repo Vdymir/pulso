@@ -23,6 +23,7 @@ const { positionals, values } = parseArgs({
     map: { type: "string" },
   },
 });
+const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const tr = (en, es) => (values.lang === "es" ? es : en);
 if (values.lang && !["en", "es"].includes(values.lang)) {
   console.error("Expected --lang en or --lang es");
@@ -102,7 +103,7 @@ try {
     const expo = Boolean(deps.expo && deps["expo-router"]);
     const modules = ["@pulso/sdk", ...(expo ? ["@pulso/expo"] : [])].map((name) => {
       if (!values.local) return name;
-      const archive = resolve(values.local, name.replace("@pulso/", "pulso-") + "-0.1.0.tgz");
+      const archive = resolve(values.local, name.replace("@pulso/", "pulso-") + "-" + VERSION + ".tgz");
       if (!existsSync(archive)) throw Error(tr("Missing ", "Falta ") + archive);
       return archive;
     });

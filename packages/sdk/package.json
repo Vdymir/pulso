@@ -1,8 +1,17 @@
 {
   "name": "@pulso/sdk",
-  "version": "0.1.0",
   "description": "Dependency-free analytics, performance and error tracking SDK for web, React Native, Expo and Node.js.",
+  "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vdymir/pulso.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://pulso.vdymirlabs.com",
+  "bugs": {
+    "url": "https://github.com/Vdymir/pulso/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -45,6 +54,10 @@
     "typecheck": "bun check",
     "bench": "bun run build && node --expose-gc bench.mjs",
     "test": "bun test"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "peerDependencies": {
     "react": ">=18"
