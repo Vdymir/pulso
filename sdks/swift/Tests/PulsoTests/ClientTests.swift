@@ -94,4 +94,29 @@ final class ClientTests: XCTestCase {
     let after = await client.pending
     XCTAssertEqual(after, 0)
   }
+  func testNativeCrashCursor() async throws {
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let endpoint = URL(string: "https://example.invalid")!
+    let client = try Pulso(publicKey: "pk_native", endpoint: endpoint, suite: suite, debug: true)
+    let first = await client.captureNativeCrashes([
+      NativeCrash(type: "MetricKitCrash", ts: 100, stack: "{}", version: "1.0"),
+      NativeCrash(type: "MetricKitCrash", ts: 100),
+    ])
+    XCTAssertEqual(first, 2)
+    await client.close()
+    let restarted = try Pulso(publicKey: "pk_native", endpoint: endpoint, suite: suite, debug: true)
+    let second = await restarted.captureNativeCrashes([
+      NativeCrash(type: "MetricKitCrash", ts: 100), NativeCrash(type: "MetricKitCrash", ts: 200),
+    ])
+    XCTAssertEqual(second, 1)
+    let errors = await restarted.recentErrors
+    XCTAssertEqual(errors.first?["ts"] as? Int64, 200)
+    XCTAssertNil(errors.first?["sessionId"])
+    await restarted.configureConsent(crashes: false)
+    let blocked = await restarted.captureNativeCrashes([NativeCrash(type: "MetricKitCrash", ts: 300)])
+    XCTAssertEqual(blocked, 0)
+    _ = await restarted.collectNativeCrashes()
+    await restarted.close()
+  }
 }

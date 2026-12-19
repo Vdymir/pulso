@@ -9,7 +9,8 @@ public typealias Transport = @Sendable (URLRequest) async throws -> Data
 
 public actor Pulso {
   private let endpoint: URL, key: String, namespace: String, platform: String, send: Transport
-  private let store: UserDefaults
+  let store: UserDefaults
+  var diagnostics: AnyObject?
   private var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
     session = UUID().uuidString
   private var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
@@ -297,6 +298,7 @@ public actor Pulso {
   }
   public func close() {
     closed = true
+    stopNativeCrashes()
     timer?.cancel()
     observers.removeAll()
   }
@@ -338,6 +340,19 @@ public actor Pulso {
     ]
     fields["stack"] = stack.map { String($0.prefix(10000)) }
     record("error", fields)
+  }
+  /// Forward crash reports newer than the last forwarded one. Returns how many were recorded.
+  @discardableResult
+  public func captureNativeCrashes(_ reports: [NativeCrash]) -> Int {
+    guard crashes, !closed else { return 0 }
+    let cursor = "pulso.nativeCursor." + key
+    let last = (store.object(forKey: cursor) as? NSNumber)?.int64Value ?? 0
+    let fresh = reports.filter { $0.ts > last }
+    for report in fresh {
+      captureNativeCrash(report.type, ts: report.ts, stack: report.stack, version: report.version)
+    }
+    if let newest = fresh.map(\.ts).max() { store.set(NSNumber(value: newest), forKey: cursor) }
+    return fresh.count
   }
   public func linkRevenueCat(_ id: String) {
     record("alias", ["provider": "revenuecat", "externalId": id])
