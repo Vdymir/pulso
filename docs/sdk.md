@@ -2,7 +2,7 @@
 
 English · [Español](sdk.es.md) · [Installation and integrations](integrations.md)
 
-`@pulso/sdk` works in browsers, React Native, Expo and Node.js. Create the client once outside your UI. A missing endpoint or public key, a secret key starting with `sk_`, or `enabled: false` returns a disabled client with local flag defaults. Disabled clients do not make requests or install handlers.
+`@pulso/sdk` works in browsers, React Native, Expo and Node.js. Create the client once outside your UI. A missing endpoint or public key, or `enabled: false`, returns a disabled client with local flag defaults. Disabled clients do not make requests or install handlers. Use only the app's public key (`pk_…`): the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer `, logs `[pulso] disabled:` with only the prefix and stays disabled. See [Keys in apps](../SECURITY.md#keys-in-apps).
 
 ## React on the web
 

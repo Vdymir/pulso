@@ -69,6 +69,62 @@ Un pull request debe incluir:
 
 Cada pull request debe centrarse en un solo cambio. Los cambios grandes se revisan mejor como una serie de pull requests más pequeños.
 
+## Dependencias y workflows
+
+Toda dependencia de ejecución llega a los usuarios, así que la auditoría de publicación solo acepta las dependencias que figuran para cada paquete en `ALLOWED_DEPENDENCIES`, en `.github/ci/release.mjs`. Los paquetes de `@pulso/` siempre se aceptan. Para añadir una dependencia de ejecución (`dependencies` u `optionalDependencies`) a un paquete publicado:
+
+1. Antes que una dependencia nueva, prefiere lo que ofrece la plataforma o un poco de código propio.
+2. Revisa el paquete: quién lo mantiene, cada cuánto y desde cuándo publica versiones, sus propias dependencias, sus scripts de instalación y su tamaño.
+3. Añádelo con `bun add` en la carpeta del paquete. `bunfig.toml` solo deja que Bun elija versiones publicadas hace al menos tres días.
+4. Añade su nombre a la entrada del paquete en `ALLOWED_DEPENDENCIES` en el mismo pull request, y explica en el pull request por qué hace falta.
+5. Ejecuta `bun run --filter @pulso/sdk build` y después `bun .github/ci/release.mjs pack "$(mktemp -d)"` para auditar los paquetes igual que al publicar.
+
+Las dependencias de desarrollo no se distribuyen y no necesitan entrada.
+
+Si cambias un archivo de `.github/workflows`, ejecuta [zizmor](https://docs.zizmor.sh) y corrige lo que encuentre. Fija cada action al SHA completo de un commit, con su versión en un comentario, mantén el permiso predeterminado `contents: read` y concede más solo al job que lo necesite. Si un hallazgo no aplica a una línea concreta, ignóralo solo en esa línea y explica el motivo, como hacen las líneas de caché de Gradle y Flutter en `platforms.yml`.
+
+```sh
+uvx zizmor .github/workflows
+```
+
+## Publicar una versión
+
+Los mantenedores publican Pulso etiquetando un commit de `main`. El job `release` de `.github/workflows/platforms.yml` compila, audita y atestigua los archivos, y después crea un borrador de versión en GitHub. Consulta [Verifica las versiones de Pulso](SECURITY.es.md#verifica-las-versiones-de-pulso) para ver qué contiene una versión.
+
+1. **Cambia la versión en todos los sitios.** Pon la versión nueva, por ejemplo `1.2.3`, en cada `packages/*/package.json` y en cada archivo de `VERSION_SOURCES` en `.github/ci/release.mjs`. Entre ellos están los clientes de JavaScript, Swift, Kotlin, Flutter y Kotlin Multiplatform, sus archivos de compilación, el podspec y el servidor MCP. La comprobación enumera cada archivo que todavía no coincide:
+
+   ```sh
+   bun .github/ci/release.mjs check --tag v1.2.3
+   bun run --filter @pulso/sdk build
+   bun .github/ci/release.mjs pack "$(mktemp -d)"
+   ```
+
+2. **Integra el cambio de versión mediante un pull request**, como cualquier otro cambio.
+3. **Etiqueta el commit integrado en `main` y sube la etiqueta.** Se recomiendan etiquetas firmadas. El workflow rechaza las etiquetas cuyo commit no está en `main` o cuya versión no coincide con la de los paquetes:
+
+   ```sh
+   git fetch origin main
+   git tag -s v1.2.3 origin/main -m "Pulso v1.2.3"
+   git push origin v1.2.3
+   ```
+
+4. **Aprueba el entorno `release`** cuando pasen todas las comprobaciones de las plataformas. El job `github-release` crea un borrador de versión con notas generadas y todos los archivos.
+5. **Revisa el borrador y publícalo.** Comprueba que tiene diez archivos `.tgz`, `platform-sources.zip`, `source.spdx.json` y `SHA256SUMS`, verifícalos como lo haría un usuario, edita las notas y publica la versión en GitHub o con `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
+6. **Aprueba el entorno `npm`**, solo si la publicación en npm está activada. Este job empieza a la vez que el borrador, así que apruébalo después de revisar el borrador: una versión publicada en npm no se puede reemplazar.
+
+Si el workflow falla antes de publicar nada, borra la etiqueta (`git push origin :refs/tags/v1.2.3` y `git tag -d v1.2.3`), corrige el problema mediante un pull request y etiqueta el nuevo commit. Cuando una versión ya está publicada en GitHub o en npm, nunca muevas su etiqueta. Publica una versión nueva.
+
+### Configuración inicial
+
+- **Limita quién puede crear etiquetas de versión.** En **Settings → Rules → Rulesets**, añade un ruleset de etiquetas para `v*` que active **Restrict creations**, **Restrict updates** y **Restrict deletions**, con solo los mantenedores en la lista de excepciones (bypass list).
+- **Protege los entornos `release` y `npm`.** En **Settings → Environments**, configura **Required reviewers** en cada uno y limita sus ramas y etiquetas de despliegue al patrón de etiqueta `v*`.
+- **Configura la publicación de confianza de npm.** La publicación en npm está desactivada hasta que la actives. En npmjs.com, añade un trusted publisher en los ajustes de cada paquete `@pulso/*`: `@pulso/sdk`, `@pulso/react`, `@pulso/expo`, `@pulso/native`, `@pulso/revenuecat`, `@pulso/performance`, `@pulso/devtools`, `@pulso/experiments`, `@pulso/cli` y `@pulso/mcp`. Elige GitHub Actions con el usuario `Vdymir`, el repositorio `pulso`, el workflow `platforms.yml` y el entorno `npm`, y permite `npm publish`, que es lo que usa el workflow. Después, configura cada paquete para exigir la verificación en dos pasos y no admitir tokens. npm añade los trusted publishers desde los ajustes de un paquete que ya existe; para un paquete que nunca se ha publicado, sigue la [guía de publicación de confianza](https://docs.npmjs.com/trusted-publishers) de npm. Nunca guardes un token de npm en el repositorio.
+- **Activa la publicación en npm** dando el valor `true` a la variable del repositorio `NPM_PUBLISH`:
+
+  ```sh
+  gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso
+  ```
+
 ## Reportar un bug
 
 Indica el SDK y su versión, la plataforma y la versión del sistema operativo, la versión del servidor de Pulso y los pasos para reproducir el problema. Antes de publicar logs o capturas, oculta las claves, los tokens y los identificadores de usuario.

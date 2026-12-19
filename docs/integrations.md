@@ -84,7 +84,7 @@ client.setConsent({ analytics: true, performance: true });
 client.track("paywall_viewed", { source: "home" });
 ```
 
-Use an MMKV instance with `getString`, `set` and `remove`, or supply AsyncStorage directly. For isolated environments, register separate apps with distinct public keys and use `forEnvironment(env, { dev, staging, prod }, { endpoint })` from `@pulso/sdk`.
+Use an MMKV instance with `getString`, `set` and `remove`, or supply AsyncStorage directly. For isolated environments, register separate apps with distinct public keys and use `forEnvironment(env, { dev, staging, prod }, { endpoint })` from `@pulso/sdk`. Never pass an API token, the admin token or the RevenueCat webhook authorization as `publicKey`: the SDK refuses values starting with `sk_`, `pat_`, `rcw_` or `Bearer ` and stays disabled.
 
 Persist consent in your app and pass it at initialization. Revoking a category removes its queued events. Requests already sent cannot be recalled. Performance requires analytics. Flags, session identifiers and explicit feedback are separate. To prevent all activity before consent, defer client creation. Call `reset()` at sign-out and await `identify()` before recording activity for a new account.
 

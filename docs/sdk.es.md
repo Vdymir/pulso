@@ -4,9 +4,11 @@
 Ver también [instalación local, automatización de Expo, privacidad e integraciones](integraciones.md).
 
 `@pulso/sdk` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
-bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, con una clave
-secreta `sk_…` o con `enabled: false`, devuelve un cliente desactivado con la misma API (no hace
-red, y los flags salen de `defaults`).
+bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, o con
+`enabled: false`, devuelve un cliente desactivado con la misma API (no hace red, y los flags salen
+de `defaults`). Usa solo la clave pública de la app (`pk_…`): el SDK rechaza los valores que
+empiezan por `sk_`, `pat_`, `rcw_` o `Bearer `, registra `[pulso] disabled:` solo con el prefijo y
+sigue desactivado. Consulta [Claves en las apps](../SECURITY.es.md#claves-en-las-apps).
 
 ## Web / React
 

@@ -41,7 +41,7 @@ const guides: Record<Platform, Guide> = {
       },
       {
         title: "Initialize",
-        text: "A missing endpoint or public key, a secret key (sk_) or enabled: false returns a disabled client. Use React bindings from @pulso/sdk/react.",
+        text: "A missing endpoint or public key, a secret instead of the public key (sk_, pat_, rcw_ or Bearer …) or enabled: false returns a disabled client. Use React bindings from @pulso/sdk/react.",
         code: `import { createPulso } from "@pulso/sdk";
 import { PulsoErrorBoundary, PulsoProvider } from "@pulso/sdk/react";
 

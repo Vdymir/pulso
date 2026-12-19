@@ -48,6 +48,75 @@ Fuera de alcance:
 - Rota la clave pública de una app en **Ajustes** si se usa de forma indebida.
 - Mantén activada la limpieza en el servidor y elige plazos de conservación en la sección **Privacidad** de cada app. Define también un plazo para tus copias de seguridad: conservan los datos borrados después de hacerlas. Consulta [Privacidad y protección de datos](docs/privacy.es.md).
 - Abre **Seguridad** en el panel con regularidad. Corrige las recomendaciones que muestra y revisa en el registro de actividad los inicios de sesión fallidos y los accesos denegados. Consulta [Registro de actividad y Centro de seguridad](#registro-de-actividad-y-centro-de-seguridad).
+- Instala Pulso a partir de una versión que hayas verificado. Consulta [Verifica las versiones de Pulso](#verifica-las-versiones-de-pulso).
+
+## Claves en las apps
+
+Una app solo necesita su clave pública (`pk_...`) de **Ajustes**. Los usuarios pueden extraer todo lo que va dentro de una app, así que nunca pongas `ADMIN_TOKEN`, un token de API (`pat_...`), la autorización del webhook de RevenueCat (`rcw_...`) ni una clave `sk_...` en el código del cliente ni en la configuración que se distribuye con la app. Los clientes comprueban la clave antes de enviar nada:
+
+| Cliente                     | Si la clave no es una clave pública                                                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SDK de JavaScript           | `createPulso` rechaza las claves que empiezan por `sk_`, `pat_`, `rcw_` o `Bearer `. Devuelve un cliente desactivado que no hace peticiones y registra `[pulso] disabled:` solo con el prefijo de la clave |
+| SDK de Swift                | `Pulso(publicKey:endpoint:)` lanza un error con cualquier clave sin el prefijo `pk_`                                                                                                                       |
+| SDK de Kotlin               | El constructor de `Pulso` lanza `IllegalArgumentException` con cualquier clave sin el prefijo `pk_`                                                                                                        |
+| SDK de Flutter              | `Pulso.create` lanza `ArgumentError` con cualquier clave sin el prefijo `pk_`                                                                                                                              |
+| SDK de Kotlin Multiplatform | El constructor de `Pulso` lanza `IllegalArgumentException` con cualquier clave sin el prefijo `pk_`                                                                                                        |
+| CLI (`pulso init`)          | Rechaza cualquier clave sin el prefijo `pk_`                                                                                                                                                               |
+
+Los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform también rechazan los endpoints que no usan HTTPS, salvo `http://localhost` y `http://127.0.0.1`. Kotlin, Flutter y Kotlin Multiplatform aceptan además `http://10.0.2.2`, la dirección de tu ordenador desde el emulador de Android. La CLI y el servidor MCP rechazan las URL del servidor que no usan HTTPS, salvo en `localhost`.
+
+## Verifica las versiones de Pulso
+
+Cada versión se publica en la [página de versiones de GitHub](https://github.com/Vdymir/pulso/releases) con estos archivos:
+
+| Archivo                | Contenido                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `pulso-*.tgz`          | Los diez paquetes de npm, como `pulso-sdk-1.2.3.tgz`                                               |
+| `platform-sources.zip` | El código de los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform, el protocolo y los ejemplos |
+| `source.spdx.json`     | La lista de materiales de software (SBOM)                                                          |
+| `SHA256SUMS`           | La suma SHA-256 de cada uno de los demás archivos                                                  |
+
+GitHub firma una atestación de procedencia de compilación para cada archivo, incluido `SHA256SUMS`. La atestación demuestra que el archivo lo compiló el workflow de publicación de Pulso en `Vdymir/pulso`, a partir del commit etiquetado.
+
+1. Descarga todos los archivos de la versión en una carpeta, cambiando `v1.2.3` por la versión que quieras:
+
+   ```sh
+   gh release download v1.2.3 --repo Vdymir/pulso --dir pulso-v1.2.3
+   cd pulso-v1.2.3
+   ```
+
+2. Comprueba que los archivos no cambiaron después de compilarse. En macOS usa `shasum -a 256 --check SHA256SUMS`:
+
+   ```sh
+   sha256sum --check SHA256SUMS
+   ```
+
+3. Comprueba de dónde viene cada archivo con la [CLI de GitHub](https://cli.github.com). El comando falla salvo que GitHub tenga una atestación de ese archivo exacto creada por un workflow de `Vdymir/pulso`:
+
+   ```sh
+   gh attestation verify SHA256SUMS --repo Vdymir/pulso
+   gh attestation verify pulso-sdk-1.2.3.tgz --repo Vdymir/pulso
+   ```
+
+Una vez verificado `SHA256SUMS`, la comprobación de las sumas cubre también los demás archivos, aunque puedes verificar cada uno de la misma forma.
+
+La SBOM enumera, en formato SPDX, las dependencias que hay en el código de Pulso, con sus versiones y licencias. Cárgala en un analizador como Grype o Dependency-Track para comprobar si la versión tiene vulnerabilidades conocidas.
+
+Los paquetes `@pulso/*` todavía no están en npm. La publicación en npm, con procedencia, está preparada, pero sigue desactivada hasta que el mantenedor la active. Mientras tanto, instala los archivos `.tgz` de una versión verificada o compílalos desde el código como se explica en [Instalar desde este repositorio](docs/integraciones.md#instalar-desde-este-repositorio). Cuando los paquetes estén en npm:
+
+- Ejecuta `npm audit signatures` en tu proyecto después de instalar. Comprueba las firmas del registro y las atestaciones de procedencia de los paquetes instalados.
+- Abre el paquete en npmjs.com. La sección **Provenance** enlaza con el commit del código y con la ejecución del workflow que lo publicó.
+
+## Cadena de suministro
+
+Estas protecciones vinculan lo que distribuye Pulso con el código de `main`:
+
+- **Las versiones salen de `main`.** Todo cambio llega a `main` mediante un pull request con la CI en verde. El workflow de publicación solo se ejecuta con etiquetas `v*`, rechaza las etiquetas cuyo commit no está en `main` y espera a que pasen todas las comprobaciones de las plataformas.
+- **Las versiones coinciden.** La CI comprueba en cada ejecución que todos los paquetes y SDK declaran la misma versión. Al publicar, comprueba también que esa versión coincide con la etiqueta.
+- **Cada paquete se audita antes de publicarse.** El workflow de publicación empaqueta los diez paquetes de npm y falla si un paquete contiene archivos fuera de su lista `files`, tests, configuración local, credenciales o claves privadas, scripts de instalación, dependencias de ejecución sin revisar o rangos `workspace:` sin resolver, o si ocupa más de 2 MB. Cada paquete debe declarar la licencia MIT, incluir un archivo `LICENSE`, apuntar a este repositorio y publicarse con procedencia.
+- **Mínimo privilegio.** El job que compila la versión puede leer el repositorio y firmar atestaciones, pero no puede escribir nada. Otro job, que no ejecuta código del repositorio, crea un borrador de versión de GitHub en el entorno protegido `release`, y un mantenedor lo revisa antes de publicarlo. La publicación en npm se ejecuta en el entorno protegido `npm` mediante la publicación de confianza de npm, así que no se guarda ningún token de npm.
+- **Sin cachés compartidas** donde se compilan los archivos de la versión, para que una versión no reutilice archivos de otra ejecución.
+- **Dependencias fijadas y con espera.** Las GitHub Actions están fijadas al SHA completo de un commit. La CI instala con `bun install --frozen-lockfile`. Dependabot vigila las dependencias de Bun, Gradle, Swift, pub, GitHub Actions y Docker, y espera 7 días antes de proponer una versión nueva. `bun add` y `bun update` solo eligen versiones publicadas hace al menos 3 días. Estas esperas dan tiempo a que una versión secuestrada se denuncie y se retire antes de llegar a Pulso.
 
 ## Registro de actividad y Centro de seguridad
 
