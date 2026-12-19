@@ -3,6 +3,7 @@ description: Pulso analytics, identity, performance and feature flags for Flutte
 version: 0.1.0
 environment:
   sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.24.0'
 dependencies:
   flutter:
     sdk: flutter
@@ -11,3 +12,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.pulso.pulso_sdk
+        pluginClass: PulsoSdkPlugin
+      ios:
+        pluginClass: PulsoSdkPlugin

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -83,5 +84,43 @@ void main() {
     sdk.screen('Private');
     expect(sdk.pending, 0);
     sdk.close();
+  });
+  test('forwards native crashes once across restarts', () async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('dev.pulso/diagnostics');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var reports = <Map<String, Object?>>[
+      {'type': 'AndroidNativeCrash', 'ts': 100},
+      {'type': 'MetricKitCrash', 'ts': 150, 'stack': '{}', 'version': '1.0'},
+    ];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'readCrashes');
+      return reports;
+    });
+    Future<Pulso> create() => Pulso.create(
+        publicKey: 'pk_native',
+        debug: true,
+        observe: false,
+        endpoint: 'https://example.invalid',
+        client: MockClient((_) async => http.Response('', 503)));
+    final sdk = await create();
+    expect(await sdk.collectNativeCrashes(), 2);
+    expect(sdk.recentErrors.last['ctx']['appVersion'], '1.0');
+    expect(sdk.recentErrors.last.containsKey('sessionId'), false);
+    sdk.close();
+    reports = [
+      ...reports,
+      {'type': 'AndroidCrash', 'ts': 200}
+    ];
+    final next = await create();
+    expect(await next.collectNativeCrashes(), 1);
+    next.configureConsent(crashes: false);
+    expect(await next.collectNativeCrashes(), 0);
+    next.close();
+    messenger.setMockMethodCallHandler(channel, null);
+    final missing = await create();
+    expect(await missing.collectNativeCrashes(), 0);
+    missing.close();
   });
 }

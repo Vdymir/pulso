@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -409,6 +410,41 @@ class Pulso with WidgetsBindingObserver {
       if (stack != null) 'stack': stack.substring(0, min(stack.length, 10000)),
       'ctx': {'platform': platform, if (version != null) 'appVersion': version}
     });
+  }
+
+  static const _diagnostics = MethodChannel('dev.pulso/diagnostics');
+
+  /// Record crash reports newer than the last forwarded one and return the count.
+  int captureNativeCrashes(List<Data> reports) {
+    if (_closed || !_crashes) return 0;
+    final last = _storage.getInt('$_key.nativeCursor') ?? 0;
+    var newest = last, count = 0;
+    for (final report in reports) {
+      final ts = report['ts'], type = report['type'];
+      if (ts is! int || ts <= last || type is! String) continue;
+      captureNativeCrash(type, ts,
+          stack: report['stack'] as String?,
+          version: report['version'] as String?);
+      newest = max(newest, ts);
+      count++;
+    }
+    if (newest > last) unawaited(_storage.setInt('$_key.nativeCursor', newest));
+    return count;
+  }
+
+  /// Forward MetricKit crashes on iOS and ApplicationExitInfo crashes on Android 11+.
+  /// Returns 0 on other platforms or without the native plugin.
+  Future<int> collectNativeCrashes() async {
+    if (kIsWeb || _closed || !_crashes) return 0;
+    try {
+      final reports = await _diagnostics.invokeListMethod<Map>('readCrashes');
+      return captureNativeCrashes(
+          [for (final r in reports ?? const <Map>[]) r.cast<String, dynamic>()]);
+    } on MissingPluginException {
+      return 0;
+    } on PlatformException {
+      return 0;
+    }
   }
 
   void captureException(Object error, [StackTrace? stack]) => _record('error', {
