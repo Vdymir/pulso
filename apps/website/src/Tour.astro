@@ -56,7 +56,7 @@ const steps = [
 ];
 ---
 
-<section class="tour" id="tour">
+<section class="tour" id="tour" tabindex="-1">
   <div class="wrap">
     <div class="intro">
       <h2>{t("Inside FitTrack.", "Dentro de FitTrack.")}</h2>
@@ -69,10 +69,25 @@ const steps = [
             <h3>{step.title}</h3>
             <p>{step.text}</p>
             <a href={step.image.src}>
-              {t("See full report", "Ver informe completo")} <ArrowUpRight size={17} />
+              {t("See full report", "Ver informe completo")}
+              <span class="sr-only"> — {step.label}</span> <ArrowUpRight size={17} />
             </a>
           </div>
-          <div class="chart">
+          <!-- Keep every report available to screen readers regardless of scroll position. -->
+          <table class="sr-only">
+            <caption>
+              {step.label} — {step.note}: {step.metric}
+            </caption>
+            <tbody>
+              {step.rows.map(([name, value]) => (
+                <tr>
+                  <th scope="row">{name}</th>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div class="chart" aria-hidden="true">
             <div class="paper">
               <div class="meta">
                 <span>FitTrack</span>
@@ -212,10 +227,10 @@ const steps = [
     transform-origin: left;
   }
   .bars > div:first-child .track div {
-    background: #729cff;
+    background: #4775ce;
   }
   .bars > div:nth-child(2) .track div {
-    background: #437af9;
+    background: #2f63dd;
   }
   @media (min-width: 901px) and (min-height: 600px) and (scripting: enabled) {
     .chapters {

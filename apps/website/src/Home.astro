@@ -31,6 +31,15 @@ const views = [
   [Bug, t("Errors", "Errores"), errors],
   [Wallet, t("Revenue", "Ingresos"), es ? ingresos : revenue],
 ] as const;
+const viewDescriptions = [
+  t(
+    "Compare net revenue, subscriptions and crash-free sessions across three apps.",
+    "Compara ingresos netos, suscripciones y sesiones sin errores de tres apps.",
+  ),
+  t("FitTrack activity and usage trends over 30 days.", "Actividad y tendencias de uso de FitTrack durante 30 días."),
+  t("FitTrack errors grouped by issue and affected users.", "Errores de FitTrack agrupados por problema y usuarios afectados."),
+  t("FitTrack subscriptions, trial conversions and revenue.", "Suscripciones, conversiones de prueba e ingresos de FitTrack."),
+];
 const description = t(
   "Track usage, crashes, and subscription revenue across all your apps in one self-hosted dashboard.",
   "Mide el uso, los errores y los ingresos por suscripciones de todas tus apps en un panel alojado en tu servidor.",
@@ -77,6 +86,9 @@ const description = t(
     <meta name="description" content={description} />
   </head>
   <body id="top">
+    <a class="skip" href="#content">
+      {t("Skip to content", "Saltar al contenido")}
+    </a>
     <div class="page">
       <header>
         <a class="brand" href="#top">
@@ -92,7 +104,13 @@ const description = t(
           ))}
         </nav>
         <div class="actions">
-          <a class="language" href={es ? "/" : "/es/"} aria-label={es ? "English" : "Español"}>
+          <a
+            class="language"
+            href={es ? "/" : "/es/"}
+            lang={es ? "en" : "es"}
+            hreflang={es ? "en" : "es"}
+            aria-label={es ? "EN — English" : "ES — Español"}
+          >
             <Globe size={17} />
             {es ? "EN" : "ES"}
           </a>
@@ -105,7 +123,7 @@ const description = t(
           </button>
         </div>
       </header>
-      <main>
+      <main id="content" tabindex="-1">
         <section class="hero">
           <svg class="wave" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="none">
             {Array.from({ length: 48 }, (_, i) => {
@@ -141,22 +159,22 @@ const description = t(
         </section>
         <section id="product" class="wrap">
           <div class="viewer">
-            <div class="switch">
+            <div class="switch" role="group" aria-label={t("Dashboard views", "Vistas del panel")}>
               {views.map(([Icon, label], i) => (
-                <button aria-pressed={i === 0 ? "true" : "false"}>
+                <button aria-pressed={i === 0 ? "true" : "false"} aria-controls={"view-" + i}>
                   <Icon size={17} />
                   {label}
                 </button>
               ))}
             </div>
             {views.map(([, label, img], i) => (
-              <a class="shot" hidden={i !== 0} href={img.src}>
+              <a class="shot" id={"view-" + i} hidden={i !== 0} href={img.src}>
                 <img
                   src={img.src}
                   width={img.width}
                   height={img.height}
                   loading={i ? "lazy" : "eager"}
-                  alt={`Pulso · ${label} · ${t("Sample data, open full size", "Datos de ejemplo, abrir a tamaño completo")}`}
+                  alt={`${label}. ${viewDescriptions[i]} ${t("Open full size", "Ampliar captura")}`}
                 />
               </a>
             ))}
@@ -185,7 +203,10 @@ const description = t(
               width={detail.width}
               height={detail.height}
               loading="lazy"
-              alt={t("Example issue report", "Informe de error de ejemplo")}
+              alt={t(
+                "Enlarge the FitTrack error report with affected releases and stack trace",
+                "Ampliar el informe de error de FitTrack con versiones afectadas y traza",
+              )}
             />
           </a>
         </section>
@@ -203,13 +224,17 @@ const description = t(
                 {t("Choose your SDK", "Elige tu SDK")} <ArrowUpRight />
               </a>
             </div>
-            <pre><code is:raw><em>// JavaScript</em>
+            <pre
+              tabindex="0"
+              role="group"
+              aria-label={t("JavaScript tracking example", "Ejemplo de evento en JavaScript")}
+            ><code is:raw><em>// JavaScript</em>
 pulso.track(<b>"workout_completed"</b>, {
   minutes: <strong>32</strong>
 });</code></pre>
           </div>
         </section>
-        <section class="wrap" id="agents">
+        <section class="wrap" id="agents" tabindex="-1">
           <h2>{t("Work with your AI agent.", "Trabaja con tu agente de IA.")}</h2>
           {[
             [
@@ -290,7 +315,8 @@ pulso.track(<b>"workout_completed"</b>, {
               <summary>{question}</summary>
               <p>{answer}</p>
               <a href={docs + path}>
-                {t("Read the guide", "Leer la guía")} <ArrowRight size={16} />
+                {t("Read the guide", "Leer la guía")}
+                <span class="sr-only"> — {question}</span> <ArrowRight size={16} />
               </a>
             </details>
           ))}

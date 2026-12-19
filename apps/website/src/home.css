@@ -303,8 +303,11 @@ pre em {
   flex-shrink: 0;
 }
 :focus-visible {
-  outline: 3px solid #f19523;
+  outline: 3px solid #104bce;
   outline-offset: 3px;
+}
+:is(header, .viewer, .dark, footer) :focus-visible {
+  outline-color: #ffbf61;
 }
 @media (hover: hover) {
   a:hover {
@@ -322,10 +325,13 @@ pre em {
     background: #dbe8ff;
     color: var(--ink);
   }
-  .button:not(.small):hover {
+  .button:not(.small, .secondary):hover {
     background: #1246c1;
     color: white;
     transform: translateY(-2px);
+  }
+  .dark a:hover {
+    color: white;
   }
   .secondary:hover {
     background: #f4f7ff;
@@ -579,5 +585,38 @@ details a {
   .button,
   .switch button {
     transition: none;
+    transform: none;
+  }
+}
+
+.sr-only,
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip:focus {
+  position: fixed;
+  z-index: 20;
+  top: 12px;
+  left: 12px;
+  padding: 14px 20px;
+  background: white;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.shot:focus-visible {
+  outline-offset: -5px;
+}
+.switch button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 #92b9ff;
+}
+@media (forced-colors: active) {
+  .switch button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
   }
 }
