@@ -100,11 +100,14 @@ export const createFlagStore = (opts: {
     get: () => flags,
     load(cached: unknown) {
       if (!isRecord(cached) || !isRecord(cached.flags)) return;
-      if (cached.ctx === ctxKey() && typeof cached.etag === "string") etag = cached.etag;
-      set(cached.flags as Flags); // con otro contexto sirve de aproximación hasta refrescar
+      if (cached.ctx !== ctxKey()) return;
+      if (typeof cached.etag === "string") etag = cached.etag;
+      set(cached.flags as Flags);
     },
     resetEtag() {
       etag = undefined;
+      set({});
+      void opts.writer.remove(opts.key);
     },
     refresh,
     subscribe(listener: () => void) {

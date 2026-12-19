@@ -437,6 +437,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
     identify: async (id, traits) => {
       const next = clipOptional(id, LIMITS.userId) ?? null;
+      if (userId && next !== userId) await client.reset();
       const changed = next !== userId;
       userId = next;
       const safeTraits = safeRecord(traits);
@@ -451,6 +452,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     reset: async () => {
       await ready;
       userId = null;
+      breadcrumbs.clear();
+      recentErrors = [];
+      lastError = null;
       superProps = {};
       if (useAnonymousId) {
         anonymousId = randomId();
@@ -465,7 +469,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     linkRevenueCat: (appUserId) => {
       const id = clipOptional(appUserId, LIMITS.userId);
       if (!id) return;
-      void ready.then(() => emit({ ...base(), kind: "alias", provider: "revenuecat", externalId: id }));
+      emit({ ...base(), kind: "alias", provider: "revenuecat", externalId: id });
     },
 
     track: (name, props) => {
