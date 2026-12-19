@@ -8,7 +8,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Pulso",
-      components: { Head: "./src/DocsHead.astro" },
+      components: { Head: "./src/DocsHead.astro", SiteTitle: "./src/DocsSiteTitle.astro" },
+      customCss: ["./src/fonts.css", "./src/docs.css"],
       sidebar: [
         { label: "Start here", translations: { es: "Primeros pasos" }, items: ["docs", "docs/first-event", "docs/analysis"] },
         {
