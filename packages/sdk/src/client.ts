@@ -124,7 +124,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
   const writer = createWriter(storage, log);
   let online = globalThis.navigator?.onLine !== false;
-  const transport = createTransport({ endpoint, publicKey, fetch: (...args) =>
+  const transport = createTransport({ endpoint, publicKey, compression: options.compression, fetch: (...args) =>
     online ? doFetch(...args) : Promise.reject(new Error("offline")) });
   const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
   const keys = {

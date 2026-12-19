@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -59,7 +60,13 @@ export const createApp = (db: DB, config: Config) => {
   app.post("/v1/ingest", bodyLimit({ maxSize: 1_000_000, onError: (c) => c.json({ error: "payload too large" }, 413) }), async (c) => {
     const a = sdkApp(c);
     if (!a) return c.json({ error: "invalid key" }, 401);
-    const parsed = batchSchema.safeParse(await readBody(c));
+    let body: unknown;
+    if (c.req.query("gzip") === "1") {
+      try {
+        body = JSON.parse(gunzipSync(new Uint8Array(await c.req.arrayBuffer()), { maxOutputLength: 1_000_000 }).toString());
+      } catch { return c.json({ error: "invalid gzip batch" }, 400); }
+    } else body = await readBody(c);
+    const parsed = batchSchema.safeParse(body);
     if (!parsed.success) return c.json({ error: "invalid batch" }, 400);
     // Los eventos inválidos se descartan uno a uno y el resto se acepta (200), sin ida y vuelta extra.
     return c.json(ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events));

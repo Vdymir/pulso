@@ -58,6 +58,7 @@ export interface Transport {
  * Los datos del usuario (userId…) van en el cuerpo, nunca en la URL (que acaba en logs de proxies).
  */
 export const createTransport = (opts: {
+  compression?: boolean;
   endpoint: string;
   publicKey: string;
   fetch: typeof fetch;
@@ -68,6 +69,15 @@ export const createTransport = (opts: {
     async post(path, body, { keepalive = false } = {}) {
       if (closed) throw new PulsoClosedError();
       const text = JSON.stringify(body);
+      let payload: BodyInit = text;
+      if (opts.compression && path === "/v1/ingest" && !keepalive && text.length >= 4096 && typeof CompressionStream !== "undefined") {
+        try {
+          const blob = new Blob([text]);
+          const packed = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+          if (packed.byteLength < blob.size * 0.9) payload = packed;
+        } catch { /* El entorno sólo admite texto. */ }
+      }
+      if (closed) throw new PulsoClosedError();
       const controller = new AbortController();
       let timedOut = false;
       const timer = unref(
@@ -81,10 +91,10 @@ export const createTransport = (opts: {
       );
       controllers.add(controller);
       try {
-        const res = await opts.fetch(`${opts.endpoint}${path}?key=${encodeURIComponent(opts.publicKey)}`, {
+        const res = await opts.fetch(`${opts.endpoint}${path}?key=${encodeURIComponent(opts.publicKey)}${typeof payload === "string" ? "" : "&gzip=1"}`, {
           method: "POST",
           headers: { "content-type": "text/plain;charset=UTF-8" },
-          body: text,
+          body: payload,
           signal: controller.signal,
           ...(keepalive ? { keepalive: true } : {}),
         });
