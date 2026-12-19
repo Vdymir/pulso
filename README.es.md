@@ -1,3 +1,5 @@
+![Pulso — Analítica de uso, errores e ingresos de tus apps en tu propio servidor](docs/brand/github-social-preview.png)
+
 # Pulso
 
 [English](README.md) · Español
