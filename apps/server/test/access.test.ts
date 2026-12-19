@@ -152,6 +152,11 @@ describe("members", () => {
     expect(
       (await call("/api/auth/accept", { method: "POST", body: { token: created.body.invite, password: PASSWORD } })).status,
     ).toBe(200);
+    // Accepting opens a session, so the member list must not say "never signed in".
+    expect((await admin("/api/access/members")).body.find((m: any) => m.email === "new@example.com")).toMatchObject({
+      status: "active",
+      lastLoginAt: clock,
+    });
     expect(
       (await call("/api/auth/accept", { method: "POST", body: { token: created.body.invite, password: PASSWORD } })).status,
     ).toBe(404);

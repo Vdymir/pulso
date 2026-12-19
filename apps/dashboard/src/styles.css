@@ -841,6 +841,10 @@ body:has(.modal) {
   overflow-wrap: anywhere;
   min-width: 80px;
 }
+/* Emails and token prefixes are read as one unit: scroll the table instead of breaking them mid-word. */
+.table-wrap .nowrap {
+  white-space: nowrap;
+}
 .portfolio tr.clickable td:first-child {
   min-width: 96px;
 }

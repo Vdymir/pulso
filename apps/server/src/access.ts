@@ -256,11 +256,13 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = Dat
     const m = memberByInvite(secret);
     if (!m) return null;
     const hash = await Bun.password.hash(password, { algorithm: "argon2id" });
+    // Accepting signs the member in, so it counts as their first login.
+    const t = now();
     const res = db
       .prepare(
-        "UPDATE members SET password_hash = ?, invite_hash = NULL, invite_expires_at = NULL, updated_at = ? WHERE id = ? AND invite_hash = ?",
+        "UPDATE members SET password_hash = ?, invite_hash = NULL, invite_expires_at = NULL, updated_at = ?, last_login_at = ? WHERE id = ? AND invite_hash = ?",
       )
-      .run(hash, now(), m.id, sha256(secret));
+      .run(hash, t, t, m.id, sha256(secret));
     if (!res.changes) return null;
     closeMemberSessions(m.id);
     return memberById.get(m.id) as MemberRow;

@@ -464,7 +464,7 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
                 </>
               ),
             },
-            { key: "email", label: "Email", render: (m) => m.email },
+            { key: "email", label: "Email", render: (m) => <span className="nowrap">{m.email}</span> },
             { key: "role", label: tr("Role", "Rol"), render: (m) => <span className="badge">{roleLabel(m.role)}</span> },
             { key: "apps", label: "Apps", render: (m) => appsText(m.role === "admin" ? null : m.appIds, apps) },
             { key: "status", label: tr("Status", "Estado"), render: memberStatus },
@@ -731,7 +731,7 @@ const Tokens = ({ apps }: { apps: AppInfo[] }) => {
           rows={data}
           columns={[
             { key: "name", label: tr("Name", "Nombre"), render: (t) => <strong>{t.name}</strong> },
-            { key: "prefix", label: "Token", render: (t) => <code>{t.prefix}…</code> },
+            { key: "prefix", label: "Token", render: (t) => <code className="nowrap">{t.prefix}…</code> },
             {
               key: "scopes",
               label: tr("Permissions", "Permisos"),
