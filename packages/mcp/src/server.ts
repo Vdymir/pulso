@@ -74,7 +74,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       inputSchema: { platform: z.enum(platforms).describe("Target platform") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ platform }) => text(integrationGuide(platform)),
+    ({ platform }) => text(integrationGuide(platform)),
   );
 
   const planSchema = z
@@ -91,7 +91,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       inputSchema: { plan: planSchema },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ plan }) => {
+    ({ plan }) => {
       const result = validatePlan(plan);
       return result.valid ? json({ valid: true, events: result.events }) : { ...json(result), isError: true };
     },
@@ -107,7 +107,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       inputSchema: { plan: planSchema, language: z.enum(Object.keys(languages) as [Language, ...Language[]]) },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ plan, language }) => {
+    ({ plan, language }) => {
       const result = validatePlan(plan);
       if (!result.valid) return { ...json(result), isError: true };
       const { file, usage, source } = generateHelpers(result.registry, language);
@@ -216,7 +216,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     () =>
       get("/apps", {}, (apps) =>
-        (apps as Array<Record<string, any>>).map(({ revenueCat, ...rest }) => ({
+        (apps as Array<{ revenueCat?: { webhookUrl?: string; signingSecretConfigured?: boolean } }>).map(({ revenueCat, ...rest }) => ({
           ...rest,
           revenueCat: revenueCat && { webhookUrl: revenueCat.webhookUrl, signingSecretConfigured: revenueCat.signingSecretConfigured },
         })),

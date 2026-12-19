@@ -34,7 +34,7 @@ describe("Events", () => {
   it("sends batched contextual events without CORS preflight", async () => {
     const server = fakeServer((path) => (path === "/v1/flags" ? { json: { flags: {} } } : { json: { accepted: 1 } }));
     const c = make(options({ fetch: server.fetch, device: { model: "iPhone15" } }));
-    c.identify("user-1");
+    void c.identify("user-1");
     c.track("purchase_started", { plan: "pro" });
     c.screen("Paywall");
     await c.flush();

@@ -18,19 +18,20 @@ import type {
   Flags,
   FlagValue,
   Props,
+  AnyPulsoClient,
   PulsoClient,
   RegisteredFlags,
 } from "./types.js";
 
 export * from "./index.js";
 
-const PulsoContext = createContext<PulsoClient<any> | null>(null);
+const PulsoContext = createContext<AnyPulsoClient | null>(null);
 
 /**
  * Create a client outside React to capture errors outside the component tree.
  * Works on the web and in React Native without DOM access.
  */
-export const PulsoProvider = ({ client, children }: { client: PulsoClient<any>; children?: ReactNode }) => (
+export const PulsoProvider = ({ client, children }: { client: AnyPulsoClient; children?: ReactNode }) => (
   <PulsoContext.Provider value={client}>{children}</PulsoContext.Provider>
 );
 
@@ -77,7 +78,7 @@ export const useTrack = () => {
 type SubmitState = "idle" | "sending" | "sent" | "queued" | "error";
 type SubmitOutcome = ({ ok: true } & FeedbackResult) | { ok: false; error: Error };
 
-const useSubmission = <P,>(submit: (client: PulsoClient<any>, payload: P) => Promise<FeedbackResult>) => {
+const useSubmission = <P,>(submit: (client: AnyPulsoClient, payload: P) => Promise<FeedbackResult>) => {
   const client = usePulso();
   const [state, setState] = useState<SubmitState>("idle");
   const [error, setError] = useState<Error | null>(null);
@@ -117,9 +118,9 @@ const useSubmission = <P,>(submit: (client: PulsoClient<any>, payload: P) => Pro
   return { send, state, error, reset, isSending: state === "sending" };
 };
 
-const sendFeedback = (c: PulsoClient<any>, p: FeedbackPayload) => c.sendFeedback(p);
-const requestFeature = (c: PulsoClient<any>, p: Omit<FeedbackPayload, "kind" | "screenshot">) => c.requestFeature(p);
-const reportBug = (c: PulsoClient<any>, p: Omit<FeedbackPayload, "kind">) => c.reportBug(p);
+const sendFeedback = (c: AnyPulsoClient, p: FeedbackPayload) => c.sendFeedback(p);
+const requestFeature = (c: AnyPulsoClient, p: Omit<FeedbackPayload, "kind" | "screenshot">) => c.requestFeature(p);
+const reportBug = (c: AnyPulsoClient, p: Omit<FeedbackPayload, "kind">) => c.reportBug(p);
 
 export const useFeedback = () => useSubmission(sendFeedback);
 /** Submit a feature request. The send function handles rejections internally. */
@@ -136,7 +137,7 @@ interface BoundaryProps {
 /** Report render errors with the React component stack. */
 export class PulsoErrorBoundary extends Component<BoundaryProps, { failed: boolean; error: unknown }> {
   static override contextType = PulsoContext;
-  declare context: PulsoClient<any> | null;
+  declare context: AnyPulsoClient | null;
   override state = { failed: false, error: undefined as unknown };
 
   static getDerivedStateFromError(error: unknown) {

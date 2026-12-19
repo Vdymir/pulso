@@ -134,6 +134,7 @@ portales cautivos, envío uno a uno ante un 400 y cliente desactivado con la mis
 ```bash
 bun run test        # SDK (unitarios) + servidor (de extremo a extremo con el SDK real)
 bun run typecheck
+bun run lint        # bun lint, sin avisos
 ```
 
 ## Limitaciones conocidas y siguientes pasos

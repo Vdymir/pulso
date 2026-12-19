@@ -36,7 +36,9 @@ export function PulsoDebugger({ client, language = "en" }) {
             try {
               const v = JSON.parse(e.nativeEvent.text);
               if (typeof v === typeof value) client.simulateFlag(key, v);
-            } catch {}
+            } catch {
+              // Ignore input that is not valid JSON yet while the user is typing.
+            }
           },
         }),
         h(Button, { title: tr("Reset", "Restablecer"), onPress: () => client.simulateFlag(key) }),

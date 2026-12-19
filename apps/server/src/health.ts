@@ -15,7 +15,7 @@ export function sdkHealth(db: DB) {
       const sdk = sdkSchema.safeParse(raw);
       const status = sdk.success ? "v1" : raw === undefined ? "legacy" : "invalid";
       const { name, version, language } = sdk.data ?? { name: status, version: "—", language: "—" };
-      const platform = (events.find((e) => (e as any)?.ctx?.platform) as any)?.ctx.platform;
+      const platform = (events as Array<{ ctx?: { platform?: string } } | null>).find((e) => e?.ctx?.platform)?.ctx?.platform;
       save.run(
         app,
         name,

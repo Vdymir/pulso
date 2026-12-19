@@ -1,4 +1,5 @@
 import type { PulsoClient } from "./types.js";
+import { runtimeGlobals } from "./util.js";
 
 type Client = Pick<PulsoClient, "captureException" | "flush">;
 
@@ -18,7 +19,7 @@ let hermesTrackerEnabled = false;
 export const installGlobalHandlers = (client: Client): (() => void) => {
   const existing = installed.get(client);
   if (existing) return existing;
-  const g = globalThis as Record<string, any>;
+  const g = runtimeGlobals();
   const cleanups: (() => void)[] = [];
   let active = true;
 

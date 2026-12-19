@@ -67,7 +67,9 @@ function inspect(dir) {
     let pkg = {};
     try {
       pkg = JSON.parse(read(join(dir, "package.json")));
-    } catch {}
+    } catch {
+      // An unreadable package.json counts as one without dependencies.
+    }
     const deps = { ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.dependencies };
     if (deps.expo && deps["expo-router"]) {
       found.push({ id: "expo-router", evidence: "package.json has expo and expo-router" });

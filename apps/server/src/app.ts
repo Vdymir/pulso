@@ -8,7 +8,7 @@ import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
-import { createMetrics, rangeOf } from "./metrics.ts";
+import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { safeEqual, shortId, token } from "./util.ts";
 
@@ -64,7 +64,7 @@ export const createApp = (db: DB, config: Config) => {
   const flagRows = db.prepare("SELECT * FROM flags WHERE app_id = ? ORDER BY key");
 
   const loadFlags = (appId: string): FlagDef[] =>
-    (flagRows.all(appId) as Record<string, any>[]).map((f) => ({
+    (flagRows.all(appId) as Row[]).map((f) => ({
       key: f.key,
       type: f.type,
       defaultValue: parse(f.default_value) as FlagDef["defaultValue"],
@@ -248,7 +248,7 @@ export const createApp = (db: DB, config: Config) => {
 
   get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)))));
 
-  get("/api/apps", (c) => json((db.prepare("SELECT * FROM apps ORDER BY created_at").all() as AppRow[]).map(publicApp)));
+  get("/api/apps", () => json((db.prepare("SELECT * FROM apps ORDER BY created_at").all() as AppRow[]).map(publicApp)));
 
   add("POST", "/api/apps", (c) =>
     Effect.gen(function* () {
@@ -305,7 +305,7 @@ export const createApp = (db: DB, config: Config) => {
 
   const scoped = (path: string, handler: (c: Ctx, a: AppRow) => Response | Effect.Effect<Response, BodyTooLarge>) =>
     get(`/api/apps/:appId/${path}`, (c) => {
-      const a = requireApp(c) as AppRow | undefined;
+      const a = requireApp(c);
       return a ? handler(c, a) : json({ error: "not found" }, 404);
     });
 
@@ -400,7 +400,7 @@ export const createApp = (db: DB, config: Config) => {
         `SELECT id, kind, message, email, screenshot IS NOT NULL has_screenshot, user_key, session_id, platform, app_version, metadata, status, created_at
          FROM feedback WHERE app_id = ? ${status ? "AND status = ?" : ""} ORDER BY created_at DESC LIMIT 200`,
       )
-      .all(...(status ? [a.id, status] : [a.id])) as Record<string, any>[];
+      .all(...(status ? [a.id, status] : [a.id])) as Row[];
     return json(rows.map((r) => ({ ...r, metadata: parse(r.metadata) })));
   });
   scoped("feedback/:id/screenshot", (c, a) => {

@@ -7,7 +7,7 @@ export function eraseUser(db: DB, app: string, user: string) {
       ...db
         .prepare("SELECT anonymous_id FROM identities WHERE app_id=? AND user_id=?")
         .all(app, user)
-        .map((r) => "anon:" + r.anonymous_id),
+        .map((r) => "anon:" + String(r.anonymous_id)),
     ]);
     const affected = new Set<string>();
     for (const key of keys) {

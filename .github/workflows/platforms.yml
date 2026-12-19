@@ -66,6 +66,7 @@ jobs:
           bun install --frozen-lockfile
           bun run build
           bun run typecheck
+          bun run lint
           bun run test
           bun protocol/generate.mjs --check
           bun protocol/events.mjs --check

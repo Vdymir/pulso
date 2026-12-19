@@ -1,5 +1,5 @@
-import type { Integration, PulsoClient } from "./types.js";
-export function commerce(client: PulsoClient<any>) {
+import type { AnyPulsoClient, Integration } from "./types.js";
+export function commerce(client: AnyPulsoClient) {
   const run = async <T>(kind: "purchase" | "restore" | "paywall", action: () => Promise<T>, product?: string) => {
     client.track(kind === "paywall" ? "paywall_viewed" : kind + "_started", { product });
     try {

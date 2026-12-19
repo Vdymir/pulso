@@ -1,5 +1,4 @@
 import { memoryStorage } from "../src/index.js";
-import type { StorageAdapter } from "../src/types.js";
 
 export interface Call {
   url: string;
@@ -38,7 +37,7 @@ export const fakeServer = (
 export const options = (extra: Record<string, unknown> = {}) => ({
   endpoint: "https://pulso.test",
   publicKey: "pk_test_123",
-  storage: memoryStorage() as StorageAdapter,
+  storage: memoryStorage(),
   refreshIntervalMs: 0,
   captureUnhandled: false,
   app: { version: "1.2.0", platform: "ios" },

@@ -6,7 +6,7 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 
 | Path | What lives there |
 | --- | --- |
-| `apps/server` | Effect 4 HTTP API (`effect/http` + `@effect/platform-node`) over embedded SQLite |
+| `apps/server` | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite |
 | `apps/dashboard` | React + Vite dashboard (English default, Spanish via `locale.ts`) |
 | `packages/sdk` | Core JavaScript SDK (web, React Native, Node) |
 | `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations |
@@ -97,10 +97,23 @@ Each new SDK capability follows the same checklist in all five clients:
 - Detach fatal or pre-consent reports from the current session (`fatal: true`, no `sessionId`).
 - Add it to the shared 12-event parity scenario only if it changes the wire format, and update every SDK test at once.
 
+## Tooling
+
+The workspace runs on Bun 1.5 and uses Bun's built-in tools. Shared settings live in `bunfig.toml`.
+
+| Task | Command | Notes |
+| --- | --- | --- |
+| Install | `bun install` | Workspaces and `bun.lock`; never commit another lockfile |
+| Type check | `bun run typecheck` | `bun check` in every package. `tsc` only builds the SDK's `.d.ts` files |
+| Lint | `bun run lint` | `bun lint` with type-aware rules, zero warnings allowed |
+| Test | `bun run test` | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |
+
+Fix lint findings in the code. When a rule is wrong for one line, disable it on that line with a reason (`// eslint-disable-next-line <rule> -- why`) and never for a whole file. Do not trust `bun lint --fix` blindly: it may drop type assertions that `noUncheckedIndexedAccess` still needs, so type check after it.
+
 ## Verification before committing
 
 ```sh
-bun run typecheck && bun run test                       # server, dashboard, JS SDK, MCP
+bun run typecheck && bun run lint && bun run test     # server, dashboard, JS SDK, MCP
 bun protocol/generate.mjs --check                # protocol schemas match validators
 swift test --package-path sdks/swift
 sdks/kotlin/gradlew -p sdks/kotlin test

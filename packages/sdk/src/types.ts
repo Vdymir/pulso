@@ -13,7 +13,8 @@ export type Flags = Record<string, FlagValue>;
  *   }
  * }
  */
-// biome-ignore lint/suspicious/noEmptyInterface: se amplía con declaration merging
+// Apps extend this interface through declaration merging.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}
 
 export type RegisteredFlags = Register extends { flags: infer F extends Flags } ? F : Flags;
@@ -240,7 +241,11 @@ export type FeedbackResult = { queued: false; id: string } | { queued: true; id?
 
 // ───────────────────────── Cliente ─────────────────────────
 
-export type Integration = (client: PulsoClient<any>) => void | (() => void) | Promise<void | (() => void)>;
+/** A client with any flag registry, for helpers that accept every client. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- flag registries are invariant, so only any accepts every client
+export type AnyPulsoClient = PulsoClient<any>;
+
+export type Integration = (client: AnyPulsoClient) => void | (() => void) | Promise<void | (() => void)>;
 export interface Consent {
   analytics: boolean;
   crashes: boolean;

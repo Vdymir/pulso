@@ -1,23 +1,26 @@
 import type { FetchLike } from "./types.js";
-import { monotonic, noop } from "./util.js";
+import { monotonic, noop, runtimeGlobals } from "./util.js";
 
 type Report = (name: string, value: number, unit: "ms" | "score") => void;
+/** A PerformanceEntry subtype (largest-contentful-paint, layout-shift, event...), read field by field. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- entry shapes vary by type and are missing from some DOM typings
+type Entry = Record<string, any>;
 
 /**
  * Web Vitals sin dependencias (aproximación fiel a la librería `web-vitals`):
  * FCP y TTFB al cargar; LCP, CLS e INP al ocultar la página por primera vez.
  */
 export const observeWebVitals = (report: Report): (() => void) => {
-  const g = globalThis as Record<string, any>;
+  const g = runtimeGlobals();
   const PO = g.PerformanceObserver;
   const doc = g.document;
   if (!PO || !doc) return noop;
   const supported: readonly string[] = PO.supportedEntryTypes ?? [];
   const observers: { disconnect(): void }[] = [];
-  const observe = (type: string, cb: (entry: any) => void, extra: Record<string, unknown> = {}) => {
+  const observe = (type: string, cb: (entry: Entry) => void, extra: Record<string, unknown> = {}) => {
     if (!supported.includes(type)) return;
     try {
-      const po = new PO((list: any) => {
+      const po = new PO((list: { getEntries(): Entry[] }) => {
         for (const entry of list.getEntries()) cb(entry);
       });
       po.observe({ type, buffered: true, ...extra });
@@ -101,7 +104,7 @@ export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) 
   const original = g.fetch;
   if (!original) return noop;
   const wrapped: FetchLike = async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input).url;
     if (url.startsWith(skipPrefix)) return original(input, init);
     const method = (init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
     const start = monotonic();

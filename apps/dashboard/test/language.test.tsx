@@ -28,10 +28,10 @@ it.each([
   ["en", "ajustes", "Public key", "Settings"],
   ["es", "settings", "Clave pública", "Ajustes"],
 ])("renders settings in %s and preserves app names", async (lang, tab, title, label) => {
-  localStorage.setItem("pulso:language", lang!);
+  localStorage.setItem("pulso:language", lang);
   vi.stubGlobal("fetch", async () => Response.json({ id: "demo", name: "Mi aplicación", publicKey: "pk_test", revenueCat: {} }));
   const { AppView } = await import("../src/AppView.tsx");
-  render(<AppView appId="demo" tab={tab!} sub={[]} />);
+  render(<AppView appId="demo" tab={tab} sub={[]} />);
   expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Mi aplicación" })).toBeTruthy();
   expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe("#/apps/demo/settings");

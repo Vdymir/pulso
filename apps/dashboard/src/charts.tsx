@@ -183,6 +183,8 @@ export function LineChart<T extends { day: string }>({
       .sort((a, b) => a.py - b.py);
     const apart = ends.every((e, i) => i === 0 || e.py - (ends[i - 1] as { py: number }).py >= 14);
     return apart ? ends : [];
+    // val and y are recreated on every render from exactly these inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, series, lo, hi, h, lastFull]);
   const margin = { top: 8, right: endLabels.length > 0 ? 96 : 16, bottom: 24, left: 48 };
   const w = Math.max(width - margin.left - margin.right, 50);

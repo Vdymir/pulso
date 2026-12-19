@@ -1,3 +1,7 @@
+/** globalThis with runtime APIs (document, ErrorUtils, PerformanceObserver) that each platform may or may not define. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- these APIs differ per runtime and are feature-detected before use
+export const runtimeGlobals = (): Record<string, any> => globalThis as Record<string, any>;
+
 /** Que los timers no mantengan vivo un proceso de Node. */
 export const unref = <T>(timer: T): T => {
   (timer as { unref?: () => void }).unref?.();

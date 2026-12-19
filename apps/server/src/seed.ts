@@ -268,7 +268,7 @@ for (const spec of APPS) {
   flush();
   tx(db, () => {
     for (const e of revenue.sort((a, b) => Number(a.event_timestamp_ms) - Number(b.event_timestamp_ms))) {
-      for (const k of ["purchased_at_ms", "expiration_at_ms", "event_timestamp_ms"]) if (typeof e[k] === "number") e[k] = Math.round(e[k] as number);
+      for (const k of ["purchased_at_ms", "expiration_at_ms", "event_timestamp_ms"]) if (typeof e[k] === "number") e[k] = Math.round(e[k]);
       rc.store(appId, { api_version: "1.0", event: e });
     }
   });

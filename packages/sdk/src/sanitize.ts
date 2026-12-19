@@ -81,6 +81,7 @@ export const safeTags = (tags: Record<string, unknown> | undefined): Record<stri
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(tags).slice(0, MAX_KEYS)) {
     if (value === undefined || value === null) continue;
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- tags are documented as strings; anything else is coerced as before
     out[clip(key, LIMITS.tag)] = clip(String(value), LIMITS.tag);
   }
   return Object.keys(out).length > 0 ? out : undefined;

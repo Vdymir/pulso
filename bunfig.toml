@@ -1,0 +1,25 @@
+# Bun configuration for the whole workspace: bun lint, bun fmt and bun test.
+
+[lint]
+# Also run the rules that need types, such as no-floating-promises.
+typeAware = true
+ignorePatterns = ["examples/generated/", "sdks/", "**/dist/", "**/build/"]
+
+[lint.globals]
+# React Native defines __DEV__ at build time.
+__DEV__ = "readonly"
+
+[lint.rules]
+# The no-unsafe-* rules only repeat no-explicit-any at every use of an `any` value.
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+# Reports assertions that noUncheckedIndexedAccess and unknown JSON still need.
+"@typescript-eslint/no-unnecessary-type-assertion" = "off"
+
+[[lint.overrides]]
+# Tests read loosely typed JSON, stub async APIs without awaiting and reject with SDK-shaped objects.
+files = ["**/test/**", "**/*.test.*"]
+rules = { "@typescript-eslint/no-explicit-any" = "off", "@typescript-eslint/require-await" = "off", "@typescript-eslint/no-base-to-string" = "off", "@typescript-eslint/prefer-promise-reject-errors" = "off" }

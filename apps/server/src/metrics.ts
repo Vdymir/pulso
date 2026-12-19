@@ -3,7 +3,9 @@ import { DAY, percentile } from "./util.ts";
 
 /** Consultas del dashboard. Días en UTC. */
 
-type Row = Record<string, any>;
+/** A SQLite result row. Columns are read by name and checked by the queries that select them. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- node:sqlite returns untyped rows
+export type Row = Record<string, any>;
 type Range = { from: number; to: number; days: number };
 
 export const rangeOf = (days: number, now = Date.now()): Range => {

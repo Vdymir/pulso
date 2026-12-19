@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import type { PulsoClient } from "./types.js";
+import type { AnyPulsoClient } from "./types.js";
 
-export function useInspector(client: PulsoClient<any>) {
+export function useInspector(client: AnyPulsoClient) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!client.inspect) return;
@@ -11,7 +11,7 @@ export function useInspector(client: PulsoClient<any>) {
   return client.inspect?.();
 }
 
-export function Debugger({ client, language = "en" }: { client: PulsoClient<any>; language?: "en" | "es" }) {
+export function Debugger({ client, language = "en" }: { client: AnyPulsoClient; language?: "en" | "es" }) {
   const tr = (en: string, es: string) => (language === "es" ? es : en);
   const info = useInspector(client);
   if (!info) return null;

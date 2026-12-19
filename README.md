@@ -100,6 +100,7 @@ Store the admin token securely for future restarts. The container serves the API
 ```sh
 bun run test
 bun run typecheck
+bun run lint
 bun run build
 bun run --filter @pulso/sdk bench
 bun run --filter @pulso/dashboard bench:sdk

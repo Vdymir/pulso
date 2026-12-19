@@ -25,7 +25,7 @@ import type {
   RegisteredFlags,
   Span,
 } from "./types.js";
-import { detectPlatform, monotonic, noop, randomId, unref, within } from "./util.js";
+import { detectPlatform, monotonic, noop, randomId, runtimeGlobals, unref, within } from "./util.js";
 
 const MAX_QUEUE = 500;
 const BATCH_SIZE = 50;
@@ -114,7 +114,7 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
  */
 export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOptions<F>): PulsoClient<F> {
   const defaults = { ...options.defaults } as Flags;
-  const reason = disabledReason(options as PulsoOptions<Flags>);
+  const reason = disabledReason(options);
   if (reason) {
     if (options.publicKey?.trim().startsWith("sk_")) console.error(`[pulso] disabled: ${reason}`);
     else if (options.debug) console.log(`[pulso] disabled: ${reason}`);
@@ -396,7 +396,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     });
     cleanups.push(() => sub?.remove());
   } else {
-    const g = globalThis as Record<string, any>;
+    const g = runtimeGlobals();
     const doc = g.document;
     if (doc?.addEventListener) {
       const onVisibility = () => (doc.visibilityState === "hidden" ? onBackground() : onForeground());
@@ -583,7 +583,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
             premium: typeof superProps.premium === "boolean" ? superProps.premium : undefined,
             pending: queue.size, sent, events: history, online
           }),
-          simulateFlag: flagStore.simulate,
+          simulateFlag: (key: string, value?: FlagValue) => flagStore.simulate(key, value),
         }
       : {}),
     ready,
