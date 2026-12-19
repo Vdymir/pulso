@@ -39,6 +39,7 @@ export class PersistentQueue<T extends { id: string }> {
   private items: T[] = [];
   private blocks: { key: string; items: T[] }[] = [];
   private generation = 0;
+  private incompleteRead = false;
   private sending = new Set<T>();
   private loaded = false;
   private wroteEmergency = false;
@@ -78,6 +79,7 @@ export class PersistentQueue<T extends { id: string }> {
       const keys = manifest.filter((k): k is string => typeof k === "string" && k.startsWith(this.o.key + ":")).slice(0, this.o.maxItems);
       this.blocks = await Promise.all(keys.map(async key => {
         const data = await within(readJson(this.o.storage,key), LOAD_TIMEOUT_MS, null);
+        if (!Array.isArray(data)) this.incompleteRead=true;
         return {key, items: Array.isArray(data) ? data as T[] : []};
       }));
       saved = this.blocks.flatMap(b => b.items);
@@ -123,6 +125,7 @@ export class PersistentQueue<T extends { id: string }> {
   /** Borra (memoria y disco) los elementos que cumplan `match`; sin argumento, todos. */
   clear(match: (item: T) => boolean = () => true): void {
     this.items = this.items.filter((item) => !match(item));
+    if (this.wroteEmergency) this.o.writer.now(this.o.emergencyKey,this.items);
     if (this.items.length === 0) {
       this.retries = 0;
       this.clearFlushTimer();
@@ -139,13 +142,15 @@ export class PersistentQueue<T extends { id: string }> {
   flush(keepalive = false): Promise<void> {
     this.clearFlushTimer();
     if (this.closed || this.paused) {
+      if (!this.closed && !keepalive) return this.persist();
       if (keepalive && !this.closed) this.persistNow();
       return Promise.resolve();
     }
     // Al cerrar la página no se espera a nada: se guarda ya y se envía lo que no esté en vuelo.
     if (keepalive) {
       this.persistNow();
-      return this.sendAll(true).then(() => undefined);
+      if (!this.loaded) return Promise.resolve();
+      return this.sendAll(true).then(() => this.persist());
     }
     if (this.inflight) return this.inflight;
     // Antes de cargar no se envía (los eventos aún no tienen el contexto completo, p. ej. el id
@@ -205,6 +210,11 @@ export class PersistentQueue<T extends { id: string }> {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     if (!this.loaded) return Promise.resolve();
+    if (this.incompleteRead) {
+      // El índice anterior es la única referencia a bloques temporalmente inaccesibles.
+      this.o.writer.now(this.o.emergencyKey,this.items);
+      return Promise.resolve();
+    }
     const { storage, key, writer } = this.o;
     return writer.enqueue(key, async () => {
       const generation = this.generation;

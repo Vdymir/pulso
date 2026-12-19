@@ -216,7 +216,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         return;
       }
     }
-    if (final) {
+    if (final && allowedKind(final)) {
       try {
         const safe = options.redact === false ? final : redact(final);
         queue.push(safe,opts);
@@ -468,6 +468,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (closed) throw new PulsoClosedError();
     await ready;
     const feedback = await getFeedback();
+    if (closed) throw new PulsoClosedError();
     const body = feedback.build(
       kind,
       payload,
@@ -480,6 +481,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       },
       { ...(options.redact === false ? extra : redact(extra)), ...(device ? { device } : {}), ctx },
     );
+    if (options.redact !== false) body.metadata = redact(body.metadata);
     return feedback.submit(body);
   };
 
@@ -606,7 +608,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     setAnalytics: (enabled) => {
       if (enabled === analytics) return;
       analytics = enabled;
-      if (!enabled) queue.clear((e) => e.kind !== "error");
+      if (!enabled) {
+        queue.clear((e) => e.kind !== "error");
+        breadcrumbs.clear();
+        history=[];
+      } else if (anonymousId) sessions.rotate();
     },
 
     captureNativeCrash: report => {
@@ -623,6 +629,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       reporting = enabled;
       if (enabled) installHandlers();
       else {
+        uninstallHandlers?.();
+        uninstallHandlers=null;
+        lastError=null;
+        history=[];
         queue.clear((e) => e.kind === "error");
         recentErrors = [];
       }
