@@ -155,7 +155,7 @@ Call `pulso.markAppReady()` when the first useful screen renders.
   ApplicationExitInfo (Java and native crashes, no stack) and iOS MetricKit reports (delivered
   late, dated at the end of the reporting interval). Reports are not attributed to a user or session
   and need crash consent. Expo Go ignores the module silently.
-- Source maps: upload from CI with `PULSO_ADMIN_TOKEN` in the CI env. Use `updateId` as `--release`
+- Source maps: upload from CI with `PULSO_API_TOKEN` (`sourcemaps` scope only) in the CI env. Use `updateId` as `--release`
   for OTA bundles, otherwise the app version. Compose Hermes maps first.
 
 ```sh

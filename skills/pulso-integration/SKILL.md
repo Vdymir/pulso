@@ -6,7 +6,7 @@ description: Integrates the Pulso self-hosted app analytics SDK into an app - pr
 # Pulso integration
 
 Pulso is a self-hosted analytics platform: client SDKs send events with a **public key** (`pk_…`)
-to `POST <endpoint>/v1/…`; a dashboard (protected by an admin token) shows Overview, Events, Live,
+to `POST <endpoint>/v1/…`; a dashboard (protected by member sign-in and tokens) shows Overview, Events, Live,
 Errors, Performance, Revenue, Flags, SDK health and more. Revenue comes only from RevenueCat
 webhooks to the server.
 
@@ -15,10 +15,11 @@ compiles.
 
 ## Non-negotiable rules
 
-- **Only the public key goes into the app.** Never put the admin token (`ADMIN_TOKEN`,
-  `PULSO_ADMIN_TOKEN`), a RevenueCat webhook secret (`rcw_…`) or any `sk_…` key in client code,
-  config shipped to clients, or `EXPO_PUBLIC_`/`VITE_`/`NEXT_PUBLIC_` variables. The admin token is
-  only for CI (source map uploads) and server/MCP tooling.
+- **Only the public key goes into the app.** Never put an API token (`pat_…`, `PULSO_API_TOKEN`),
+  the admin token (`ADMIN_TOKEN`, `PULSO_ADMIN_TOKEN`), a RevenueCat webhook secret (`rcw_…`) or any
+  `sk_…` key in client code, config shipped to clients, or `EXPO_PUBLIC_`/`VITE_`/`NEXT_PUBLIC_`
+  variables. API tokens are only for CI (source map uploads, `sourcemaps` scope) and MCP tooling
+  (`read` scope), each limited to the app it needs.
 - **One client per app process**, created once at startup, shared everywhere.
 - HTTPS endpoint (native SDKs reject plain http except `localhost`/`127.0.0.1`, plus `10.0.2.2`
   on Android/Flutter).
@@ -41,8 +42,8 @@ prefer them over manual steps:
 | After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_list_flags` (`appId`)                                                                     |
 
 The `pulso_list_*`, `pulso_live_events`, `pulso_sdk_health` and `pulso_app_overview` tools exist
-only when the MCP server has an admin token; that token stays in the agent's environment and must
-never be copied into the app. If a tool is missing, use the manual steps below (curl, dashboard).
+only when the MCP server has an API token (`PULSO_API_TOKEN`, `read` scope); that token stays in the
+agent's environment and must never be copied into the app. If a tool is missing, use the manual steps below (curl, dashboard).
 
 ## Workflow
 
@@ -86,7 +87,7 @@ Ask the user (or use `pulso_list_apps` if available) for:
 
 Put them in the project's existing config mechanism (env vars, xcconfig, `BuildConfig`,
 `--dart-define`), not hard-coded secrets files. A public key is not a secret, but keep it per
-environment. If the user only has the admin token, explain they must create an app to get a `pk_`.
+environment. If the user only has a dashboard login or token, explain they must create an app to get a `pk_`.
 
 ### 3. Locate the Pulso checkout
 
@@ -146,7 +147,7 @@ stringly-typed calls. Rules, generated file per platform and CI check:
 OS reports need crash consent, are forwarded once, are not attributed to the current user or
 session, and arrive late on iOS (MetricKit). Add breadcrumbs for key actions and
 `captureException` in existing catch blocks that swallow errors. For JS, set up source map upload
-in CI with `PULSO_ADMIN_TOKEN` from CI secrets.
+in CI with `PULSO_API_TOKEN` from CI secrets: an API token with only the `sourcemaps` scope.
 
 ### 10. RevenueCat
 

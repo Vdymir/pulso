@@ -30,7 +30,25 @@ El archivo se monta en `/run/secrets/admin_token` mediante `ADMIN_TOKEN_FILE`. U
 
 ## Verifica el despliegue
 
-Configura HTTPS delante del puerto 4318. Entra al panel con el token de administración. Crea una app y verifica que la URL del webhook use tu dominio público. El SDK solo necesita la clave pública de la app.
+Configura HTTPS delante del puerto 4318. Entra al panel con el token de administración y después invita a tu equipo como se explica más abajo. Crea una app y verifica que la URL del webhook use tu dominio público. El SDK solo necesita la clave pública de la app.
+
+## Acceso del equipo
+
+`ADMIN_TOKEN` es la credencial del propietario. Úsalo para configurar Pulso y como acceso de emergencia, y da a cada persona su propia cuenta para poder limitar y revocar el acceso de forma individual.
+
+Un administrador invita a otras personas en **Acceso** con un email, un nombre, un rol y, si quiere, las apps que pueden ver. Pulso muestra un enlace de invitación de un solo uso válido durante 7 días. Envíalo por un canal privado. La persona lo abre, elige una contraseña de al menos 12 caracteres y después entra con su email y contraseña. Una nueva invitación también sirve para restablecer la contraseña: la anterior deja de funcionar.
+
+| Rol      | Acceso                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `viewer` | Consulta métricas, eventos, incidencias, comentarios y flags                                                                 |
+| `editor` | Lo mismo que `viewer`, y además edita flags, cambia el estado de incidencias y comentarios y sube source maps                |
+| `admin`  | Todo, incluidas apps, claves, borrado de datos de usuarios, miembros y tokens de API. Los administradores ven todas las apps |
+
+La sesión del panel es una cookie `HttpOnly` y `SameSite=Strict`. Termina tras 12 horas sin actividad, a los 7 días del inicio de sesión como máximo y en cuanto un administrador cambia el rol o las apps del miembro, restablece su contraseña o lo elimina. Tras 5 intentos fallidos para una cuenta, o 30 desde un mismo cliente, en 15 minutos, Pulso rechaza nuevos intentos durante un tiempo. Al rotar `ADMIN_TOKEN` se cierran todas las sesiones abiertas con él.
+
+Las cookies de sesión solo se marcan como `Secure` cuando Pulso sabe que la conexión usa HTTPS. Define `PUBLIC_URL=https://…` o haz que tu proxy envíe `X-Forwarded-Proto: https`.
+
+Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `ADMIN_TOKEN`: el alcance `read` para el [servidor MCP](/es/docs/reference/mcp/) y el alcance `sourcemaps` para subir source maps, cada uno limitado a las apps que necesita. El secreto se muestra una sola vez y los tokens caducan a los 90 días por defecto. Nunca pongas un token en una app.
 
 ## Conserva la base de datos
 

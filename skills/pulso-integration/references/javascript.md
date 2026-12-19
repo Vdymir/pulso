@@ -34,7 +34,7 @@ import { createPulso } from "@pulso/sdk";
 
 export const pulso = createPulso({
   endpoint: import.meta.env.VITE_PULSO_ENDPOINT, // e.g. https://example.invalid
-  publicKey: import.meta.env.VITE_PULSO_PUBLIC_KEY, // pk_… (never the admin token)
+  publicKey: import.meta.env.VITE_PULSO_PUBLIC_KEY, // pk_… (never an API or admin token)
   app: { version: "1.4.0" },
   debug: import.meta.env.DEV,
   defaults: { "new-paywall": "control" }, // local flag defaults
@@ -161,8 +161,8 @@ across restarts.
 With `debug: true`, mount `<Debugger client={pulso} />` from `@pulso/sdk/devtools` (pass
 `language="es"` for Spanish). Disable debug in production.
 
-Upload flat v3 source maps from CI only — `PULSO_ADMIN_TOKEN` lives in the CI environment, never in
-the bundle:
+Upload flat v3 source maps from CI only — `PULSO_API_TOKEN` (an API token with only the `sourcemaps`
+scope, limited to the app) lives in the CI environment, never in the bundle:
 
 ```sh
 node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \

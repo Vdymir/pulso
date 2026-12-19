@@ -20,7 +20,7 @@ crash reporting with Pulso".
   them from that checkout.
 - Node.js 18 or newer for `scripts/detect_platform.mjs` and the typed event generator.
 
-Never give the agent's target app your admin token. The skill only puts the public key in app code.
+Never give the agent's target app your admin token or an API token. The skill only puts the public key in app code.
 
 ## Install in Claude Code
 
