@@ -123,4 +123,50 @@ void main() {
     expect(await missing.collectNativeCrashes(), 0);
     missing.close();
   });
+  test('campaign attribution keeps only allowed fields', () async {
+    expect(
+        PulsoCampaign.fromUri(Uri.parse(
+                'myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret'))
+            ?.props,
+        {'source': 'newsletter', 'medium': 'email'});
+    expect(
+        PulsoCampaign.fromUri(
+            Uri.parse('https://example.invalid/?utm_term=shoes')),
+        isNull);
+    expect(
+        const PulsoCampaign(
+                source: 'https://ads.example.invalid',
+                medium: 'cpc',
+                content: 'me@example.invalid')
+            .props,
+        {'medium': 'cpc'});
+    expect(PulsoCampaign(source: 'x' * 150).props?['source']?.length, 100);
+
+    SharedPreferences.setMockInitialValues({});
+    final sent = <Map<String, dynamic>>[];
+    final sdk = await Pulso.create(
+        eventSampleRates: const {'campaign_open': 0},
+        publicKey: 'pk_demo',
+        endpoint: 'https://example.invalid',
+        client: MockClient((request) async {
+          final events = jsonDecode(request.body)['events'] as List;
+          sent.addAll(events.cast<Map<String, dynamic>>());
+          return http.Response(
+              jsonEncode({'accepted': events.length, 'rejected': 0}), 200);
+        }));
+    sdk.setSuperProperties({'plan': 'pro'});
+    sdk.trackCampaign(const PulsoCampaign(
+        source: 'ads', medium: 'cpc', campaign: 'spring'));
+    sdk.trackCampaign(const PulsoCampaign(term: 'only-term'));
+    expect(await sdk.flush(), true);
+    final opens = sent.where((e) => e['name'] == 'campaign_open').toList();
+    expect(opens.length, 1);
+    expect(opens.single['props'],
+        {'source': 'ads', 'medium': 'cpc', 'campaign': 'spring'});
+    expect(opens.single.containsKey('sessionId'), true);
+    sdk.setConsent(false);
+    sdk.trackCampaign(const PulsoCampaign(source: 'ads'));
+    expect(sdk.pending, 0);
+    sdk.close();
+  });
 }

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { expect, it } from "bun:test";
 import { list } from "../src/format.ts";
 

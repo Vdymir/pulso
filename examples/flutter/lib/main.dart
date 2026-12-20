@@ -11,6 +11,8 @@ Future<void> main() async {
     captureUnhandled: true,
   );
   await client.collectNativeCrashes();
+  final campaign = PulsoCampaign.fromUri(Uri.base);
+  if (campaign != null) client.trackCampaign(campaign);
   runApp(
     MaterialApp(
       navigatorObservers: [client.navigatorObserver],

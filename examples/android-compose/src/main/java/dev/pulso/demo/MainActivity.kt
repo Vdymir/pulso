@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import dev.pulso.Pulso
+import dev.pulso.PulsoCampaign
 import dev.pulso.collectNativeCrashes
 
 class MainActivity : ComponentActivity() {
@@ -15,6 +16,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         uninstall = client.installCrashHandler()
         client.collectNativeCrashes(this)
+        if (savedInstanceState == null) {
+            intent.dataString?.let { PulsoCampaign.fromUrl(it) }?.let(client::trackCampaign)
+        }
         client.screen("Home")
         setContent {
             Button(onClick={ client.track("demo_tap"); client.flush() }) { Text("Send demo event") }

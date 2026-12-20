@@ -90,6 +90,8 @@ El filtro predeterminado oculta campos sensibles comunes, emails en texto y cred
 
 En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:appId/users/:userKey requiere autenticación administrativa y un cuerpo JSON con confirm igual al identificador. Elimina datos vinculados, incluidas transacciones locales, y recalcula incidencias. Afecta los totales históricos. No cubre copias de seguridad, datos incrustados en texto libre, dispositivos ni RevenueCat. Los eventos nuevos pueden recrear el perfil. Para exportar los datos de un usuario, definir plazos de conservación o configurar la limpieza en el servidor, consulta [Privacidad y protección de datos](privacy.es.md).
 
+Para seguir a un usuario durante una sesión, con pantallas, eventos, errores, rendimiento y feedback en orden, consulta [Línea de tiempo de una sesión](sessions.es.md).
+
 ## RevenueCat
 
 Configura Purchases antes de iniciar Pulso. Añade la integración al array integrations del cliente. Mantén las llamadas de autenticación de Purchases y Pulso coordinadas. Usa el mismo identificador interno en ambos.

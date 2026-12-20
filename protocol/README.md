@@ -6,6 +6,10 @@ POST UTF-8 JSON over HTTPS with the public key in the key query parameter or x-p
 
 Flags use a string context and optional etag in the body. Keep cached values scoped to that context. Feedback accepts a message that is nonempty after trimming. Screenshots have an 8,000,000 character limit. The feedback envelope limit is 10 MB. Use opaque IDs and clear cached identity on logout. RevenueCat amounts come from server webhooks only.
 
+## Campaign attribution
+
+Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
+
 ## Native stack frames
 
 Error events keep `stack` as free text, so existing clients stay valid. Native SDKs format frames so the server can symbolicate them with the debug files of the exact build ([docs/symbolication.md](../docs/symbolication.md)):

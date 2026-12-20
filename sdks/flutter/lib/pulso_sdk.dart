@@ -224,9 +224,9 @@ class Pulso with WidgetsBindingObserver {
     unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
   }
 
-  void _record(String kind, [Data fields = const {}]) {
+  void _record(String kind, [Data fields = const {}, bool sample = true]) {
     if (!_allowed(kind) || _closed) return;
-    if (kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
+    if (sample && kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
       return;
     final detached = !_enabled || fields['fatal'] == true;
     if (!detached && _started == null) {
@@ -482,6 +482,14 @@ class Pulso with WidgetsBindingObserver {
     return value;
   }
 
+  /// Records where this app open came from as a `campaign_open` event with only the campaign fields.
+  /// Does nothing without analytics consent or when source, medium and campaign are all missing.
+  void trackCampaign(PulsoCampaign campaign) {
+    final props = campaign.props;
+    if (props != null)
+      _record('track', {'name': 'campaign_open', 'props': props}, false);
+  }
+
   Future<void> feedback(String message,
       {String kind = 'idea',
       String? email,
@@ -625,4 +633,58 @@ class PulsoNavigatorObserver extends NavigatorObserver {
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       _visit(newRoute);
+}
+
+/// Where an app open came from: the `utm_*` query parameters without their prefix.
+class PulsoCampaign {
+  final String? source, medium, campaign, term, content;
+  const PulsoCampaign(
+      {this.source, this.medium, this.campaign, this.term, this.content});
+
+  /// Reads the `utm_*` parameters of a deep or app link. Only those values are kept, never the URL.
+  /// Returns null when the link has no source, medium or campaign.
+  static PulsoCampaign? fromUri(Uri uri) {
+    final Map<String, String> query;
+    try {
+      query = uri.queryParameters;
+    } catch (_) {
+      return null;
+    }
+    final campaign = PulsoCampaign(
+        source: query['utm_source'],
+        medium: query['utm_medium'],
+        campaign: query['utm_campaign'],
+        term: query['utm_term'],
+        content: query['utm_content']);
+    return campaign.props == null ? null : campaign;
+  }
+
+  static String? _clean(String? raw) {
+    if (raw == null) return null;
+    var value = raw.trim();
+    if (value.length > 100) value = value.substring(0, 100).trim();
+    if (value.isEmpty || value.contains('://') || value.contains(RegExp('[@?&=]')))
+      return null;
+    return value;
+  }
+
+  /// The allowed fields, trimmed and cut to 100 characters. Values that look like a URL, query or email
+  /// are dropped. Null when source, medium and campaign are all missing.
+  Map<String, String>? get props {
+    final out = <String, String>{};
+    final fields = {
+      'source': source,
+      'medium': medium,
+      'campaign': campaign,
+      'term': term,
+      'content': content
+    };
+    fields.forEach((key, raw) {
+      final value = _clean(raw);
+      if (value != null) out[key] = value;
+    });
+    return (out['source'] ?? out['medium'] ?? out['campaign']) == null
+        ? null
+        : out;
+  }
 }

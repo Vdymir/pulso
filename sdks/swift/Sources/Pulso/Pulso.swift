@@ -425,6 +425,12 @@ public actor Pulso {
     track("experiment_exposure", ["experiment": key, "variant": value])
     return value
   }
+  /// Records where this app open came from as a `campaign_open` event with only the campaign fields.
+  /// Does nothing without analytics consent or when source, medium and campaign are all missing.
+  public func trackCampaign(_ campaign: PulsoCampaign) {
+    guard let props = campaign.props else { return }
+    record("track", ["name": "campaign_open", "props": props])
+  }
   public var pendingFeedback: Int { outbox.count }
   public func feedback(
     _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,

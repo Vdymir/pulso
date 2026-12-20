@@ -81,6 +81,8 @@ CREATE INDEX IF NOT EXISTS events_received ON events(app_id,received_at);
 CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
 CREATE INDEX IF NOT EXISTS events_app_name_ts ON events(app_id, kind, name, ts);
 CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);
+-- Session path exploration reads whole sessions in order.
+CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
 
 CREATE TABLE IF NOT EXISTS sessions (
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
@@ -211,6 +213,24 @@ CREATE TABLE IF NOT EXISTS flags (
   PRIMARY KEY (app_id, key)
 );
 
+-- Saved reports (customizable dashboards). Private reports are visible only to owner_id, a principal ID.
+-- definition is JSON: the date range, filters and ordered widgets. revision guards against lost updates.
+CREATE TABLE IF NOT EXISTS reports (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  visibility TEXT NOT NULL CHECK (visibility IN ('private', 'shared')),
+  owner_id TEXT NOT NULL,
+  owner_name TEXT,
+  definition TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS reports_app_owner ON reports(app_id, visibility, owner_id);
+
 -- Webhooks de RevenueCat (idempotentes por id de evento).
 CREATE TABLE IF NOT EXISTS revenue_events (
   id TEXT PRIMARY KEY,
@@ -258,6 +278,10 @@ CREATE TABLE IF NOT EXISTS app_privacy (
 );
 CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
 CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
+-- Session timelines read one session at a time. events_app_session is shared with session path exploration.
+CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
+CREATE INDEX IF NOT EXISTS errors_app_session ON errors(app_id, session_id) WHERE session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS perf_app_session ON perf(app_id, session_id) WHERE session_id IS NOT NULL;
 
 -- Who changed what. Never holds secrets; end-user IDs are pseudonymised. Kept for 365 days.
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -363,6 +387,19 @@ CREATE TABLE IF NOT EXISTS alert_deliveries (
 CREATE INDEX IF NOT EXISTS alert_deliveries_due ON alert_deliveries(status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS alert_deliveries_app ON alert_deliveries(app_id, created_at);
 CREATE INDEX IF NOT EXISTS alert_deliveries_rule ON alert_deliveries(rule_id, created_at);
+
+-- Saved dynamic cohorts. Only the definition is stored: members are computed on read (see cohorts.ts).
+CREATE TABLE IF NOT EXISTS cohorts (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  definition TEXT NOT NULL,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cohorts_app_name ON cohorts(app_id, name COLLATE NOCASE);
 `;
 
 /**

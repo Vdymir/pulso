@@ -12,6 +12,7 @@ Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in 
 | -------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------- |
 | Events               | Name, time, session, user ID, anonymous ID, platform, app version and properties                              | `analyticsDays`   |
 | Sessions             | Start, last activity, duration, event count and whether the session crashed                                   | `analyticsDays`   |
+| Campaigns            | Source, medium, campaign, term and content of `campaign_open` events. Never URLs, referrers or click IDs      | `analyticsDays`   |
 | User profiles        | User ID, traits sent with `identify`, first and last seen                                                     | `analyticsDays`   |
 | Anonymous ID links   | Which anonymous IDs belong to which user ID                                                                   | `analyticsDays`   |
 | Performance          | Metric name, value, unit and attributes                                                                       | `analyticsDays`   |

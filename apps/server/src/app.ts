@@ -18,16 +18,27 @@ import {
   TOKEN_SCOPES,
 } from "./access.ts";
 import { createAlerts, type Destination, type Fetch, ruleSchema } from "./alerts.ts";
+import { cohortSchema, createCohorts, definitionSchema, MAX_COHORTS, validCursor } from "./cohorts.ts";
 import { type AuditActor, createAudit, pseudonym } from "./audit.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
+import { sessionTimelines } from "./session-timeline.ts";
 import { experiment } from "./experiment.ts";
+import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
+import { ATTRIBUTION_MODELS, CAMPAIGN_FIELDS, attribution, type AttributionModel, type CampaignField } from "./attribution.ts";
 import { createSymbolicator, isDsym, parseMachO, parseR8, type Toolchain } from "./native.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
+import {
+  createReports,
+  definitionSchema as reportDefinitionSchema,
+  MAX_REPORTS_PER_APP,
+  reportSchema,
+  reportUpdateSchema,
+} from "./reports.ts";
 import { securityChecks } from "./security.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -121,13 +132,16 @@ export const createApp = (db: DB, config: Config) => {
   });
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const metrics = createMetrics(db);
+  const explore = createExplore(db);
   const symbols = createSymbolicator(db, {
     toolchain: config.toolchain ?? { retrace: null, symbolizer: null, swiftDemangle: null },
     ...(config.symbolCacheDir ? { cacheDir: config.symbolCacheDir } : {}),
     now,
   });
   const releaseHealth = createReleaseHealth(db);
+  const cohorts = createCohorts(db, now);
   const rc = createRevenueCat(db);
+  const reports = createReports(db, { now });
   const access = createAccess(db, config.adminToken, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
@@ -566,7 +580,10 @@ export const createApp = (db: DB, config: Config) => {
     (c) => {
       if (isSelf(c)) return selfChange();
       c.audit.details = { email: access.findMember(c.param("memberId"))?.email };
-      return access.deleteMember(c.param("memberId")) ? noContent() : json({ error: "not found" }, 404);
+      if (!access.deleteMember(c.param("memberId"))) return json({ error: "not found" }, 404);
+      // Nobody else can open a removed member's private reports, so they go with the member.
+      c.audit.details.privateReports = reports.dropPrivate(c.param("memberId"));
+      return noContent();
     },
     { guard: "admin", audit: "member.remove" },
   );
@@ -918,6 +935,17 @@ export const createApp = (db: DB, config: Config) => {
     }),
   );
   scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
+  scoped("attribution", (c, a) => {
+    const model = c.query("model") ?? "first_user",
+      by = c.query("by") ?? "source",
+      goal = c.query("goal") || undefined;
+    if (!(ATTRIBUTION_MODELS as readonly string[]).includes(model))
+      return json({ error: "The model must be first_user or session" }, 400);
+    if (!(CAMPAIGN_FIELDS as readonly string[]).includes(by))
+      return json({ error: "Group by source, medium, campaign, term or content" }, 400);
+    if (goal !== undefined && goal.length > 120) return json({ error: "The goal event name is too long" }, 400);
+    return json(attribution(db, a.id, rangeOf(days(c)), { model: model as AttributionModel, by: by as CampaignField, goal }));
+  });
   scoped("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
   add(
@@ -936,6 +964,22 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "manage", audit: "user.erase" },
   );
   scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
+  const sessions = sessionTimelines(db);
+  // Session drill-down, scoped to the user's own rows. Pages forward with ?afterTs=&afterKey= from `next`.
+  scoped("users/:userKey/sessions", (c, a) =>
+    json(sessions.list(a.id, c.param("userKey") ?? "", c.query("limit") ? Number(c.query("limit")) : undefined)),
+  );
+  scoped("users/:userKey/sessions/:sessionId", (c, a) => {
+    const afterTs = c.query("afterTs"),
+      afterKey = c.query("afterKey");
+    if ((afterTs === undefined) !== (afterKey === undefined) || (afterTs !== undefined && !/^\d+$/.test(afterTs)))
+      return json({ error: "afterTs and afterKey go together" }, 400);
+    const detail = sessions.detail(a.id, c.param("userKey") ?? "", c.param("sessionId") ?? "", {
+      limit: c.query("limit") ? Number(c.query("limit")) : undefined,
+      after: afterTs !== undefined && afterKey !== undefined ? { ts: Number(afterTs), key: afterKey } : undefined,
+    });
+    return detail ? json(detail) : json({ error: "not found" }, 404);
+  });
   // Access and portability requests: everything stored about one user, as a JSON download.
   get(
     "/api/apps/:appId/users/:userKey/export",
@@ -992,29 +1036,40 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("flags", (c, a) => json(loadFlags(a.id)));
 
-  // Computing a funnel only reads data, even though the steps travel in a POST body.
-  add(
-    "POST",
-    "/api/apps/:appId/funnel",
-    (c) =>
-      Effect.gen(function* () {
-        const a = requireApp(c);
-        if (!a) return json({ error: "not found" }, 404);
-        const body = z
-          .object({
-            steps: z.array(z.string().min(1).max(120)).min(2).max(10),
-            days: z.number().default(30),
-            windowHours: z
-              .number()
-              .min(1)
-              .max(24 * 90)
-              .default(24),
-          })
-          .safeParse(yield* c.body);
-        if (!body.success) return json({ error: "Choose between 2 and 10 funnel steps" }, 400);
-        return json(metrics.funnel(a.id, body.data.steps, rangeOf(body.data.days), body.data.windowHours * 3_600_000));
-      }),
-    { guard: "read" },
+  // Computing a funnel or a path only reads data, even though the definition travels in a POST body.
+  const explorePost = <S extends z.ZodType>(
+    path: string,
+    schema: S,
+    invalid: (issue: z.core.$ZodIssue | undefined) => string,
+    handler: (a: AppRow, input: z.output<S>) => unknown,
+  ) =>
+    add(
+      "POST",
+      `/api/apps/:appId/${path}`,
+      (c) =>
+        Effect.gen(function* () {
+          const a = requireApp(c);
+          if (!a) return json({ error: "not found" }, 404);
+          const body = schema.safeParse(yield* c.body);
+          if (!body.success) return json({ error: invalid(body.error.issues[0]) }, 400);
+          return json(handler(a, body.data));
+        }),
+      { guard: "read" },
+    );
+  // Options added with open funnels, step filters and breakdowns get their own message; the rest keep the original one.
+  const funnelError = (issue: z.core.$ZodIssue | undefined) =>
+    issue && (issue.path.includes("where") || issue.path[0] === "mode" || issue.path[0] === "by")
+      ? "Invalid funnel definition"
+      : "Choose between 2 and 10 funnel steps";
+  explorePost("funnel", funnelSchema, funnelError, (a, input) => explore.funnel(a.id, input, rangeOf(input.days)));
+  explorePost("funnel/breakdown", breakdownSchema, funnelError, (a, input) =>
+    explore.funnelBreakdown(a.id, input, rangeOf(input.days), input.by),
+  );
+  explorePost(
+    "paths",
+    pathsSchema,
+    () => "Invalid path definition",
+    (a, input) => explore.paths(a.id, input, rangeOf(input.days)),
   );
 
   add(
@@ -1090,6 +1145,99 @@ export const createApp = (db: DB, config: Config) => {
       return noContent();
     },
     { audit: "flag.delete" },
+  );
+
+  // ───────── Saved reports ─────────
+  // Customizable dashboards. Reading and running them needs read access to the app, saving needs write, and
+  // private reports are only visible to whoever created them. See apps/server/src/reports.ts.
+
+  const reportError = (error: "not found" | "forbidden" | "conflict" | "owner only") =>
+    error === "conflict"
+      ? json({ error: "This report changed since you opened it" }, 409)
+      : error === "owner only"
+        ? json({ error: "Only the owner can change who sees a report" }, 403)
+        : error === "forbidden"
+          ? json({ error: "forbidden" }, 403)
+          : json({ error: "not found" }, 404);
+  const reportAudit = (r: { name: string; visibility: string; definition: { widgets: readonly unknown[] } }) => ({
+    name: r.name,
+    visibility: r.visibility,
+    widgets: r.definition.widgets.length,
+  });
+  const invalidReport = (issues: readonly { message: string }[]) =>
+    json({ error: "Invalid report", detail: issues[0]?.message ?? null }, 400);
+
+  scoped("reports", (c, a) => json({ reports: reports.list(a.id, c.principal as Principal) }));
+  scoped("reports/options", (_c, a) => json(reports.suggestions(a.id)));
+  scoped("reports/:reportId", (c, a) => {
+    const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
+    return report ? json(report) : json({ error: "not found" }, 404);
+  });
+  scoped("reports/:reportId/data", (c, a) => {
+    const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
+    return report ? json(reports.run(a.id, report.definition)) : json({ error: "not found" }, 404);
+  });
+
+  // Running an unsaved draft only reads data, even though the definition travels in a POST body.
+  add(
+    "POST",
+    "/api/apps/:appId/reports/preview",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const parsed = reportDefinitionSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        return json(reports.run(a.id, parsed.data));
+      }),
+    { guard: "read", limit: 32_000 },
+  );
+
+  add(
+    "POST",
+    "/api/apps/:appId/reports",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const parsed = reportSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        if (reports.count(a.id) >= MAX_REPORTS_PER_APP) return json({ error: "This app has too many reports" }, 409);
+        const report = reports.create(a.id, parsed.data, c.principal as Principal);
+        c.audit.target = report.id;
+        c.audit.details = reportAudit(report);
+        return json(report, 201);
+      }),
+    { guard: "write", audit: "report.create", limit: 32_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/reports/:reportId",
+    (c) =>
+      Effect.gen(function* () {
+        const parsed = reportUpdateSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        const outcome = reports.update(c.param("appId"), c.param("reportId"), parsed.data, c.principal as Principal);
+        if ("error" in outcome) return reportError(outcome.error);
+        c.audit.target = outcome.report.id;
+        c.audit.details = { ...reportAudit(outcome.report), revision: outcome.report.revision };
+        return json(outcome.report);
+      }),
+    { guard: "write", audit: "report.update", limit: 32_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/reports/:reportId",
+    (c) => {
+      const outcome = reports.remove(c.param("appId"), c.param("reportId"), c.principal as Principal);
+      if ("error" in outcome) return reportError(outcome.error);
+      c.audit.target = outcome.report.id;
+      c.audit.details = { name: outcome.report.name, visibility: outcome.report.visibility };
+      return noContent();
+    },
+    { guard: "write", audit: "report.delete" },
   );
 
   // ───────── Outbound alerts ─────────
@@ -1178,6 +1326,114 @@ export const createApp = (db: DB, config: Config) => {
         return json({ queued: true }, 202);
       }),
     { guard: "manage", audit: "alert.test", limit: 1_000 },
+  );
+
+  // ───────── Saved cohorts ─────────
+  // Definitions are per app; members are computed on read, one bounded page at a time (see cohorts.ts).
+
+  /** The first validation problem, as "definition.conditions.0.value: value is required", for API clients. */
+  const issueOf = (error: z.ZodError) => {
+    const issue = error.issues[0];
+    return issue ? `${issue.path.join(".")}${issue.path.length ? ": " : ""}${issue.message}` : undefined;
+  };
+  const invalidCohort = (error: z.ZodError) => json({ error: "Invalid cohort", detail: issueOf(error) }, 400);
+  const cohortAudit = (input: {
+    name: string;
+    definition: { match: string; activeDays: number; conditions: { type: string }[] };
+  }) => ({
+    // Condition types only: trait values may hold personal data.
+    name: input.name,
+    match: input.definition.match,
+    activeDays: input.definition.activeDays,
+    conditions: input.definition.conditions.map((x) => x.type),
+  });
+  const pageOptions = (c: Ctx) => {
+    const cursor = c.query("cursor") || undefined;
+    const limit = c.query("limit") ? Number(c.query("limit")) : undefined;
+    if (!validCursor(cursor) || (limit !== undefined && !Number.isFinite(limit))) return null;
+    return { ...(cursor ? { cursor } : {}), ...(limit !== undefined ? { limit } : {}) };
+  };
+
+  scoped("cohorts", (_c, a) => json(cohorts.list(a.id)));
+  scoped("cohorts/:cohortId", (c, a) => {
+    const cohort = cohorts.get(a.id, c.param("cohortId"));
+    return cohort ? json(cohort) : json({ error: "not found" }, 404);
+  });
+  scoped("cohorts/:cohortId/members", (c, a) => {
+    const cohort = cohorts.get(a.id, c.param("cohortId"));
+    if (!cohort) return json({ error: "not found" }, 404);
+    const page = pageOptions(c);
+    if (!page) return json({ error: "Invalid page" }, 400);
+    return json(cohorts.members(a.id, cohort.definition, page));
+  });
+
+  // Previewing a definition only reads data, even though it travels in a POST body.
+  add(
+    "POST",
+    "/api/apps/:appId/cohorts/preview",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = z
+          .object({ definition: definitionSchema, limit: z.number().int().min(1).max(100).default(20) })
+          .safeParse(yield* c.body);
+        if (!body.success) return invalidCohort(body.error);
+        return json(cohorts.members(a.id, body.data.definition, { limit: body.data.limit }));
+      }),
+    { guard: "read", limit: 20_000 },
+  );
+
+  add(
+    "POST",
+    "/api/apps/:appId/cohorts",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = cohortSchema.safeParse(yield* c.body);
+        if (!body.success) return invalidCohort(body.error);
+        if (cohorts.nameTaken(a.id, body.data.name)) return json({ error: "A cohort with that name already exists" }, 409);
+        if (cohorts.full(a.id)) return json({ error: `An app can have at most ${MAX_COHORTS} cohorts` }, 409);
+        const cohort = cohorts.create(a.id, body.data, c.principal?.id ?? null);
+        c.audit.target = cohort.id;
+        c.audit.details = cohortAudit(cohort);
+        return json(cohort, 201);
+      }),
+    { guard: "write", audit: "cohort.create", limit: 20_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/cohorts/:cohortId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        const id = c.param("cohortId");
+        if (!a || !cohorts.get(a.id, id)) return json({ error: "not found" }, 404);
+        const body = cohortSchema.safeParse(yield* c.body);
+        if (!body.success) return invalidCohort(body.error);
+        if (cohorts.nameTaken(a.id, body.data.name, id)) return json({ error: "A cohort with that name already exists" }, 409);
+        const cohort = cohorts.update(a.id, id, body.data);
+        if (!cohort) return json({ error: "not found" }, 404);
+        c.audit.target = cohort.id;
+        c.audit.details = cohortAudit(cohort);
+        return json(cohort);
+      }),
+    { guard: "write", audit: "cohort.update", limit: 20_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/cohorts/:cohortId",
+    (c) => {
+      const cohort = cohorts.get(c.param("appId"), c.param("cohortId"));
+      if (!cohort || !cohorts.remove(c.param("appId"), cohort.id)) return json({ error: "not found" }, 404);
+      c.audit.target = cohort.id;
+      c.audit.details = { name: cohort.name };
+      return noContent();
+    },
+    { guard: "write", audit: "cohort.delete" },
   );
 
   // ───────── Audit log and Security Center (admins only) ─────────
