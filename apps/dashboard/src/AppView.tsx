@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  BellRing,
   ChartNoAxesCombined,
   ChartSpline,
   CircleAlert,
@@ -26,6 +27,7 @@ import {
 import type { AppInfo } from "./api.ts";
 import { go, useApi, useStored } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
+import { AlertsTab } from "./tabs/Alerts.tsx";
 import { ErrorsTab } from "./tabs/Errors.tsx";
 import { LiveTab } from "./tabs/Live.tsx";
 import { ExperimentsTab } from "./tabs/Experiments.tsx";
@@ -110,6 +112,7 @@ const groups: { label: string; sections: Section[] }[] = [
     label: tr("Configuration", "Configuración"),
     sections: [
       { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), icon: Activity, ranged: false, Component: HealthTab },
+      { id: "alerts", label: tr("Alerts", "Alertas"), icon: BellRing, ranged: false, Component: AlertsTab },
       { id: "privacy", label: tr("Privacy", "Privacidad"), icon: ShieldCheck, ranged: false, Component: PrivacyTab },
       { id: "settings", label: tr("Settings", "Ajustes"), icon: Settings, ranged: false, Component: SettingsTab },
     ],

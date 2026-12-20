@@ -85,6 +85,19 @@ export const feedbackSchema = z.object({
 // ───────── Procesado ─────────
 
 type Scrubber = <T>(value: T) => T;
+
+/** A new or regressed issue, as outbound alerts see it. */
+export interface IssueEvent {
+  appId: string;
+  issueId: string;
+  kind: "new_issue" | "regression";
+  eventId: string;
+  type: string;
+  message: string;
+  culprit: string | null;
+  release: string | null;
+  fatal: boolean;
+}
 const keep: Scrubber = (value) => value;
 
 export const createIngest = (
@@ -93,6 +106,8 @@ export const createIngest = (
     maxAgeMs?: number;
     /** Returns the app's scrubber for personal data (see privacy.ts). Defaults to storing data as sent. */
     scrubberFor?: (appId: string) => Scrubber;
+    /** Called inside the ingest transaction when an error opens a new issue or reopens a resolved one. */
+    onIssue?: (event: IssueEvent) => void;
   } = {},
 ) => {
   /** Eventos con fecha absurda (reloj del móvil mal) se acotan a [ahora - 30 días, ahora + 1 h]. */
@@ -131,7 +146,7 @@ export const createIngest = (
     ),
     sessionDuration: db.prepare("UPDATE sessions SET duration_ms = MAX(duration_ms, ?) WHERE app_id = ? AND id = ?"),
     crashSession: db.prepare("UPDATE sessions SET crashed = 1 WHERE app_id = ? AND id = ?"),
-    issueByFp: db.prepare("SELECT id FROM issues WHERE app_id = ? AND fingerprint = ?"),
+    issueByFp: db.prepare("SELECT id, status FROM issues WHERE app_id = ? AND fingerprint = ?"),
     insertIssue: db.prepare(
       `INSERT INTO issues (id, app_id, fingerprint, type, message, culprit, first_seen, last_seen, count, fatal_count, first_release, last_release)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
@@ -272,9 +287,10 @@ export const createIngest = (
             break;
           case "error": {
             const { fingerprint, culprit } = fingerprintOf(e);
-            let issue = q.issueByFp.get(appId, fingerprint) as { id: string } | undefined;
+            let issue = q.issueByFp.get(appId, fingerprint) as { id: string; status: string } | undefined;
+            const isNew = !issue;
             if (!issue) {
-              issue = { id: shortId() };
+              issue = { id: shortId(), status: "open" };
               q.insertIssue.run(issue.id, appId, fingerprint, e.type, e.message.slice(0, 500), culprit, ts, ts, version, version);
             }
             const inserted = q.insertError.run(
@@ -296,7 +312,21 @@ export const createIngest = (
               json(e.breadcrumbs),
               json(deviceInfo),
             );
-            if (inserted.changes > 0) q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
+            if (inserted.changes > 0) {
+              q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
+              if (isNew || issue.status === "resolved")
+                opts.onIssue?.({
+                  appId,
+                  issueId: issue.id,
+                  kind: isNew ? "new_issue" : "regression",
+                  eventId: e.id,
+                  type: e.type,
+                  message: e.message,
+                  culprit,
+                  release: version,
+                  fatal: e.fatal,
+                });
+            }
             if (e.fatal && e.sessionId) q.crashSession.run(appId, e.sessionId);
             break;
           }

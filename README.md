@@ -10,7 +10,7 @@ Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, 
 
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
-[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [MIT license](LICENSE)
+[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [MIT license](LICENSE)
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
 
@@ -137,14 +137,16 @@ Compose publishes only on `127.0.0.1:4318`. Before upgrading, check volume permi
 
 Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log and Security Center](SECURITY.md#audit-log-and-security-center). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
 
-| Variable           | Default                                                    | Purpose                                                                                                                      |
-| ------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`      | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it.  |
-| `ADMIN_TOKEN_FILE` | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                           |
-| `PUBLIC_URL`       | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                      |
-| `TRUST_PROXY`      | Off                                                        | Set to `1` behind one reverse proxy that appends `X-Forwarded-For`, so sign-in limits and the audit log see client addresses |
-| `DATABASE_PATH`    | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
-| `PORT`             | `4318`                                                     | HTTP port                                                                                                                    |
+| Variable                        | Default                                                    | Purpose                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`                   | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it.  |
+| `ADMIN_TOKEN_FILE`              | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                           |
+| `PUBLIC_URL`                    | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                      |
+| `TRUST_PROXY`                   | Off                                                        | Set to `1` behind one reverse proxy that appends `X-Forwarded-For`, so sign-in limits and the audit log see client addresses |
+| `PULSO_ALERT_DESTINATIONS`      | Unset                                                      | JSON list of webhook, Slack, Discord and email destinations for [outbound alerts](docs/alerts.md). Holds secrets             |
+| `PULSO_ALERT_DESTINATIONS_FILE` | Unset                                                      | Path to a file with the same JSON. Set either this or `PULSO_ALERT_DESTINATIONS`, never both                                 |
+| `DATABASE_PATH`                 | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
+| `PORT`                          | `4318`                                                     | HTTP port                                                                                                                    |
 
 ## Development
 

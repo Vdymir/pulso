@@ -1,0 +1,475 @@
+import { Effect } from "effect";
+import { beforeEach, describe, expect, it } from "bun:test";
+import {
+  CRASH_FREE_COOLDOWN_MS,
+  type Destination,
+  type Notification,
+  parseDestinations,
+  render,
+  RETRY_DELAYS_MS,
+  RULE_HOURLY_LIMIT,
+  signature,
+  TEST_LIMIT,
+} from "../src/alerts.ts";
+import { createApp } from "../src/app.ts";
+import { openDb } from "../src/db.ts";
+import { nowMillis, shortId } from "../src/util.ts";
+
+const ADMIN = "adm_test";
+const SECRET = "whsec_0123456789abcdef";
+const SLACK = "https://hooks.slack.com/services/T000/B000/slack-secret-path";
+const DISCORD = "https://discord.com/api/webhooks/123/discord-secret-token";
+const EMAIL_KEY = "re_email_api_key_secret";
+
+const destinations: Destination[] = parseDestinations(
+  JSON.stringify([
+    { id: "ops-hook", name: "Ops webhook", type: "webhook", url: "https://hooks.example.invalid/pulso", secret: SECRET },
+    { id: "slack", name: "Slack #alerts", type: "slack", url: SLACK },
+    { id: "discord", name: "Discord", type: "discord", url: DISCORD, locale: "es" },
+    {
+      id: "oncall",
+      name: "On-call email",
+      type: "email",
+      endpoint: "https://mail.example.invalid/emails",
+      apiKey: EMAIL_KEY,
+      from: "Pulso <alerts@example.invalid>",
+      to: ["oncall@example.invalid"],
+    },
+  ]),
+);
+
+type Sent = { url: string; method: string; headers: Headers; body: string; redirect: string | undefined };
+let sent: Sent[];
+/** Status the mock destination answers, or "throw" for a network error. */
+let reply: number | "throw";
+let clock: number;
+let app: ReturnType<typeof createApp>;
+let db: ReturnType<typeof openDb>;
+let created: { id: string; publicKey: string };
+
+const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
+  const request = input instanceof Request ? input : new Request(String(input), init);
+  sent.push({
+    url: request.url,
+    method: request.method,
+    headers: request.headers,
+    body: await request.text(),
+    redirect: init?.redirect ?? request.redirect,
+  });
+  if (reply === "throw") throw new TypeError("connection refused");
+  return new Response(null, { status: reply });
+};
+
+const api = async (path: string, init: { method?: string; body?: unknown; bearer?: string } = {}) => {
+  const res = await app.request(path, {
+    method: init.method ?? "GET",
+    headers: { authorization: `Bearer ${init.bearer ?? ADMIN}` },
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null } as { status: number; body: any };
+};
+
+const ingest = (events: Record<string, unknown>[]) =>
+  app.request(`/v1/ingest?key=${created.publicKey}`, {
+    method: "POST",
+    body: JSON.stringify({ events: events.map((e) => ({ id: `e-${shortId()}`, ts: nowMillis(), ...e })) }),
+  });
+
+const error = (overrides: Record<string, unknown> = {}) => ({
+  kind: "error",
+  type: "TypeError",
+  message: "Cannot read properties of undefined (reading 'id') for ana@example.com",
+  fatal: true,
+  fingerprint: "checkout-crash",
+  ctx: { appVersion: "2.3.0", platform: "ios" },
+  ...overrides,
+});
+
+const rule = (body: Record<string, unknown>) => api(`/api/apps/${created.id}/alerts`, { method: "POST", body });
+const deliveries = () =>
+  db.prepare("SELECT * FROM alert_deliveries ORDER BY created_at, rowid").all() as {
+    destination: string;
+    kind: string;
+    status: string;
+    attempts: number;
+    next_attempt_at: number | null;
+    last_error: string | null;
+    dedup_key: string;
+  }[];
+const dispatch = () => Effect.runPromise(app.alerts.dispatch());
+
+beforeEach(async () => {
+  sent = [];
+  reply = 200;
+  clock = nowMillis();
+  db = openDb(":memory:");
+  app = createApp(db, {
+    adminToken: ADMIN,
+    publicUrl: "https://pulso.example.invalid/",
+    now: () => clock,
+    alertDestinations: destinations,
+    alertFetch: mockFetch,
+  });
+  created = (await api("/api/apps", { method: "POST", body: { name: "Shop" } })).body;
+});
+
+describe("destination configuration", () => {
+  it("accepts only HTTPS URLs on the expected hosts", () => {
+    const one = (d: Record<string, unknown>) => () => parseDestinations(JSON.stringify([{ id: "x", name: "X", ...d }]));
+    expect(one({ type: "webhook", url: "http://hooks.example.invalid/a" })).toThrow("must use https://");
+    expect(one({ type: "slack", url: "https://evil.example.invalid/services/x" })).toThrow("hooks.slack.com");
+    expect(one({ type: "discord", url: "https://discord.com/channels/1" })).toThrow("discord.com/api/webhooks");
+    expect(one({ type: "email", endpoint: "https://m.example.invalid", apiKey: "k", from: "a@b.co", to: ["nope"] })).toThrow();
+    expect(one({ type: "sms", url: "https://x.example.invalid" })).toThrow();
+    expect(parseDestinations(undefined)).toEqual([]);
+    expect(parseDestinations("  ")).toEqual([]);
+  });
+
+  it("never repeats a secret in configuration errors", () => {
+    const bad = JSON.stringify([
+      { id: "x", name: "X", type: "webhook", url: "https://ok.example.invalid", secret: "short-secret" },
+    ]);
+    let message = "";
+    try {
+      parseDestinations(bad);
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toContain("0.secret");
+    expect(message).not.toContain("short-secret");
+    expect(() => parseDestinations("{not json")).toThrow("not valid JSON");
+    const dup = { id: "a", name: "A", type: "slack", url: SLACK };
+    expect(() => parseDestinations(JSON.stringify([dup, dup]))).toThrow('duplicate id "a"');
+  });
+
+  it("shows only the ID, name and type of each destination", async () => {
+    const res = await api("/api/alerts/destinations");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { id: "ops-hook", name: "Ops webhook", type: "webhook" },
+      { id: "slack", name: "Slack #alerts", type: "slack" },
+      { id: "discord", name: "Discord", type: "discord" },
+      { id: "oncall", name: "On-call email", type: "email" },
+    ]);
+    const all = JSON.stringify((await api(`/api/apps/${created.id}/alerts`)).body);
+    for (const secret of [SECRET, SLACK, DISCORD, EMAIL_KEY, "oncall@example.invalid", "hooks.example.invalid"])
+      expect(all).not.toContain(secret);
+  });
+});
+
+describe("alert rules API", () => {
+  it("creates, updates and deletes rules and audits each change", async () => {
+    const createdRule = await rule({ name: "Crashes", kind: "new_issue", destinations: ["slack"], fatalOnly: true });
+    expect(createdRule.status).toBe(201);
+    expect(createdRule.body).toMatchObject({ name: "Crashes", kind: "new_issue", fatalOnly: true, enabled: true, state: "ok" });
+    const id = createdRule.body.id;
+
+    const updated = await api(`/api/apps/${created.id}/alerts/${id}`, {
+      method: "PUT",
+      body: { name: "Crash-free", kind: "crash_free", destinations: ["slack", "oncall"], threshold: 99.5, enabled: false },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({
+      kind: "crash_free",
+      threshold: 99.5,
+      windowHours: 24,
+      minSessions: 100,
+      enabled: false,
+    });
+
+    expect((await api(`/api/apps/${created.id}/alerts/${id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await api(`/api/apps/${created.id}/alerts/${id}`, { method: "DELETE" })).status).toBe(404);
+
+    const log = (await api("/api/audit?action=alert")).body.entries;
+    expect(log.map((e: { action: string }) => e.action)).toEqual(["alert.delete", "alert.update", "alert.create"]);
+    expect(log[1]).toMatchObject({
+      target: id,
+      appId: created.id,
+      details: { destinations: ["slack", "oncall"], enabled: false },
+    });
+  });
+
+  it("refuses unknown destinations, URLs and invalid thresholds", async () => {
+    expect((await rule({ name: "X", kind: "new_issue", destinations: ["nope"] })).body).toEqual({ error: "Unknown destination" });
+    expect((await rule({ name: "X", kind: "new_issue", destinations: ["https://attacker.example.invalid/hook"] })).body).toEqual({
+      error: "Unknown destination",
+    });
+    expect((await rule({ name: "X", kind: "crash_free", destinations: ["slack"], threshold: 120 })).status).toBe(400);
+    expect((await rule({ name: "X", kind: "new_issue", destinations: [] })).status).toBe(400);
+    expect((await rule({ name: "X", kind: "new_issue", destinations: ["slack", "slack"] })).status).toBe(400);
+  });
+
+  it("lets read-only principals see rules but not change them", async () => {
+    await rule({ name: "Regressions", kind: "regression", destinations: ["slack"] });
+    const read = (await api("/api/access/tokens", { method: "POST", body: { name: "ci", scopes: ["read", "write"] } })).body
+      .secret;
+    expect((await api(`/api/apps/${created.id}/alerts`, { bearer: read })).body.rules).toHaveLength(1);
+    const denied = await api(`/api/apps/${created.id}/alerts`, {
+      method: "POST",
+      bearer: read,
+      body: { name: "X", kind: "new_issue", destinations: ["slack"] },
+    });
+    expect(denied.status).toBe(403);
+    const test = await api(`/api/apps/${created.id}/alerts/test`, {
+      method: "POST",
+      bearer: read,
+      body: { destination: "slack" },
+    });
+    expect(test.status).toBe(403);
+    expect((await api("/api/audit?action=access.denied")).body.entries).toHaveLength(2);
+  });
+
+  it("hides rules of apps outside a token's reach", async () => {
+    const other = (await api("/api/apps", { method: "POST", body: { name: "Other" } })).body;
+    const scoped = (
+      await api("/api/access/tokens", { method: "POST", body: { name: "one", scopes: ["read", "manage"], appIds: [other.id] } })
+    ).body.secret;
+    expect((await api(`/api/apps/${created.id}/alerts`, { bearer: scoped })).status).toBe(404);
+    expect(
+      (
+        await api(`/api/apps/${created.id}/alerts`, {
+          method: "POST",
+          bearer: scoped,
+          body: { name: "X", kind: "new_issue", destinations: ["slack"] },
+        })
+      ).status,
+    ).toBe(404);
+  });
+});
+
+describe("issue alerts", () => {
+  it("notifies once per new issue, scrubbed of personal data", async () => {
+    await rule({ name: "New issues", kind: "new_issue", destinations: ["ops-hook", "slack"] });
+    await ingest([error()]);
+    await ingest([error({ message: "same fingerprint again" })]);
+    expect(deliveries().map((d) => [d.destination, d.kind, d.status])).toEqual([
+      ["ops-hook", "new_issue", "pending"],
+      ["slack", "new_issue", "pending"],
+    ]);
+
+    expect(await dispatch()).toEqual({ sent: 2, retry: 0, failed: 0 });
+    expect(deliveries().every((d) => d.status === "sent" && d.attempts === 1)).toBe(true);
+    expect(sent.map((s) => s.url)).toEqual(["https://hooks.example.invalid/pulso", SLACK]);
+    expect(sent.every((s) => s.method === "POST" && s.redirect === "manual")).toBe(true);
+    for (const s of sent) {
+      expect(s.body).not.toContain("ana@example.com");
+      expect(s.body).toContain("[email]");
+    }
+    const hook = sent[0] as Sent;
+    const payload = JSON.parse(hook.body);
+    expect(payload).toMatchObject({
+      type: "pulso.alert",
+      kind: "new_issue",
+      app: { id: created.id, name: "Shop" },
+      facts: { type: "TypeError", release: "2.3.0", fatal: 1 },
+    });
+    expect(payload.url).toStartWith(`https://pulso.example.invalid/#/apps/${created.id}/errors/`);
+    const ts = Number(hook.headers.get("x-pulso-timestamp"));
+    expect(hook.headers.get("x-pulso-signature")).toBe(`sha256=${signature(SECRET, ts, hook.body)}`);
+    expect(hook.headers.get("x-pulso-delivery")).toBe(payload.id);
+
+    // Nothing is left to send, and a second dispatch does not resend.
+    expect(await dispatch()).toEqual({ sent: 0, retry: 0, failed: 0 });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("skips non-fatal errors for fatal-only rules and ignores disabled rules", async () => {
+    await rule({ name: "Fatal", kind: "new_issue", destinations: ["slack"], fatalOnly: true });
+    await rule({ name: "Off", kind: "new_issue", destinations: ["discord"], enabled: false });
+    await ingest([error({ fatal: false, fingerprint: "handled" })]);
+    expect(deliveries()).toHaveLength(0);
+    await ingest([error({ fingerprint: "fatal" })]);
+    expect(deliveries().map((d) => d.destination)).toEqual(["slack"]);
+  });
+
+  it("notifies when a resolved issue regresses, once per regression", async () => {
+    await rule({ name: "Regressions", kind: "regression", destinations: ["discord"] });
+    await ingest([error()]);
+    expect(deliveries()).toHaveLength(0);
+    const issue = (db.prepare("SELECT id FROM issues").get() as { id: string }).id;
+    await api(`/api/apps/${created.id}/issues/${issue}`, { method: "PATCH", body: { status: "resolved" } });
+    await ingest([error(), error()]);
+    await ingest([error()]);
+    expect(deliveries().map((d) => d.kind)).toEqual(["regression"]);
+
+    // Resolved again and back: a new regression, a new notification.
+    await api(`/api/apps/${created.id}/issues/${issue}`, { method: "PATCH", body: { status: "resolved" } });
+    await ingest([error()]);
+    expect(deliveries().map((d) => d.kind)).toEqual(["regression", "regression"]);
+
+    await dispatch();
+    const discord = JSON.parse((sent[0] as Sent).body);
+    expect(discord.allowed_mentions).toEqual({ parse: [] });
+    expect(discord.embeds[0].title).toBe("[Shop] Regresión");
+  });
+
+  it("keeps notifications past the hourly limit as suppressed", async () => {
+    await rule({ name: "Storm", kind: "new_issue", destinations: ["slack"] });
+    await ingest(Array.from({ length: RULE_HOURLY_LIMIT + 3 }, (_, i) => error({ fingerprint: `fp-${i}` })));
+    const rows = deliveries();
+    expect(rows.filter((d) => d.status === "pending")).toHaveLength(RULE_HOURLY_LIMIT);
+    expect(rows.filter((d) => d.status === "suppressed")).toHaveLength(3);
+    await dispatch();
+    expect(sent).toHaveLength(RULE_HOURLY_LIMIT);
+  });
+});
+
+describe("delivery retries", () => {
+  it("retries server errors with backoff and gives up after the last delay", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack"] });
+    await ingest([error()]);
+    reply = 503;
+    expect(await dispatch()).toEqual({ sent: 0, retry: 1, failed: 0 });
+    expect(deliveries()[0]).toMatchObject({ status: "pending", attempts: 1, last_error: "HTTP 503" });
+    expect(deliveries()[0]?.next_attempt_at).toBe(clock + (RETRY_DELAYS_MS[0] as number));
+    // Not due yet.
+    expect(await dispatch()).toEqual({ sent: 0, retry: 0, failed: 0 });
+
+    reply = "throw";
+    for (const delay of RETRY_DELAYS_MS) {
+      clock += delay;
+      await dispatch();
+    }
+    const row = deliveries()[0];
+    expect(row).toMatchObject({ status: "failed", attempts: RETRY_DELAYS_MS.length + 1, last_error: "network error" });
+    expect(sent).toHaveLength(RETRY_DELAYS_MS.length + 1);
+    for (const s of sent) expect(s.url).toBe(SLACK);
+
+    const failed = (await api("/api/audit?action=alert.failed")).body.entries;
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ actor: null, target: "slack", details: { kind: "new_issue", error: "network error" } });
+    expect(JSON.stringify(failed)).not.toContain("hooks.slack.com");
+  });
+
+  it("does not retry answers that will not change, and succeeds after a transient error", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack", "ops-hook"] });
+    await ingest([error()]);
+    reply = 404;
+    expect(await dispatch()).toEqual({ sent: 0, retry: 0, failed: 2 });
+
+    await ingest([error({ fingerprint: "second" })]);
+    reply = 429;
+    expect(await dispatch()).toEqual({ sent: 0, retry: 2, failed: 0 });
+    reply = 200;
+    clock += RETRY_DELAYS_MS[0] as number;
+    expect(await dispatch()).toEqual({ sent: 2, retry: 0, failed: 0 });
+  });
+
+  it("fails deliveries whose destination was removed from the configuration", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack"] });
+    await ingest([error()]);
+    app = createApp(db, {
+      adminToken: ADMIN,
+      publicUrl: "https://pulso.example.invalid",
+      now: () => clock,
+      alertFetch: mockFetch,
+    });
+    expect(await dispatch()).toEqual({ sent: 0, retry: 0, failed: 1 });
+    expect(deliveries()[0]?.last_error).toBe("destination not configured");
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("crash-free threshold", () => {
+  /** Starts `total` sessions, `crashed` of them with a fatal error, in batches of at most 200 events. */
+  const sessions = async (total: number, crashed: number) => {
+    const events = Array.from({ length: total }, (_, i) => {
+      const sessionId = `s-${shortId()}`;
+      return i < crashed ? error({ sessionId, fingerprint: `crash-${i % 2}` }) : { kind: "session_start", sessionId };
+    });
+    for (let i = 0; i < events.length; i += 200) await ingest(events.slice(i, i + 200));
+  };
+
+  it("fires once below the threshold and notifies the recovery", async () => {
+    const created_ = await rule({
+      name: "Crash-free",
+      kind: "crash_free",
+      destinations: ["oncall"],
+      threshold: 99,
+      minSessions: 50,
+    });
+    const id = created_.body.id;
+
+    // Too few sessions: no alert even at 90%.
+    await sessions(20, 2);
+    app.alerts.evaluate();
+    expect(deliveries()).toHaveLength(0);
+
+    await sessions(80, 3); // 100 sessions, 5 crashed: 95%
+    app.alerts.evaluate();
+    app.alerts.evaluate();
+    expect(deliveries().map((d) => d.kind)).toEqual(["crash_free"]);
+    const state = (await api(`/api/apps/${created.id}/alerts`)).body.rules[0];
+    expect(state).toMatchObject({ id, state: "firing", lastValue: 95 });
+
+    await dispatch();
+    const email = sent[0] as Sent;
+    expect(email.url).toBe("https://mail.example.invalid/emails");
+    expect(email.headers.get("authorization")).toBe(`Bearer ${EMAIL_KEY}`);
+    const body = JSON.parse(email.body);
+    expect(body).toMatchObject({ to: ["oncall@example.invalid"], subject: "[Pulso] [Shop] Crash-free sessions below threshold" });
+    expect(body.text).toContain("95% crash-free sessions (threshold 99%) over 100 sessions in the last 24 h");
+
+    await sessions(500, 0); // 600 sessions, 5 crashed: 99.17%
+    app.alerts.evaluate();
+    expect(deliveries().map((d) => d.kind)).toEqual(["crash_free", "crash_free_recovered"]);
+
+    // Dropping again within the cooldown does not alert again.
+    await sessions(100, 40);
+    app.alerts.evaluate();
+    expect(deliveries()).toHaveLength(2);
+    clock += CRASH_FREE_COOLDOWN_MS;
+    app.alerts.evaluate();
+    expect(deliveries().map((d) => d.kind)).toEqual(["crash_free", "crash_free_recovered", "crash_free"]);
+  });
+});
+
+describe("test notifications", () => {
+  it("queues a test for a known destination, audits it and limits repeats", async () => {
+    const res = await api(`/api/apps/${created.id}/alerts/test`, { method: "POST", body: { destination: "discord" } });
+    expect(res.status).toBe(202);
+    expect(
+      (await api(`/api/apps/${created.id}/alerts/test`, { method: "POST", body: { destination: "https://x.example.invalid" } }))
+        .status,
+    ).toBe(400);
+    for (let i = 1; i < TEST_LIMIT; i++)
+      await api(`/api/apps/${created.id}/alerts/test`, { method: "POST", body: { destination: "discord" } });
+    expect((await api(`/api/apps/${created.id}/alerts/test`, { method: "POST", body: { destination: "discord" } })).status).toBe(
+      429,
+    );
+    await dispatch();
+    expect(sent).toHaveLength(TEST_LIMIT);
+    expect(JSON.parse((sent[0] as Sent).body).embeds[0].description).toBe("Las alertas de Pulso llegan a este destino.");
+
+    const listed = (await api(`/api/apps/${created.id}/alerts`)).body.deliveries;
+    expect(listed[0]).toMatchObject({ destination: "discord", kind: "test", status: "sent", ruleId: null });
+    expect((await api("/api/audit?action=alert.test")).body.entries[0]).toMatchObject({ target: "discord", appId: created.id });
+  });
+});
+
+describe("rendering", () => {
+  const n: Notification = {
+    kind: "new_issue",
+    app: { id: "a1", name: "Shop <b>" },
+    facts: { type: "Error", message: "<!channel> @everyone [x](https://evil.example.invalid)", culprit: null, release: null },
+    url: "https://pulso.example.invalid/#/apps/a1/errors/i1",
+    at: 0,
+  };
+
+  it("escapes Slack and Discord markup from app-controlled text", () => {
+    const slack = JSON.parse(render(destinations[1] as Destination, n, "d1", 0).body);
+    expect(JSON.stringify(slack)).not.toContain("<!channel>");
+    expect(slack.blocks[1].text.text).toContain("&lt;!channel&gt;");
+    const discord = JSON.parse(render(destinations[2] as Destination, n, "d1", 0).body);
+    expect(discord.embeds[0].description).toContain("\\@everyone \\[x\\]\\(https://evil.example.invalid\\)");
+    expect(discord.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("omits the signature header when the webhook has no secret", () => {
+    const plain = parseDestinations(JSON.stringify([{ id: "h", name: "H", type: "webhook", url: "https://h.example.invalid" }]));
+    const request = render(plain[0] as Destination, n, "d1", 5);
+    expect(request.headers["x-pulso-signature"]).toBeUndefined();
+    expect(request.headers["x-pulso-timestamp"]).toBe("5");
+  });
+});

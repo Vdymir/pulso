@@ -43,6 +43,7 @@ it("keeps desktop and compact navigation in sync for legacy routes", async () =>
   expect(Array.from(select.options, (option) => "#/apps/demo/" + option.value)).toEqual(
     links.map((link) => link.getAttribute("href")),
   );
+  expect(routes).toContain("#/apps/demo/alerts");
   expect(select.value).toBe("settings");
   expect(within(nav).getByRole("link", { current: "page" }).textContent).toBe("Settings");
   expect(routes).toContain("#/apps/demo/releases");

@@ -17,6 +17,7 @@ import {
   SESSION_MAX_MS,
   TOKEN_SCOPES,
 } from "./access.ts";
+import { createAlerts, type Destination, type Fetch, ruleSchema } from "./alerts.ts";
 import { type AuditActor, createAudit, pseudonym } from "./audit.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
@@ -43,6 +44,10 @@ export interface Config {
    * Leave it off when clients reach Pulso directly: they could forge the header.
    */
   trustProxy?: boolean;
+  /** Outbound alert destinations from PULSO_ALERT_DESTINATIONS. Only their ID, name and type reach the API. */
+  alertDestinations?: readonly Destination[];
+  /** HTTP client for outbound alerts. Injected by tests so nothing is really sent. */
+  alertFetch?: Fetch;
 }
 
 type AppRow = {
@@ -100,13 +105,20 @@ const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unkno
 export const createApp = (db: DB, config: Config) => {
   const health = sdkHealth(db);
   const privacy = createPrivacy(db, config.now);
-  const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor });
+  const now = config.now ?? nowMillis;
+  const audit = createAudit(db, now);
+  const alerts = createAlerts(db, {
+    destinations: config.alertDestinations ?? [],
+    publicUrl: config.publicUrl,
+    audit,
+    now,
+    ...(config.alertFetch ? { fetch: config.alertFetch } : {}),
+  });
+  const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const metrics = createMetrics(db);
   const releaseHealth = createReleaseHealth(db);
   const rc = createRevenueCat(db);
-  const now = config.now ?? nowMillis;
   const access = createAccess(db, config.adminToken, now);
-  const audit = createAudit(db, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
@@ -970,6 +982,94 @@ export const createApp = (db: DB, config: Config) => {
     { audit: "flag.delete" },
   );
 
+  // ───────── Outbound alerts ─────────
+  // Rules are per app; destinations come from the server configuration and are only referenced by ID.
+
+  get("/api/alerts/destinations", () => json(alerts.destinations));
+  scoped("alerts", (_c, a) =>
+    json({ destinations: alerts.destinations, rules: alerts.listRules(a.id), deliveries: alerts.listDeliveries(a.id) }),
+  );
+
+  const readRule = (c: Ctx) =>
+    Effect.gen(function* () {
+      const parsed = ruleSchema.safeParse(yield* c.body);
+      if (!parsed.success) return json({ error: "Invalid alert rule" }, 400);
+      const unknown = alerts.unknownDestination(parsed.data.destinations);
+      if (unknown !== null) return json({ error: "Unknown destination" }, 400);
+      return parsed.data;
+    });
+  const ruleAudit = (rule: { kind: string; name: string; destinations: readonly string[]; enabled: boolean }) => ({
+    kind: rule.kind,
+    name: rule.name,
+    destinations: rule.destinations,
+    enabled: rule.enabled,
+  });
+
+  add(
+    "POST",
+    "/api/apps/:appId/alerts",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const input = yield* readRule(c);
+        if (HttpServerResponse.isHttpServerResponse(input)) return input;
+        const rule = alerts.saveRule(a.id, input);
+        c.audit.target = rule.id;
+        c.audit.details = ruleAudit(rule);
+        return json(rule, 201);
+      }),
+    { guard: "manage", audit: "alert.create", limit: 10_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/alerts/:ruleId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a || !alerts.getRule(a.id, c.param("ruleId"))) return json({ error: "not found" }, 404);
+        const input = yield* readRule(c);
+        if (HttpServerResponse.isHttpServerResponse(input)) return input;
+        const rule = alerts.saveRule(a.id, input, c.param("ruleId"));
+        c.audit.target = rule.id;
+        c.audit.details = ruleAudit(rule);
+        return json(rule);
+      }),
+    { guard: "manage", audit: "alert.update", limit: 10_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/alerts/:ruleId",
+    (c) => {
+      const rule = alerts.getRule(c.param("appId"), c.param("ruleId"));
+      if (!rule || !alerts.deleteRule(c.param("appId"), rule.id)) return json({ error: "not found" }, 404);
+      c.audit.target = rule.id;
+      c.audit.details = { kind: rule.kind, name: rule.name };
+      return noContent();
+    },
+    { guard: "manage", audit: "alert.delete" },
+  );
+
+  add(
+    "POST",
+    "/api/apps/:appId/alerts/test",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = z.object({ destination: z.string().max(40) }).safeParse(yield* c.body);
+        if (!body.success || alerts.unknownDestination([body.data.destination]) !== null)
+          return json({ error: "Unknown destination" }, 400);
+        if (!alerts.test(a.id, body.data.destination))
+          return json({ error: "Too many test notifications. Try again later." }, 429);
+        c.audit.target = body.data.destination;
+        return json({ queued: true }, 202);
+      }),
+    { guard: "manage", audit: "alert.test", limit: 1_000 },
+  );
+
   // ───────── Audit log and Security Center (admins only) ─────────
 
   get(
@@ -1013,5 +1113,5 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit };
+  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit, alerts };
 };

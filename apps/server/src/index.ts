@@ -3,6 +3,7 @@ import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
+import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 import { token } from "./util.ts";
@@ -33,12 +34,22 @@ if (adminTokenSource === "temporary") {
   Effect.runSync(Console.warn(`⚠️  ADMIN_TOKEN is unset. Using a temporary token for this run:\n   ${adminToken}`));
 }
 
+// Outbound alert destinations hold webhook URLs and API keys, so they come only from the server's environment.
+const destinationsFile = process.env.PULSO_ALERT_DESTINATIONS_FILE?.trim();
+if (destinationsFile && process.env.PULSO_ALERT_DESTINATIONS) {
+  throw new Error("Set PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE, not both");
+}
+const alertDestinations = parseDestinations(
+  destinationsFile ? await Bun.file(destinationsFile).text() : process.env.PULSO_ALERT_DESTINATIONS,
+);
+
 const db = openDb(dbPath);
 const app = createApp(db, {
   adminToken,
   adminTokenSource,
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
+  alertDestinations,
 });
 
 // Serve the built dashboard (apps/dashboard/dist) from the same origin, with SPA fallback.
@@ -54,6 +65,7 @@ const retention = Layer.effectDiscard(
   Effect.sync(() => {
     app.privacy.sweep();
     app.audit.prune();
+    app.alerts.prune();
   }).pipe(
     Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
     Effect.andThen(Effect.sleep("1 hour")),
@@ -62,9 +74,26 @@ const retention = Layer.effectDiscard(
   ),
 );
 
+// Check crash-free thresholds and send pending alerts every 30 seconds. Retries wait in the outbox.
+const alerts = Layer.effectDiscard(
+  Effect.suspend(() => {
+    app.alerts.evaluate();
+    return app.alerts.dispatch();
+  }).pipe(
+    Effect.catchCause((cause) => Effect.logError("Alert dispatch failed", cause)),
+    Effect.andThen(Effect.sleep("30 seconds")),
+    Effect.forever,
+    Effect.forkScoped,
+  ),
+);
+if (alertDestinations.length > 0) {
+  Effect.runSync(Effect.log(`Outbound alerts: ${alertDestinations.map((d) => `${d.id} (${d.type})`).join(", ")}`));
+}
+
 HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
   Layer.merge(retention),
+  Layer.merge(alerts),
   Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,
   BunRuntime.runMain,
