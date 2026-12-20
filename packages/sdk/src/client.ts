@@ -215,7 +215,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       const result = classify(
         await transport.post(
           "/v1/ingest",
-          { device, events, sdk: { name: "pulso-js", version: "0.1.0", language: "typescript", protocol: 1 } },
+          { device, events, sdk: { name: "pulso-js", version: "0.1.1", language: "typescript", protocol: 1 } },
           { keepalive },
         ),
       );

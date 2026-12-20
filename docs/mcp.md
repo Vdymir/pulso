@@ -13,7 +13,7 @@ Agents that integrate an analytics SDK fail in predictable ways: they guess API 
 An MCP server fixes this with tools that agents discover automatically and call with validated arguments:
 
 - **Accurate integration code.** Guides are maintained next to the SDKs and cover installation, initialization, tracking, consent, crash collection and lifecycle for each platform.
-- **One source of truth for event names.** Validation and code generation reuse `protocol/events.mjs`, so agent output matches what CI checks.
+- **One source of truth for event names.** Validation and code generation reuse `protocol/generate-events.mjs`, so agent output matches what CI checks.
 - **A closed feedback loop.** The agent sends a real test event with the public key and, with a read-only API token, confirms it in Live and SDK Health.
 - **Grounded questions about production.** Read-only tools answer questions such as "which issues regressed in the last 7 days?" from real data instead of guesses.
 
@@ -28,7 +28,7 @@ An MCP server fixes this with tools that agents discover automatically and call 
 
 ### Decision
 
-Build the MCP server and keep the other pieces as complements. The MCP server is the agent-facing surface for integration and verification. Skills describe when and why to call its tools. The CLI stays the human and CI tool for setup and source map uploads. OpenAPI stays the protocol contract. The server reuses repository code (`protocol/events.mjs`, the docs) instead of duplicating it, and it calls only existing HTTP routes, so it needs no server changes.
+Build the MCP server and keep the other pieces as complements. The MCP server is the agent-facing surface for integration and verification. Skills describe when and why to call its tools. The CLI stays the human and CI tool for setup and source map uploads. OpenAPI stays the protocol contract. The server reuses repository code (`protocol/generate-events.mjs`, the docs) instead of duplicating it, and it calls only existing HTTP routes, so it needs no server changes.
 
 ## Security model
 
@@ -50,11 +50,10 @@ Build the MCP server and keep the other pieces as complements. The MCP server is
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
 ```sh
-bun install --frozen-lockfile
-PULSO_URL=https://pulso.example.com bun packages/mcp/src/index.ts
+PULSO_URL=https://pulso.example.com bunx @vdymirlabs/pulso-mcp@0.1.1
 ```
 
-The server reads `protocol/events.mjs` and the docs from the repository, so run it from a checkout of this repository.
+Version 0.1.1 bundles the event generator and all six documentation resources. Make sure your MCP client can find `bunx` on its PATH.
 
 Create the token in the dashboard under **Access** with only the `read` scope and only the apps the agent needs. An admin can also create it through the API. The response shows the `secret` once:
 
@@ -72,7 +71,7 @@ When a data tool fails, HTTP 401 means the token is wrong, expired or revoked, H
 | ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` or `kmp`  | Markdown with install, initialize, track, consent, errors and crashes, and flush and lifecycle steps with code     |
 | `pulso_validate_tracking_plan` | `plan`: JSON string or object in the [events.json](../protocol/events.json) format | `{ valid, events }` or `{ valid: false, errors }` listing every invalid event                                      |
-| `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`               | File name and usage, then the exact source `bun protocol/events.mjs` writes                                        |
+| `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`               | File name and usage, then the exact source `bun protocol/generate-events.mjs` writes                               |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                                | `{ accepted, status, counts, event }`. Sends one protocol v1 `track` event to `POST /v1/ingest` as SDK `pulso-mcp` |
 
 Data tools, registered only with a token:
@@ -92,7 +91,7 @@ A typical agent session: call `pulso_integration_guide`, write the plan and run 
 
 ## Client setup
 
-Replace `/path/to/pulso` with the absolute path of your checkout. Omit `PULSO_API_TOKEN` to expose only the integration tools.
+Omit `PULSO_API_TOKEN` to expose only the integration tools.
 
 ### Claude Code
 
@@ -100,7 +99,7 @@ Replace `/path/to/pulso` with the absolute path of your checkout. Omit `PULSO_AP
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
-  -- bun /path/to/pulso/packages/mcp/src/index.ts
+  -- bunx @vdymirlabs/pulso-mcp@0.1.1
 ```
 
 The default scope is local to the current project. For a shared `.mcp.json`, reference the token as `${PULSO_API_TOKEN}` instead of committing it:
@@ -109,8 +108,8 @@ The default scope is local to the current project. For a shared `.mcp.json`, ref
 {
   "mcpServers": {
     "pulso": {
-      "command": "bun",
-      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bunx",
+      "args": ["@vdymirlabs/pulso-mcp@0.1.1"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
@@ -125,8 +124,8 @@ Add to `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`:
 {
   "mcpServers": {
     "pulso": {
-      "command": "bun",
-      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bunx",
+      "args": ["@vdymirlabs/pulso-mcp@0.1.1"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
@@ -145,8 +144,8 @@ Add to `.vscode/mcp.json`. VS Code prompts for the token once and stores it secu
   "servers": {
     "pulso": {
       "type": "stdio",
-      "command": "bun",
-      "args": ["/path/to/pulso/packages/mcp/src/index.ts"],
+      "command": "bunx",
+      "args": ["@vdymirlabs/pulso-mcp@0.1.1"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
@@ -159,13 +158,13 @@ Add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.pulso]
-command = "bun"
-args = ["/path/to/pulso/packages/mcp/src/index.ts"]
+command = "bunx"
+args = ["@vdymirlabs/pulso-mcp@0.1.1"]
 env = { PULSO_URL = "https://pulso.example.com" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bun /path/to/pulso/packages/mcp/src/index.ts`.
+`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bunx @vdymirlabs/pulso-mcp@0.1.1`.
 
 ## Development
 
