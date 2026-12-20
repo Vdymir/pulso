@@ -16,6 +16,8 @@ Connect RevenueCat to see which issues affect paying customers and how much reve
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
 
+See [campaign attribution](docs/attribution.md) to compare user acquisition with session sources.
+
 ## Run locally
 
 Use Bun 1.5 or later. From the repository root, run the following commands.

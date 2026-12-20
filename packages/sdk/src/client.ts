@@ -1,3 +1,4 @@
+import { CAMPAIGN_EVENT, cleanCampaign } from "./campaign.js";
 import { createBreadcrumbs, createRateLimiter, errorFields, isIgnored } from "./errors.js";
 import type { createFeedback } from "./feedback.js";
 import { createFlagStore, type FlagContext, readEnabled, readFlag } from "./flags.js";
@@ -86,6 +87,7 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     getSessionId: () => "",
     linkRevenueCat: noop,
     track: noop,
+    trackCampaign: noop,
     screenDuration: noop,
     screen: noop,
     setSuperProperties: noop,
@@ -661,6 +663,15 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       const safe = safeRecord({ ...superProps, ...props });
       emit({ ...base(), kind: "track", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
       breadcrumbs.add("track", name);
+    },
+    trackCampaign: (campaign) => {
+      if (!analytics || closed) return;
+      const props = cleanCampaign(campaign);
+      if (!props) return;
+      sessions.touch();
+      // Only the campaign fields: no super properties, URL or referrer.
+      emit({ ...base(), kind: "track", name: CAMPAIGN_EVENT, props });
+      breadcrumbs.add("track", CAMPAIGN_EVENT);
     },
     screenDuration: (name, ms) => {
       const route = routeOf(name);

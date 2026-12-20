@@ -27,6 +27,7 @@ import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
+import { ATTRIBUTION_MODELS, CAMPAIGN_FIELDS, attribution, type AttributionModel, type CampaignField } from "./attribution.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import {
@@ -823,6 +824,17 @@ export const createApp = (db: DB, config: Config) => {
     return detail ? json(detail) : json({ error: "not found" }, 404);
   });
   scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
+  scoped("attribution", (c, a) => {
+    const model = c.query("model") ?? "first_user",
+      by = c.query("by") ?? "source",
+      goal = c.query("goal") || undefined;
+    if (!(ATTRIBUTION_MODELS as readonly string[]).includes(model))
+      return json({ error: "The model must be first_user or session" }, 400);
+    if (!(CAMPAIGN_FIELDS as readonly string[]).includes(by))
+      return json({ error: "Group by source, medium, campaign, term or content" }, 400);
+    if (goal !== undefined && goal.length > 120) return json({ error: "The goal event name is too long" }, 400);
+    return json(attribution(db, a.id, rangeOf(days(c)), { model: model as AttributionModel, by: by as CampaignField, goal }));
+  });
   scoped("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
   add(

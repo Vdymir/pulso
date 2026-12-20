@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LayoutPanelLeft,
   MessagesSquare,
+  Megaphone,
   Radio,
   Rocket,
   Search,
@@ -29,6 +30,7 @@ import type { AppInfo } from "./api.ts";
 import { go, useApi, useStored } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
 import { AlertsTab } from "./tabs/Alerts.tsx";
+import { AttributionTab } from "./tabs/Attribution.tsx";
 import { ErrorsTab } from "./tabs/Errors.tsx";
 import { LiveTab } from "./tabs/Live.tsx";
 import { ExperimentsTab } from "./tabs/Experiments.tsx";
@@ -84,6 +86,13 @@ const groups: { label: string; sections: Section[] }[] = [
       { id: "events", label: tr("Events", "Eventos"), icon: ChartNoAxesCombined, ranged: true, Component: EventsTab },
       { id: "live", label: tr("Live", "En vivo"), icon: Radio, ranged: false, Component: LiveTab },
       { id: "funnels", label: tr("Funnels", "Embudos"), icon: Funnel, ranged: true, Component: FunnelsTab },
+      {
+        id: "attribution",
+        label: tr("Attribution", "Atribución"),
+        icon: Megaphone,
+        ranged: true,
+        Component: AttributionTab,
+      },
       { id: "retention", label: tr("Retention", "Retención"), icon: ChartSpline, ranged: false, Component: RetentionTab },
       { id: "users", label: tr("Users", "Usuarios"), icon: Users, ranged: false, Component: UsersTab },
     ],

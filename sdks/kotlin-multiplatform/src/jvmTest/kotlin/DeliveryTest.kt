@@ -146,4 +146,46 @@ class DeliveryTest {
         next.configureConsent(crashes = false)
         assertEquals(0, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 300))))
     }
+
+    @Test
+    fun campaign() {
+        assertEquals(
+            mapOf("source" to "newsletter", "medium" to "email"),
+            PulsoCampaign.fromUrl("myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret#x")
+                ?.props(),
+        )
+        assertEquals("Café Forum", PulsoCampaign.fromUrl("https://example.invalid/?utm_source=Caf%C3%A9+Forum")?.source)
+        assertNull(PulsoCampaign.fromUrl("https://example.invalid/?utm_term=shoes"))
+        assertNull(PulsoCampaign.fromUrl("https://example.invalid/?utm_source=%zz"))
+        assertEquals(
+            mapOf("medium" to "cpc"),
+            PulsoCampaign(source = "https://ads.example.invalid", medium = "cpc", content = "me@example.invalid").props(),
+        )
+
+        val sent = mutableListOf<JsonObject>()
+        val sdk =
+            Pulso("https://example.invalid", "pk_demo", "android", null, {}) { _, body ->
+                val events = Json.parseToJsonElement(body).jsonObject.getValue("events").jsonArray
+                sent += events.map { it.jsonObject }
+                """{"accepted":${events.size},"rejected":0}"""
+            }
+        sdk.setSuperProperties(buildJsonObject { put("plan", "pro") })
+        sdk.trackCampaign(PulsoCampaign(source = "ads", medium = "cpc", campaign = "spring"))
+        sdk.trackCampaign(PulsoCampaign(term = "only-term"))
+        assertTrue(sdk.flush())
+        val opens = sent.filter { it["name"]?.jsonPrimitive?.content == "campaign_open" }
+        assertEquals(1, opens.size)
+        assertEquals(
+            buildJsonObject {
+                put("source", "ads")
+                put("medium", "cpc")
+                put("campaign", "spring")
+            },
+            opens[0]["props"],
+        )
+        assertNotNull(opens[0]["sessionId"])
+        sdk.setConsent(false)
+        sdk.trackCampaign(PulsoCampaign(source = "ads"))
+        assertEquals(0, sdk.pending)
+    }
 }

@@ -128,4 +128,45 @@ class PulsoTest {
         next.close()
         dir.deleteRecursively()
     }
+
+    @Test
+    fun campaign() {
+        assertEquals(
+            mapOf("source" to "newsletter", "medium" to "email"),
+            PulsoCampaign.fromUrl("myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret")
+                ?.props(),
+        )
+        assertNull(PulsoCampaign.fromUrl("https://example.invalid/?utm_term=shoes"))
+        assertNull(PulsoCampaign.fromUrl("::not a url::"))
+        assertEquals(
+            mapOf("medium" to "cpc"),
+            PulsoCampaign(source = "https://ads.example.invalid", medium = "cpc", content = "me@example.invalid").props(),
+        )
+        assertEquals(100, PulsoCampaign(source = "x".repeat(150)).props()?.get("source")?.length)
+
+        val dir = Files.createTempDirectory("pulso").toFile()
+        val sent = mutableListOf<JSONObject>()
+        val sdk =
+            Pulso("pk_demo", "https://example.invalid", dir) { _, body ->
+                val events = JSONObject(body).getJSONArray("events")
+                repeat(events.length()) { sent += events.getJSONObject(it) }
+                """{"accepted":${events.length()},"rejected":0}"""
+            }
+        sdk.setSuperProperties(mapOf("plan" to "pro"))
+        sdk.trackCampaign(PulsoCampaign(source = "ads", medium = "cpc", campaign = "spring"))
+        sdk.trackCampaign(PulsoCampaign(term = "only-term"))
+        assertTrue(sdk.flush().get())
+        val opens = sent.filter { it.optString("name") == "campaign_open" }
+        assertEquals(1, opens.size)
+        assertEquals(
+            mapOf("source" to "ads", "medium" to "cpc", "campaign" to "spring"),
+            opens[0].getJSONObject("props").toMap(),
+        )
+        assertTrue(opens[0].has("sessionId"))
+        sdk.setConsent(false)
+        sdk.trackCampaign(PulsoCampaign(source = "ads"))
+        assertEquals(0, sdk.inspect().get().getInt("pending"))
+        sdk.close()
+        dir.deleteRecursively()
+    }
 }

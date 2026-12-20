@@ -100,6 +100,7 @@ terminando ante un error no capturado.
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `track(name, props?)` / `screen(name, props?)`                                    | Evento o vista de pantalla                                                 |
 | `setSuperProperties(props)`                                                       | Propiedades que se añaden a todos los eventos                              |
+| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                 | Registra de dónde vino una apertura ([atribución](attribution.es.md))      |
 | `identify(userId \| null, traits?)`                                               | Asocia el usuario (lo anónimo previo pasa a ser suyo) y reevalúa los flags |
 | `reset()`                                                                         | Cierre de sesión: nuevo id anónimo y nueva sesión                          |
 | `linkRevenueCat(appUserId)`                                                       | Une con RevenueCat si su id no coincide con el tuyo                        |
