@@ -10,7 +10,7 @@
     },
     "apps/dashboard": {
       "name": "@vdymirlabs/pulso-dashboard",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@fontsource-variable/google-sans-flex": "^5.3.5",
         "lucide-react": "^1.94.0",
@@ -28,7 +28,7 @@
     },
     "apps/server": {
       "name": "@vdymirlabs/pulso-server",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-bun": "^4.2.1",
         "effect": "^4.2.1",
@@ -49,14 +49,14 @@
     },
     "packages/cli": {
       "name": "@vdymirlabs/pulso-cli",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "pulso": "./index.js",
       },
     },
     "packages/devtools": {
       "name": "@vdymirlabs/pulso-devtools",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
@@ -69,7 +69,7 @@
     },
     "packages/experiments": {
       "name": "@vdymirlabs/pulso-experiments",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
@@ -82,7 +82,7 @@
     },
     "packages/expo": {
       "name": "@vdymirlabs/pulso-expo",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
@@ -115,7 +115,7 @@
     },
     "packages/mcp": {
       "name": "@vdymirlabs/pulso-mcp",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "bin": {
         "pulso-mcp": "./dist/index.js",
       },
@@ -130,7 +130,7 @@
     },
     "packages/native": {
       "name": "@vdymirlabs/pulso-native",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
@@ -143,14 +143,14 @@
     },
     "packages/performance": {
       "name": "@vdymirlabs/pulso-performance",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
     },
     "packages/react": {
       "name": "@vdymirlabs/pulso-react",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
@@ -163,14 +163,14 @@
     },
     "packages/revenuecat": {
       "name": "@vdymirlabs/pulso-revenuecat",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@vdymirlabs/pulso": "workspace:^",
       },
     },
     "packages/sdk": {
       "name": "@vdymirlabs/pulso",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "devDependencies": {
         "@testing-library/react": "^16.3.3",
         "@types/bun": "^1.5.0",

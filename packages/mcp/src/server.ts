@@ -6,7 +6,7 @@ import { z } from "zod";
 import { integrationGuide, platforms } from "./guides.ts";
 import { generateHelpers, languages, validatePlan, type Language } from "./plan.ts";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 export const DEFAULT_URL = "http://localhost:4318";
 
 export interface ServerOptions {
