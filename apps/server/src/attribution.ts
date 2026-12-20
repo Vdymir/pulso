@@ -46,41 +46,55 @@ export const sanitizeCampaign = (
 type Range = { from: number; to: number };
 export type AttributionQuery = { model: AttributionModel; by: CampaignField; goal?: string | undefined };
 
-/** Counts per campaign value for one attribution model. `value: null` is a campaign without that field. */
-export function attribution(db: DB, app: string, range: Range, query: AttributionQuery) {
-  const { model, by, goal } = query;
-  const path = `$.${by}`;
+/**
+ * Correlated subquery that selects `columns` from the first `campaign_open` (by ts, then rowid) with a source, medium
+ * or campaign in the session `s.id` of the app `?1`, or NULL when the session has none. The unary + keeps the planner
+ * on events_app_session, which reads one session in time order, instead of scanning every campaign_open of the app
+ * for each session.
+ */
+const firstCampaign = (columns: string) => {
   const hasCampaign = CAMPAIGN_FIELDS.slice(0, 3)
     .map((f) => `json_extract(props,'$.${f}') IS NOT NULL`)
     .join(" OR ");
+  return `(
+    SELECT ${columns} FROM events
+    WHERE app_id=?1 AND session_id=s.id AND +kind='track' AND +name='${CAMPAIGN_EVENT}' AND (${hasCampaign})
+    ORDER BY ts, rowid LIMIT 1
+  )`;
+};
+
+/** Counts per campaign value for one attribution model. `value: null` is a campaign without that field. */
+export function attribution(db: DB, app: string, range: Range, query: AttributionQuery) {
+  const { model, by, goal } = query;
+  const session = model === "session";
+  const path = `$.${by}`;
   // Entry sessions: every session in the period, or each user's first session when it falls in the period.
-  const entries =
-    model === "session"
-      ? `SELECT id, user_key, started_at FROM sessions WHERE app_id=?1 AND started_at BETWEEN ?2 AND ?3`
-      : `SELECT id, user_key, started_at FROM (
-           SELECT id, user_key, started_at, row_number() OVER (PARTITION BY user_key ORDER BY started_at, id) position
-           FROM sessions WHERE app_id=?1 AND user_key IS NOT NULL
-         ) WHERE position=1 AND started_at BETWEEN ?2 AND ?3`;
-  // A session converts when the goal happens in it; a new user converts when the goal happens after their first session starts.
-  const goals =
-    model === "session"
-      ? `SELECT DISTINCT session_id k, NULL last FROM events
-         WHERE ?5 IS NOT NULL AND app_id=?1 AND kind='track' AND name=?5 AND ts>=?2 AND session_id IS NOT NULL`
-      : `SELECT user_key k, MAX(ts) last FROM events
-         WHERE ?5 IS NOT NULL AND app_id=?1 AND kind='track' AND name=?5 AND ts>=?2 AND user_key IS NOT NULL GROUP BY user_key`;
-  const goalJoin = model === "session" ? "g.k=s.id" : "g.k=s.user_key AND g.last>=s.started_at";
+  const entries = session
+    ? `SELECT id, user_key, started_at FROM sessions WHERE app_id=?1 AND started_at BETWEEN ?2 AND ?3`
+    : `SELECT id, user_key, started_at FROM (
+         SELECT id, user_key, started_at, row_number() OVER (PARTITION BY user_key ORDER BY started_at, id) position
+         FROM sessions WHERE app_id=?1 AND user_key IS NOT NULL
+       ) WHERE position=1 AND started_at BETWEEN ?2 AND ?3`;
+  // A session converts when the goal happens in it, which its own events on events_app_session tell. A new user converts
+  // when the goal happens after their first session starts, in any session, so the goals are grouped per user first.
+  const goals = session
+    ? ""
+    : `g AS MATERIALIZED (
+         SELECT user_key k, MAX(ts) last FROM events
+         WHERE ?5 IS NOT NULL AND app_id=?1 AND kind='track' AND name=?5 AND ts>=?2 AND user_key IS NOT NULL GROUP BY user_key
+       ),`;
+  const converted = session
+    ? `?5 IS NOT NULL AND EXISTS (
+         SELECT 1 FROM events WHERE app_id=?1 AND session_id=s.id AND +kind='track' AND +name=?5 AND ts>=?2
+       )`
+    : `EXISTS (SELECT 1 FROM g WHERE g.k=s.user_key AND g.last>=s.started_at)`;
+  // One lookup per entry session keeps the work linear in sessions, instead of joining every session with every campaign open.
   const rows = db
     .prepare(
-      `WITH s AS (${entries}),
-       c AS (
-         SELECT session_id, json_extract(props,?4) value,
-           row_number() OVER (PARTITION BY session_id ORDER BY ts, rowid) position
-         FROM events
-         WHERE app_id=?1 AND kind='track' AND name='${CAMPAIGN_EVENT}' AND session_id IN (SELECT id FROM s) AND (${hasCampaign})
-       ),
-       g AS (${goals})
-       SELECT c.session_id IS NOT NULL attributed, c.value value, COUNT(*) n, COUNT(g.k) converted
-       FROM s LEFT JOIN c ON c.session_id=s.id AND c.position=1 LEFT JOIN g ON ${goalJoin}
+      `WITH s AS (${entries}), ${goals}
+       f AS MATERIALIZED (SELECT s.*, ${firstCampaign("rowid")} first, ${converted} converted FROM s)
+       SELECT f.first IS NOT NULL attributed, json_extract(e.props,?4) value, COUNT(*) n, SUM(f.converted) converted
+       FROM f LEFT JOIN events e ON e.rowid=f.first
        GROUP BY attributed, value`,
     )
     .all(app, range.from, range.to, path, goal ?? null) as {
@@ -181,9 +195,6 @@ export function campaignConversion(db: DB, app: string, range: Range, query: Con
   const session = model === "session";
   const windowDays = query.windowDays ?? (session ? undefined : FIRST_USER_WINDOW_DAYS);
   const sameSession = windowDays === undefined;
-  const hasCampaign = CAMPAIGN_FIELDS.slice(0, 3)
-    .map((f) => `json_extract(props,'$.${f}') IS NOT NULL`)
-    .join(" OR ");
   const entries = session
     ? `SELECT id, user_key, started_at, last_seen FROM sessions WHERE app_id=?1 AND started_at BETWEEN ?2 AND ?3`
     : `SELECT id, user_key, started_at, last_seen FROM (
@@ -196,14 +207,8 @@ export function campaignConversion(db: DB, app: string, range: Range, query: Con
   const rows = db
     .prepare(
       `WITH s AS (${entries}),
-       -- The first campaign of each entry session. The unary + keeps the planner on events_app_session, which reads
-       -- one session in time order, instead of scanning every campaign_open of the app for each session.
        f AS MATERIALIZED (
-         SELECT s.*, (
-           SELECT json_array(ts, ${(["source", "medium", "campaign"] as const).map(rawSql).join(", ")}) FROM events
-           WHERE app_id=?1 AND session_id=s.id AND +kind='track' AND +name='${CAMPAIGN_EVENT}' AND (${hasCampaign})
-           ORDER BY ts, rowid LIMIT 1
-         ) first
+         SELECT s.*, ${firstCampaign(`json_array(ts, ${(["source", "medium", "campaign"] as const).map(rawSql).join(", ")})`)} first
          FROM s
        ),
        c AS (
