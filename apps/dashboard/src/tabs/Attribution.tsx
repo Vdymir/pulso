@@ -1,9 +1,11 @@
 import "./metrics.css";
+import { useId } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { DataTable, Tile } from "../charts.tsx";
 import { int, pct } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { tr } from "../locale.ts";
+import { CampaignConversion } from "./CampaignConversion.tsx";
 import { MetricList } from "./MetricList.tsx";
 
 export type AttributionModel = "first_user" | "session";
@@ -52,6 +54,9 @@ export const AttributionTab = ({ app, days }: TabProps) => {
   const params = new URLSearchParams({ days: String(days), model, by });
   if (goal) params.set("goal", goal);
   const { data, error, loading } = useApi<AttributionReport>(`/api/apps/${app.id}/attribution?${params}`);
+  const goalList = useId();
+  const events = useApi<{ track: { name: string }[] }>(`/api/apps/${app.id}/events?days=90`);
+  const goals = (events.data?.track ?? []).map((e) => e.name).filter((name) => name !== "campaign_open");
 
   const unit = model === "first_user" ? tr("new users", "usuarios nuevos") : tr("sessions", "sesiones");
   const share = (n: number) => (data && data.total > 0 ? n / data.total : null);
@@ -123,11 +128,17 @@ export const AttributionTab = ({ app, days }: TabProps) => {
           </label>
           <input
             name="goal"
+            list={goalList}
             defaultValue={goal}
             aria-label={tr("Conversion event (optional)", "Evento de conversión (opcional)")}
             placeholder="purchase_completed"
             maxLength={120}
           />
+          <datalist id={goalList}>
+            {goals.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
           <button className="primary">{tr("Apply", "Aplicar")}</button>
         </form>
       </section>
@@ -174,6 +185,8 @@ export const AttributionTab = ({ app, days }: TabProps) => {
               <DataTable rows={lines} columns={columns} />
             )}
           </section>
+
+          <CampaignConversion appId={app.id} days={days} model={model} goal={goal} />
 
           <section className="card">
             <div className="card-head">

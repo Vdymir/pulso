@@ -35,7 +35,15 @@ import {
 } from "./experiments.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
-import { ATTRIBUTION_MODELS, CAMPAIGN_FIELDS, attribution, type AttributionModel, type CampaignField } from "./attribution.ts";
+import {
+  ATTRIBUTION_MODELS,
+  CAMPAIGN_FIELDS,
+  attribution,
+  campaignConversion,
+  conversionQuery,
+  type AttributionModel,
+  type CampaignField,
+} from "./attribution.ts";
 import { createSymbolicator, isDsym, parseMachO, parseR8, type Toolchain } from "./native.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
@@ -956,6 +964,15 @@ export const createApp = (db: DB, config: Config) => {
       return json({ error: "Group by source, medium, campaign, term or content" }, 400);
     if (goal !== undefined && goal.length > 120) return json({ error: "The goal event name is too long" }, 400);
     return json(attribution(db, a.id, rangeOf(days(c)), { model: model as AttributionModel, by: by as CampaignField, goal }));
+  });
+  scoped("attribution/conversion", (c, a) => {
+    const query = conversionQuery.safeParse({
+      model: c.query("model"),
+      goal: c.query("goal"),
+      windowDays: c.query("windowDays"),
+    });
+    if (!query.success) return json({ error: query.error.issues[0]?.message ?? "Invalid conversion report" }, 400);
+    return json(campaignConversion(db, a.id, rangeOf(days(c)), query.data));
   });
   scoped("traces", (c, a) =>
     json(metrics.traces(a.id, rangeOf(days(c)), { name: c.query("name") || undefined, slow: c.query("sort") === "slow" })),
