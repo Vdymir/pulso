@@ -1,6 +1,5 @@
-import { createHmac } from "node:crypto";
 import { type DB, json } from "./db.ts";
-import { safeEqual } from "./util.ts";
+import { nowMillis, safeEqual } from "./util.ts";
 
 /**
  * Integración con RevenueCat por webhook (Project settings → Integrations → Webhooks):
@@ -20,12 +19,12 @@ export const verifyAuthorization = (expected: string, header: string | undefined
   return safeEqual(value, expected) || safeEqual(value, `Bearer ${expected}`);
 };
 
-export const verifySignature = (secret: string, rawBody: string, header: string | undefined, nowS = Date.now() / 1000) => {
+export const verifySignature = (secret: string, rawBody: string, header: string | undefined, nowS = nowMillis() / 1000) => {
   if (!header) return false;
   const parts = Object.fromEntries(header.split(",").map((p) => p.trim().split("=", 2) as [string, string]));
   const t = Number(parts.t);
   if (!parts.v1 || !Number.isFinite(t) || Math.abs(nowS - t) > SIGNATURE_MAX_AGE_S) return false;
-  const expected = createHmac("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
+  const expected = new Bun.CryptoHasher("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
   return safeEqual(expected, parts.v1);
 };
 
@@ -79,7 +78,7 @@ export const createRevenueCat = (db: DB) => {
     const id = s(e.id);
     if (!type || !id) return { stored: false, type };
     if (type === "TEST") return { stored: false, type };
-    const ts = n(e.event_timestamp_ms) ?? Date.now();
+    const ts = n(e.event_timestamp_ms) ?? nowMillis();
     const result = q.insert.run(
       id,
       appId,
@@ -106,7 +105,7 @@ export const createRevenueCat = (db: DB) => {
       s(e.expiration_reason),
       s(e.country_code),
       json(minimize(payload)) ?? "{}",
-      Date.now(),
+      nowMillis(),
     );
     return { stored: result.changes > 0, type };
   };

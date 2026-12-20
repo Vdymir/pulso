@@ -50,7 +50,10 @@ export class PersistentQueue<T extends { id: string }> {
   private closed = false;
   private paused = false;
 
-  constructor(private readonly o: QueueOptions<T>) {}
+  private readonly o: QueueOptions<T>;
+  constructor(o: QueueOptions<T>) {
+    this.o = o;
+  }
 
   get size(): number {
     return this.items.length;

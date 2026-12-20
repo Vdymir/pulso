@@ -1,18 +1,22 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { DateTime } from "effect";
+
+export const nowMillis = () => DateTime.toEpochMillis(DateTime.nowUnsafe());
+const randomBytes = (size: number) => crypto.getRandomValues(Buffer.alloc(size));
+export const sha256 = (value: string) => Bun.CryptoHasher.hash("sha256", value, "hex");
 
 export const token = (prefix: string, bytes = 18): string => `${prefix}${randomBytes(bytes).toString("base64url")}`;
 export const shortId = (): string => randomBytes(9).toString("base64url");
-export const sha1 = (text: string): string => createHash("sha1").update(text).digest("hex");
+export const sha1 = (text: string): string => Bun.CryptoHasher.hash("sha1", text, "hex");
 
 export const safeEqual = (a: string, b: string): boolean => {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);
-  return ab.length === bb.length && timingSafeEqual(ab, bb);
+  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 };
 
 /** Hash estable 0-99 para repartir rollouts. */
 export const bucket = (seed: string): number => {
-  const h = createHash("sha256").update(seed).digest();
+  const h = Bun.CryptoHasher.hash("sha256", seed);
   return h.readUInt32BE(0) % 100;
 };
 

@@ -8,7 +8,7 @@ export function forEnvironment<T extends Record<string, string>>(
   options: Omit<PulsoOptions, "publicKey">,
 ) {
   if (new Set(Object.values(keys)).size !== Object.keys(keys).length) throw new Error("Use a different key for each environment");
-  return createPulso({ ...options, publicKey: keys[environment], namespace: environment });
+  return createPulso({ ...options, publicKey: keys[environment] ?? null, namespace: environment });
 }
 
 export function createTypedPulso<E extends Record<string, Props>>(

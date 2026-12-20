@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type DB, json, parse, tx } from "./db.ts";
 import { fingerprintOf } from "./fingerprint.ts";
-import { DAY, shortId } from "./util.ts";
+import { nowMillis, DAY, shortId } from "./util.ts";
 
 // ───────── Contrato del SDK (mismos límites que packages/sdk/src/sanitize.ts) ─────────
 
@@ -165,7 +165,7 @@ export const createIngest = (
   };
 
   /** Clave de usuario para contar: el userId; si no, el usuario ya ligado al id anónimo; si no, "anon:<id>". */
-  const userKeyOf = (appId: string, e: { userId?: string; anonymousId?: string }): string | null => {
+  const userKeyOf = (appId: string, e: { userId?: string | undefined; anonymousId?: string | undefined }): string | null => {
     if (e.userId) return e.userId;
     if (!e.anonymousId) return null;
     const row = q.identity.get(appId, e.anonymousId) as { user_id: string } | undefined;
@@ -186,7 +186,7 @@ export const createIngest = (
   };
 
   const ingestEvents = (appId: string, device: Record<string, unknown> | undefined, raw: unknown[]) => {
-    const now = Date.now();
+    const now = nowMillis();
     let accepted = 0;
     let rejected = 0;
     const events: IngestEvent[] = [];
@@ -308,7 +308,7 @@ export const createIngest = (
   };
 
   const ingestFeedback = (appId: string, f: z.infer<typeof feedbackSchema>) => {
-    const now = Date.now();
+    const now = nowMillis();
     // The message and contact email are what the person chose to send; only the metadata is scrubbed.
     const clean = opts.scrubberFor?.(appId) ?? keep;
     q.insertFeedback.run(

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "outDir": "../../.build/sdk",
+    "tsBuildInfoFile": "../../.build/sdk.tsbuildinfo",
+    "exactOptionalPropertyTypes": true,
+    "erasableSyntaxOnly": true,
+    "noImplicitOverride": true
+  }
+}

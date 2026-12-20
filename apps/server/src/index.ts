@@ -1,24 +1,36 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
-import { Effect, Layer } from "effect";
+import { Console, Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 import { token } from "./util.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT ?? 4318);
-const dbPath = process.env.DATABASE_PATH ?? join(here, "..", "pulso.db");
+const dbPath = process.env.DATABASE_PATH ?? fileURLToPath(new URL("../pulso.db", import.meta.url));
+// Load the file asynchronously, keeping validation and sanitized errors in resolveAdminToken.
+const tokenPath = process.env.ADMIN_TOKEN_FILE?.trim();
+const readFile =
+  tokenPath && !process.env.ADMIN_TOKEN
+    ? await Bun.file(tokenPath)
+        .text()
+        .then(
+          (contents) => () => contents,
+          (error: unknown) => () => {
+            throw error;
+          },
+        )
+    : () => {
+        throw new Error("No token file configured");
+      };
 const { token: adminToken, source: adminTokenSource } = resolveAdminToken({
   env: process.env,
-  readFile: (path) => readFileSync(path, "utf8"),
+  readFile,
   generate: () => token("adm_"),
 });
 if (adminTokenSource === "temporary") {
-  console.warn(`⚠️  ADMIN_TOKEN is unset. Using a temporary token for this run:\n   ${adminToken}`);
+  Effect.runSync(Console.warn(`⚠️  ADMIN_TOKEN is unset. Using a temporary token for this run:\n   ${adminToken}`));
 }
 
 const db = openDb(dbPath);
@@ -30,8 +42,8 @@ const app = createApp(db, {
 });
 
 // Serve the built dashboard (apps/dashboard/dist) from the same origin, with SPA fallback.
-const dashboard = join(here, "..", "..", "dashboard", "dist");
-const routes = existsSync(join(dashboard, "index.html"))
+const dashboard = fileURLToPath(new URL("../../dashboard/dist", import.meta.url));
+const routes = (await Bun.file(`${dashboard}/index.html`).exists())
   ? Layer.mergeAll(app.layer, HttpStaticServer.layer({ root: dashboard, spa: true }))
   : app.layer;
 

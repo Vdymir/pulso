@@ -29,7 +29,12 @@ export const topFrame = (stack: string | undefined): string | null => {
   return null;
 };
 
-export const fingerprintOf = (e: { type: string; message: string; stack?: string; fingerprint?: string }) => {
+export const fingerprintOf = (e: {
+  type: string;
+  message: string;
+  stack?: string | undefined;
+  fingerprint?: string | undefined;
+}) => {
   const culprit = topFrame(e.stack);
   if (e.fingerprint) return { fingerprint: sha1(`custom:${e.fingerprint}`), culprit };
   return { fingerprint: sha1([e.type, normalizeMessage(e.message), culprit ?? ""].join("|")), culprit };

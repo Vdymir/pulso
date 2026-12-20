@@ -1,3 +1,4 @@
+import { nowMillis } from "./util.ts";
 import type { DB } from "./db.ts";
 import { sdkSchema } from "./protocol.ts";
 
@@ -23,7 +24,7 @@ export function sdkHealth(db: DB) {
         language,
         typeof platform === "string" ? platform.slice(0, 80) : "—",
         status,
-        Date.now(),
+        nowMillis(),
         accepted,
         rejected,
         performance.now() - start,

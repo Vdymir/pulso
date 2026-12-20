@@ -1,5 +1,6 @@
+import { DateTime } from "effect";
 import { type DB, parse } from "./db.ts";
-import { DAY, percentile } from "./util.ts";
+import { nowMillis, DAY, percentile } from "./util.ts";
 
 /** Consultas del dashboard. Días en UTC. */
 
@@ -8,13 +9,13 @@ import { DAY, percentile } from "./util.ts";
 export type Row = Record<string, any>;
 type Range = { from: number; to: number; days: number };
 
-export const rangeOf = (days: number, now = Date.now()): Range => {
+export const rangeOf = (days: number, now = nowMillis()): Range => {
   const d = Math.min(Math.max(Math.round(days) || 30, 1), 365);
   const today = Math.floor(now / DAY) * DAY;
   return { from: today - (d - 1) * DAY, to: now, days: d };
 };
 
-const isoDay = (dayNumber: number) => new Date(dayNumber * DAY).toISOString().slice(0, 10);
+const isoDay = (dayNumber: number) => DateTime.formatIsoDateUtc(DateTime.makeUnsafe(dayNumber * DAY));
 
 /** Rellena con ceros los días sin datos. */
 const fillDays = <E extends Row>(range: Range, rows: Row[], empty: () => E): (E & { day: string })[] => {
@@ -198,7 +199,7 @@ export const createMetrics = (db: DB) => {
   /** Cohortes semanales: % de usuarios de cada cohorte activos N semanas después (una pasada, O(sesiones)). */
   const retention = (appId: string, weeks: number) => {
     const W = 7 * DAY;
-    const current = Math.floor(Date.now() / W);
+    const current = Math.floor(nowMillis() / W);
     const firstCohort = current - (weeks - 1);
     const rows = db
       .prepare("SELECT user_key, started_at FROM sessions WHERE app_id = ? AND user_key IS NOT NULL ORDER BY user_key")
@@ -389,7 +390,7 @@ export const createMetrics = (db: DB) => {
     PERIODS.reduce((best, p) => (Math.abs(p - days) < Math.abs(best - days) ? p : best), 30);
   const DEFAULT_COMMISSION = 0.15;
 
-  const subscriptions = (appId: string, includeSandbox: boolean, now = Date.now()) => {
+  const subscriptions = (appId: string, includeSandbox: boolean, now = nowMillis()) => {
     const rows = all(
       `SELECT * FROM revenue_events WHERE app_id = ? ${includeSandbox ? "" : "AND (environment IS NULL OR environment = 'PRODUCTION')"} ORDER BY ts`,
       appId,

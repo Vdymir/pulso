@@ -4,6 +4,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./.build/server.tsbuildinfo",
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
@@ -76,5 +78,6 @@
       }
     ]
   },
+  "references": [{ "path": "./packages/sdk/tsconfig.strict.json" }],
   "include": ["apps/server/src", "apps/server/test"]
 }
