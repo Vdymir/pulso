@@ -8,6 +8,7 @@ import { BarList, ChartCard, ColumnChart, DataTable, Tile } from "../charts.tsx"
 import { date, int, money, moneyCompact, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { MetricList } from "./MetricList.tsx";
+import { RevenueLtv } from "./RevenueLtv.tsx";
 
 const TYPE: Record<string, string> = {
   INITIAL_PURCHASE: tr("Initial purchase", "Compra inicial"),
@@ -166,6 +167,7 @@ export const RevenueTab = ({ app, days }: TabProps) => {
         <ChartCard title={tr("By store", "Por tienda")}>{byKey(data.byStore)}</ChartCard>
         <ChartCard title={tr("By country", "Por país")}>{byKey(data.byCountry)}</ChartCard>
       </div>
+      <RevenueLtv appId={app.id} />
       <section className="card">
         <div className="card-head">
           <h2>{tr("Recent transactions", "Transacciones recientes")}</h2>
@@ -196,7 +198,7 @@ export const RevenueTab = ({ app, days }: TabProps) => {
           ]}
         />
       </section>
-      <Definitions metrics={["netRevenue", "mrr", "activeSubscriptions", "arpu", "payerConversion"]}>
+      <Definitions metrics={["netRevenue", "mrr", "activeSubscriptions", "arpu", "payerConversion", "ltv", "ltvMaturity"]}>
         {data.coverage && (
           <Coverage>
             <CoverageLine

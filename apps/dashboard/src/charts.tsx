@@ -207,13 +207,18 @@ export function LineChart<T extends { day: string }>({
   format,
   height: requestedHeight = 200,
   area = false,
+  xLabel,
 }: {
   data: T[];
   series: Series[];
   format: (v: number | null) => string;
   height?: number;
   area?: boolean;
+  /** Labels the x values when `day` is not an ISO date, such as "D7" for day marks. */
+  xLabel?: (day: string) => string;
 }) {
+  const axisLabel = xLabel ?? shortDay;
+  const titleOf = xLabel ?? dayTitle;
   const [ref, width] = useWidth();
   const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);
@@ -313,9 +318,7 @@ export function LineChart<T extends { day: string }>({
           e.preventDefault();
           setHover(next);
           const row = next === null ? undefined : data[next];
-          setAnnounce(
-            row ? `${dayTitle(row.day)}: ${series.map((s) => `${s.label} ${format(val(row, s.key))}`).join(", ")}` : "",
-          );
+          setAnnounce(row ? `${titleOf(row.day)}: ${series.map((s) => `${s.label} ${format(val(row, s.key))}`).join(", ")}` : "");
         }}
       >
         <g transform={`translate(${margin.left},${margin.top})`}>
@@ -338,7 +341,7 @@ export function LineChart<T extends { day: string }>({
           {data.map((d, i) =>
             i % xLabelEvery === 0 ? (
               <text key={d.day} className="axis-text" x={x(i)} y={h + 16} textAnchor="middle">
-                {shortDay(d.day)}
+                {axisLabel(d.day)}
               </text>
             ) : null,
           )}
@@ -407,7 +410,7 @@ export function LineChart<T extends { day: string }>({
       </div>
       {hover !== null && hoverRow && (
         <div className="tooltip" style={{ top: 24, ...tooltipPosition(tooltipLeft, width) }}>
-          <div className="t-title">{dayTitle(hoverRow.day)}</div>
+          <div className="t-title">{titleOf(hoverRow.day)}</div>
           {series.map((s) => (
             <div className="t-row" key={s.key}>
               <i className="line-key" style={{ background: s.color }} />

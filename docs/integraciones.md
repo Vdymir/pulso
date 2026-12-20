@@ -106,7 +106,7 @@ await shop.purchase(productId, () => Purchases.purchasePackage(selected));
 await shop.restore(() => Purchases.restorePurchases());
 ```
 
-Cada línea representa una acción independiente en su manejador. El listener sincroniza el alias, premium y cambios de derechos. Los envoltorios registran la apertura y el cierre, o los resultados de operaciones que pasen por ellos. No interceptan las compras internas de un paywall presentado por terceros. Los importes provienen exclusivamente del webhook. Comprueba las cancelaciones y restauraciones con una cuenta sandbox antes de lanzar.
+Cada línea representa una acción independiente en su manejador. El listener sincroniza el alias, premium y cambios de derechos. Los envoltorios registran la apertura y el cierre, o los resultados de operaciones que pasen por ellos. No interceptan las compras internas de un paywall presentado por terceros. Los importes provienen exclusivamente del webhook. Comprueba las cancelaciones y restauraciones con una cuenta sandbox antes de lanzar. Consulta [Ingresos](revenue.es.md) para ver cómo se miden los ingresos y el LTV por cohorte.
 
 ## Experimentos e inspección
 
