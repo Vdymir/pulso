@@ -64,7 +64,7 @@ With EAS, create a new development or production build instead (`eas build`). An
 `nativeCrashes()` returns a Pulso `Integration`. When the client starts, it:
 
 1. Returns immediately if crash consent is off or the native module is not linked (Expo Go, web).
-2. Asks the native module for reports recorded since the last read. Each platform stores its own cursor, so a report is never forwarded twice.
+2. Asks the native module for reports recorded since the last read. Each platform stores its own cursor, so a report is never forwarded twice. On iOS the module subscribes to MetricKit when the app starts, because MetricKit only delivers diagnostics to subscribers, and keeps delivered reports on the device until they are read.
 3. Sends each one with `client.captureNativeCrash()` as an unhandled error, detached from the current session and user.
 
 | Report        | Error type                           | Fatal | Stack                                                                              |
