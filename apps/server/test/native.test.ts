@@ -24,6 +24,9 @@ const appleStack = [
 ].join("\n");
 
 const toolchain = resolveToolchain(process.env);
+// These tests start the real toolchains (a JVM for retrace, llvm-symbolizer). A cold CI runner can take
+// longer than bun's 5 s default for the first call; the server gives each tool 20 s.
+const TOOLCHAIN_TEST_TIMEOUT_MS = 30_000;
 const ADMIN = "adm_test";
 let app: ReturnType<typeof createApp>;
 let created: { id: string; publicKey: string };
@@ -213,43 +216,55 @@ describe("native symbolication", () => {
     expect(js.symbolication).toBeNull();
   });
 
-  it.skipIf(!toolchain.retrace)("retraces Android stacks only with the mapping of the exact build", async () => {
-    await setup(toolchain);
-    await uploadMapping("1.4.0", "41");
-    const other = await crash(obfuscated, { platform: "android", appVersion: "1.4.0", buildNumber: "42" });
-    expect(other.symbolication.status).toBe("missing_debug_files");
-    await uploadMapping("1.4.0", "42");
-    const latest = (await call(`/api/apps/${created.id}/issues/${other.issue_id}`)).body.latest;
-    expect(latest.symbolication).toMatchObject({ kind: "r8", status: "symbolicated", release: "1.4.0", build: "42" });
-    expect(latest.stack).toContain("at dev.pulso.sample.Checkout.pay(Checkout.java:8)");
-    expect(latest.stack).toContain("at dev.pulso.sample.Main.main(Main.java:6)");
-    expect(latest.rawStack).toBe(obfuscated);
-  });
+  it.skipIf(!toolchain.retrace)(
+    "retraces Android stacks only with the mapping of the exact build",
+    async () => {
+      await setup(toolchain);
+      await uploadMapping("1.4.0", "41");
+      const other = await crash(obfuscated, { platform: "android", appVersion: "1.4.0", buildNumber: "42" });
+      expect(other.symbolication.status).toBe("missing_debug_files");
+      await uploadMapping("1.4.0", "42");
+      const latest = (await call(`/api/apps/${created.id}/issues/${other.issue_id}`)).body.latest;
+      expect(latest.symbolication).toMatchObject({ kind: "r8", status: "symbolicated", release: "1.4.0", build: "42" });
+      expect(latest.stack).toContain("at dev.pulso.sample.Checkout.pay(Checkout.java:8)");
+      expect(latest.stack).toContain("at dev.pulso.sample.Main.main(Main.java:6)");
+      expect(latest.rawStack).toBe(obfuscated);
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
 
-  it.skipIf(!toolchain.symbolizer)("symbolicates Apple frames by Mach-O UUID and lists images without a dSYM", async () => {
-    await setup(toolchain);
-    await uploadDsym();
-    const latest = await crash(appleStack, { platform: "ios", appVersion: "1.4.0" }, "MetricKitCrash");
-    expect(latest.symbolication).toMatchObject({ kind: "dsym", status: "partial", missing: [`libdyld.dylib ${SYSTEM}`] });
-    const lines = latest.stack.split("\n");
-    expect(lines[0]).toBe("MetricKitCrash: EXC_BAD_ACCESS (SIGSEGV)");
-    expect(lines[1]).toBe("  at capture (checkout.c:7) in Checkout + 0x4b4");
-    // Return addresses resolve to the call site, not the line after it.
-    expect(lines[2]).toBe("  at total (checkout.c:16) in Checkout + 0x474");
-    expect(lines[3]).toBe("  at pay (checkout.c:21) in Checkout + 0x588");
-    expect(lines[4]).toBe("  at main (checkout.c:25) in Checkout + 0x5d8");
-    expect(lines[5]).toBe(`  at libdyld.dylib + 0x1a2c {${SYSTEM}}`);
-    expect(latest.rawStack).toBe(appleStack);
-  });
+  it.skipIf(!toolchain.symbolizer)(
+    "symbolicates Apple frames by Mach-O UUID and lists images without a dSYM",
+    async () => {
+      await setup(toolchain);
+      await uploadDsym();
+      const latest = await crash(appleStack, { platform: "ios", appVersion: "1.4.0" }, "MetricKitCrash");
+      expect(latest.symbolication).toMatchObject({ kind: "dsym", status: "partial", missing: [`libdyld.dylib ${SYSTEM}`] });
+      const lines = latest.stack.split("\n");
+      expect(lines[0]).toBe("MetricKitCrash: EXC_BAD_ACCESS (SIGSEGV)");
+      expect(lines[1]).toBe("  at capture (checkout.c:7) in Checkout + 0x4b4");
+      // Return addresses resolve to the call site, not the line after it.
+      expect(lines[2]).toBe("  at total (checkout.c:16) in Checkout + 0x474");
+      expect(lines[3]).toBe("  at pay (checkout.c:21) in Checkout + 0x588");
+      expect(lines[4]).toBe("  at main (checkout.c:25) in Checkout + 0x5d8");
+      expect(lines[5]).toBe(`  at libdyld.dylib + 0x1a2c {${SYSTEM}}`);
+      expect(latest.rawStack).toBe(appleStack);
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
 
-  it.skipIf(!toolchain.symbolizer)("does not use a dSYM from another build of the same app", async () => {
-    await setup(toolchain);
-    await uploadDsym();
-    const otherBuild = appleStack.replaceAll(ARM64, "11111111-2222-3333-4444-555555555555");
-    const latest = await crash(otherBuild, { platform: "ios", appVersion: "1.4.0" }, "MetricKitCrash");
-    expect(latest.symbolication.status).toBe("missing_debug_files");
-    expect(latest.stack).toBe(otherBuild);
-  });
+  it.skipIf(!toolchain.symbolizer)(
+    "does not use a dSYM from another build of the same app",
+    async () => {
+      await setup(toolchain);
+      await uploadDsym();
+      const otherBuild = appleStack.replaceAll(ARM64, "11111111-2222-3333-4444-555555555555");
+      const latest = await crash(otherBuild, { platform: "ios", appVersion: "1.4.0" }, "MetricKitCrash");
+      expect(latest.symbolication.status).toBe("missing_debug_files");
+      expect(latest.stack).toBe(otherBuild);
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
 });
 
 describe("native grouping", () => {
