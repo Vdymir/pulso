@@ -137,3 +137,32 @@
 .path-end .bar {
   opacity: 0.5;
 }
+
+/* LTV by cohort: complete cells use the blue ramp; cells not every user has reached are hatched and show
+   their denominator, so they never read as a finished number. */
+.ltv .ltv-total td {
+  font-weight: 600;
+}
+.ltv td.ltv-immature,
+.ltv-key {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 6px);
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.ltv td.ltv-immature {
+  outline: 1px dashed var(--border);
+  outline-offset: -3px;
+}
+.ltv .ltv-denominator {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+}
+.ltv-key {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border: 1px dashed var(--text-secondary);
+  border-radius: 2px;
+  vertical-align: baseline;
+}

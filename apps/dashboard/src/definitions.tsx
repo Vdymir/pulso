@@ -141,6 +141,20 @@ const DEFINITIONS = {
       "Por variante, desde la primera exposición de cada usuario: usuarios con un cierre y usuarios con un error no fatal sobre los expuestos, pagadores de producción con un reembolso sobre los pagadores y, para la latencia, el p75 y la proporción de usuarios cuya mediana supera el p75 del control. Una variante es peor cuando el intervalo de Newcombe al 95 % de su diferencia con el control está por encima de cero. Las sesiones con cierre se muestran sin intervalo.",
     ),
   ],
+  ltv: () => [
+    tr("LTV by cohort", "LTV por cohorte"),
+    tr(
+      "Users are grouped by the UTC week (from Monday) or month of their first session, or by that session's platform. Dn is the net production revenue (refunds subtracted, sandbox excluded) of the first n + 1 days after the first session, divided by every user who reached it, paying or not. ARPU and ARPPU are to date.",
+      "Los usuarios se agrupan por la semana UTC (desde el lunes) o el mes de su primera sesión, o por la plataforma de esa sesión. Dn son los ingresos netos de producción (menos reembolsos, sin sandbox) de los primeros n + 1 días tras la primera sesión, divididos entre todos los usuarios que llegaron, paguen o no. ARPU y ARPPU son hasta hoy.",
+    ),
+  ],
+  ltvMaturity: () => [
+    tr("Incomplete LTV cells", "Celdas de LTV incompletas"),
+    tr(
+      "A user counts towards Dn only after n + 1 full days since their first session. A hatched cell covers only those users and shows how many of the group they are. Values are never extrapolated.",
+      "Un usuario cuenta en Dn solo cuando han pasado n + 1 días completos desde su primera sesión. Una celda rayada cubre solo a esos usuarios y muestra cuántos son del grupo. Los valores nunca se extrapolan.",
+    ),
+  ],
 } satisfies Record<string, () => [string, string]>;
 
 export type MetricId = keyof typeof DEFINITIONS;

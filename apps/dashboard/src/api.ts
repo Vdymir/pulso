@@ -779,6 +779,40 @@ export interface Revenue {
   }[];
 }
 
+/** One day mark of an LTV row: cumulative net revenue of the users who reached it. */
+export interface LtvMark {
+  day: number;
+  users: number;
+  complete: boolean;
+  netRevenue: number | null;
+  revenuePerUser: number | null;
+  payingUsers: number;
+}
+
+export interface LtvRow {
+  key: string;
+  users: number;
+  payingUsers: number;
+  payingConversion: number | null;
+  netRevenue: number | null;
+  arpu: number | null;
+  arppu: number | null;
+  marks: LtvMark[];
+}
+
+/** What GET /api/apps/:appId/revenue/ltv returns. */
+export interface Ltv {
+  group: "week" | "month" | "platform";
+  from: string;
+  to: string;
+  cohort: { id: string; name: string } | null;
+  marks: number[];
+  computedAt: number;
+  revenueData: { connected: boolean; productionEvents: number; lastEventAt: number | null; excludedBeforeFirstSeen: number };
+  total: LtvRow;
+  groups: LtvRow[];
+}
+
 export interface FeedbackItem {
   id: string;
   kind: "bug" | "idea" | "other";

@@ -35,6 +35,7 @@ import {
 } from "./experiments.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
+import { createLtv, ltvQuerySchema, MAX_DAYS as MAX_LTV_DAYS } from "./ltv.ts";
 import {
   ATTRIBUTION_MODELS,
   CAMPAIGN_FIELDS,
@@ -155,6 +156,7 @@ export const createApp = (db: DB, config: Config) => {
   });
   const releaseHealth = createReleaseHealth(db);
   const cohorts = createCohorts(db, now);
+  const ltv = createLtv(db, now);
   const rc = createRevenueCat(db);
   const reports = createReports(db, { now });
   const experiments = createExperiments(db, {
@@ -1401,6 +1403,22 @@ export const createApp = (db: DB, config: Config) => {
     const page = pageOptions(c);
     if (!page) return json({ error: "Invalid page" }, 400);
     return json(cohorts.members(a.id, cohort.definition, page));
+  });
+
+  // Revenue and LTV by acquisition cohort (see ltv.ts). A saved cohort restricts the users to its current members.
+  scoped("revenue/ltv", (c, a) => {
+    const query = ltvQuerySchema.safeParse({
+      group: c.query("group") || undefined,
+      cohort: c.query("cohort") || undefined,
+      from: c.query("from") || undefined,
+      to: c.query("to") || undefined,
+    });
+    if (!query.success) return json({ error: "Invalid LTV query", detail: issueOf(query.error) }, 400);
+    const span = ltv.resolveWindow(query.data);
+    if (!span) return json({ error: "Invalid LTV query", detail: `from: use at most ${MAX_LTV_DAYS} days` }, 400);
+    const cohort = query.data.cohort ? cohorts.get(a.id, query.data.cohort) : null;
+    if (query.data.cohort && !cohort) return json({ error: "not found" }, 404);
+    return json(ltv.report(a.id, query.data, span, cohort));
   });
 
   // Previewing a definition only reads data, even though it travels in a POST body.

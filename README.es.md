@@ -4,7 +4,7 @@
 
 [English](README.md) · Español
 
-[SDK por plataforma y eventos tipados](docs/platforms.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md)
+[SDK por plataforma y eventos tipados](docs/platforms.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Ingresos y LTV](docs/revenue.es.md)
 
 Plataforma propia para medir tus apps: **analítica, sesiones, rendimiento, errores, feature flags,
 feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada app.
@@ -123,7 +123,7 @@ el último precio de cada suscripción activa (sin contar trials).
 | Uso         | Usuarios activos, DAU/WAU/MAU, nuevos, sesiones, duración, top eventos y pantallas, propiedades de eventos, embudos, retención por cohortes, línea de tiempo por usuario                       |
 | Calidad     | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
 | Rendimiento | Arranque de la app, carga por pantalla, Web Vitals (LCP, INP, CLS, FCP, TTFB), trazas W3C, rutas HTTP (p50/p95, tasa de error)                                                                 |
-| Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
+| Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials y su conversión, churn, fallos de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma, LTV por cohorte   |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
 | Informes    | Paneles guardados por app con cifras, tendencias, listas y desgloses, filtros y rangos de fechas, privados o compartidos ([guía](docs/reports.es.md))                                          |

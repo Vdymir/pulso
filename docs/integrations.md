@@ -113,7 +113,7 @@ const buy = () => shop.purchase(productId, () => Purchases.purchasePackage(selec
 const restore = () => shop.restore(() => Purchases.restorePurchases());
 ```
 
-The listener syncs the customer alias, premium status and entitlement changes. Wrappers report only the operations passed to them. Purchases inside third-party paywalls may require separate instrumentation. Only webhooks contribute monetary amounts. Test cancellations and restores in the sandbox before release.
+The listener syncs the customer alias, premium status and entitlement changes. Wrappers report only the operations passed to them. Purchases inside third-party paywalls may require separate instrumentation. Only webhooks contribute monetary amounts. Test cancellations and restores in the sandbox before release. See [Revenue](revenue.md) for how revenue and LTV by cohort are measured.
 
 ## Experiments and debugging
 
