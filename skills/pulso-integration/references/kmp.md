@@ -88,6 +88,10 @@ val variant = pulso.flag("new-paywall")?.jsonPrimitive?.contentOrNull ?: "contro
 pulso.reset()                            // logout
 pulso.configureConsent(analytics = true, crashes = true, performance = false)
 pulso.setConsent(false)                  // erases queued events and identity
+val load = pulso.startScreenLoad("Checkout")      // spans share a W3C trace
+val request = pulso.startRequest("GET", "https://api.example.invalid/cart", load)
+request.end(200)                                   // add request.headers to the call first
+load.end()
 ```
 
 Typed helpers: copy the generated `SharedEvents.kt` (package `dev.pulso.events`, imports

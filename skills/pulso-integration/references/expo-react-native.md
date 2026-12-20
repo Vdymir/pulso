@@ -42,7 +42,7 @@ export const pulso = createExpoPulso({
   debug: __DEV__,
   autoTrack: { device: false, screens: true, startup: true, network: true, install: true, opens: true },
   excludeScreens: ["/checkout/card"],
-  performance: { instrumentFetch: true, sampleRate: 0.2 },
+  performance: { instrumentFetch: true, sampleRate: 0.2, tracePropagationTargets: ["https://api.example.invalid"] },
   integrations: [nativeCrashes(), stalls({ appState: AppState, threshold: 500 })],
 });
 ```

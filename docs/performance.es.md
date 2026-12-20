@@ -1,0 +1,129 @@
+# Rendimiento y trazas
+
+[English](performance.md)
+
+Pulso mide el arranque de la app, la carga de pantallas y las peticiones de red como **spans**. Los spans de una misma operación comparten una [traza W3C](https://www.w3.org/TR/trace-context/) y forman un árbol padre-hijo, así la pestaña Rendimiento muestra dónde se fue el tiempo: la carga de una pantalla, las peticiones que esperó y lo que hayas medido dentro.
+
+Los datos de rendimiento necesitan consentimiento de rendimiento. Es un interruptor distinto del de analítica y del de errores, y sin él no se registra ni se propaga ningún span.
+
+## Qué se registra
+
+| Span           | Lo registra                            | Atributos                                           |
+| -------------- | -------------------------------------- | --------------------------------------------------- |
+| `app.start`    | `markAppReady()`, una vez por arranque | `type`: `cold`                                      |
+| `screen.load`  | `startScreenLoad(screen)` … `end()`    | `screen`: la ruta, con los IDs cambiados por `[id]` |
+| `http.request` | `startRequest(method, url)` … `end(n)` | `method`, `host`, `path` (sin query), `status`      |
+| cualquiera     | `beginSpan(name)` o `span.child(name)` | los atributos que pases                             |
+
+Cada span es un evento `perf` con `traceId`, `spanId`, un `parentSpanId` opcional y un `status` `ok` o `error`. Las peticiones con estado 0 (fallo de red) o 5xx son errores. Las URL se reducen a host y ruta: se quitan la query y el fragmento, y los segmentos que parecen identificadores (números, UUID, hexadecimales largos o tokens) pasan a `:id`. El servidor vuelve a quitar las queries, así que tampoco las guardan clientes antiguos. Nunca se registran cabeceras de petición ni de respuesta.
+
+## Registrar spans
+
+```ts
+// JavaScript / React Native
+const load = pulso.startScreenLoad("Checkout");
+const request = pulso.startRequest("GET", "https://api.example.invalid/cart", load);
+const res = await fetch("https://api.example.invalid/cart", { headers: request.headers });
+request.end(res.status);
+const render = load.child("checkout.render");
+render.end();
+load.end();
+pulso.markAppReady();
+```
+
+```swift
+// Swift
+let cartURL = URL(string: "https://api.example.invalid/cart")!
+let load = await pulso.startScreenLoad("Checkout")
+let request = await pulso.startRequest("GET", url: cartURL, parent: load)
+var urlRequest = URLRequest(url: cartURL)
+request.apply(to: &urlRequest)
+let (_, response) = try await URLSession.shared.data(for: urlRequest)
+await request.end(status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+await load.child("checkout.render").end()
+await load.end()
+await pulso.markAppReady()
+```
+
+```kotlin
+// Android (Kotlin) and Kotlin Multiplatform
+val load = pulso.startScreenLoad("Checkout")
+val request = pulso.startRequest("GET", "https://api.example.invalid/cart", load)
+val call = Request.Builder().url("https://api.example.invalid/cart") // OkHttp
+request.headers.forEach { (name, value) -> call.header(name, value) }
+val code = okHttp.newCall(call.build()).execute().use { it.code }
+request.end(code)
+load.child("checkout.render").end()
+load.end()
+pulso.markAppReady()
+```
+
+```dart
+// Flutter
+final cart = Uri.parse('https://api.example.invalid/cart');
+final load = pulso.startScreenLoad('Checkout');
+final request = pulso.startRequest('GET', cart, parent: load);
+final res = await http.get(cart, headers: request.headers);
+request.end(res.statusCode);
+load.child('checkout.render').end();
+load.end();
+pulso.markAppReady();
+```
+
+`end()` registra el span una sola vez y devuelve su duración en milisegundos; las llamadas siguientes devuelven la misma duración. Para una operación fallida pasa `"error"` como estado (`end({}, "error")` en JavaScript, `end(status: "error")` en Swift, `end("error")` en Kotlin, `end(status: 'error')` en Dart). En JavaScript, `startSpan` y `measure` siguen funcionando y ahora también generan spans; `beginSpan` es lo mismo que `startSpan`.
+
+## Medir peticiones automáticamente
+
+- **JavaScript**: `performance: { instrumentFetch: true }` envuelve el `fetch` global y registra cada petición salvo el tráfico del propio Pulso.
+- **Flutter**: envuelve tu cliente, `final http = PulsoHttpClient(pulso);`, y úsalo para tus peticiones.
+- **Swift, Kotlin, KMP**: llama a `startRequest` alrededor de tu cliente HTTP (por ejemplo un interceptor de OkHttp o una función sobre `URLSession`).
+
+## Propagar el contexto de traza a tu backend
+
+Tu backend puede unirse a la traza si tus peticiones llevan la cabecera `traceparent` (OpenTelemetry y la mayoría de sistemas de trazas la leen). La propagación está **desactivada por defecto** y limitada a los orígenes que indiques:
+
+```ts
+createPulso({ /* … */ performance: { tracePropagationTargets: ["https://api.example.invalid"] } });
+```
+
+```swift
+await pulso.setTracePropagationTargets(["https://api.example.invalid"])
+```
+
+```kotlin
+pulso.setTracePropagationTargets(listOf("https://api.example.invalid"))
+```
+
+```dart
+pulso.setTracePropagationTargets(['https://api.example.invalid']);
+```
+
+Una petición recibe la cabecera solo si se cumple todo esto:
+
+1. Su origen (esquema, host y puerto) es igual a un origen de la lista. `https://api.example.invalid` no coincide con `http://api.example.invalid`, `https://api.example.invalid:8443` ni `https://eu.api.example.invalid`. En JavaScript también puedes pasar una `RegExp`, que se prueba contra el origen.
+2. Hay consentimiento de rendimiento y el cliente no está cerrado.
+3. La app no puso ya una cabecera `traceparent` en esa petición.
+
+Solo se añade `traceparent`. Pulso nunca añade `tracestate`, baggage, cookies, claves ni identificadores de usuario a tus peticiones. Cada span empieza una traza salvo que le pases un padre; en JavaScript el padre también puede ser un valor `traceparent` (`beginSpan("work", undefined, header)`), por ejemplo para continuar una traza iniciada en un web view.
+
+## Muestreo
+
+En JavaScript, `performance.sampleRate` se aplica por traza: una traza se guarda o se descarta entera, y el flag de `traceparent` se lo indica a tu backend. Los SDK nativos registran todos los spans.
+
+## Panel y API
+
+La pestaña Rendimiento muestra los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
+
+| Endpoint                               | Devuelve                                                             |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/apps/:id/performance?days=`  | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
+| `GET /api/apps/:id/traces?days=&sort=` | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
+| `GET /api/apps/:id/traces/:traceId`    | Todos los spans de una traza con su desplazamiento, o 404            |
+
+## Limitaciones
+
+- Solo se miden arranques en frío. Los arranques en caliente (volver del segundo plano) aún no se registran.
+- La carga de pantalla termina cuando llamas a `end()`; ningún SDK detecta por sí solo cuándo está lista.
+- Los SDK nativos no instrumentan `URLSession`, OkHttp ni otros clientes automáticamente; usa `startRequest`.
+- En los SDK nativos el padre debe ser un `PulsoSpan`; solo JavaScript acepta una cadena `traceparent` como padre.
+- Pulso guarda solo los spans de tus apps. Los spans del backend se quedan en tu sistema de trazas; el ID de traza compartido es lo que los une.

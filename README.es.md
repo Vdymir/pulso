@@ -88,7 +88,7 @@ pulso.markAppReady(); // tiempo de arranque
 await pulso.reportBug({ message, screenshot });
 ```
 
-Guía completa (React, Expo/React Native, Node, privacidad): [`docs/sdk.es.md`](docs/sdk.es.md).
+Guía completa (React, Expo/React Native, Node, privacidad): [`docs/sdk.es.md`](docs/sdk.es.md). Rendimiento y trazas distribuidas: [`docs/performance.es.md`](docs/performance.es.md).
 
 Para que los agentes de IA integren Pulso y consulten métricas, usa el [servidor MCP](docs/mcp.es.md) de `packages/mcp`.
 
@@ -121,7 +121,7 @@ el último precio de cada suscripción activa (sin contar trials).
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Uso         | Usuarios activos, DAU/WAU/MAU, nuevos, sesiones, duración, top eventos y pantallas, propiedades de eventos, embudos, retención por cohortes, línea de tiempo por usuario                       |
 | Calidad     | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
-| Rendimiento | Arranque de la app, Web Vitals (LCP, INP, CLS, FCP, TTFB), spans propios, rutas HTTP (p50/p95, tasa de error)                                                                                  |
+| Rendimiento | Arranque de la app, carga por pantalla, Web Vitals (LCP, INP, CLS, FCP, TTFB), trazas W3C, rutas HTTP (p50/p95, tasa de error)                                                                 |
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |

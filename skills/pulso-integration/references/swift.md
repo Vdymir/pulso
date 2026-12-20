@@ -115,6 +115,12 @@ await pulso.captureMessage("Unexpected state")
 await pulso.metric("feed.items", 42, unit: "count")
 let end = await pulso.startSpan("load_feed"); _ = await end()
 let items = try await pulso.measure("sync") { try await api.sync() }
+await pulso.setTracePropagationTargets(["https://api.example.invalid"]) // traceparent only here
+let load = await pulso.startScreenLoad("Checkout")
+let request = await pulso.startRequest("GET", url: cartURL, parent: load)
+var urlRequest = URLRequest(url: cartURL); request.apply(to: &urlRequest)
+await request.end(status: 200)  // HTTP status, 0 for network failure
+await load.end()
 try await pulso.reportBug("Button does nothing", screenshot: nil)
 ```
 
