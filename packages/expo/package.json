@@ -38,37 +38,8 @@
     "expo-device": "*",
     "expo-router": "*",
     "expo-updates": "*",
-    "react": "*",
+    "react": ">=18",
     "react-native": "*"
-  },
-  "peerDependenciesMeta": {
-    "expo": {
-      "optional": true
-    },
-    "react": {
-      "optional": true
-    },
-    "react-native": {
-      "optional": true
-    },
-    "expo-application": {
-      "optional": true
-    },
-    "expo-device": {
-      "optional": true
-    },
-    "expo-updates": {
-      "optional": true
-    },
-    "expo-router": {
-      "optional": true
-    },
-    "@react-native-async-storage/async-storage": {
-      "optional": true
-    },
-    "@react-native-community/netinfo": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@react-native/metro-config": "0.88.2",
