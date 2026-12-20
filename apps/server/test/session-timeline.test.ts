@@ -160,6 +160,24 @@ describe("session timeline", () => {
     expect((await api(path("u2", "s1"))).body.counts.total).toBe(1);
   });
 
+  it("counts a redelivered event once in the session summary", async () => {
+    // The SDK resends a batch when it gets no clear answer, so the same event IDs can arrive twice.
+    const batch = [
+      base({ id: "evt_retry_1", kind: "screen", name: "Home", userId: "u1", sessionId: "s3", ts: T0 + 120_000 }),
+      base({ id: "evt_retry_2", kind: "track", name: "tap", userId: "u1", sessionId: "s3", ts: T0 + 121_000 }),
+    ];
+    for (let delivery = 0; delivery < 2; delivery++) {
+      const res = await app.request(`/v1/ingest?key=${created.publicKey}`, {
+        method: "POST",
+        body: JSON.stringify({ events: batch }),
+      });
+      expect(res.status).toBe(200);
+    }
+    const { body } = await api(path("u1", "s3"));
+    expect(body.counts).toMatchObject({ total: 2, screen: 1, track: 1 });
+    expect(body.session).toMatchObject({ id: "s3", events: 2 });
+  });
+
   it("needs dashboard read access to the app", async () => {
     expect((await api(path("u1", "s1"), { bearer: "wrong" })).status).toBe(401);
   });

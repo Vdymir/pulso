@@ -159,14 +159,15 @@ export const createIngest = (
     ),
     touchSession: db.prepare(
       `INSERT INTO sessions (app_id, id, user_key, user_id, anonymous_id, platform, app_version, started_at, last_seen, events)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
        ON CONFLICT (app_id, id) DO UPDATE SET
          started_at = MIN(sessions.started_at, excluded.started_at),
          last_seen = MAX(sessions.last_seen, excluded.last_seen),
-         events = sessions.events + excluded.events,
          user_key = CASE WHEN excluded.user_id IS NOT NULL THEN excluded.user_key ELSE sessions.user_key END,
          user_id = COALESCE(excluded.user_id, sessions.user_id)`,
     ),
+    // Counted only when the event row is new, so a redelivered batch does not inflate the session.
+    countSessionEvent: db.prepare("UPDATE sessions SET events = events + 1 WHERE app_id = ? AND id = ?"),
     sessionDuration: db.prepare("UPDATE sessions SET duration_ms = MAX(duration_ms, ?) WHERE app_id = ? AND id = ?"),
     crashSession: db.prepare("UPDATE sessions SET crashed = 1 WHERE app_id = ? AND id = ?"),
     issueByFp: db.prepare("SELECT id, status FROM issues WHERE app_id = ? AND fingerprint = ?"),
@@ -247,23 +248,12 @@ export const createIngest = (
         const platform = e.ctx?.platform ?? null;
         const version = e.ctx?.appVersion ?? null;
         if (e.sessionId && e.kind !== "alias") {
-          q.touchSession.run(
-            appId,
-            e.sessionId,
-            userKey,
-            e.userId ?? null,
-            e.anonymousId ?? null,
-            platform,
-            version,
-            ts,
-            ts,
-            e.kind === "track" || e.kind === "screen" ? 1 : 0,
-          );
+          q.touchSession.run(appId, e.sessionId, userKey, e.userId ?? null, e.anonymousId ?? null, platform, version, ts, ts);
         }
         switch (e.kind) {
           case "track":
-          case "screen":
-            q.insertEvent.run(
+          case "screen": {
+            const inserted = q.insertEvent.run(
               e.id,
               appId,
               e.kind,
@@ -279,7 +269,9 @@ export const createIngest = (
               // Campaign opens keep only the allowed campaign fields: never a URL, referrer or other prop.
               json(e.kind === "track" && e.name === CAMPAIGN_EVENT ? (sanitizeCampaign(e.props) ?? {}) : e.props),
             );
+            if (inserted.changes > 0 && e.sessionId) q.countSessionEvent.run(appId, e.sessionId);
             break;
+          }
           case "session_start":
             break; // touchSession ya la creó
           case "session_end":
