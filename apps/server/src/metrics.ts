@@ -32,6 +32,7 @@ const round = (n: number | null, digits = 2) => (n === null || !Number.isFinite(
 const ratio = (part: number, total: number) => (total > 0 ? round(part / total, 4) : null);
 
 import { symbolicate } from "./maps.ts";
+import { type FunnelEvent, userProgress } from "./funnel.ts";
 
 export const createMetrics = (db: DB) => {
   const all = (sql: string, ...params: (string | number | null)[]) => db.prepare(sql).all(...params) as Row[];
@@ -142,42 +143,38 @@ export const createMetrics = (db: DB) => {
   };
 
   /**
-   * Embudo: usuarios que hacen los pasos en orden, cada uno como mucho `windowMs` después del primero.
-   * Devuelve usuarios por paso y la mediana de tiempo desde el paso anterior.
+   * Funnel: each user counts once, at the furthest step reached by any attempt (see `userProgress`).
+   * Returns users per step and the median time from the previous step within that attempt.
    */
   const funnel = (appId: string, steps: string[], r: Range, windowMs: number) => {
     const placeholders = steps.map(() => "?").join(",");
-    const rows = all(
-      `SELECT user_key, name, ts FROM events
-       WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
-       ORDER BY user_key, ts`,
-      appId,
-      ...steps,
-      r.from,
-      r.to,
-    );
+    const rows = db
+      .prepare(
+        `SELECT user_key, name, ts FROM events
+         WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
+         ORDER BY user_key, ts, received_at, rowid`,
+      )
+      .iterate(appId, ...steps, r.from, r.to) as Iterable<{ user_key: string; name: string; ts: number }>;
     const counts = steps.map(() => 0);
     const gaps: number[][] = steps.map(() => []);
-    const finish = (times: number[]) => {
+    const finish = (events: FunnelEvent[]) => {
+      const { times } = userProgress(events, steps, windowMs);
       times.forEach((t, i) => {
         counts[i] = (counts[i] ?? 0) + 1;
         if (i > 0) gaps[i]?.push(t - (times[i - 1] as number));
       });
     };
     let current: string | null = null;
-    let times: number[] = [];
+    let events: FunnelEvent[] = [];
     for (const row of rows) {
       if (row.user_key !== current) {
-        if (current !== null) finish(times);
+        if (current !== null) finish(events);
         current = row.user_key;
-        times = [];
+        events = [];
       }
-      const next = times.length;
-      if (next >= steps.length) continue;
-      if (row.name === steps[next] && (next === 0 || row.ts - (times[0] as number) <= windowMs)) times.push(row.ts);
-      else if (row.name === steps[0] && next > 0 && row.ts - (times[0] as number) > windowMs) times = [row.ts]; // ventana vencida: reintenta
+      events.push({ name: row.name, ts: row.ts });
     }
-    if (current !== null) finish(times);
+    if (current !== null) finish(events);
     return steps.map((name, i) => ({
       name,
       users: counts[i] ?? 0,
