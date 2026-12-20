@@ -31,7 +31,7 @@ Pulso doesn't store the IP addresses of your app's users: it doesn't record SDK 
 
 Each layer limits what the next one receives:
 
-1. **Consent in the SDK.** Analytics, crashes and performance are separate switches. Revoking one drops its queued data on the device.
+1. **Consent in the SDK.** Analytics, crashes and performance are separate switches, and performance also requires analytics. Revoking one drops its queued data on the device.
 2. **Redaction in the SDK.** Before sending, the SDKs replace the values of sensitive keys and mask email addresses, bearer tokens and secrets in URLs.
 3. **Scrubbing on the server.** Before storing, the server applies the same rules and more, for every client.
 4. **Retention.** Each app can delete data automatically after a period you choose.

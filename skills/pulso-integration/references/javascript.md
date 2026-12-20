@@ -138,7 +138,7 @@ load.end();
 ```
 
 `traceparent` is only added for origins in `performance.tracePropagationTargets` (empty by default)
-and only with performance consent. With `instrumentFetch: true` every `fetch` becomes an
+and only with analytics and performance consent. With `instrumentFetch: true` every `fetch` becomes an
 `http.request` span automatically. See `docs/performance.md`.
 
 Web Vitals (LCP, INP, CLS, FCP, TTFB) are collected in browsers. Use `beforeSend(event)` to drop

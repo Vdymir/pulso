@@ -164,7 +164,7 @@ createPulso({
 });
 ```
 
-Trace propagation is off by default. A request gets only a `traceparent` header, and only when its origin exactly matches a listed origin (or a `RegExp` you pass) and performance consent is granted. A `traceparent` string can also be the parent of a span, for example `pulso.beginSpan("work", undefined, header)`. See [`@vdymirlabs/pulso-performance`](https://www.npmjs.com/package/@vdymirlabs/pulso-performance) for JavaScript stall detection.
+Trace propagation is off by default. A request gets only a `traceparent` header, and only when its origin exactly matches a listed origin (or a `RegExp` you pass) and analytics and performance consent are granted. A `traceparent` string can also be the parent of a span, for example `pulso.beginSpan("work", undefined, header)`. See [`@vdymirlabs/pulso-performance`](https://www.npmjs.com/package/@vdymirlabs/pulso-performance) for JavaScript stall detection.
 
 ### Feedback
 

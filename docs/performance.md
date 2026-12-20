@@ -4,7 +4,7 @@
 
 Pulso measures app startup, screen loads and network requests as **spans**. Spans that belong to the same operation share a [W3C trace](https://www.w3.org/TR/trace-context/) and form a parent-child tree, so the Performance tab can show where the time went: a screen load, the requests it waited for, and anything you measured inside them.
 
-Performance data needs performance consent. It is a separate switch from analytics and crash reporting, and no span is recorded or propagated without it.
+Performance data needs both analytics and performance consent. Performance is its own switch, so a user can allow analytics and refuse performance, but it never turns on without analytics. Without both, no span is recorded or propagated.
 
 ## What is recorded
 
@@ -101,7 +101,7 @@ pulso.setTracePropagationTargets(['https://api.example.invalid']);
 A request gets the header only when all of these hold:
 
 1. Its origin (scheme, host and port) equals a listed origin. `https://api.example.invalid` does not match `http://api.example.invalid`, `https://api.example.invalid:8443` or `https://eu.api.example.invalid`. In JavaScript you can also pass a `RegExp`, tested against the origin.
-2. Performance consent is granted and the client is open.
+2. Analytics and performance consent are granted and the client is open.
 3. The app has not already set a `traceparent` header on that request.
 
 Only `traceparent` is added. Pulso never adds `tracestate`, baggage, cookies, keys or user identifiers to your requests. Each span starts a trace unless you pass a parent; a `traceparent` value can also be the parent in JavaScript (`beginSpan("work", undefined, header)`), for example to continue a trace started by a web view.
