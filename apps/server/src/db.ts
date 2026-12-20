@@ -233,6 +233,10 @@ CREATE TABLE IF NOT EXISTS app_privacy (
 );
 CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
 CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
+-- Session timelines read one session at a time. events_app_session is shared with session path exploration.
+CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
+CREATE INDEX IF NOT EXISTS errors_app_session ON errors(app_id, session_id) WHERE session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS perf_app_session ON perf(app_id, session_id) WHERE session_id IS NOT NULL;
 
 -- Who changed what. Never holds secrets; end-user IDs are pseudonymised. Kept for 365 days.
 CREATE TABLE IF NOT EXISTS audit_log (

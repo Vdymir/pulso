@@ -2,6 +2,7 @@ import { tr } from "../locale.ts";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
+import { RecentSessions, SessionTimeline, sessionPath } from "./Sessions.tsx";
 import { api, apiDownload, type UserTimeline } from "../api.ts";
 import { DataTable } from "../charts.tsx";
 import { date, int, list, money } from "../format.ts";
@@ -64,8 +65,10 @@ export const UsersTab = ({ app, sub }: TabProps) => {
   const userKey = sub[0];
   const { can } = useAccess();
   const [value, setValue] = useState(userKey ?? "");
+  // /users/:userKey/sessions/:sessionId opens one session of the user instead of their whole timeline.
+  const sessionId = sub[1] === "sessions" ? sub[2] : undefined;
   const { data, error, loading } = useApi<UserTimeline>(
-    userKey ? `/api/apps/${app.id}/users/${encodeURIComponent(userKey)}` : null,
+    userKey && !sessionId ? `/api/apps/${app.id}/users/${encodeURIComponent(userKey)}` : null,
   );
   return (
     <div className="stack">
@@ -94,7 +97,8 @@ export const UsersTab = ({ app, sub }: TabProps) => {
         </div>
       )}
       {error && <div className="error-box">{error}</div>}
-      {userKey && data && (
+      {userKey && sessionId && <SessionTimeline appId={app.id} userKey={userKey} sessionId={sessionId} />}
+      {userKey && !sessionId && data && (
         <div className={`stack${loading ? " loading" : ""}`}>
           <section className="card stack">
             <h2>{data.userKey}</h2>
@@ -164,6 +168,7 @@ export const UsersTab = ({ app, sub }: TabProps) => {
               />
             )}
           </section>
+          <RecentSessions appId={app.id} userKey={userKey} />
           <section className="card">
             <div className="card-head">
               <h2>{tr("Timeline", "Línea de tiempo")}</h2>
@@ -173,6 +178,7 @@ export const UsersTab = ({ app, sub }: TabProps) => {
               rows={data.timeline}
               onRowClick={(t) => {
                 if ((t.kind === "error" || t.kind === "crash") && t.detail) go(`/apps/${app.id}/errors/${t.detail}`);
+                else if (t.session_id) go(sessionPath(app.id, userKey, t.session_id));
               }}
               columns={[
                 { key: "t", label: tr("Date", "Fecha"), render: (t) => date(t.ts) },
@@ -186,6 +192,20 @@ export const UsersTab = ({ app, sub }: TabProps) => {
                       <code className="muted small">{t.detail ?? ""}</code>
                     ) : t.kind === "revenue" ? (
                       money(Number(t.detail))
+                    ) : null,
+                },
+                {
+                  key: "s",
+                  label: tr("Session", "Sesión"),
+                  render: (t) =>
+                    t.session_id ? (
+                      <a
+                        href={`#${sessionPath(app.id, userKey, t.session_id)}`}
+                        onClick={(e) => e.stopPropagation()}
+                        title={tr("Open this session", "Abrir esta sesión")}
+                      >
+                        {tr("Session", "Sesión")}
+                      </a>
                     ) : null,
                 },
               ]}
