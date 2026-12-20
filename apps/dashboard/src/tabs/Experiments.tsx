@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useApi } from "../hooks.ts";
 import { money } from "../format.ts";
 import type { TabProps } from "../AppView.tsx";
+import { Definitions } from "../definitions.tsx";
 
 type Comparison = {
   control: string;
@@ -163,6 +164,7 @@ export function ExperimentsTab({ app, days }: TabProps) {
           )}
         </p>
       )}
+      <Definitions inline metrics={["experimentConversion", "experimentDifference"]} />
     </section>
   );
 }

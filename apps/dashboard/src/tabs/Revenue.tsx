@@ -1,4 +1,5 @@
 import "./metrics.css";
+import { Coverage, CoverageLine, Definitions } from "../definitions.tsx";
 import { tr } from "../locale.ts";
 import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
@@ -195,6 +196,17 @@ export const RevenueTab = ({ app, days }: TabProps) => {
           ]}
         />
       </section>
+      <Definitions metrics={["netRevenue", "mrr", "activeSubscriptions", "arpu", "payerConversion"]}>
+        {data.coverage && (
+          <Coverage>
+            <CoverageLine
+              label={tr("Purchases matched to app usage", "Compras asociadas al uso de la app")}
+              part={data.coverage.linkedRevenueEvents}
+              total={data.coverage.revenueEvents}
+            />
+          </Coverage>
+        )}
+      </Definitions>
     </div>
   );
 };

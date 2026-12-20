@@ -597,6 +597,18 @@ export const createMetrics = (db: DB) => {
       .filter((s) => s.billingIssue || !s.willRenew)
       .reduce((sum, s) => sum + (s.lastPrice && s.periodDays ? (s.lastPrice * 30.4375) / s.periodDays : 0), 0);
 
+    // Coverage: production revenue rows in the period whose buyer also appears in this app's sessions. RevenueCat
+    // anonymous IDs and users who never opened an instrumented build cannot be joined with usage.
+    const revenueLinks = get(
+      `SELECT COUNT(*) total,
+              SUM(CASE WHEN r.user_key IS NOT NULL AND EXISTS (SELECT 1 FROM sessions s WHERE s.app_id = r.app_id AND s.user_key = r.user_key)
+                  THEN 1 ELSE 0 END) linked
+       FROM revenue_events r WHERE r.app_id = ? AND r.ts BETWEEN ? AND ? ${env}`,
+      appId,
+      r.from,
+      r.to,
+    );
+
     const sortDesc = (m: Map<string, number>) =>
       [...m.entries()]
         .map(([key, value]) => ({ key, revenue: round(value) }))
@@ -636,6 +648,10 @@ export const createMetrics = (db: DB) => {
       byStore: sortDesc(byStore),
       byCountry: sortDesc(byCountry).slice(0, 15),
       byPlatform: sortDesc(byPlatform),
+      coverage: {
+        revenueEvents: Number(revenueLinks.total ?? 0),
+        linkedRevenueEvents: Number(revenueLinks.linked ?? 0),
+      },
       recent: all(
         `SELECT id, type, app_user_id, user_key, product_id, period_type, store, environment, price_usd, currency, price_local, country, cancel_reason, ts
          FROM revenue_events WHERE app_id = ? ${env} ORDER BY ts DESC LIMIT 50`,
@@ -662,6 +678,21 @@ export const createMetrics = (db: DB) => {
       r.to,
     );
     const errByDay = new Map(errorsDaily.map((x) => [x.day as number, x]));
+    // Coverage: how much of the period's data can be attributed to a user, and so enters user-based metrics.
+    const sessionCoverage = get(
+      `SELECT COUNT(*) sessions, COUNT(user_key) with_user,
+              COUNT(DISTINCT user_key) users, COUNT(DISTINCT CASE WHEN user_key NOT LIKE 'anon:%' THEN user_key END) identified_users
+       FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?`,
+      appId,
+      r.from,
+      r.to,
+    );
+    const eventCoverage = get(
+      "SELECT COUNT(*) events, COUNT(user_key) with_user FROM events WHERE app_id = ? AND ts BETWEEN ? AND ?",
+      appId,
+      r.from,
+      r.to,
+    );
     const revByDay = new Map(rev.daily.map((x) => [x.day, x]));
     return {
       kpis: {
@@ -685,6 +716,15 @@ export const createMetrics = (db: DB) => {
           revenue: revByDay.get(d.day)?.revenue ?? 0,
         };
       }),
+      coverage: {
+        sessions: Number(sessionCoverage.sessions ?? 0),
+        sessionsWithUser: Number(sessionCoverage.with_user ?? 0),
+        users: Number(sessionCoverage.users ?? 0),
+        identifiedUsers: Number(sessionCoverage.identified_users ?? 0),
+        events: Number(eventCoverage.events ?? 0),
+        eventsWithUser: Number(eventCoverage.with_user ?? 0),
+        ...rev.coverage,
+      },
       topEvents: topEvents(appId, r, "track"),
       topScreens: topEvents(appId, r, "screen"),
       platforms: breakdown(appId, r, "platform"),

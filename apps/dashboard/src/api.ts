@@ -356,6 +356,17 @@ export interface Overview {
   topScreens: EventStat[];
   platforms: Breakdown[];
   versions: Breakdown[];
+  /** Missing on servers older than the coverage report. */
+  coverage?: {
+    sessions: number;
+    sessionsWithUser: number;
+    users: number;
+    identifiedUsers: number;
+    events: number;
+    eventsWithUser: number;
+    revenueEvents: number;
+    linkedRevenueEvents: number;
+  };
 }
 
 export interface EventDetail {
@@ -492,6 +503,7 @@ export interface Revenue {
   byStore: { key: string; revenue: number | null }[];
   byCountry: { key: string; revenue: number | null }[];
   byPlatform: { key: string; revenue: number | null }[];
+  coverage?: { revenueEvents: number; linkedRevenueEvents: number };
   recent: {
     id: string;
     type: string;

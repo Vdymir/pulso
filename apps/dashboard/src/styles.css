@@ -1553,3 +1553,38 @@ button.primary[aria-disabled="true"]:hover {
     white-space: nowrap;
   }
 }
+.definitions summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.definitions dl {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+.definitions dt {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.definitions dd {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.coverage h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-top: 16px;
+}
+.coverage ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+}
+@media (max-width: 640px) {
+  .definitions dl {
+    grid-template-columns: 1fr;
+  }
+}
