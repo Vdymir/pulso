@@ -1,6 +1,6 @@
 # Android (Kotlin / Java)
 
-Artifact `dev.pulso:pulso-kotlin:0.1.1` built from `sdks/kotlin` in the Pulso checkout (plain JVM
+Artifact `dev.pulso:pulso-kotlin:0.2.0` built from `sdks/kotlin` in the Pulso checkout (plain JVM
 library, JDK 17 toolchain; it uses Android's bundled `org.json`). Package `dev.pulso`. Most calls are
 fire-and-forget on a single background worker; getters return `java.util.concurrent.Future`.
 
@@ -12,7 +12,7 @@ includeBuild("../pulso/sdks/kotlin")  // path to the Pulso checkout
 
 // app/build.gradle.kts
 dependencies {
-    implementation("dev.pulso:pulso-kotlin:0.1.1")
+    implementation("dev.pulso:pulso-kotlin:0.2.0")
 }
 ```
 
