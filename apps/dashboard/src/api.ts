@@ -429,7 +429,25 @@ export interface IssueDetail {
   versions: { value: string; events: number }[];
   platforms: { value: string; events: number }[];
   users: number;
+  /** Affected users with a production purchase at any time (historical buyers). */
   payingUsers: number;
+  /** Affected users whose paid subscription covered the error. */
+  activeSubscribers?: number;
+  /** Share of this issue's events that carry a user ID and can be matched to purchases. */
+  identifiedShare?: number | null;
+}
+
+export interface PayerAlert {
+  id: string;
+  type: string;
+  /** Same as `buyers`; kept for older clients. */
+  users: number;
+  buyers?: number;
+  activeSubscribers?: number;
+  affectedUsers?: number;
+  events?: number;
+  identifiedEvents?: number;
+  identifiedShare?: number | null;
 }
 
 export interface Performance {

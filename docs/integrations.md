@@ -125,7 +125,7 @@ The API accepts the same options: `GET /api/apps/:appId/experiments?key=&goal=&s
 
 With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/pulso/devtools` on the web or `<PulsoDebugger client={pulso} />` from `@vdymirlabs/pulso-expo/debugger.js` on mobile. Pass `language="es"` for Spanish. Clearing the 50-event local history leaves the delivery queue intact. Disable debug mode in production.
 
-**Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting production purchasers and shows version and OTA release details.
+**Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting paying users and separates **active subscribers** (a paid production subscription covered the error) from **buyers** (any production purchase at any time, which does not prove lost revenue). It also shows which share of events carries a user ID, because anonymous errors cannot be matched to purchases, and version and OTA release details.
 
 ## Native diagnostics and JavaScript source maps
 
