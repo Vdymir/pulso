@@ -23,8 +23,13 @@ import type {
   PulsoEvent,
   PulsoOptions,
   RegisteredFlags,
+  RequestSpan,
   Span,
+  SpanParent,
+  SpanStatus,
 } from "./types.js";
+import { allowsPropagation, formatTraceparent, hexId, parseTraceparent, type TraceContext } from "./trace.js";
+import { normalizeUrl } from "./url.js";
 import { detectPlatform, monotonic, noop, randomId, runtimeGlobals, unref, within } from "./util.js";
 
 const MAX_QUEUE = 500;
@@ -70,7 +75,8 @@ const rejectDisabled = () => Promise.reject(new PulsoDisabledError());
 
 /** Cliente inerte con la misma API: flags = defaults, sin red, sin storage, sin handlers. */
 const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> => {
-  const span: Span = { end: () => 0 };
+  const span: Span = { end: () => 0, traceId: "", spanId: "", traceparent: "", child: () => span };
+  const request: RequestSpan = { ...span, headers: {}, end: () => 0 };
   return {
     enabled: false,
     ready: Promise.resolve(),
@@ -100,6 +106,9 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     setErrorReporting: noop,
     getRecentErrors: () => [],
     startSpan: () => span,
+    beginSpan: () => span,
+    startScreenLoad: () => span,
+    startRequest: () => request,
     measure: async (_name, fn) => fn(),
     markAppReady: noop,
     recordMetric: noop,
@@ -475,17 +484,71 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     });
   };
 
-  const startSpan = (name: string, attrs?: Attrs): Span => {
+  const performanceOn = () => analytics && performanceAllowed && !closed;
+  const propagation = options.performance?.tracePropagationTargets;
+
+  /** Context of a parent span or traceparent header, or null when there is none or it is malformed. */
+  const parentContext = (parent: SpanParent | undefined): TraceContext | null => {
+    if (!parent) return null;
+    return parseTraceparent(typeof parent === "string" ? parent : parent.traceparent);
+  };
+
+  /** Spans are sampled once per trace (sampleRate), so a trace is either complete or absent. */
+  const makeSpan = (name: string, attrs: Attrs | undefined, parent: SpanParent | undefined, record = true): Span => {
+    const from = parentContext(parent);
+    const context: TraceContext = {
+      traceId: from?.traceId ?? hexId(16),
+      spanId: hexId(8),
+      sampled: from ? from.sampled : Math.random() < perfSampleRate,
+    };
     const start = monotonic();
     let ended = false;
-    return {
-      end(extra) {
+    const span: Span = {
+      traceId: context.traceId,
+      spanId: context.spanId,
+      traceparent: formatTraceparent(context),
+      child: (childName, childAttrs) => makeSpan(childName, childAttrs, span),
+      end(extra, status: SpanStatus = "ok") {
         const duration = monotonic() - start;
-        if (!ended) {
-          ended = true;
-          recordMetric(name, duration, "ms", { ...attrs, ...extra });
+        if (ended) return duration;
+        ended = true;
+        if (record && context.sampled && performanceOn() && Number.isFinite(duration)) {
+          const safe = safeAttrs({ ...attrs, ...extra });
+          emit({
+            ...base(),
+            kind: "perf",
+            name: clip(name, LIMITS.name),
+            value: Math.round(duration * 1000) / 1000,
+            unit: "ms",
+            ...(safe ? { attrs: safe } : {}),
+            traceId: context.traceId,
+            spanId: context.spanId,
+            ...(from ? { parentSpanId: from.spanId } : {}),
+            status,
+          });
         }
         return duration;
+      },
+    };
+    return span;
+  };
+  const startSpan = (name: string, attrs?: Attrs, parent?: SpanParent): Span => makeSpan(name, attrs, parent);
+
+  const startRequest = (method: string, url: string, parent?: SpanParent): RequestSpan => {
+    const verb = clip(String(method || "GET").toUpperCase(), 16);
+    const span = makeSpan("http.request", { method: verb, ...normalizeUrl(url) }, parent);
+    // Only the traceparent header, only to origins the app listed, only with performance consent.
+    const headers: Record<string, string> =
+      performanceOn() && allowsPropagation(propagation, url) ? { traceparent: span.traceparent } : {};
+    return {
+      traceId: span.traceId,
+      spanId: span.spanId,
+      traceparent: span.traceparent,
+      child: (name, attrs) => span.child(name, attrs),
+      headers,
+      end: (status) => {
+        const code = Number.isFinite(status) ? Math.trunc(status) : 0;
+        return span.end({ status: code }, code === 0 || code >= 500 ? "error" : "ok");
       },
     };
   };
@@ -500,16 +563,14 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         }
         if (options.performance?.instrumentFetch) {
           cleanups.push(
-            instrumentFetch(endpoint, (info) => {
-              if (!analytics || !performanceAllowed) return;
-              recordMetric("http.request", info.durationMs, "ms", {
-                method: info.method,
-                host: info.host,
-                path: info.path,
-                status: info.status,
-              });
-              breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
-            }),
+            instrumentFetch(
+              endpoint,
+              (info) => {
+                if (!analytics || !performanceAllowed) return;
+                breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
+              },
+              (method, url) => (performanceOn() ? startRequest(method, url) : undefined),
+            ),
           );
         }
       })
@@ -747,6 +808,12 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     getRecentErrors: () => [...recentErrors],
 
     startSpan,
+    beginSpan: startSpan,
+    startScreenLoad: (screen, parent) => {
+      const route = routeOf(screen);
+      return makeSpan("screen.load", route ? { screen: clip(route, LIMITS.name) } : undefined, parent, route !== null);
+    },
+    startRequest,
     measure: async (name, fn, attrs) => {
       const span = startSpan(name, attrs);
       try {
@@ -754,7 +821,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         span.end({ ok: true });
         return result;
       } catch (e) {
-        span.end({ ok: false });
+        span.end({ ok: false }, "error");
         throw e;
       }
     },
@@ -767,7 +834,20 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
           : platform === "web"
             ? [monotonic(), "navigation"]
             : [Date.now() - initAt, "sdk_init"];
-      recordMetric("app.start", value, "ms", { source });
+      // A root span, so app.start opens a trace like any other span. Warm starts are not measured yet.
+      if (!performanceOn() || !Number.isFinite(value) || Math.random() >= perfSampleRate) return;
+      const safe = safeAttrs({ source, type: "cold" });
+      emit({
+        ...base(),
+        kind: "perf",
+        name: "app.start",
+        value: Math.round(value * 1000) / 1000,
+        unit: "ms",
+        ...(safe ? { attrs: safe } : {}),
+        traceId: hexId(16),
+        spanId: hexId(8),
+        status: "ok",
+      });
     },
     recordMetric,
 

@@ -367,12 +367,75 @@ class Pulso with WidgetsBindingObserver {
       metric('screen.duration', ms, attrs: {'screen': route});
   }
 
+  /// Records `app.start` once, as the root span of its own trace. Only cold starts are measured.
   void markAppReady() {
     if (!_ready && _enabled && _performance) {
       _ready = true;
-      metric('app.start', _clock.elapsedMilliseconds);
+      _record('perf', {
+        'name': 'app.start',
+        'value': _clock.elapsedMilliseconds,
+        'unit': 'ms',
+        'attrs': {'type': 'cold'},
+        'traceId': _Trace.id(16),
+        'spanId': _Trace.id(8),
+        'status': 'ok'
+      });
     }
   }
+
+  Set<String> _propagation = {};
+
+  /// Starts a span. Pass [parent] to nest it in the parent's trace; otherwise it starts a new trace.
+  PulsoSpan beginSpan(String name,
+          {Data attrs = const {}, PulsoSpan? parent}) =>
+      PulsoSpan._(this, name, attrs, parent);
+
+  /// Starts a `screen.load` span. End it when the screen shows its content.
+  PulsoSpan startScreenLoad(String screen, {PulsoSpan? parent}) {
+    final name = _route(screen);
+    return PulsoSpan._(this, 'screen.load',
+        name == null ? const {} : {'screen': name}, parent, name != null);
+  }
+
+  /// Origins (`https://api.example.com`) whose requests get a `traceparent` header. Empty by default.
+  void setTracePropagationTargets(List<String> origins) {
+    _propagation = origins.map(_Trace.origin).whereType<String>().toSet();
+  }
+
+  /// Starts an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
+  /// request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
+  PulsoRequest startRequest(String method, Uri url, {PulsoSpan? parent}) {
+    final upper = method.toUpperCase();
+    final span = PulsoSpan._(
+        this,
+        'http.request',
+        {
+          'method': upper.substring(0, min(upper.length, 16)),
+          'host': url.hasPort && url.port != _Trace.defaultPort(url.scheme)
+              ? '${url.host}:${url.port}'
+              : url.host,
+          'path': _Trace.path(url)
+        },
+        parent);
+    final allowed = !_closed &&
+        _enabled &&
+        _performance &&
+        _propagation.contains(_Trace.origin(url.toString()));
+    return PulsoRequest._(
+        span, allowed ? {'traceparent': span.traceparent} : const {});
+  }
+
+  void _recordSpan(PulsoSpan span, double duration, String status, Data attrs) =>
+      _record('perf', {
+        'name': span.name,
+        'value': duration,
+        'unit': 'ms',
+        'attrs': attrs,
+        'traceId': span.traceId,
+        'spanId': span.spanId,
+        if (span.parentSpanId != null) 'parentSpanId': span.parentSpanId,
+        'status': status
+      });
 
   double Function() startSpan(String name, {Data attrs = const {}}) {
     final clock = Stopwatch()..start();
@@ -625,4 +688,112 @@ class PulsoNavigatorObserver extends NavigatorObserver {
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       _visit(newRoute);
+}
+
+/// A timed operation in a W3C trace. Create it with `beginSpan`, `startScreenLoad` or `startRequest`.
+class PulsoSpan {
+  final Pulso _client;
+  final String name, traceId, spanId;
+  final String? parentSpanId;
+  final Data _attrs;
+  final bool _record;
+  final _clock = Stopwatch()..start();
+  double? _duration;
+  PulsoSpan._(this._client, this.name, this._attrs, PulsoSpan? parent,
+      [this._record = true])
+      : traceId = parent?.traceId ?? _Trace.id(16),
+        spanId = _Trace.id(8),
+        parentSpanId = parent?.spanId;
+
+  /// `traceparent` header value for this span.
+  String get traceparent => '00-$traceId-$spanId-01';
+
+  /// Starts a span in the same trace whose parent is this span.
+  PulsoSpan child(String name, {Data attrs = const {}}) =>
+      PulsoSpan._(_client, name, attrs, this);
+
+  /// Records the span once and returns its duration in milliseconds. [status] is "ok" or "error".
+  double end({String status = 'ok', Data attrs = const {}}) {
+    final done = _duration;
+    if (done != null) return done;
+    final elapsed = _clock.elapsedMicroseconds / 1000;
+    _duration = elapsed;
+    if (_record)
+      _client._recordSpan(this, elapsed, status == 'error' ? 'error' : 'ok',
+          {..._attrs, ...attrs});
+    return elapsed;
+  }
+}
+
+/// An outgoing HTTP request measured as an `http.request` span.
+class PulsoRequest {
+  final PulsoSpan span;
+
+  /// `traceparent` when the URL's origin is a propagation target and performance consent is granted.
+  final Map<String, String> headers;
+  PulsoRequest._(this.span, this.headers);
+
+  /// Records the request with its HTTP status (0 for a network failure). 0 and 5xx mark an error.
+  double end(int status) => span.end(
+      status: status == 0 || status >= 500 ? 'error' : 'ok',
+      attrs: {'status': status});
+}
+
+/// An [http.Client] that measures every request as an `http.request` span and adds `traceparent`
+/// to requests whose origin is a propagation target. It never changes a header the app already set.
+class PulsoHttpClient extends http.BaseClient {
+  final Pulso pulso;
+  final http.Client _inner;
+  PulsoHttpClient(this.pulso, [http.Client? inner])
+      : _inner = inner ?? http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final traced = pulso.startRequest(request.method, request.url);
+    traced.headers.forEach((k, v) => request.headers.putIfAbsent(k, () => v));
+    try {
+      final response = await _inner.send(request);
+      traced.end(response.statusCode);
+      return response;
+    } catch (_) {
+      traced.end(0);
+      rethrow;
+    }
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+class _Trace {
+  static final _idSegment = RegExp(
+      r'^(?:\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,}|[A-Za-z0-9_-]{24,})$');
+
+  /// Random lowercase hex of [bytes] bytes, never all zeros.
+  static String id(int bytes) {
+    final raw = List.generate(bytes, (_) => _rng.nextInt(256));
+    if (raw.every((b) => b == 0)) raw[bytes - 1] = 1;
+    return raw.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  static int defaultPort(String scheme) => scheme == 'https' ? 443 : 80;
+
+  /// `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins.
+  static String? origin(String raw) {
+    final url = Uri.tryParse(raw.trim());
+    if (url == null || url.host.isEmpty) return null;
+    final scheme = url.scheme.toLowerCase();
+    if (scheme != 'https' && scheme != 'http') return null;
+    final port = url.hasPort && url.port != defaultPort(scheme) ? ':${url.port}' : '';
+    return '$scheme://${url.host.toLowerCase()}$port';
+  }
+
+  /// Route of a URL: no query or fragment, and identifier segments replaced by `:id`.
+  static String path(Uri url) {
+    final path = url.path
+        .split('/')
+        .map((part) => _idSegment.hasMatch(part) ? ':id' : part)
+        .join('/');
+    return path.substring(0, min(path.length, 200));
+  }
 }

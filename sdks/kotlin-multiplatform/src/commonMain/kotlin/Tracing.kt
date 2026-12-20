@@ -1,0 +1,83 @@
+package dev.pulso.shared
+
+import kotlin.random.Random
+import kotlin.time.TimeSource
+import kotlinx.serialization.json.*
+
+/** A timed operation in a W3C trace. Create it with `beginSpan`, `startScreenLoad` or `startRequest`. */
+class PulsoSpan
+internal constructor(
+    private val client: Pulso,
+    val name: String,
+    private val attrs: JsonObject,
+    parent: PulsoSpan?,
+    private val record: Boolean = true,
+) {
+    val traceId: String = parent?.traceId ?: Trace.id(16)
+    val spanId: String = Trace.id(8)
+    val parentSpanId: String? = parent?.spanId
+
+    /** `traceparent` header value for this span. */
+    val traceparent: String
+        get() = "00-$traceId-$spanId-01"
+
+    private val start = TimeSource.Monotonic.markNow()
+    private var duration: Double? = null
+
+    /** Start a span in the same trace whose parent is this span. */
+    fun child(name: String, attrs: JsonObject = buildJsonObject {}) = PulsoSpan(client, name, attrs, this)
+
+    /** Record the span once and return its duration in milliseconds. [status] is "ok" or "error". */
+    fun end(status: String = "ok", attrs: JsonObject = buildJsonObject {}): Double {
+        duration?.let {
+            return it
+        }
+        val elapsed = start.elapsedNow().inWholeNanoseconds / 1e6
+        duration = elapsed
+        if (record)
+            client.recordSpan(this, elapsed, if (status == "error") "error" else "ok", JsonObject(this.attrs + attrs))
+        return elapsed
+    }
+}
+
+/** An outgoing HTTP request measured as an `http.request` span. */
+class PulsoRequest internal constructor(val span: PulsoSpan, val headers: Map<String, String>) {
+    /** Record the request with its HTTP status (0 for a network failure). 0 and 5xx mark an error. */
+    fun end(status: Int): Double =
+        span.end(if (status == 0 || status >= 500) "error" else "ok", buildJsonObject { put("status", status) })
+}
+
+internal object Trace {
+    private val idSegment =
+        Regex(
+            "\\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,}|[A-Za-z0-9_-]{24,}"
+        )
+    private val url = Regex("""^([A-Za-z][A-Za-z0-9+.-]*)://(?:[^@/?#]*@)?([^/?#:]*)(?::(\d+))?([^?#]*)""")
+
+    /** Random lowercase hex of [bytes] bytes, never all zeros. */
+    fun id(bytes: Int): String {
+        val raw = Random.nextBytes(bytes)
+        if (raw.all { it == 0.toByte() }) raw[bytes - 1] = 1
+        return raw.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    }
+
+    /** `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins. */
+    fun origin(raw: String): String? {
+        val m = url.find(raw.trim()) ?: return null
+        val scheme = m.groupValues[1].lowercase().takeIf { it == "https" || it == "http" } ?: return null
+        val host = m.groupValues[2].lowercase().takeIf { it.isNotEmpty() } ?: return null
+        val port =
+            m.groupValues[3].toIntOrNull()?.takeUnless {
+                (it == 443 && scheme == "https") || (it == 80 && scheme == "http")
+            }
+        return "$scheme://$host" + (port?.let { ":$it" } ?: "")
+    }
+
+    /** Host and route of a URL: no query or fragment, and identifier segments replaced by `:id`. */
+    fun normalize(raw: String): Pair<String, String> {
+        val m = url.find(raw.trim()) ?: return "" to "[invalid]"
+        val path = m.groupValues[4].split('/').joinToString("/") { if (idSegment.matches(it)) ":id" else it }
+        val port = m.groupValues[3]
+        return (m.groupValues[2] + if (port.isNotEmpty()) ":$port" else "") to path.take(200)
+    }
+}

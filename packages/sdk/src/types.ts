@@ -114,6 +114,11 @@ export interface PerfEvent extends BaseEvent {
   value: number;
   unit: "ms" | "score" | "bytes" | "count";
   attrs?: Attrs;
+  /** W3C trace context: present when the measurement is a span. */
+  traceId?: string;
+  spanId?: string;
+  parentSpanId?: string;
+  status?: SpanStatus;
 }
 export interface ErrorEvent extends BaseEvent {
   kind: "error";
@@ -160,8 +165,14 @@ export interface PerformanceOptions {
   webVitals?: boolean;
   /** Measure application fetch requests, excluding SDK traffic. Defaults to false. */
   instrumentFetch?: boolean;
-  /** Fraction of performance samples to send, from 0 to 1. Defaults to 1. */
+  /** Fraction of performance samples to send, from 0 to 1. Defaults to 1. Spans are sampled per trace. */
   sampleRate?: number;
+  /**
+   * Origins that receive a W3C `traceparent` header from `startRequest` and `instrumentFetch`, such as
+   * `"https://api.example.com"` (exact origin) or a RegExp tested against the origin. Empty by default:
+   * no request carries trace headers unless its origin is listed and performance consent is granted.
+   */
+  tracePropagationTargets?: (string | RegExp)[];
 }
 
 export interface PulsoOptions<F extends Flags = RegisteredFlags> {
@@ -252,10 +263,37 @@ export interface Consent {
   performance: boolean;
 }
 
+export type SpanStatus = "ok" | "error";
+
 export interface Span {
-  /** Record the measurement and return its duration in milliseconds. */
-  end(attrs?: Attrs): number;
+  /** Record the measurement and return its duration in milliseconds. Only the first call records. */
+  end(attrs?: Attrs, status?: SpanStatus): number;
+  /** Trace this span belongs to: 32 lowercase hex characters, or "" on a disabled client. */
+  readonly traceId: string;
+  /** 16 lowercase hex characters, or "" on a disabled client. */
+  readonly spanId: string;
+  /** W3C `traceparent` header value for this span, or "" on a disabled client. */
+  readonly traceparent: string;
+  /** Start a span in the same trace whose parent is this span. */
+  child(name: string, attrs?: Attrs): Span;
 }
+
+/** An outgoing HTTP request measured as an `http.request` span. */
+export interface RequestSpan extends Omit<Span, "end"> {
+  /**
+   * Headers to add to the request: `traceparent` when the URL's origin is in `tracePropagationTargets` and
+   * performance consent is granted, otherwise empty. Never contains anything else.
+   */
+  readonly headers: Readonly<Record<string, string>>;
+  /**
+   * Record the request with its HTTP status (0 for a network failure) and return its duration.
+   * Status 0 and 5xx mark the span as an error. Only the first call records.
+   */
+  end(status: number): number;
+}
+
+/** Parent of a new span: another span or a W3C `traceparent` header value. */
+export type SpanParent = Span | string;
 
 export interface PulsoClient<F extends Flags = RegisteredFlags> {
   readonly enabled: boolean;
@@ -315,7 +353,17 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   getRecentErrors: () => { type: string; message: string; ts: number }[];
 
   // Rendimiento
-  startSpan: (name: string, attrs?: Attrs) => Span;
+  /** Start a span. Pass a parent span or `traceparent` to nest it; otherwise it starts a new trace. */
+  startSpan: (name: string, attrs?: Attrs, parent?: SpanParent) => Span;
+  /** Same as `startSpan`; the name every Pulso SDK shares. */
+  beginSpan: (name: string, attrs?: Attrs, parent?: SpanParent) => Span;
+  /** Start a `screen.load` span for a screen; end it when the screen shows its content. */
+  startScreenLoad: (screen: string, parent?: SpanParent) => Span;
+  /**
+   * Start an `http.request` span for a request your code sends. Add `headers` to the request and call
+   * `end(status)` when it finishes. The URL is reduced to host and route: no query, fragment or IDs.
+   */
+  startRequest: (method: string, url: string, parent?: SpanParent) => RequestSpan;
   measure: <T>(name: string, fn: () => T | Promise<T>, attrs?: Attrs) => Promise<T>;
   /** Record app.start in milliseconds when the app is ready. */
   markAppReady: (opts?: { startedAt?: number }) => void;

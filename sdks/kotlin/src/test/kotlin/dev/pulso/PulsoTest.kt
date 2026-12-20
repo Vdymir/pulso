@@ -16,7 +16,7 @@ class PulsoTest {
                     "/v1/feedback" -> if (offline) error("offline") else body
                     else -> {
                         val count = JSONObject(body).getJSONArray("events").length()
-                        check(count == 12)
+                        check(count == 14)
                         System.getenv("PULSO_CAPTURE")?.let { File(it + ".parity").writeText(body) }
                         """{"accepted":$count,"rejected":0}"""
                     }
@@ -32,6 +32,13 @@ class PulsoTest {
         sdk.screenDuration("Home", 42.0)
         sdk.markAppReady()
         sdk.markAppReady()
+        sdk.setTracePropagationTargets(listOf("https://api.example.invalid"))
+        val load = sdk.startScreenLoad("Home")
+        val request = sdk.startRequest("get", "https://api.example.invalid/items/42?token=private", load)
+        assertEquals(mapOf("traceparent" to "00-${load.traceId}-${request.span.spanId}-01"), request.headers)
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://other.invalid/x").headers)
+        request.end(200)
+        load.end()
         assertTrue(sdk.refreshFlags().get())
         sdk.simulateFlag("test", "B")
         assertNull(sdk.experiment("test").get())
@@ -127,5 +134,39 @@ class PulsoTest {
         assertEquals(1, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 100), NativeCrash("AndroidCrash", 200))).get())
         next.close()
         dir.deleteRecursively()
+    }
+
+    @Test
+    fun tracing() {
+        val sdk = Pulso("pk_trace", "https://example.invalid", null, debug = true) { _, _ -> error("offline") }
+        sdk.setTracePropagationTargets(listOf("https://api.example.invalid:443"))
+        val root = sdk.beginSpan("checkout", mapOf("step" to "pay"))
+        assertTrue(Regex("00-[0-9a-f]{32}-[0-9a-f]{16}-01").matches(root.traceparent))
+        val child = root.child("db.query")
+        child.end("error")
+        child.end()
+        root.end()
+        val request = sdk.startRequest("POST", "https://api.example.invalid/users/123?email=a@b.invalid", root)
+        assertEquals(setOf("traceparent"), request.headers.keys)
+        request.end(0)
+        val events = sdk.inspect().get().getJSONArray("events")
+        val spans = (0 until events.length()).map { events.getJSONObject(it) }.filter { it.getString("kind") == "perf" }
+        assertEquals(listOf("db.query", "checkout", "http.request"), spans.map { it.getString("name") })
+        assertEquals(root.spanId, spans[0].getString("parentSpanId"))
+        assertEquals("error", spans[0].getString("status"))
+        assertFalse(spans[1].has("parentSpanId"))
+        assertEquals(root.traceId, spans[2].getString("traceId"))
+        assertEquals("/users/:id", spans[2].getJSONObject("attrs").getString("path"))
+        assertEquals("error", spans[2].getString("status"))
+        assertFalse(spans.toString().contains("a@b.invalid"))
+
+        sdk.configureConsent(performance = false)
+        sdk.inspect().get()
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://api.example.invalid/x").headers)
+        sdk.configureConsent(performance = true)
+        sdk.inspect().get()
+        sdk.close()
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://api.example.invalid/x").headers)
+        assertEquals("", Trace.origin("ftp://api.example.invalid") ?: "")
     }
 }

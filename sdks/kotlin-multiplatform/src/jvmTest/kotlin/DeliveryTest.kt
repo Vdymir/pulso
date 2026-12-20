@@ -26,7 +26,7 @@ class DeliveryTest {
                                 .getValue("events")
                                 .jsonArray
                                 .size
-                        check(count == 12)
+                        check(count == 14)
                         System.getenv("PULSO_CAPTURE")?.let { File(it + ".parity").writeText(body) }
                         """{"accepted":$count,"rejected":0}"""
                     }
@@ -42,6 +42,13 @@ class DeliveryTest {
         sdk.screenDuration("Home", 42.0)
         sdk.markAppReady()
         sdk.markAppReady()
+        sdk.setTracePropagationTargets(listOf("https://api.example.invalid"))
+        val load = sdk.startScreenLoad("Home")
+        val request = sdk.startRequest("get", "https://api.example.invalid/items/42?token=private", load)
+        assertEquals(mapOf("traceparent" to "00-${load.traceId}-${request.span.spanId}-01"), request.headers)
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://other.invalid/x").headers)
+        request.end(200)
+        load.end()
         assertTrue(sdk.refreshFlags())
         sdk.simulateFlag("test", JsonPrimitive("B"))
         assertNull(sdk.experiment("test"))
@@ -145,5 +152,44 @@ class DeliveryTest {
         assertEquals(4, next.pending)
         next.configureConsent(crashes = false)
         assertEquals(0, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 300))))
+    }
+
+    @Test
+    fun tracing() {
+        val sdk = Pulso("https://example.invalid", "pk_trace", "android", debug = true) { _, _ -> error("offline") }
+        sdk.setTracePropagationTargets(listOf("https://API.example.invalid:443"))
+        val root = sdk.beginSpan("checkout", buildJsonObject { put("step", "pay") })
+        assertTrue(Regex("00-[0-9a-f]{32}-[0-9a-f]{16}-01").matches(root.traceparent))
+        val child = root.child("db.query")
+        child.end("error")
+        child.end()
+        root.end()
+        val request = sdk.startRequest("POST", "https://api.example.invalid/users/123?email=a@b.invalid#x", root)
+        assertEquals(setOf("traceparent"), request.headers.keys)
+        request.end(0)
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://api.example.invalid.evil.invalid/").headers)
+        assertEquals(emptyMap(), sdk.startRequest("GET", "http://api.example.invalid/").headers)
+        val spans =
+            sdk.inspect().getValue("events").jsonArray.map { it.jsonObject }.filter {
+                it["kind"]?.jsonPrimitive?.content == "perf"
+            }
+        assertEquals(listOf("db.query", "checkout", "http.request"), spans.map { it["name"]!!.jsonPrimitive.content })
+        assertEquals(root.spanId, spans[0]["parentSpanId"]?.jsonPrimitive?.content)
+        assertEquals("error", spans[0]["status"]?.jsonPrimitive?.content)
+        assertNull(spans[1]["parentSpanId"])
+        assertEquals("/users/:id", spans[2]["attrs"]!!.jsonObject["path"]?.jsonPrimitive?.content)
+        assertEquals("error", spans[2]["status"]?.jsonPrimitive?.content)
+        assertFalse(spans.toString().contains("a@b.invalid"))
+
+        sdk.configureConsent(performance = false)
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://api.example.invalid/x").headers)
+        sdk.configureConsent(performance = true)
+        val late = sdk.beginSpan("late")
+        sdk.close()
+        late.end()
+        assertEquals(emptyMap(), sdk.startRequest("GET", "https://api.example.invalid/x").headers)
+        // Consent changes clear the inspector, so anything here was recorded without consent or after close.
+        val after = sdk.inspect().getValue("events").jsonArray
+        assertEquals(0, after.count { it.jsonObject["kind"]?.jsonPrimitive?.content == "perf" })
     }
 }

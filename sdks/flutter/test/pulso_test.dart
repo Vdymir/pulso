@@ -21,7 +21,7 @@ void main() {
           if (request.url.path == '/v1/feedback')
             return http.Response(request.body, offline ? 503 : 200);
           final events = jsonDecode(request.body)['events'] as List;
-          expect(events.length, 12);
+          expect(events.length, 14);
           final path = Platform.environment['PULSO_CAPTURE'];
           if (path != null)
             File('$path.parity').writeAsStringSync(request.body);
@@ -38,6 +38,18 @@ void main() {
     sdk.screenDuration('Home', 42);
     sdk.markAppReady();
     sdk.markAppReady();
+    sdk.setTracePropagationTargets(['https://api.example.invalid']);
+    final load = sdk.startScreenLoad('Home');
+    final request = sdk.startRequest(
+        'get', Uri.parse('https://api.example.invalid/items/42?token=private'),
+        parent: load);
+    expect(request.headers,
+        {'traceparent': '00-${load.traceId}-${request.span.spanId}-01'});
+    expect(
+        sdk.startRequest('GET', Uri.parse('https://other.invalid/x')).headers,
+        isEmpty);
+    request.end(200);
+    load.end();
     await sdk.refreshFlags();
     sdk.simulateFlag('test', 'B');
     expect(sdk.experiment('test'), isNull);
@@ -122,5 +134,65 @@ void main() {
     final missing = await create();
     expect(await missing.collectNativeCrashes(), 0);
     missing.close();
+  });
+  test('traces spans and propagates only to allowed origins', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sdk = await Pulso.create(
+        publicKey: 'pk_trace',
+        debug: true,
+        endpoint: 'https://example.invalid',
+        client: MockClient((request) async => http.Response('', 503)));
+    sdk.setTracePropagationTargets(['https://api.example.invalid:443']);
+    final root = sdk.beginSpan('checkout', attrs: {'step': 'pay'});
+    expect(RegExp(r'^00-[0-9a-f]{32}-[0-9a-f]{16}-01$').hasMatch(root.traceparent),
+        true);
+    final child = root.child('db.query');
+    child.end(status: 'error');
+    child.end();
+    root.end();
+    final seen = <http.BaseRequest>[];
+    final client = PulsoHttpClient(
+        sdk,
+        MockClient((request) async {
+          seen.add(request);
+          return http.Response('{}', request.url.host == 'api.example.invalid' ? 200 : 502);
+        }));
+    await client.get(Uri.parse('https://api.example.invalid/users/123?email=a@b.invalid'),
+        headers: {'authorization': 'Bearer app'});
+    await client.get(Uri.parse('https://cdn.other.invalid/a.png'));
+    expect(seen[0].headers['traceparent'], startsWith('00-'));
+    expect(seen[0].headers['authorization'], 'Bearer app');
+    expect(seen[1].headers.containsKey('traceparent'), false);
+    final spans =
+        (sdk.inspect()['events'] as List).where((e) => e['kind'] == 'perf').toList();
+    expect(spans.map((e) => e['name']),
+        ['db.query', 'checkout', 'http.request', 'http.request']);
+    expect(spans[0]['parentSpanId'], root.spanId);
+    expect(spans[0]['status'], 'error');
+    expect(spans[1].containsKey('parentSpanId'), false);
+    expect(spans[2]['attrs']['path'], '/users/:id');
+    expect(seen[0].headers['traceparent'],
+        '00-${spans[2]['traceId']}-${spans[2]['spanId']}-01');
+    expect(spans[3]['status'], 'error');
+    expect(jsonEncode(spans).contains('a@b.invalid'), false);
+
+    sdk.configureConsent(performance: false);
+    expect(
+        sdk
+            .startRequest('GET', Uri.parse('https://api.example.invalid/x'))
+            .headers,
+        isEmpty);
+    sdk.configureConsent(performance: true);
+    final late = sdk.beginSpan('late');
+    sdk.close();
+    late.end();
+    expect(
+        sdk
+            .startRequest('GET', Uri.parse('https://api.example.invalid/x'))
+            .headers,
+        isEmpty);
+    // Consent changes clear the inspector, so anything here was recorded without consent or after close.
+    expect((sdk.inspect()['events'] as List).where((e) => e['kind'] == 'perf'),
+        isEmpty);
   });
 }
