@@ -946,6 +946,14 @@ export const createApp = (db: DB, config: Config) => {
     if (goal !== undefined && goal.length > 120) return json({ error: "The goal event name is too long" }, 400);
     return json(attribution(db, a.id, rangeOf(days(c)), { model: model as AttributionModel, by: by as CampaignField, goal }));
   });
+  scoped("traces", (c, a) =>
+    json(metrics.traces(a.id, rangeOf(days(c)), { name: c.query("name") || undefined, slow: c.query("sort") === "slow" })),
+  );
+  scoped("traces/:traceId", (c, a) => {
+    const traceId = c.param("traceId") ?? "";
+    const result = /^[0-9a-f]{32}$/.test(traceId) ? metrics.trace(a.id, traceId) : null;
+    return result ? json(result) : json({ error: "not found" }, 404);
+  });
   scoped("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
   add(

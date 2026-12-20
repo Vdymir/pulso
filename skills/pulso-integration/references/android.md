@@ -132,6 +132,12 @@ pulso.captureMessage("Unexpected state")
 val end = pulso.startSpan("load_feed"); end()
 val items = pulso.measure("sync") { api.syncBlocking() }
 pulso.metric("feed.items", 42.0, "count")
+pulso.setTracePropagationTargets(listOf("https://api.example.invalid")) // traceparent only here
+val load = pulso.startScreenLoad("Checkout")
+val request = pulso.startRequest("GET", "https://api.example.invalid/cart", load)
+// add request.headers to the HTTP call, then:
+request.end(200)  // HTTP status, 0 for network failure
+load.end()
 ```
 
 ## Crashes

@@ -83,24 +83,26 @@ Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavi
 
 ## Client API
 
-| Method                                                                          | Purpose                                                                  |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `track(name, props?)`, `screen(name, props?)`                                   | Record a product event or screen view                                    |
-| `screenDuration(name, ms)`                                                      | Record foreground time without another screen view                       |
-| `setSuperProperties(props)`                                                     | Add properties to subsequent events and views                            |
-| `trackCampaign(campaign)`, `campaignFromUrl(url)`                               | Record where an app open came from ([attribution](attribution.md))       |
-| `identify(userId, traits?)`                                                     | Associate prior anonymous activity with the user and refresh flags       |
-| `reset()`                                                                       | Sign out, rotate the anonymous ID and start a new session                |
-| `linkRevenueCat(appUserId)`                                                     | Link a RevenueCat customer ID                                            |
-| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)`                    | Read feature flags or observe changes                                    |
-| `captureException(error, options?)`, `captureMessage(message)`                  | Report errors with optional tags, extra context or grouping fingerprints |
-| `addBreadcrumb({ category, message, data })`                                    | Attach context to subsequent errors                                      |
-| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)` | Record performance measurements                                          |
-| `markAppReady({ startedAt })`                                                   | Record `app.start` once. The argument is optional.                       |
-| `sendFeedback`, `requestFeature`, `reportBug`                                   | Submit feedback. Offline submissions return `{ queued: true }`.          |
-| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)`                    | Read, update or observe collection preferences                           |
-| `setAnalytics(bool)`, `setErrorReporting(bool)`                                 | Toggle analytics and error reporting individually                        |
-| `flush({ keepalive })`, `close()`                                               | Attempt delivery or release resources. Await flush before closing.       |
+| Method                                                                            | Purpose                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `track(name, props?)`, `screen(name, props?)`                                     | Record a product event or screen view                                    |
+| `screenDuration(name, ms)`                                                        | Record foreground time without another screen view                       |
+| `setSuperProperties(props)`                                                       | Add properties to subsequent events and views                            |
+| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                 | Record where an app open came from ([attribution](attribution.md))       |
+| `identify(userId, traits?)`                                                       | Associate prior anonymous activity with the user and refresh flags       |
+| `reset()`                                                                         | Sign out, rotate the anonymous ID and start a new session                |
+| `linkRevenueCat(appUserId)`                                                       | Link a RevenueCat customer ID                                            |
+| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)`                      | Read feature flags or observe changes                                    |
+| `captureException(error, options?)`, `captureMessage(message)`                    | Report errors with optional tags, extra context or grouping fingerprints |
+| `addBreadcrumb({ category, message, data })`                                      | Attach context to subsequent errors                                      |
+| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)`   | Record performance measurements                                          |
+| `markAppReady({ startedAt })`                                                     | Record `app.start` once. The argument is optional.                       |
+| `beginSpan(name, attrs?, parent?)`, `span.child(name)`, `startScreenLoad(screen)` | Record spans in a W3C trace. See [performance](performance.md).          |
+| `startRequest(method, url, parent?)`                                              | Measure a request; add `headers` and call `end(status)`                  |
+| `sendFeedback`, `requestFeature`, `reportBug`                                     | Submit feedback. Offline submissions return `{ queued: true }`.          |
+| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)`                      | Read, update or observe collection preferences                           |
+| `setAnalytics(bool)`, `setErrorReporting(bool)`                                   | Toggle analytics and error reporting individually                        |
+| `flush({ keepalive })`, `close()`                                                 | Attempt delivery or release resources. Await flush before closing.       |
 
 React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`, `useFeedback`, `useFeatureRequest` and `useBugReport`. Feedback hooks expose the states `idle`, `sending`, `sent`, `queued` and `error`.
 

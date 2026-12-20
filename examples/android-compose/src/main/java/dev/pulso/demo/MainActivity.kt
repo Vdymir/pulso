@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.SideEffect
 import dev.pulso.Pulso
 import dev.pulso.PulsoCampaign
 import dev.pulso.collectNativeCrashes
@@ -31,7 +32,10 @@ class MainActivity : ComponentActivity() {
             intent.dataString?.let { PulsoCampaign.fromUrl(it) }?.let(client::trackCampaign)
         }
         client.screen("Home")
+        client.setTracePropagationTargets(listOf("https://example.invalid"))
+        val load = client.startScreenLoad("Home")
         setContent {
+            SideEffect { load.end(); client.markAppReady() }
             Button(onClick={ client.track("demo_tap"); client.flush() }) { Text("Send demo event") }
         }
     }

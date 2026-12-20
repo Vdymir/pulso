@@ -103,6 +103,11 @@ pulso.captureMessage('Unexpected state');
 final end = pulso.startSpan('load_feed'); end();
 final items = await pulso.measure('sync', () => api.sync());
 pulso.metric('feed.items', 42, unit: 'count');
+pulso.setTracePropagationTargets(['https://api.example.invalid']); // traceparent only here
+final http = PulsoHttpClient(pulso); // every request becomes an http.request span
+final load = pulso.startScreenLoad('Checkout');
+await http.get(Uri.parse('https://api.example.invalid/cart'));
+load.end();
 ```
 
 With `observe: true` (default) the client also records slow frames (`frames.slow`).

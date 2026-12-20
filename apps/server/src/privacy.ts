@@ -10,7 +10,7 @@ import { nowMillis, DAY } from "./util.ts";
 /** Keys whose values are always replaced, whatever they hold. Same list as the SDKs. */
 const SECRET_KEY = /password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card/i;
 /** Identifier fields that must survive scrubbing so events still join to users and sessions. */
-const ID_KEYS = new Set(["id", "userId", "anonymousId", "externalId", "sessionId"]);
+const ID_KEYS = new Set(["id", "userId", "anonymousId", "externalId", "sessionId", "traceId", "spanId", "parentSpanId"]);
 const REDACTED = "[redacted]";
 
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi;

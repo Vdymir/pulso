@@ -17,6 +17,10 @@ Future<void> main() async {
   await client.collectNativeCrashes();
   final campaign = PulsoCampaign.fromUri(Uri.base);
   if (campaign != null) client.trackCampaign(campaign);
+  client.setTracePropagationTargets(['https://example.invalid']);
+  // Measures each request and adds traceparent only for the origins above.
+  final http = PulsoHttpClient(client);
+  final load = client.startScreenLoad('Home');
   runApp(
     MaterialApp(
       navigatorObservers: [client.navigatorObserver],
@@ -25,6 +29,7 @@ Future<void> main() async {
           child: ElevatedButton(
             onPressed: () async {
               client.track('demo_tap');
+              await http.get(Uri.parse('https://example.invalid/items'));
               await client.flush();
             },
             child: const Text('Send demo event'),
@@ -33,4 +38,8 @@ Future<void> main() async {
       ),
     ),
   );
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    load.end();
+    client.markAppReady();
+  });
 }

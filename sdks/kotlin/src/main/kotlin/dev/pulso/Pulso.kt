@@ -68,14 +68,15 @@ class Pulso(
     private var user: String? = null
     private var session = id()
     private var started = 0L
-    private var enabled = true
+    @Volatile private var enabled = true
     private var flags = JSONObject()
 
     @Volatile private var crashes = true
     private var nativeCursor = 0L
     @Volatile internal var handlesJvmCrashes = false
     private val crashFile = directory?.let { File(it, "pulso-$key.crash") }
-    private var performance = true
+    @Volatile private var performance = true
+    @Volatile private var propagationTargets = emptySet<String>()
     private val exposures = mutableMapOf<String, String>()
     private val secret =
         Regex(
@@ -296,7 +297,11 @@ class Pulso(
                 JSONObject()
                     .put("name", "app.start")
                     .put("unit", "ms")
-                    .put("value", (System.nanoTime() - launch) / 1e6),
+                    .put("value", (System.nanoTime() - launch) / 1e6)
+                    .put("attrs", JSONObject().put("type", "cold"))
+                    .put("traceId", Trace.id(16))
+                    .put("spanId", Trace.id(8))
+                    .put("status", "ok"),
             )
         }
     }
@@ -308,6 +313,52 @@ class Pulso(
         }
         return { duration }
     }
+
+    /** Start a span. Pass [parent] to nest it in the parent's trace; otherwise it starts a new trace. */
+    fun beginSpan(
+        name: String,
+        attrs: Map<String, Any> = emptyMap(),
+        parent: PulsoSpan? = null,
+    ): PulsoSpan = PulsoSpan(this, name, attrs, parent)
+
+    /** Start a `screen.load` span. End it when the screen shows its content. */
+    fun startScreenLoad(screen: String, parent: PulsoSpan? = null): PulsoSpan {
+        val name = route(screen)
+        return PulsoSpan(this, "screen.load", name?.let { mapOf("screen" to it) } ?: emptyMap(), parent, name != null)
+    }
+
+    /** Origins (`https://api.example.com`) whose requests get a `traceparent` header. Empty by default. */
+    fun setTracePropagationTargets(origins: List<String>) {
+        propagationTargets = origins.mapNotNull { Trace.origin(it) }.toSet()
+    }
+
+    /**
+     * Start an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
+     * request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
+     */
+    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest {
+        val (host, path) = Trace.normalize(url)
+        val attrs = mapOf("method" to method.uppercase().take(16), "host" to host, "path" to path)
+        val span = PulsoSpan(this, "http.request", attrs, parent)
+        val allowed = !worker.isShutdown && enabled && performance && Trace.origin(url) in propagationTargets
+        return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
+    }
+
+    internal fun recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: Map<String, Any>) =
+        enqueue {
+            record(
+                "perf",
+                JSONObject()
+                    .put("name", span.name)
+                    .put("unit", "ms")
+                    .put("value", duration)
+                    .put("attrs", JSONObject(attrs))
+                    .put("traceId", span.traceId)
+                    .put("spanId", span.spanId)
+                    .put("parentSpanId", span.parentSpanId)
+                    .put("status", status),
+            )
+        }
 
     fun <T> measure(name: String, action: () -> T): T {
         val end = startSpan(name)

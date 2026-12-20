@@ -154,7 +154,11 @@ CREATE TABLE IF NOT EXISTS perf (
   user_key TEXT,
   platform TEXT,
   app_version TEXT,
-  attrs TEXT
+  attrs TEXT,
+  trace_id TEXT,
+  span_id TEXT,
+  parent_span_id TEXT,
+  status TEXT
 );
 CREATE INDEX IF NOT EXISTS perf_app_name_ts ON perf(app_id, name, ts);
 
@@ -411,9 +415,25 @@ UPDATE revenue_events SET raw = json_remove(raw, '$.event.subscriber_attributes'
 WHERE json_valid(raw) AND json_type(raw, '$.event.subscriber_attributes') IS NOT NULL;
 `;
 
+/** Columns added after a table first shipped. `CREATE TABLE IF NOT EXISTS` leaves older databases without them. */
+const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
+  ["perf", "trace_id", "TEXT"],
+  ["perf", "span_id", "TEXT"],
+  ["perf", "parent_span_id", "TEXT"],
+  ["perf", "status", "TEXT"],
+];
+const INDEXES_ON_ADDED_COLUMNS = `
+CREATE INDEX IF NOT EXISTS perf_app_trace ON perf(app_id, trace_id) WHERE trace_id IS NOT NULL;
+`;
+
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  for (const [table, column, type] of ADDED_COLUMNS) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+  db.exec(INDEXES_ON_ADDED_COLUMNS);
   db.exec(MIGRATIONS);
   return db;
 };

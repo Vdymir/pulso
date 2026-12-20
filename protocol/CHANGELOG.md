@@ -1,6 +1,8 @@
 # Protocol changelog
 
-## Unreleased
+## 1.1.0
+
+Added optional W3C trace context to `perf` events: `traceId` (32 lowercase hex), `spanId` and `parentSpanId` (16 lowercase hex, never all zeros) and `status` (`ok` or `error`). A span ends at `ts` and lasts `value` milliseconds. Reserved names: `app.start` (attribute `type`: `cold` or `warm`), `screen.load` (attribute `screen`) and `http.request` (attributes `method`, `host`, `path` without query, `status`). Servers older than 1.1.0 ignore the new fields, so clients can send them unconditionally.
 
 Added the reserved `campaign_open` track event for campaign attribution. It uses existing `track` props, so the wire format and schemas do not change.
 

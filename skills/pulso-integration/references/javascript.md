@@ -128,7 +128,18 @@ const span = pulso.startSpan("load_feed");
 span.end();
 await pulso.measure("sync", () => syncAll());
 pulso.markAppReady(); // records app.start once
+
+// Traces: a screen load with a child request. Add request.headers to the call.
+const load = pulso.startScreenLoad("Checkout");
+const request = pulso.startRequest("GET", "https://api.example.invalid/cart", load);
+const res = await fetch("https://api.example.invalid/cart", { headers: request.headers });
+request.end(res.status);
+load.end();
 ```
+
+`traceparent` is only added for origins in `performance.tracePropagationTargets` (empty by default)
+and only with performance consent. With `instrumentFetch: true` every `fetch` becomes an
+`http.request` span automatically. See `docs/performance.md`.
 
 Web Vitals (LCP, INP, CLS, FCP, TTFB) are collected in browsers. Use `beforeSend(event)` to drop
 (`return null`) or scrub events; default redaction already masks common secret keys, emails and

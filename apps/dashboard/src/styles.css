@@ -1598,3 +1598,46 @@ button.primary[aria-disabled="true"]:hover {
   border-color: var(--status-warning);
   color: var(--text);
 }
+/* Trace waterfall: one row per span, bars positioned by offset and duration within the trace. */
+.waterfall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.waterfall li {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) 3fr 80px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.waterfall-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waterfall-track {
+  position: relative;
+  height: 10px;
+  background: var(--hover-wash);
+  border-radius: 4px;
+}
+.waterfall-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--series-1);
+  border-radius: 4px;
+}
+.waterfall li.failed .waterfall-bar {
+  background: var(--series-8);
+}
+.waterfall li.failed strong {
+  color: var(--danger-text);
+}
+.waterfall-ms {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

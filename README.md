@@ -12,7 +12,7 @@ Build [saved reports](docs/reports.md) with your own metrics, date ranges and fi
 
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
-[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [Native symbolication](docs/symbolication.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
+[SDK reference](docs/sdk.md) · [Performance and tracing](docs/performance.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [Native symbolication](docs/symbolication.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
 
@@ -63,7 +63,7 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 | Portfolio   | Net revenue, MRR, active users, subscriptions and open issues across apps                                                         |
 | Engagement  | DAU, WAU, MAU, sessions, screens, funnels, weekly retention and user timelines                                                    |
 | Reliability | Crash-free users and sessions by release, grouped errors, regressions, breadcrumbs and affected paying users                      |
-| Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates                                                                   |
+| Performance | Startup, screen loads, Web Vitals, traced spans, HTTP latency and error rates                                                     |
 | Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
 | Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
 | Reports     | Saved dashboards per app with numbers, trends, top lists, filters and date ranges, private or shared                              |

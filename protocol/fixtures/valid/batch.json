@@ -13,7 +13,18 @@
     { "kind": "session_end", "durationMs": 100, "id": "ev4", "ts": 1700000000102 },
     { "kind": "alias", "provider": "revenuecat", "externalId": "rc", "id": "ev5", "ts": 1700000000004 },
     { "kind": "identify", "userId": "buyer", "id": "ev6", "ts": 1700000000005 },
-    { "kind": "perf", "name": "app.start", "value": 90, "unit": "ms", "id": "ev7", "ts": 1700000000006 },
+    {
+      "kind": "perf",
+      "name": "app.start",
+      "value": 90,
+      "unit": "ms",
+      "id": "ev7",
+      "ts": 1700000000006,
+      "attrs": { "type": "cold" },
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "00f067aa0ba902b7",
+      "status": "ok"
+    },
     { "kind": "error", "type": "Error", "message": "Test", "fatal": false, "id": "ev8", "ts": 1700000000007 }
   ]
 }

@@ -81,6 +81,7 @@ class Pulso(
     private var crashes = true
     private var performance = true
     private var closed = false
+    private var propagationTargets = emptySet<String>()
     private val events = mutableListOf<JsonObject>()
     private val outbox = mutableListOf<JsonObject>()
     private val history = mutableListOf<JsonObject>()
@@ -324,8 +325,68 @@ class Pulso(
     fun markAppReady() {
         if (!ready && enabled && performance) {
             ready = true
-            metric("app.start", launch.elapsedNow().inWholeNanoseconds / 1e6)
+            record(
+                "perf",
+                buildJsonObject {
+                    put("name", "app.start")
+                    put("unit", "ms")
+                    put("value", launch.elapsedNow().inWholeNanoseconds / 1e6)
+                    put("attrs", buildJsonObject { put("type", "cold") })
+                    put("traceId", Trace.id(16))
+                    put("spanId", Trace.id(8))
+                    put("status", "ok")
+                },
+            )
         }
+    }
+
+    /** Start a span. Pass [parent] to nest it in the parent's trace; otherwise it starts a new trace. */
+    fun beginSpan(name: String, attrs: JsonObject = empty, parent: PulsoSpan? = null) =
+        PulsoSpan(this, name, attrs, parent)
+
+    /** Start a `screen.load` span. End it when the screen shows its content. */
+    fun startScreenLoad(screen: String, parent: PulsoSpan? = null): PulsoSpan {
+        val name = route(screen)
+        val attrs = name?.let { buildJsonObject { put("screen", it) } } ?: empty
+        return PulsoSpan(this, "screen.load", attrs, parent, name != null)
+    }
+
+    /** Origins (`https://api.example.com`) whose requests get a `traceparent` header. Empty by default. */
+    fun setTracePropagationTargets(origins: List<String>) {
+        propagationTargets = origins.mapNotNull { Trace.origin(it) }.toSet()
+    }
+
+    /**
+     * Start an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
+     * request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
+     */
+    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest {
+        val (host, path) = Trace.normalize(url)
+        val attrs = buildJsonObject {
+            put("method", method.uppercase().take(16))
+            put("host", host)
+            put("path", path)
+        }
+        val span = PulsoSpan(this, "http.request", attrs, parent)
+        val allowed = !closed && enabled && performance && Trace.origin(url) in propagationTargets
+        return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
+    }
+
+    internal fun recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: JsonObject) {
+        if (!duration.isFinite()) return
+        record(
+            "perf",
+            buildJsonObject {
+                put("name", span.name)
+                put("unit", "ms")
+                put("value", duration)
+                put("attrs", attrs)
+                put("traceId", span.traceId)
+                put("spanId", span.spanId)
+                span.parentSpanId?.let { put("parentSpanId", it) }
+                put("status", status)
+            },
+        )
     }
 
     fun startSpan(name: String, attrs: JsonObject = empty): () -> Double {

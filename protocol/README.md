@@ -1,6 +1,6 @@
 # Pulso Protocol v1
 
-The OpenAPI 3.1 document uses JSON syntax, a subset of YAML. Generate the standalone JSON Schemas with Node 22.18+ using `node protocol/generate.mjs`. The schemas describe client requests. Existing clients may omit the SDK descriptor. Event variants cover tracking, screens, sessions, identity, aliases, errors and performance.
+The OpenAPI 3.1 document uses JSON syntax, a subset of YAML. Generate the standalone JSON Schemas with Node 22.18+ using `node protocol/generate.mjs`. The schemas describe client requests. Existing clients may omit the SDK descriptor. Event variants cover tracking, screens, sessions, identity, aliases, errors and performance. Performance events may carry W3C trace context (`traceId`, `spanId`, `parentSpanId`, `status`) so spans from one operation form a tree; see the changelog for reserved span names.
 
 POST UTF-8 JSON over HTTPS with the public key in the key query parameter or x-pulso-key header. Use Unix milliseconds and stable, globally unique IDs across retries. Keep identity in the body. A batch contains up to 200 events and at most 1,000,000 bytes. Optional gzip uses gzip=1 and the same inflated limit. Invalid envelopes return 400. Inside a valid envelope the server validates each event independently. A 200 acknowledges the entire batch including rejected rows. Counts describe validation, not unique inserts. Retry network failures, 408, 429 and 5xx with backoff. Split oversized batches. Never retry accepted rows with fresh IDs.
 

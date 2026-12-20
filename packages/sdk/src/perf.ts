@@ -98,8 +98,30 @@ export interface HttpInfo {
   durationMs: number;
 }
 
-/** Envuelve `fetch` global para medir las llamadas de la app; ignora las que van a `skipPrefix`. */
-export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) => void): (() => void) => {
+/** Lets the caller trace each request: headers to add before it is sent and a callback when it settles. */
+export type RequestTracer = (
+  method: string,
+  url: string,
+) => { headers: Readonly<Record<string, string>>; end: (status: number) => void } | undefined;
+
+/** Copies the request headers and adds the tracer's, without replacing a header the app already set. */
+const withHeaders = (
+  input: Parameters<FetchLike>[0],
+  init: Parameters<FetchLike>[1],
+  extra: Readonly<Record<string, string>>,
+) => {
+  const H = (globalThis as { Headers?: typeof Headers }).Headers;
+  if (!H || Object.keys(extra).length === 0) return init;
+  const headers = new H(init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined));
+  for (const [k, v] of Object.entries(extra)) if (!headers.has(k)) headers.set(k, v);
+  return { ...init, headers };
+};
+
+/**
+ * Wraps global `fetch` to measure the app's requests, skipping those that start with `skipPrefix`.
+ * With `trace`, each request also gets the tracer's headers and is reported back when it settles.
+ */
+export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) => void, trace?: RequestTracer): (() => void) => {
   const g = globalThis as { fetch?: FetchLike };
   const original = g.fetch;
   if (!original) return noop;
@@ -108,8 +130,16 @@ export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) 
     if (url.startsWith(skipPrefix)) return original(input, init);
     const method = (init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
     const start = monotonic();
+    let traced: ReturnType<RequestTracer>;
+    try {
+      traced = trace?.(method, url);
+      if (traced) init = withHeaders(input, init, traced.headers);
+    } catch {
+      traced = undefined;
+    }
     const done = (status: number) => {
       try {
+        traced?.end(status);
         onRequest({ method, ...normalizeUrl(url), status, durationMs: monotonic() - start });
       } catch {
         // la medición nunca rompe la petición
