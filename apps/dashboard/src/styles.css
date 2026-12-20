@@ -910,6 +910,18 @@ fieldset.choices {
   padding: 0;
   min-width: 0;
 }
+fieldset.panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0;
+  padding: 12px 16px 16px;
+  min-width: 0;
+}
+fieldset.panel legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
 fieldset.choices {
   display: flex;
   flex-direction: column;

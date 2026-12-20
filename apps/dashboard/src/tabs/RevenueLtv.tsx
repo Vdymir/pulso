@@ -61,8 +61,9 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
       >
         {WINDOWS.map((d) => (
           <option key={d} value={d}>
-            {tr("First seen in the last ", "Alta en los últimos ")}
-            {d >= 365 ? `${d / 365} ${d === 365 ? tr("year", "año") : tr("years", "años")}` : `${d} ${tr("days", "días")}`}
+            {d === 365
+              ? tr("First seen in the last year", "Alta en el último año")
+              : `${tr("First seen in the last", "Alta en los últimos")} ${d > 365 ? `${d / 365} ${tr("years", "años")}` : `${d} ${tr("days", "días")}`}`}
           </option>
         ))}
       </select>
@@ -255,8 +256,8 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
       {data.total.users > 0 && hasLines && (
         <p className="muted small" style={{ margin: 0 }}>
           {tr(
-            "Revenue per user at each day mark. Each line ends at the last mark every user in its group reached. Marks are evenly spaced, not to scale.",
-            "Ingresos por usuario en cada día. Cada línea termina en el último día al que llegaron todos los usuarios de su grupo. Los días están equiespaciados, no a escala.",
+            `Revenue per user at each day mark, for all users and the ${CHART_GROUPS} largest groups; the table lists every group. Each line ends at the last mark every user in its group reached. Marks are evenly spaced, not to scale.`,
+            `Ingresos por usuario en cada día, para todos los usuarios y los ${CHART_GROUPS} grupos más grandes; la tabla muestra todos los grupos. Cada línea termina en el último día al que llegaron todos los usuarios de su grupo. Los días están equiespaciados, no a escala.`,
           )}
         </p>
       )}

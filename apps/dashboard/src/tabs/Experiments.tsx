@@ -324,7 +324,7 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
           />
         </label>
       </div>
-      <fieldset className="stack">
+      <fieldset className="stack panel">
         <legend>{tr("Variants and expected split", "Variantes y reparto esperado")}</legend>
         <p className="muted small" style={{ margin: 0 }}>
           {tr(
@@ -379,7 +379,7 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
           )}
         </div>
       </fieldset>
-      <fieldset className="stack">
+      <fieldset className="stack panel">
         <legend>{tr("Guardrails", "Métricas de protección")}</legend>
         <p className="muted small" style={{ margin: 0 }}>
           {tr(
@@ -473,6 +473,15 @@ const VERDICT_LABEL: Record<ExperimentResults["verdict"]["state"], string> = {
   inconclusive: tr("No clear difference", "Sin diferencia clara"),
   better: tr("A variant converts better", "Una variante convierte mejor"),
   worse: tr("The variants convert worse", "Las variantes convierten peor"),
+};
+
+/** Short status next to the verdict title. */
+const VERDICT_BADGE: Record<ExperimentResults["verdict"]["state"], string> = {
+  collecting: tr("Not yet", "Aún no"),
+  srm: tr("Check setup", "Revisar configuración"),
+  inconclusive: tr("Inconclusive", "No concluyente"),
+  better: tr("Winner", "Ganadora"),
+  worse: tr("Worse", "Peor"),
 };
 
 /** One plain-language sentence for the verdict. */
@@ -719,7 +728,7 @@ const ResultsView = ({ r }: { r: ExperimentResults }) => {
         <div className="card-head">
           <h2>{VERDICT_LABEL[r.verdict.state]}</h2>
           <span className={`badge ${r.verdict.state === "better" ? "good" : r.verdict.state === "inconclusive" ? "" : "warn"}`}>
-            {r.verdict.state}
+            {VERDICT_BADGE[r.verdict.state]}
           </span>
         </div>
         <p style={{ margin: 0 }}>{verdictText(r)}</p>
