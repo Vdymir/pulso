@@ -26,6 +26,13 @@ import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
 import { sessionTimelines } from "./session-timeline.ts";
 import { experiment } from "./experiment.ts";
+import {
+  createExperiments,
+  experimentSchema,
+  type ExperimentInput,
+  MAX_EXPERIMENTS,
+  type SavedExperiment,
+} from "./experiments.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { ATTRIBUTION_MODELS, CAMPAIGN_FIELDS, attribution, type AttributionModel, type CampaignField } from "./attribution.ts";
@@ -142,6 +149,10 @@ export const createApp = (db: DB, config: Config) => {
   const cohorts = createCohorts(db, now);
   const rc = createRevenueCat(db);
   const reports = createReports(db, { now });
+  const experiments = createExperiments(db, {
+    now,
+    flag: (appId, key) => loadFlags(appId).find((f) => f.key === key) ?? null,
+  });
   const access = createAccess(db, config.adminToken, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
@@ -1442,6 +1453,92 @@ export const createApp = (db: DB, config: Config) => {
       return noContent();
     },
     { guard: "write", audit: "cohort.delete" },
+  );
+
+  // ───────── Saved experiments ─────────
+  // Definitions are per app; results, the SRM check and the verdict are computed on read (see experiments.ts).
+  // They live under experiments/saved so the ad-hoc GET /api/apps/:appId/experiments keeps its contract.
+
+  const invalidExperiment = (detail: string | undefined) => json({ error: "Invalid experiment", detail }, 400);
+  const experimentAudit = (e: SavedExperiment, previous?: SavedExperiment) => ({
+    name: e.name,
+    key: e.key,
+    goal: e.goal,
+    status: e.status,
+    variants: e.variants.length,
+    ...(previous && previous.status !== e.status ? { previousStatus: previous.status } : {}),
+  });
+  /** Validates a body and fills in the variants from the flag, or returns the 400 response. */
+  const experimentInput = (appId: string, body: unknown) => {
+    const parsed = experimentSchema.safeParse(body);
+    if (!parsed.success) return invalidExperiment(issueOf(parsed.error));
+    const resolved = experiments.resolve(appId, parsed.data);
+    return "problem" in resolved ? invalidExperiment(resolved.problem) : { input: parsed.data as ExperimentInput, ...resolved };
+  };
+
+  scoped("experiments/saved", (_c, a) => json({ experiments: experiments.list(a.id) }));
+  scoped("experiments/saved/:experimentId", (c, a) => {
+    const e = experiments.get(a.id, c.param("experimentId"));
+    return e ? json(e) : json({ error: "not found" }, 404);
+  });
+  scoped("experiments/saved/:experimentId/results", (c, a) => {
+    const e = experiments.get(a.id, c.param("experimentId"));
+    if (!e) return json({ error: "not found" }, 404);
+    const range = Math.min(Math.max(Math.trunc(days(c)) || 30, 1), 365);
+    return json(experiments.results(a.id, e, range));
+  });
+
+  add(
+    "POST",
+    "/api/apps/:appId/experiments/saved",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = experimentInput(a.id, yield* c.body);
+        if (!("input" in body)) return body;
+        if (experiments.nameTaken(a.id, body.input.name))
+          return json({ error: "An experiment with that name already exists" }, 409);
+        if (experiments.full(a.id)) return json({ error: `An app can have at most ${MAX_EXPERIMENTS} experiments` }, 409);
+        const e = experiments.create(a.id, body.input.name, body.input.status, body.definition, c.principal?.id ?? null);
+        c.audit.target = e.id;
+        c.audit.details = experimentAudit(e);
+        return json(e, 201);
+      }),
+    { guard: "write", audit: "experiment.create", limit: 20_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/experiments/saved/:experimentId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        const previous = a ? experiments.get(a.id, c.param("experimentId")) : null;
+        if (!a || !previous) return json({ error: "not found" }, 404);
+        const body = experimentInput(a.id, yield* c.body);
+        if (!("input" in body)) return body;
+        if (experiments.nameTaken(a.id, body.input.name, previous.id))
+          return json({ error: "An experiment with that name already exists" }, 409);
+        const e = experiments.update(a.id, previous, body.input.name, body.input.status, body.definition);
+        c.audit.target = e.id;
+        c.audit.details = experimentAudit(e, previous);
+        return json(e);
+      }),
+    { guard: "write", audit: "experiment.update", limit: 20_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/experiments/saved/:experimentId",
+    (c) => {
+      const e = experiments.get(c.param("appId"), c.param("experimentId"));
+      if (!e || !experiments.remove(c.param("appId"), e.id)) return json({ error: "not found" }, 404);
+      c.audit.target = e.id;
+      c.audit.details = { name: e.name, key: e.key };
+      return noContent();
+    },
+    { guard: "write", audit: "experiment.delete" },
   );
 
   // ───────── Audit log and Security Center (admins only) ─────────

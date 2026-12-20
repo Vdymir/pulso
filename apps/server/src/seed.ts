@@ -9,6 +9,7 @@
 import { Console, Effect } from "effect";
 import { fileURLToPath } from "node:url";
 import { openDb, tx } from "./db.ts";
+import { createExperiments } from "./experiments.ts";
 import { createIngest, type IngestEvent } from "./ingest.ts";
 import { createRevenueCat } from "./revenuecat.ts";
 import { nowMillis, DAY, token } from "./util.ts";
@@ -190,6 +191,28 @@ const insertApp = db.prepare(
 const insertFlag = db.prepare(
   "INSERT OR REPLACE INTO flags (app_id, key, type, default_value, enabled, rules, rollout, description, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
 );
+
+/** One saved experiment over the new-paywall flag, whose planned run ended yesterday, so the demo shows a verdict. */
+const seedExperiment = (appId: string) =>
+  createExperiments(db, { now: () => NOW }).create(
+    appId,
+    "New paywall",
+    "running",
+    {
+      key: "new-paywall",
+      hypothesis: "The v2 paywall gets more users to start a trial",
+      control: "control",
+      variants: [
+        { name: "control", weight: 50 },
+        { name: "v2", weight: 50 },
+      ],
+      goal: "trial_started",
+      windowHours: null,
+      start: start + (DAYS - 31) * DAY,
+      end: start + (DAYS - 1) * DAY,
+    },
+    null,
+  );
 
 for (const spec of APPS) {
   const previousName = spec.name === "Recipes+" ? "Recetas+" : spec.name === "Notes Pro" ? "Notas Pro" : spec.name;
@@ -517,6 +540,7 @@ for (const spec of APPS) {
       metadata: { device: { model: "demo" } },
     });
   }
+  seedExperiment(appId);
   if (rejected > 0) throw new Error(`${spec.name}: the server rejected ${rejected} simulated events`);
   Effect.runSync(Console.log(`✓ ${spec.name}: appId=${appId} publicKey=${publicKey} · ${revenue.length} RevenueCat events`));
 }
