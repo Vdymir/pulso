@@ -63,6 +63,8 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 | Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
 | Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
 
+Funnels can be open or closed, filter steps on event properties and split by platform or app version; session paths show what users do before or after any event. See [Funnels and paths](docs/funnels.md).
+
 Your data stays on your server. Pulso scrubs emails, tokens and card numbers before storing them, lets each app expire old data and exports or erases everything about one user for access and erasure requests. See [Privacy and data protection](docs/privacy.md).
 
 ## Screenshots

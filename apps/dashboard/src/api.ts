@@ -33,6 +33,8 @@ const messages: Record<string, string> = {
     "Indica el flag y el evento de conversión",
   ),
   "Choose between 2 and 10 funnel steps": tr("Choose between 2 and 10 funnel steps", "Elige entre 2 y 10 pasos del embudo"),
+  "Invalid funnel definition": tr("Invalid funnel definition", "Definición del embudo no válida"),
+  "Invalid path definition": tr("Invalid path definition", "Definición de rutas no válida"),
   "Invalid key (letters, numbers, _ . : -)": tr(
     "Invalid key (letters, numbers, _ . : -)",
     "Clave no válida (letras, números, _ . : -)",
@@ -453,6 +455,36 @@ export interface FunnelStep {
   conversion: number | null;
   stepConversion: number | null;
   medianSecFromPrev: number | null;
+}
+export type FilterOp = "eq" | "neq" | "contains" | "gt" | "lt" | "exists" | "not_exists";
+export interface PropertyFilter {
+  property: string;
+  op: FilterOp;
+  value?: string;
+}
+export type FunnelMode = "closed" | "open";
+export type FunnelBreakdownBy = "platform" | "app_version";
+export interface FunnelBreakdown {
+  by: FunnelBreakdownBy;
+  segments: { value: string; users: number; steps: FunnelStep[] }[];
+  omitted: number;
+}
+export interface PathNode {
+  id: number;
+  parent: number | null;
+  depth: number;
+  type: "event" | "end" | "other";
+  name: string | null;
+  sessions: number;
+  share: number | null;
+}
+export interface PathResult {
+  event: string;
+  direction: "forward" | "backward";
+  depth: number;
+  sessions: number;
+  sampled: boolean;
+  nodes: PathNode[];
 }
 export interface Cohort {
   week: string;

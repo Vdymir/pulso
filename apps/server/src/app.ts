@@ -25,6 +25,7 @@ import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
+import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
@@ -117,6 +118,7 @@ export const createApp = (db: DB, config: Config) => {
   });
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const metrics = createMetrics(db);
+  const explore = createExplore(db);
   const releaseHealth = createReleaseHealth(db);
   const cohorts = createCohorts(db, now);
   const rc = createRevenueCat(db);
@@ -884,29 +886,40 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("flags", (c, a) => json(loadFlags(a.id)));
 
-  // Computing a funnel only reads data, even though the steps travel in a POST body.
-  add(
-    "POST",
-    "/api/apps/:appId/funnel",
-    (c) =>
-      Effect.gen(function* () {
-        const a = requireApp(c);
-        if (!a) return json({ error: "not found" }, 404);
-        const body = z
-          .object({
-            steps: z.array(z.string().min(1).max(120)).min(2).max(10),
-            days: z.number().default(30),
-            windowHours: z
-              .number()
-              .min(1)
-              .max(24 * 90)
-              .default(24),
-          })
-          .safeParse(yield* c.body);
-        if (!body.success) return json({ error: "Choose between 2 and 10 funnel steps" }, 400);
-        return json(metrics.funnel(a.id, body.data.steps, rangeOf(body.data.days), body.data.windowHours * 3_600_000));
-      }),
-    { guard: "read" },
+  // Computing a funnel or a path only reads data, even though the definition travels in a POST body.
+  const explorePost = <S extends z.ZodType>(
+    path: string,
+    schema: S,
+    invalid: (issue: z.core.$ZodIssue | undefined) => string,
+    handler: (a: AppRow, input: z.output<S>) => unknown,
+  ) =>
+    add(
+      "POST",
+      `/api/apps/:appId/${path}`,
+      (c) =>
+        Effect.gen(function* () {
+          const a = requireApp(c);
+          if (!a) return json({ error: "not found" }, 404);
+          const body = schema.safeParse(yield* c.body);
+          if (!body.success) return json({ error: invalid(body.error.issues[0]) }, 400);
+          return json(handler(a, body.data));
+        }),
+      { guard: "read" },
+    );
+  // Options added with open funnels, step filters and breakdowns get their own message; the rest keep the original one.
+  const funnelError = (issue: z.core.$ZodIssue | undefined) =>
+    issue && (issue.path.includes("where") || issue.path[0] === "mode" || issue.path[0] === "by")
+      ? "Invalid funnel definition"
+      : "Choose between 2 and 10 funnel steps";
+  explorePost("funnel", funnelSchema, funnelError, (a, input) => explore.funnel(a.id, input, rangeOf(input.days)));
+  explorePost("funnel/breakdown", breakdownSchema, funnelError, (a, input) =>
+    explore.funnelBreakdown(a.id, input, rangeOf(input.days), input.by),
+  );
+  explorePost(
+    "paths",
+    pathsSchema,
+    () => "Invalid path definition",
+    (a, input) => explore.paths(a.id, input, rangeOf(input.days)),
   );
 
   add(
