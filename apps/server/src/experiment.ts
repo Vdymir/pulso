@@ -130,3 +130,102 @@ export function experiment(
     };
   });
 }
+
+// ───────── Sample ratio mismatch ─────────
+
+/** SRM alarm threshold. Strict on purpose: the check runs on every read, so a looser one would cry wolf. */
+export const SRM_P_VALUE = 0.001;
+/** The chi-square approximation needs at least this many expected users in every variant. */
+export const SRM_MIN_EXPECTED = 5;
+
+/** Natural logarithm of the gamma function (Lanczos approximation, g = 7). */
+const logGamma = (z: number): number => {
+  const c = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+  ];
+  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+  const x = z - 1;
+  let sum = c[0] as number;
+  for (let i = 1; i < c.length; i++) sum += (c[i] as number) / (x + i);
+  const t = x + 7.5;
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(sum);
+};
+
+/** Regularized upper incomplete gamma function Q(a, x), by series below a + 1 and a continued fraction above. */
+const gammaQ = (a: number, x: number): number => {
+  if (x <= 0) return 1;
+  const front = Math.exp(-x + a * Math.log(x) - logGamma(a));
+  if (x < a + 1) {
+    let term = 1 / a,
+      sum = term;
+    for (let n = 1; n < 1000 && Math.abs(term) > Math.abs(sum) * 1e-15; n++) {
+      term *= x / (a + n);
+      sum += term;
+    }
+    return Math.max(0, 1 - sum * front);
+  }
+  // Lentz's method for the continued fraction.
+  const tiny = 1e-300;
+  let b = x + 1 - a,
+    c = 1 / tiny,
+    d = 1 / b,
+    h = d;
+  for (let i = 1; i < 1000; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < tiny) d = tiny;
+    c = b + an / c;
+    if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < 1e-15) break;
+  }
+  return Math.min(1, front * h);
+};
+
+/** Probability that a chi-square variable with `df` degrees of freedom is at least `statistic`. */
+export const chiSquarePValue = (statistic: number, df: number) => (statistic <= 0 ? 1 : gammaQ(df / 2, statistic / 2));
+
+/**
+ * Sample ratio mismatch: a chi-square goodness-of-fit test of the exposed users per variant against the expected
+ * traffic weights. Variants seen in exposures but missing from the weights are listed apart and left out of the test.
+ */
+export function sampleRatio(
+  observed: readonly { variant: string; users: number }[],
+  weights: readonly { name: string; weight: number }[],
+) {
+  const users = new Map(observed.map((o) => [o.variant, Number(o.users)]));
+  const totalWeight = weights.reduce((sum, w) => sum + w.weight, 0);
+  const total = weights.reduce((sum, w) => sum + (users.get(w.name) ?? 0), 0);
+  const variants = weights.map((w) => {
+    const count = users.get(w.name) ?? 0;
+    const expectedShare = w.weight / totalWeight;
+    return {
+      variant: w.name,
+      users: count,
+      expectedUsers: total * expectedShare,
+      expectedShare,
+      observedShare: total > 0 ? count / total : 0,
+    };
+  });
+  const checked = variants.length >= 2 && variants.every((v) => v.expectedUsers >= SRM_MIN_EXPECTED);
+  const chiSquare = checked ? variants.reduce((sum, v) => sum + (v.users - v.expectedUsers) ** 2 / v.expectedUsers, 0) : null;
+  const pValue = chiSquare === null ? null : chiSquarePValue(chiSquare, variants.length - 1);
+  const known = new Set(weights.map((w) => w.name));
+  return {
+    checked,
+    threshold: SRM_P_VALUE,
+    users: total,
+    chiSquare,
+    degreesOfFreedom: variants.length - 1,
+    pValue,
+    mismatch: pValue !== null && pValue < SRM_P_VALUE,
+    variants,
+    /** Exposed users whose variant is not one of the expected ones. */
+    unexpected: observed.filter((o) => !known.has(o.variant)).map((o) => ({ variant: o.variant, users: Number(o.users) })),
+  };
+}
+export type SampleRatio = ReturnType<typeof sampleRatio>;

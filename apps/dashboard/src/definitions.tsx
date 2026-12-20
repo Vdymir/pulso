@@ -120,6 +120,20 @@ const DEFINITIONS = {
       "Diferencia de conversión en puntos porcentuales con un intervalo de Newcombe al 95 % y diferencia de ingresos por usuario con un intervalo normal al 95 %. Solo es clara si el intervalo excluye el cero.",
     ),
   ],
+  experimentSrm: () => [
+    tr("Split check (SRM)", "Comprobación del reparto (SRM)"),
+    tr(
+      "A chi-square goodness-of-fit test of exposed users per variant against the expected weights. Below p = 0.001 the split is a sample ratio mismatch and the verdict is blocked. It runs once every variant expects at least 5 users; values outside the variants are listed but not tested.",
+      "Prueba chi-cuadrado de bondad de ajuste de los usuarios expuestos por variante frente a los pesos esperados. Por debajo de p = 0,001 el reparto está descuadrado (SRM) y el veredicto se bloquea. Se calcula cuando cada variante espera al menos 5 usuarios; los valores que no son variantes se muestran pero no se prueban.",
+    ),
+  ],
+  experimentVerdict: () => [
+    tr("Verdict", "Veredicto"),
+    tr(
+      "Split mismatch first, then collecting until every variant has 100 exposed users, the run has lasted 7 days and the planned end has passed. After that, a variant is better or worse when the 95% interval of its difference excludes zero, and inconclusive otherwise.",
+      "Primero el descuadre del reparto; después, recogiendo datos hasta que cada variante tiene 100 usuarios expuestos, la ejecución dura 7 días y ha pasado el fin previsto. A partir de ahí una variante es mejor o peor cuando el intervalo del 95 % de su diferencia excluye el cero, y no concluyente si no.",
+    ),
+  ],
 } satisfies Record<string, () => [string, string]>;
 
 export type MetricId = keyof typeof DEFINITIONS;

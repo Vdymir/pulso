@@ -125,6 +125,8 @@ Each variant shows a Wilson interval for its conversion rate. Every other varian
 
 The API accepts the same options: `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, with `start` and `end` as ISO 8601 dates or epoch milliseconds.
 
+To keep an experiment with its expected split, run dates and a verdict that waits for mature data, save it as described in [Experiments](experiments.md).
+
 With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/pulso/devtools` on the web or `<PulsoDebugger client={pulso} />` from `@vdymirlabs/pulso-expo/debugger.js` on mobile. Pass `language="es"` for Spanish. Clearing the 50-event local history leaves the delivery queue intact. Disable debug mode in production.
 
 **Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting paying users and separates **active subscribers** (a paid production subscription covered the error) from **buyers** (any production purchase at any time, which does not prove lost revenue). It also shows which share of events carries a user ID, because anonymous errors cannot be matched to purchases, and version and OTA release details.

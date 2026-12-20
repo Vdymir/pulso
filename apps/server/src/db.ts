@@ -404,6 +404,22 @@ CREATE TABLE IF NOT EXISTS cohorts (
   updated_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS cohorts_app_name ON cohorts(app_id, name COLLATE NOCASE);
+
+-- Saved experiments. definition is JSON: flag key, hypothesis, control, weighted variants, goal, window and
+-- planned run. Results are computed on read from experiment_exposure events (see experiments.ts).
+CREATE TABLE IF NOT EXISTS experiments (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  definition TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'running', 'stopped')),
+  started_at INTEGER,
+  stopped_at INTEGER,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS experiments_app_name ON experiments(app_id, name COLLATE NOCASE);
 `;
 
 /**

@@ -12,7 +12,7 @@ Build [saved reports](docs/reports.md) with your own metrics, date ranges and fi
 
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
-[SDK reference](docs/sdk.md) · [Performance and tracing](docs/performance.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [Native symbolication](docs/symbolication.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
+[SDK reference](docs/sdk.md) · [Performance and tracing](docs/performance.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [Experiments](docs/experiments.md) · [Native symbolication](docs/symbolication.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
 
