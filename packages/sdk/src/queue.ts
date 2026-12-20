@@ -334,7 +334,8 @@ export class PersistentQueue<T extends { id: string }> {
       }
       for (const item of batch) {
         if (!active()) return true;
-        if (!this.items.includes(item)) continue;
+        // A keepalive flush may already be sending it: one post per event at a time.
+        if (!this.items.includes(item) || this.sending.has(item)) continue;
         if ((await this.post([item], keepalive)) === "retry") return false;
         this.forget([item]);
       }
