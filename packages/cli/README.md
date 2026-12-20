@@ -75,7 +75,7 @@ pulso init
 
 ## Commands
 
-Run `pulso` with no arguments to print the usage summary (exit code 0). An unknown command or unknown flag exits with code 1.
+Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag also exits with code 1.
 
 ### Global flags
 
@@ -83,6 +83,7 @@ Run `pulso` with no arguments to print the usage summary (exit code 0). An unkno
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `--endpoint URL` | Pulso server base URL. Prompted for when omitted. Must be HTTPS (HTTP only for localhost) without credentials, query or fragment. |
 | `--lang en\|es`  | Language of prompts and messages. Default `en`.                                                                                   |
+| `--help`, `-h`   | Print the usage and exit.                                                                                                         |
 | `--dry-run`      | Validate input and show what would happen without installing, writing or sending anything.                                        |
 
 ### `pulso init`

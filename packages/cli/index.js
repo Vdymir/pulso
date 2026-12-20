@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    help: { type: "boolean", short: "h" },
     lang: { type: "string" },
     local: { type: "string" },
     endpoint: { type: "string" },
@@ -31,18 +32,31 @@ if (values.lang && !["en", "es"].includes(values.lang)) {
   process.exit(1);
 }
 const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym"];
-if (!["init", ...UPLOADS].includes(positionals[0])) {
+const USAGE = {
+  init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
+  "upload-map":
+    "pulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map",
+  "upload-mapping":
+    "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt",
+  "upload-dsym": "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM",
+};
+const command = positionals[0];
+const known = Object.hasOwn(USAGE, command ?? "");
+if (values.help || !known) {
+  // `pulso <command> --help` shows only that command; anything else shows every command.
+  const shown = values.help && known ? [command] : Object.keys(USAGE);
   console.log(
-    "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\n" +
-      "pulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map\n" +
-      "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt\n" +
-      "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM\n  " +
-      tr(
-        "Uploads read PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
-        "Las subidas leen PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
-      ),
+    shown.map((name) => USAGE[name]).join("\n") +
+      (shown.some((name) => UPLOADS.includes(name))
+        ? "\n  " +
+          tr(
+            "Uploads read PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
+            "Las subidas leen PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
+          )
+        : ""),
   );
-  process.exit(positionals[0] ? 1 : 0);
+  // Asking for help succeeds; an unknown command fails even with --help.
+  process.exit(command && !known ? 1 : 0);
 }
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 try {

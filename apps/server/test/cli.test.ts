@@ -1,0 +1,41 @@
+import { describe, expect, it } from "bun:test";
+
+// Runs the published CLI script. None of these cases reach a server.
+const cli = (args: string[]) => {
+  const proc = Bun.spawnSync(["bun", new URL("../../../packages/cli/index.js", import.meta.url).pathname, ...args], {
+    env: { ...process.env, PULSO_API_TOKEN: "pat_test" },
+    stdin: "ignore",
+  });
+  return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
+};
+
+const COMMANDS = ["init", "upload-map", "upload-mapping", "upload-dsym"];
+
+describe("pulso CLI usage", () => {
+  it("prints every command for no arguments, --help and -h", () => {
+    for (const args of [[], ["--help"], ["-h"], ["--lang", "es", "--help"]]) {
+      const { code, out, err } = cli(args);
+      expect(code).toBe(0);
+      expect(err).toBe("");
+      for (const name of COMMANDS) expect(out).toContain(`pulso ${name} `);
+      expect(out).toContain("PULSO_API_TOKEN");
+    }
+  });
+
+  it("prints only the requested command for <command> --help", () => {
+    for (const name of COMMANDS) {
+      const { code, out } = cli([name, "--help"]);
+      expect(code).toBe(0);
+      const lines = out.split("\n").filter((line) => line.startsWith("pulso "));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toStartWith(`pulso ${name} `);
+      expect(out.includes("PULSO_API_TOKEN")).toBe(name !== "init");
+    }
+  });
+
+  it("fails for an unknown command or flag", () => {
+    expect(cli(["deploy"]).code).toBe(1);
+    expect(cli(["deploy", "--help"]).code).toBe(1);
+    expect(cli(["init", "--bogus"]).code).toBe(1);
+  });
+});
