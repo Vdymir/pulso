@@ -117,7 +117,7 @@ Uploads one flat v3 JavaScript source map to `PUT /api/apps/:appId/maps`, so err
 | `--file NAME`         | Yes      | Bundle file name exactly as it appears in stack traces, without a path, for example `main.jsbundle`. |
 | `--map PATH`          | Yes      | Local path to the source map JSON. Compose Hermes maps before uploading.                             |
 
-The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. With `--dry-run`, the CLI reads and parses the map but sends nothing and prints nothing.
+The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`. With `--dry-run` it reads and parses the map and prints `Would upload <map> for <file> (<platform> <release>)` without sending it.
 
 ### `pulso upload-mapping`
 

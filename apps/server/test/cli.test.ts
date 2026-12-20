@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { nowMillis } from "../src/util.ts";
 
 // Runs the published CLI script. None of these cases reach a server.
 const cli = (args: string[]) => {
@@ -46,5 +47,18 @@ describe("pulso CLI usage", () => {
     expect(cli(["deploy"]).code).toBe(1);
     expect(cli(["deploy", "--help"]).code).toBe(1);
     expect(cli(["init", "--bogus"]).code).toBe(1);
+  });
+
+  it("prints what upload-map --dry-run would upload without sending it", async () => {
+    const map = `${(await import("node:os")).tmpdir()}/pulso-cli-${nowMillis()}.map`;
+    await Bun.write(map, JSON.stringify({ version: 3, sources: ["App.tsx"], names: [], mappings: "AAAA" }));
+    // Nothing listens on port 9, so a real request would fail.
+    const args = ["upload-map", "--endpoint", "http://127.0.0.1:9", "--app", "app_1", "--release", "1.4.0", "--platform", "ios"];
+    const english = cli([...args, "--file", "main.jsbundle", "--map", map, "--dry-run"]);
+    expect(english.code).toBe(0);
+    expect(english.out).toBe(`Would upload ${map} for main.jsbundle (ios 1.4.0)\n`);
+    expect(cli([...args, "--file", "main.jsbundle", "--map", map, "--dry-run", "--lang", "es"]).out).toBe(
+      `Se subiría ${map} para main.jsbundle (ios 1.4.0)\n`,
+    );
   });
 });

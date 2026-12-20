@@ -124,7 +124,14 @@ try {
         throw Error(tr("Missing source map parameters or PULSO_API_TOKEN", "Faltan datos del mapa o PULSO_API_TOKEN"));
       const body = JSON.stringify({ release, platform, file, map: JSON.parse(readFileSync(map, "utf8")) });
       await upload("/maps", body, "application/json", tr("Source map rejected: ", "Mapa rechazado: "));
-      if (!values["dry-run"]) console.log(tr("Source map saved", "Mapa guardado"));
+      console.log(
+        values["dry-run"]
+          ? tr(
+              `Would upload ${map} for ${file} (${platform} ${release})`,
+              `Se subiría ${map} para ${file} (${platform} ${release})`,
+            )
+          : tr("Source map saved", "Mapa guardado"),
+      );
     } else if (positionals[0] === "upload-mapping") {
       // An R8 mapping only fits the build it came from, so both the version and the build number are required.
       if (!app || !release || !build || !file || !token)
