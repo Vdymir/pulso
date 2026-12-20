@@ -139,4 +139,5 @@ bun install
 bun run --filter @vdymirlabs/pulso-server seed   # demo data
 bun run dev                            # API + built dashboard on http://localhost:4318
 bun run dev:dashboard                  # dashboard with hot reload
+bun run --filter @vdymirlabs/pulso-website deploy  # publish https://pulso.vdymirlabs.com (needs `wrangler login`)
 ```
