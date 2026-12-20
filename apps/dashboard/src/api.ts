@@ -538,6 +538,48 @@ export interface Performance {
     errorRate: number | null;
   }[];
   trends: Record<string, { day: string; p75: number | null }[]>;
+  /** Startup percentiles by `app.start` type (cold, warm or unknown). Missing on servers before tracing. */
+  startup?: ({ type: string } & Percentiles)[];
+  /** `screen.load` percentiles by screen. Missing on servers before tracing. */
+  screens?: ({ screen: string } & Percentiles)[];
+}
+
+export interface Percentiles {
+  count: number;
+  p50: number | null;
+  p75: number | null;
+  p95: number | null;
+}
+
+export interface TraceSummary {
+  traceId: string;
+  name: string;
+  startedAt: number;
+  durationMs: number;
+  spans: number;
+  errors: number;
+  platform: string | null;
+  appVersion: string | null;
+}
+
+export interface TraceSpan {
+  spanId: string;
+  parentSpanId: string | null;
+  name: string;
+  offsetMs: number;
+  durationMs: number;
+  status: "ok" | "error" | null;
+  attrs: Record<string, string | number | boolean>;
+  platform: string | null;
+  appVersion: string | null;
+  sessionId: string | null;
+}
+
+export interface TraceDetail {
+  traceId: string;
+  startedAt: number;
+  durationMs: number;
+  spans: TraceSpan[];
 }
 
 export interface Revenue {
