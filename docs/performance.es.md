@@ -4,7 +4,7 @@
 
 Pulso mide el arranque de la app, la carga de pantallas y las peticiones de red como **spans**. Los spans de una misma operación comparten una [traza W3C](https://www.w3.org/TR/trace-context/) y forman un árbol padre-hijo, así la pestaña Rendimiento muestra dónde se fue el tiempo: la carga de una pantalla, las peticiones que esperó y lo que hayas medido dentro.
 
-Los datos de rendimiento necesitan consentimiento de rendimiento. Es un interruptor distinto del de analítica y del de errores, y sin él no se registra ni se propaga ningún span.
+Los datos de rendimiento necesitan consentimiento de analítica y de rendimiento. Rendimiento es un interruptor propio, así que un usuario puede aceptar la analítica y rechazar el rendimiento, pero nunca se activa sin analítica. Sin ambos no se registra ni se propaga ningún span.
 
 ## Qué se registra
 
@@ -101,7 +101,7 @@ pulso.setTracePropagationTargets(['https://api.example.invalid']);
 Una petición recibe la cabecera solo si se cumple todo esto:
 
 1. Su origen (esquema, host y puerto) es igual a un origen de la lista. `https://api.example.invalid` no coincide con `http://api.example.invalid`, `https://api.example.invalid:8443` ni `https://eu.api.example.invalid`. En JavaScript también puedes pasar una `RegExp`, que se prueba contra el origen.
-2. Hay consentimiento de rendimiento y el cliente no está cerrado.
+2. Hay consentimiento de analítica y de rendimiento y el cliente no está cerrado.
 3. La app no puso ya una cabecera `traceparent` en esa petición.
 
 Solo se añade `traceparent`. Pulso nunca añade `tracestate`, baggage, cookies, claves ni identificadores de usuario a tus peticiones. Cada span empieza una traza salvo que le pases un padre; en JavaScript el padre también puede ser un valor `traceparent` (`beginSpan("work", undefined, header)`), por ejemplo para continuar una traza iniciada en un web view.

@@ -122,7 +122,7 @@ export function useCartLoad() {
 }
 ```
 
-Requests measured by `instrumentFetch` each start their own trace. To nest a request under a screen load, as above, measure it with `startRequest` and leave `instrumentFetch` off, or the request is recorded twice. `performance.sampleRate` keeps or drops whole traces, and spans need performance consent.
+Requests measured by `instrumentFetch` each start their own trace. To nest a request under a screen load, as above, measure it with `startRequest` and leave `instrumentFetch` off, or the request is recorded twice. `performance.sampleRate` keeps or drops whole traces, and spans need analytics and performance consent.
 
 ### `PulsoProvider`
 

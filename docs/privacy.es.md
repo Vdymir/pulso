@@ -31,7 +31,7 @@ Pulso no guarda las direcciones IP de los usuarios de tus apps: no registra el t
 
 Cada capa limita lo que recibe la siguiente:
 
-1. **Consentimiento en el SDK.** Analítica, crashes y rendimiento son interruptores separados. Al revocar uno se descartan sus datos pendientes en el dispositivo.
+1. **Consentimiento en el SDK.** Analítica, crashes y rendimiento son interruptores separados, y rendimiento también requiere analítica. Al revocar uno se descartan sus datos pendientes en el dispositivo.
 2. **Filtrado en el SDK.** Antes de enviar, los SDK sustituyen los valores de las claves sensibles y ocultan emails, tokens Bearer y secretos en URLs.
 3. **Limpieza en el servidor.** Antes de guardar, el servidor aplica las mismas reglas y algunas más, para todos los clientes.
 4. **Conservación.** Cada app puede borrar datos automáticamente tras el plazo que elijas.
