@@ -9,6 +9,8 @@ Inicia la [demo local opcional](/es/docs/#demo-opcional), selecciona FitTrack y 
 
 En Embudos añade `app_opened`, `paywall_viewed` y `trial_started` en ese orden. Elige una ventana de 24 horas y calcula. Compara qué proporción llega al paywall y qué proporción de quienes lo ven empieza una prueba. El denominador cambia en cada pregunta.
 
+Elige **Desglose** por versión de la app y vuelve a calcular para ver si alguna versión convierte peor. En **Rutas**, elige Después de y `paywall_viewed` para ver adónde van quienes no empiezan una prueba. Consulta [Embudos y rutas](https://github.com/Vdymir/pulso/blob/main/docs/funnels.es.md) para los embudos abiertos y los filtros por paso.
+
 ## Evalúa el paywall
 
 En Experimentos introduce `new-paywall` y `trial_started`. Compara las conversiones tras la exposición. Si el intervalo de confianza de la diferencia incluye el cero, la mejora observada por sí sola no permite declarar una variante ganadora.

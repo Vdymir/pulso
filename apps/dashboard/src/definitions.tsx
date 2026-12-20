@@ -78,6 +78,34 @@ const DEFINITIONS = {
       "Mediana del tiempo desde el paso anterior dentro del intento que llegó más lejos.",
     ),
   ],
+  funnelOpen: () => [
+    tr("Open funnel", "Embudo abierto"),
+    tr(
+      "Users may enter at any step and must then continue through the following steps in order, with the same window and attempt rules. Overall conversion divides by every user who entered at some step; step conversion counts users who went from the previous step to this one in one attempt.",
+      "Los usuarios pueden entrar en cualquier paso y después deben seguir los pasos siguientes en orden, con la misma ventana y las mismas reglas de intento. La conversión total divide entre todos los que entraron en algún paso; la conversión por paso cuenta a quienes pasaron del paso anterior a este en un mismo intento.",
+    ),
+  ],
+  funnelFilters: () => [
+    tr("Step filters", "Filtros por paso"),
+    tr(
+      "A filtered step only matches events whose properties meet every condition. Values compare as text, except greater and less than, which compare numbers. A missing property matches “is not” and “is not set”.",
+      "Un paso filtrado solo cuenta eventos cuyas propiedades cumplen todas las condiciones. Los valores se comparan como texto, salvo mayor y menor que, que comparan números. Una propiedad ausente cumple «no es» y «no existe».",
+    ),
+  ],
+  funnelBreakdown: () => [
+    tr("Funnel breakdown", "Desglose del embudo"),
+    tr(
+      "Each user belongs to the platform or app version of the event that let them enter the funnel. The 15 largest segments are shown.",
+      "Cada usuario pertenece a la plataforma o versión de la app del evento con el que entró en el embudo. Se muestran los 15 segmentos más grandes.",
+    ),
+  ],
+  paths: () => [
+    tr("Paths", "Rutas"),
+    tr(
+      "Screens and events in the same session after (or before) the first occurrence of the chosen event. Each session counts once. Smaller branches merge into “Other events” and up to the 5,000 most recent sessions are read.",
+      "Pantallas y eventos de la misma sesión después (o antes) de la primera vez que ocurre el evento elegido. Cada sesión cuenta una vez. Las ramas pequeñas se agrupan en «Otros eventos» y se leen como máximo las 5.000 sesiones más recientes.",
+    ),
+  ],
   experimentConversion: () => [
     tr("Experiment conversion", "Conversión del experimento"),
     tr(

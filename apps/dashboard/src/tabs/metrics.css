@@ -100,3 +100,40 @@
   text-align: left;
   white-space: normal;
 }
+
+/* Funnel step filters and session path trees. */
+.funnel-step {
+  gap: 6px;
+}
+.filter-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-left: 62px;
+}
+.filter-row input {
+  width: 150px;
+}
+.path-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.path-tree .path-tree {
+  margin-top: 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.path-end .name,
+.path-other .name {
+  font-style: italic;
+  color: var(--muted);
+}
+.path-other .bar,
+.path-end .bar {
+  opacity: 0.5;
+}

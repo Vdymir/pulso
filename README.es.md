@@ -126,6 +126,8 @@ el último precio de cada suscripción activa (sin contar trials).
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
 
+Los embudos pueden ser abiertos o cerrados, filtrar pasos por propiedades de eventos y desglosarse por plataforma o versión de la app; las rutas de sesión muestran qué hacen los usuarios antes o después de cualquier evento. Consulta [Embudos y rutas](docs/funnels.es.md).
+
 Tus datos se quedan en tu servidor. Pulso limpia emails, tokens y números de tarjeta antes de guardarlos, permite que cada app haga caducar los datos antiguos y exporta o borra todo lo relativo a un usuario para atender solicitudes de acceso y supresión. Consulta [Privacidad y protección de datos](docs/privacy.es.md).
 
 ## Capturas

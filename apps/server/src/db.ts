@@ -56,6 +56,8 @@ CREATE INDEX IF NOT EXISTS events_received ON events(app_id,received_at);
 CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
 CREATE INDEX IF NOT EXISTS events_app_name_ts ON events(app_id, kind, name, ts);
 CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);
+-- Session path exploration reads whole sessions in order.
+CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
 
 CREATE TABLE IF NOT EXISTS sessions (
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
