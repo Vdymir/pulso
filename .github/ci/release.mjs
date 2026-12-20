@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 export const REPOSITORY = "https://github.com/Vdymir/pulso";
@@ -97,12 +97,25 @@ export const auditPackage = (dir, name) => {
       if (pattern.test(file)) problems.push(`${name}: ${file} must not ship (${what})`);
     const content = readFileSync(join(dir, file));
     bytes += content.byteLength;
+    if (/\.[cm]?[jt]sx?$/.test(file)) {
+      const loader = file.endsWith("x") ? "tsx" : "ts";
+      for (const { path } of new Bun.Transpiler({ loader }).scan(content).imports) {
+        if (!/^\.{1,2}(?:\/|$)/.test(path)) continue;
+        const target = relative(dir, resolve(dir, dirname(file), path));
+        if (target === ".." || target.startsWith(".." + sep))
+          problems.push(`${name}: ${file} imports outside the package: ${path}`);
+      }
+    }
     const text = content.toString("utf8");
     for (const [pattern, what] of SECRETS) if (pattern.test(text)) problems.push(`${name}: ${file} contains a ${what}`);
   }
   if (bytes > MAX_PACKAGE_BYTES) problems.push(`${name}: ${bytes} bytes unpacked, the limit is ${MAX_PACKAGE_BYTES}`);
 
   const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  for (const bin of typeof manifest.bin === "string" ? [manifest.bin] : Object.values(manifest.bin ?? {})) {
+    if (!files.includes(bin.replace(/^\.\//, "")) || !readFileSync(join(dir, bin), "utf8").startsWith("#!"))
+      problems.push(`${name}: ${bin} must exist and start with a shebang`);
+  }
   if (manifest.name !== name) problems.push(`${name}: packed as ${manifest.name}`);
   if (manifest.license !== "MIT") problems.push(`${name}: license must be MIT`);
   if (!files.includes("LICENSE")) problems.push(`${name}: LICENSE is missing`);

@@ -5,7 +5,7 @@ test.each([
   ["Dockerfile", ["container"]],
   ["sdks/flutter/pubspec.yaml", ["dependencies", "flutter"]],
   ["packages/sdk/src/index.ts", ["sdk", "quality"]],
-  ["packages/mcp/src/server.ts", ["mcp", "quality"]],
+  ["packages/mcp/src/server.ts", ["mcp", "sdk", "quality"]],
   [".github/ci/release.mjs", ["sdk", "quality"]],
   ["docs/brand/github-social-preview.png", []],
   ["docs/sdk.es.md", ["website", "quality"]],
