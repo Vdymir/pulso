@@ -71,11 +71,32 @@ export class PersistentQueue<T extends { id: string }> {
     return this.loading;
   }
 
+  /**
+   * Reads the saved index. `ok` is false when storage threw or did not answer in time: that is not an
+   * empty queue, and treating it as one would overwrite the index and lose the previous run's events.
+   */
+  private readIndex(): Promise<{ ok: boolean; value: unknown }> {
+    const read = Promise.resolve()
+      .then(() => this.o.storage.getItem(this.o.key))
+      .then((raw) => {
+        try {
+          return { ok: true, value: raw ? (JSON.parse(raw) as unknown) : null };
+        } catch {
+          // Unreadable JSON cannot be recovered on a later attempt either: start a fresh index.
+          return { ok: true, value: null };
+        }
+      });
+    return within(read, LOAD_TIMEOUT_MS, { ok: false, value: null });
+  }
+
   private async doLoad(): Promise<void> {
-    const [stored, emergency] = await Promise.all([
-      within(readJson(this.o.storage, this.o.key), LOAD_TIMEOUT_MS, null),
+    const [index, emergency] = await Promise.all([
+      this.readIndex(),
       within(readJson(this.o.storage, this.o.emergencyKey), LOAD_TIMEOUT_MS, null),
     ]);
+    // Keep the old index and its blocks untouched for the next run; this run persists to the emergency key.
+    if (!index.ok) this.incompleteRead = true;
+    const stored = index.value;
     let saved: T[] = Array.isArray(stored) ? stored : [];
     const manifest = (stored as { blocks?: unknown } | null)?.blocks;
     if (Array.isArray(manifest)) {
