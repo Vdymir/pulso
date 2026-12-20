@@ -481,6 +481,21 @@ class Pulso(
         return value
     }
 
+    /**
+     * Records where this app open came from as a `campaign_open` event with only the campaign fields.
+     * Does nothing without analytics consent or when source, medium and campaign are all missing.
+     */
+    fun trackCampaign(campaign: PulsoCampaign) {
+        val props = campaign.props() ?: return
+        record(
+            "track",
+            buildJsonObject {
+                put("name", "campaign_open")
+                putJsonObject("props") { props.forEach { (key, value) -> put(key, value) } }
+            },
+        )
+    }
+
     fun linkRevenueCat(id: String) =
         record(
             "alias",

@@ -1,3 +1,5 @@
+import type { Campaign } from "./campaign.js";
+
 // ───────────────────────── Flags ─────────────────────────
 
 export type FlagValue = boolean | string | number;
@@ -297,6 +299,11 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
 
   // Analítica
   track: (name: string, props?: Props) => void;
+  /**
+   * Record where this app open came from, for campaign attribution. Sends a `campaign_open` event with only the
+   * allowed campaign fields; does nothing without analytics consent or when source, medium and campaign are missing.
+   */
+  trackCampaign: (campaign: Campaign) => void;
   screenDuration: (name: string, ms: number) => void;
   screen: (name: string, props?: Props) => void;
   /** Properties added to every track and screen event. */

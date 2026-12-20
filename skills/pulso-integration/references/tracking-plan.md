@@ -13,7 +13,8 @@ retention). For each: name, when it fires (exact code location), properties. Pre
 Do not register events the SDKs already emit automatically: `session_start`/`session_end`,
 `app_open`, `first_open`, `connectivity_changed` (Expo), `experiment_exposure`,
 `subscription_status`, `subscription_changed`, `paywall_viewed`, `paywall_closed`,
-`purchase_*`/`restore_*` (commerce wrappers), screen views and performance metrics.
+`purchase_*`/`restore_*` (commerce wrappers), `campaign_open` (`trackCampaign`, see
+[docs/attribution.md](../../../docs/attribution.md)), screen views and performance metrics.
 
 ## 2. Write the registry
 

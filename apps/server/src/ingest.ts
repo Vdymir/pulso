@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type DB, json, parse, tx } from "./db.ts";
+import { CAMPAIGN_EVENT, sanitizeCampaign } from "./attribution.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import { nowMillis, DAY, shortId } from "./util.ts";
 
@@ -253,7 +254,8 @@ export const createIngest = (
               e.anonymousId ?? null,
               platform,
               version,
-              json(e.props),
+              // Campaign opens keep only the allowed campaign fields: never a URL, referrer or other prop.
+              json(e.kind === "track" && e.name === CAMPAIGN_EVENT ? (sanitizeCampaign(e.props) ?? {}) : e.props),
             );
             break;
           case "session_start":

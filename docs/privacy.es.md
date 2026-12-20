@@ -12,6 +12,7 @@ Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en 
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | Eventos                   | Nombre, hora, sesión, ID de usuario, ID anónimo, plataforma, versión de la app y propiedades                                              | `analyticsDays`        |
 | Sesiones                  | Inicio, última actividad, duración, número de eventos y si la sesión terminó en crash                                                     | `analyticsDays`        |
+| Campañas                  | Fuente, medio, campaña, término y contenido de los eventos `campaign_open`. Nunca URL, referentes ni identificadores de clic              | `analyticsDays`        |
 | Perfiles de usuario       | ID de usuario, rasgos enviados con `identify`, primera y última actividad                                                                 | `analyticsDays`        |
 | Vínculos de IDs anónimos  | Qué IDs anónimos pertenecen a cada ID de usuario                                                                                          | `analyticsDays`        |
 | Rendimiento               | Nombre de la métrica, valor, unidad y atributos                                                                                           | `analyticsDays`        |
