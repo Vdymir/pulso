@@ -61,6 +61,7 @@ Apple apps rely on MetricKit for hangs: it captures them with lower overhead tha
 ## Limitations
 
 - MetricKit delivers reports late, usually once a day, and dates them at the end of its reporting interval. It reports only the crashed or hung thread here.
+- MetricKit crash and hang diagnostics exist since iOS 14, but the Swift package, the Flutter plugin and the Expo module (`@vdymirlabs/pulso-native`) require iOS 15.
 - Android records exits only for the main process. ANR traces are truncated to the main thread and 10,000 characters. Android crash exits carry no stack; use `installCrashHandler()` for JVM crashes.
 - The in-app watchdog reports the stack at the moment the threshold passes, which may be after the slow work started. It is not available in Swift, Flutter (Dart isolate) or React Native JavaScript; those rely on the operating system reports.
 - None of these report every crash or hang. Background terminations by the system, out-of-memory kills and watchdog kills during launch are not covered.

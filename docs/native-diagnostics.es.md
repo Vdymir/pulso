@@ -61,6 +61,7 @@ En Apple los bloqueos llegan por MetricKit: los captura con menos coste que un v
 ## Limitaciones
 
 - MetricKit entrega los informes con retraso, normalmente una vez al día, y los fecha al final de su intervalo. Aquí solo se envía el hilo que falló o se bloqueó.
+- Los diagnósticos de cierres y bloqueos de MetricKit existen desde iOS 14, pero el paquete de Swift, el plugin de Flutter y el módulo de Expo (`@vdymirlabs/pulso-native`) requieren iOS 15.
 - Android solo registra salidas del proceso principal. Las trazas de ANR se recortan al hilo principal y a 10.000 caracteres. Los cierres de Android no traen pila; usa `installCrashHandler()` para los fallos de la JVM.
 - El vigilante de la app captura la pila cuando se supera el umbral, que puede ser después de que empezara el trabajo lento. No existe en Swift, Flutter (isolate de Dart) ni en JavaScript de React Native; ahí se usan los informes del sistema.
 - Ninguno detecta todos los cierres o bloqueos. No cubren las terminaciones del sistema en segundo plano, los cierres por falta de memoria ni los del watchdog durante el arranque.
