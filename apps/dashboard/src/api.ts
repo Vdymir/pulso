@@ -64,6 +64,10 @@ const messages: Record<string, string> = {
     "That destination is not configured on this server",
     "Ese destino no está configurado en este servidor",
   ),
+  "Too many test notifications. Try again later.": tr(
+    "Too many test notifications. Try again in a few minutes.",
+    "Demasiadas notificaciones de prueba. Inténtalo de nuevo en unos minutos.",
+  ),
   "Invalid report": tr("Check the report fields", "Revisa los campos del informe"),
   "This report changed since you opened it": tr(
     "Someone saved this report after you opened it. Reload it to see their changes, then apply yours again.",
@@ -76,10 +80,6 @@ const messages: Record<string, string> = {
   "This app has too many reports": tr(
     "This app has too many reports. Delete one before saving another.",
     "Esta app tiene demasiados informes. Borra uno antes de guardar otro.",
-  ),
-  "Too many test notifications. Try again later.": tr(
-    "Too many test notifications. Try again in a few minutes.",
-    "Demasiadas notificaciones de prueba. Inténtalo de nuevo en unos minutos.",
   ),
 };
 
