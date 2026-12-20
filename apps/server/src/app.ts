@@ -710,7 +710,27 @@ export const createApp = (db: DB, config: Config) => {
     const name = c.query("key"),
       goal = c.query("goal");
     if (!name || !goal) return json({ error: "Specify a flag and a conversion event" }, 400);
-    return json(experiment(db, a.id, name, goal, rangeOf(days(c))));
+    // Optional run boundaries: epoch milliseconds or ISO 8601 dates.
+    const instant = (value: string | undefined) => {
+      if (!value) return undefined;
+      const ms = /^\d+$/.test(value) ? Number(value) : Date.parse(value);
+      return Number.isFinite(ms) ? ms : null;
+    };
+    const start = instant(c.query("start")),
+      end = instant(c.query("end")),
+      windowHours = c.query("windowHours") ? Number(c.query("windowHours")) : undefined;
+    if (start === null || end === null || (start !== undefined && end !== undefined && start >= end))
+      return json({ error: "The run start must be a date before the run end" }, 400);
+    if (windowHours !== undefined && !(windowHours > 0 && windowHours <= 24 * 365))
+      return json({ error: "The conversion window must be more than 0 and at most 8760 hours" }, 400);
+    return json(
+      experiment(db, a.id, name, goal, rangeOf(days(c)), {
+        start,
+        end,
+        windowMs: windowHours === undefined ? undefined : windowHours * 3_600_000,
+        control: c.query("control") || undefined,
+      }),
+    );
   });
   scoped("sdk-health", (c, a) => json(health.list(a.id)));
   scoped("live", (c, a) =>
