@@ -142,7 +142,9 @@ describe("GET /api/apps/:appId/attribution", () => {
   });
 
   it("follows identity merges, erasure and retention", async () => {
-    const old = nowMillis() - 40 * DAY;
+    // Ingest clamps timestamps to at most 30 days old, so keep both ages well inside that window. A 30-day
+    // retention would put the clamped event exactly on the cutoff and make the test depend on the clock.
+    const old = nowMillis() - 20 * DAY;
     await ingest([
       open("s1", "a1", { source: "ads" }),
       { kind: "identify", userId: "u1", anonymousId: "a1" },
@@ -163,15 +165,16 @@ describe("GET /api/apps/:appId/attribution", () => {
       { value: "ads", count: 1, converted: null, rate: null },
     ]);
 
-    await app.request(`/api/apps/${created.id}/privacy`, {
+    const put = await app.request(`/api/apps/${created.id}/privacy`, {
       method: "PUT",
       headers: { authorization: `Bearer ${ADMIN}` },
       body: JSON.stringify({
         scrub: true,
         scrubKeys: [],
-        retention: { analyticsDays: 30, errorsDays: null, feedbackDays: null, screenshotDays: null, revenueDays: null },
+        retention: { analyticsDays: 10, errorsDays: null, feedbackDays: null, screenshotDays: null, revenueDays: null },
       }),
     });
+    expect(put.status).toBe(200);
     expect((await report("model=first_user&days=90")).body).toMatchObject({ total: 0, rows: [] });
   });
 
