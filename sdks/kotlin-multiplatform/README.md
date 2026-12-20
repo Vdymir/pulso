@@ -2,7 +2,7 @@
 
 Build from this directory on macOS with JDK 17 and Xcode installed using
 `../kotlin/gradlew jvmTest compileKotlinIosSimulatorArm64 compileKotlinIosArm64 publishToMavenLocal`.
-Use `dev.pulso:pulso-multiplatform:0.2.0` in commonMain with mavenLocal enabled.
+Use `dev.pulso:pulso-multiplatform:0.2.1` in commonMain with mavenLocal enabled.
 
 Run on a single background worker. Supply your own synchronous JSON POST function that returns the response text on success and throws on network or HTTP errors. Disable redirects. Store one snapshot per endpoint and public key in private app storage.
 
