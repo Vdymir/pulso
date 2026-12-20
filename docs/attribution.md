@@ -89,6 +89,107 @@ curl -H "Authorization: Bearer $PULSO_TOKEN" \
 
 `value: null` is a campaign without the grouped field. `converted` and `rate` are `null` without a goal. At most 100 rows are returned, most common first; `otherRows` says how many were left out.
 
+## Conversion and revenue by campaign
+
+Below the attribution table, **Conversion and revenue by campaign** shows, for a conversion event you pick, what happened after each campaign in either model. Each row is one combination of source, medium and campaign (`—` marks a missing field), sorted by attributed users, plus a **Direct or unattributed** row for entries without a campaign.
+
+| Column              | Meaning                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Users               | Attributed users. In the session model, the distinct users behind the row's sessions.                                     |
+| Sessions            | Session model only: attributed sessions.                                                                                  |
+| Converted           | Users (first user touch) or sessions (session model) with the goal event inside their window, shown with the denominator. |
+| Conversion (95% CI) | Converted divided by the denominator, with a 95% Wilson score interval.                                                   |
+| vs. all             | Difference to the rate of all users or sessions in the period, in percentage points.                                      |
+| Net revenue         | Production RevenueCat revenue inside the window, net of refunds.                                                          |
+| Paying users        | Users whose net revenue inside the window is above zero.                                                                  |
+| Revenue per user    | Net revenue divided by attributed users.                                                                                  |
+
+### Windows
+
+Every entry has an anchor: the time of its first `campaign_open`, or the session start when it has no campaign. Goal events and revenue count from the anchor to the end of the window, both included.
+
+| Model            | Default window                                                | With `windowDays`                                                 |
+| ---------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| First user touch | 30 days after the anchor, in any session of the user          | That many days after the anchor                                   |
+| Session          | The same session: from the anchor to the session's last event | That many days after the anchor, in any later session of the user |
+
+The window can end after the selected period, so recent users and sessions have had less time to convert than older ones.
+
+### Rules
+
+- A goal event or a purchase before the campaign is never credited to it, even in the same session.
+- A user counts once per row. In the session model, a user whose sessions came from two campaigns counts in both rows, and a purchase inside both windows counts in both rows, but only once in each.
+- Rows with fewer than 30 users are marked **small sample**: their interval is too wide to rank them against other rows.
+- The table describes what happened after each campaign. It does not show that a campaign caused a conversion; users who arrive from different campaigns differ in other ways too.
+
+### What is excluded
+
+- Sandbox revenue, and RevenueCat events that are not linked to a Pulso user.
+- Campaigns after the first one in a session, and the `term` and `content` fields, which the conversion table does not group by.
+- Goal events from other apps, `screen` events and events outside the window.
+
+When the app has no production revenue from RevenueCat at all, the revenue columns are empty (`null` in the API) instead of zero. Without a goal, the conversion columns are empty, and a row with no users or sessions has no rate instead of 0%.
+
+### Conversion API
+
+```sh
+curl -H "Authorization: Bearer $PULSO_TOKEN" \
+  "https://pulso.example.invalid/api/apps/$APP_ID/attribution/conversion?days=30&model=first_user&goal=purchase_completed&windowDays=7"
+```
+
+| Parameter    | Values                                            | Default                                             |
+| ------------ | ------------------------------------------------- | --------------------------------------------------- |
+| `model`      | `first_user`, `session`                           | `first_user`                                        |
+| `goal`       | Optional `track` event name, up to 120 characters | None                                                |
+| `windowDays` | Whole days from 1 to 365                          | 30 for `first_user`, the same session for `session` |
+| `days`       | 1 to 365                                          | 30                                                  |
+
+```json
+{
+  "model": "first_user",
+  "goal": "purchase_completed",
+  "windowDays": 7,
+  "minUsers": 30,
+  "revenueTracked": true,
+  "total": 90,
+  "attributed": 50,
+  "converted": 14,
+  "conversion": { "rate": 0.1556, "low": 0.095, "high": 0.2443 },
+  "rows": [
+    {
+      "source": "newsletter",
+      "medium": "email",
+      "campaign": "spring",
+      "users": 50,
+      "sessions": null,
+      "converters": 10,
+      "conversion": { "rate": 0.2, "low": 0.1124, "high": 0.3304 },
+      "convertedSessions": null,
+      "sessionConversion": null,
+      "revenue": 59.94,
+      "payingUsers": 6,
+      "revenuePerUser": 1.2,
+      "smallSample": false
+    }
+  ],
+  "otherRows": 0,
+  "unattributed": {
+    "users": 40,
+    "sessions": null,
+    "converters": 4,
+    "conversion": { "rate": 0.1, "low": 0.0396, "high": 0.2305 },
+    "convertedSessions": null,
+    "sessionConversion": null,
+    "revenue": 9.99,
+    "payingUsers": 1,
+    "revenuePerUser": 0.25,
+    "smallSample": false
+  }
+}
+```
+
+`total`, `attributed` and `converted` count users in the first-user model and sessions in the session model. In the session model, `sessions`, `convertedSessions` and `sessionConversion` are filled in, and `conversion` is the share of the row's users with at least one converted session. `converters`, `conversion` and the top-level `converted` are `null` without a goal; `revenue`, `payingUsers` and `revenuePerUser` are `null` when `revenueTracked` is `false`. At most 100 campaign rows are returned; `otherRows` says how many were left out.
+
 ## Privacy
 
 Campaign data lives in ordinary analytics events and sessions, so the [privacy controls](privacy.md) apply unchanged: consent in every SDK, server-side scrubbing, the analytics retention period, export and erasure of a user.

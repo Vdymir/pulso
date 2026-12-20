@@ -18,13 +18,13 @@ const ingest = createIngest(db, { maxAgeMs: 120 * DAY });
 const rc = createRevenueCat(db);
 
 // PRNG determinista (mulberry32): la demo sale igual en cada ejecución.
-let seed = 42;
-const rand = () => {
+const generator = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+const rand = generator(42);
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
 const chance = (p: number) => rand() < p;
 const between = (a: number, b: number) => a + rand() * (b - a);
@@ -52,6 +52,24 @@ interface AppSpec {
   routes: { method: string; host: string; path: string; ms: number }[];
   errors: { type: string; message: () => string; stack: string; p: number; fatal?: boolean; onlyVersion?: string }[];
   web?: boolean;
+}
+
+// Campaigns draw from their own generator, so adding them leaves the rest of the demo unchanged.
+const campaignRand = generator(7);
+let campaignOpens = 0;
+/**
+ * The `campaign_open` event of a session, if it came from a campaign: most users of the day-35 spike came from a
+ * paid social launch, and other users sometimes arrive from the newsletter, search ads or a partner blog.
+ */
+function campaignOpen(firstDay: number, firstSession: boolean): Record<string, string> | undefined {
+  const r = campaignRand();
+  if (firstSession && firstDay >= 35 && firstDay <= 38 && r < 0.7)
+    return { source: "instagram", medium: "paid_social", campaign: "spring_launch" };
+  if (!firstSession) return r < 0.04 ? { source: "newsletter", medium: "email", campaign: "weekly_digest" } : undefined;
+  if (r < 0.12) return { source: "newsletter", medium: "email", campaign: "weekly_digest" };
+  if (r < 0.22) return { source: "google", medium: "cpc", campaign: "brand_search" };
+  if (r < 0.27) return { source: "partner_blog", medium: "referral" };
+  return undefined;
 }
 
 const stack = (fn: string, file: string) =>
@@ -263,6 +281,19 @@ for (const spec of APPS) {
         const sessionStart = t;
         const base = () => ({ id: uid(), ts: Math.round(t), sessionId, anonymousId, ...(identified ? { userId } : {}), ctx });
         events.push({ ...base(), kind: "session_start" });
+        const campaign = campaignOpen(firstDay, d === firstDay && s === 0);
+        if (campaign)
+          events.push({
+            id: `seed-campaign-${++campaignOpens}`,
+            ts: Math.round(t),
+            sessionId,
+            anonymousId,
+            ...(identified ? { userId } : {}),
+            ctx,
+            kind: "track",
+            name: "campaign_open",
+            props: campaign,
+          });
         events.push({
           ...base(),
           kind: "perf",
