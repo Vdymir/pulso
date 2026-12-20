@@ -88,6 +88,15 @@ it("shows LTV by cohort with denominators and hatched incomplete cells", async (
   expect(december[0]?.textContent).toContain("week of");
   expect(december[6]?.className).toBe("ltv-none");
   expect(paths.some((p) => /\/api\/apps\/demo\/revenue\/ltv\?group=week&from=\d{4}-\d{2}-\d{2}$/.test(p))).toBe(true);
+  // Window labels read naturally, and the chart says it draws only the largest groups.
+  const windows = within(section).getByRole("combobox", { name: "First seen in" }).querySelectorAll("option");
+  expect([...windows].map((o) => o.textContent)).toEqual([
+    "First seen in the last 90 days",
+    "First seen in the last 180 days",
+    "First seen in the last year",
+    "First seen in the last 2 years",
+  ]);
+  expect(section.textContent).toContain("for all users and the 5 largest groups; the table lists every group");
 });
 
 it("restricts to a saved cohort and changes the grouping", async () => {

@@ -281,6 +281,8 @@ it("explains a mature verdict and why an immature one waits", async () => {
   renderTab(["x1"]);
   const verdict = await screen.findByTestId("verdict");
   expect(verdict.textContent).toContain("v2 converts better than control");
+  // The badge is a translated status, never the raw API state.
+  expect(within(verdict).getByText("Winner")).toBeTruthy();
   expect(within(screen.getByTestId("variants")).getByRole("columnheader", { name: "Verdict" })).toBeTruthy();
   expect(within(screen.getByTestId("variants")).getByRole("cell", { name: "better" })).toBeTruthy();
   cleanup();
@@ -303,6 +305,8 @@ it("explains a mature verdict and why an immature one waits", async () => {
   renderTab(["x1"]);
   const waiting = await screen.findByTestId("verdict");
   expect(waiting.textContent).toContain("Still collecting data");
+  expect(within(waiting).getByText("Not yet")).toBeTruthy();
+  expect(within(waiting).queryByText("collecting")).toBeNull();
   expect(waiting.textContent).toContain("Fewer than 100 exposed users in: control (40), v2 (50).");
   expect(waiting.textContent).toContain("of at least 7 days");
 });
