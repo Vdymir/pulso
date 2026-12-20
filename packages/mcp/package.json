@@ -18,7 +18,8 @@
   },
   "files": [
     "dist/index.js",
-    "LICENSE"
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
     "prepack": "bun build src/index.ts --target=bun --packages=external --outfile=dist/index.js",

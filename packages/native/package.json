@@ -22,6 +22,7 @@
     "android/build.gradle",
     "android/src",
     "ios",
+    "README.md",
     "LICENSE"
   ],
   "publishConfig": {
