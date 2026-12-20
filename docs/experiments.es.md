@@ -84,6 +84,7 @@ En **Experimentos**, elige **Nuevo experimento** y completa:
 | Ventana de conversión  | Opcional. Cuenta conversiones e ingresos solo durante esas horas tras la primera exposición de cada usuario.                                                                                         |
 | Inicio y fin previstos | Opcionales. Se ignoran las exposiciones anteriores al inicio, así que una clave reutilizada empieza una cohorte nueva. Decide el fin antes de mirar los resultados.                                  |
 | Estado                 | `draft` (borrador), `running` (en curso) o `stopped` (detenido).                                                                                                                                     |
+| Métricas de protección | Métricas que una variante no debe empeorar. Consulta [Métricas de protección](#métricas-de-protección).                                                                                              |
 
 Sin inicio previsto, la ejecución empieza la primera vez que el experimento pasa a `running`. Termina en el fin previsto o cuando lo detienes, lo que ocurra antes. Detenerlo y reanudarlo continúa la misma ejecución.
 
@@ -122,6 +123,23 @@ Pulso nunca declara un ganador con datos insuficientes. El veredicto sigue estas
 
 Cada veredicto incluye sus motivos, como qué variantes siguen por debajo de 100 usuarios. Un experimento detenido antes de su fin previsto recibe veredicto, pero también el motivo `stopped_early`: parar en cuanto aparece una diferencia la exagera. Los intervalos suponen asignación aleatoria y horizonte fijo, sin corrección por varias variantes ni por revisiones repetidas, así que es preferible una sola variante frente al control y un fin previsto.
 
+## Métricas de protección
+
+Una variante puede ganar en el objetivo y aun así perjudicar a la app. Las métricas de protección (guardrails) son métricas que una variante no debe empeorar, y se muestran por variante junto a la conversión. Cada una se cuenta sobre la misma cohorte que la conversión: desde la primera exposición de cada usuario en la ejecución hasta su fin o hasta la ventana de conversión.
+
+| Métrica            | Valor por variante                                                                                                      | Se prueba como                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tasa de cierres    | Usuarios expuestos con un error fatal. También las sesiones con cierre sobre las sesiones que se solapan con la ventana | Usuarios con un cierre / usuarios expuestos                                         |
+| Errores no fatales | Usuarios expuestos con un error controlado o no fatal                                                                   | Usuarios con un error / usuarios expuestos                                          |
+| Latencia           | p75 de una medida `perf` en ms, `app.start` por defecto (añade `screen.load` o cualquier otro nombre)                   | Usuarios lentos / usuarios medidos: usuarios cuya mediana supera el p75 del control |
+| Tasa de reembolsos | Pagadores de producción (usuarios con una compra de pago en la ventana) que además tuvieron un reembolso en la ventana  | Pagadores reembolsados / pagadores. Se ignoran las transacciones de sandbox         |
+
+Cada valor probado recibe un intervalo de Wilson al 95 %, y su diferencia con el control un intervalo de Newcombe al 95 % en puntos porcentuales. Una variante se marca como **peor** cuando ese intervalo está entero por encima de cero, porque en las cuatro métricas más es peor. La diferencia del p75 en ms se muestra pero no se prueba: un percentil no tiene un intervalo sencillo, así que la prueba recae en la proporción de usuarios lentos. Por construcción, la proporción lenta del control ronda el 25 %. Las sesiones con cierre se muestran sin intervalo, porque las sesiones de un mismo usuario no son independientes.
+
+Las métricas de protección nunca cambian el estado del veredicto, pero una variante marcada le añade el motivo `guardrail`. No esperan a que los datos sean suficientes: su función es frenar daños pronto. Eso también significa que una marca temprana puede ser una falsa alarma por mirar a menudo, así que tómala como un motivo para investigar. La tasa de reembolsos compara pagadores, y cuántos usuarios pagan depende de la variante, así que léela junto a la conversión.
+
+Por defecto un experimento muestra cierres, errores no fatales, latencia de `app.start` y reembolsos. Elige otras en el editor, o envía `guardrails` en la API.
+
 ## Comparación rápida
 
 Debajo de la lista de experimentos guardados, **Comparación rápida** compara cualquier flag sin guardarlo. Tiene las mismas cifras de conversión e ingresos, pero no tiene reparto esperado, comprobación del reparto ni veredicto. Usa `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, que mantiene su comportamiento anterior.
@@ -145,7 +163,7 @@ curl -X POST -H "Authorization: Bearer $PULSO_TOKEN" \
   -d '{"key":"paywall_v2","name":"Primer mes más barato","goal":"purchase_completed","status":"running","end":1767225600000}'
 ```
 
-El cuerpo acepta `key`, `name`, `goal` y, opcionalmente, `hypothesis`, `control`, `variants` (`[{ "name": "v2", "weight": 50 }]`, de 2 a 10), `windowHours`, `start` y `end` (milisegundos desde la época) y `status` (`draft` por defecto). Sin `variants`, se toman del reparto gradual del flag; si no tiene, la petición responde 400. Un cuerpo no válido responde 400 con `error: "Invalid experiment"` y un `detail` que nombra el primer campo incorrecto. Un experimento también tiene `id`, `startedAt` y `stoppedAt` (los fija el servidor al cambiar el estado), `createdBy`, `createdAt` y `updatedAt`.
+El cuerpo acepta `key`, `name`, `goal` y, opcionalmente, `hypothesis`, `control`, `variants` (`[{ "name": "v2", "weight": 50 }]`, de 2 a 10), `windowHours`, `start` y `end` (milisegundos desde la época), `status` (`draft` por defecto) y `guardrails` (hasta 8 entre `{ "type": "crashes" }`, `{ "type": "errors" }`, `{ "type": "latency", "name": "app.start" }` y `{ "type": "refunds" }`, cada una una vez; la latencia, una vez por nombre). Sin `variants`, se toman del reparto gradual del flag; si no tiene, la petición responde 400. Un cuerpo no válido responde 400 con `error: "Invalid experiment"` y un `detail` que nombra el primer campo incorrecto. Un experimento también tiene `id`, `startedAt` y `stoppedAt` (los fija el servidor al cambiar el estado), `createdBy`, `createdAt` y `updatedAt`.
 
 Los resultados tienen esta forma (abreviada):
 
@@ -195,14 +213,55 @@ Los resultados tienen esta forma (abreviada):
     ],
     "unexpected": []
   },
+  "guardrails": [
+    {
+      "type": "crashes",
+      "unit": "users",
+      "worse": [],
+      "variants": [
+        {
+          "variant": "control",
+          "isControl": true,
+          "n": 1210,
+          "count": 12,
+          "rate": 0.0099,
+          "low": 0.0057,
+          "high": 0.0172,
+          "vsControl": null,
+          "worse": false,
+          "sessions": 3020,
+          "crashedSessions": 12,
+          "sessionRate": 0.004
+        },
+        {
+          "variant": "v2",
+          "isControl": false,
+          "n": 1190,
+          "count": 14,
+          "rate": 0.0118,
+          "vsControl": { "difference": 0.0019, "low": -0.0068, "high": 0.0108, "lowSample": false },
+          "worse": false,
+          "…": "…"
+        }
+      ]
+    },
+    {
+      "type": "latency",
+      "name": "app.start",
+      "unit": "users",
+      "threshold": 1180,
+      "worse": [],
+      "variants": [{ "variant": "v2", "p75": 1210, "p75Difference": 30, "measurements": 2950, "…": "…" }, "…"]
+    }
+  ],
   "verdict": { "state": "better", "reasons": [], "winner": "v2", "variants": { "v2": "better" } }
 }
 ```
 
-`verdict.reasons` puede contener `not_started`, `few_users`, `too_short`, `before_planned_end`, `srm`, `srm_unchecked`, `unexpected_variants` y `stopped_early`. `verdict.variants` está vacío hasta que el veredicto es `better`, `worse` o `inconclusive`.
+`verdict.reasons` puede contener `not_started`, `few_users`, `too_short`, `before_planned_end`, `srm`, `srm_unchecked`, `unexpected_variants`, `stopped_early` y `guardrail`. Cada métrica de protección lista sus variantes con `n` usuarios (pagadores en los reembolsos), `count` afectados (lentos, en la latencia), `rate` con `low` y `high`, `vsControl` y `worse`, y las variantes marcadas en `worse`. `verdict.variants` está vacío hasta que el veredicto es `better`, `worse` o `inconclusive`.
 
 ## Límites y registro de actividad
 
 - Hasta 200 experimentos guardados por app y 10 variantes por experimento.
-- Los resultados leen los eventos de exposición de la app durante la ejecución, igual que la comparación rápida, así que abrir un experimento cuesta lo mismo que una comparación.
+- Los resultados leen los eventos de exposición de la app durante la ejecución, igual que la comparación rápida, así que abrir un experimento cuesta lo mismo que una comparación. Cada métrica de protección añade una lectura de los errores, sesiones, medidas de rendimiento o ingresos de la ejecución, limitada a los usuarios expuestos.
 - Crear, cambiar y borrar experimentos queda en el [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad) como `experiment.create`, `experiment.update` y `experiment.delete`, con el nombre, la clave del flag, el objetivo, el estado (y el anterior cuando cambia) y el número de variantes.

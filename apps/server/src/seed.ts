@@ -10,6 +10,7 @@ import { Console, Effect } from "effect";
 import { fileURLToPath } from "node:url";
 import { openDb, tx } from "./db.ts";
 import { createExperiments } from "./experiments.ts";
+import { DEFAULT_GUARDRAILS } from "./guardrails.ts";
 import { createIngest, type IngestEvent } from "./ingest.ts";
 import { createRevenueCat } from "./revenuecat.ts";
 import { nowMillis, DAY, token } from "./util.ts";
@@ -210,6 +211,7 @@ const seedExperiment = (appId: string) =>
       windowHours: null,
       start: start + (DAYS - 31) * DAY,
       end: start + (DAYS - 1) * DAY,
+      guardrails: [...DEFAULT_GUARDRAILS, { type: "latency", name: "screen.load" }],
     },
     null,
   );
