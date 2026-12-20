@@ -7,6 +7,7 @@ import { DataTable } from "../charts.tsx";
 import { date, int, list, money } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { useAccess } from "../session.tsx";
+import { CohortList, CohortPage } from "./Cohorts.tsx";
 
 /** Downloads everything Pulso stores about one user, for access and portability requests. */
 const ExportButton = ({ appId, userKey, disabled }: { appId: string; userKey: string; disabled: boolean }) => {
@@ -60,7 +61,23 @@ const KIND: Record<string, string> = {
   feedback: "Feedback",
 };
 
-export const UsersTab = ({ app, sub }: TabProps) => {
+/**
+ * Users: the user search and saved cohorts, a user's timeline at /users/:userKey, and cohorts at
+ * /users/cohorts/:cohortId[/edit]. Reserve deeper user session paths even when the user ID is "cohorts".
+ */
+export const UsersTab = (props: TabProps) =>
+  props.sub[0] === "cohorts" && props.sub[1] && !(props.sub[1] === "sessions" && props.sub[2]) ? (
+    <CohortPage
+      key={props.sub.slice(1).join("/")}
+      appId={props.app.id}
+      cohortId={props.sub[1]}
+      editing={props.sub[2] === "edit"}
+    />
+  ) : (
+    <UserSearch {...props} />
+  );
+
+const UserSearch = ({ app, sub }: TabProps) => {
   const userKey = sub[0];
   const { can } = useAccess();
   const [value, setValue] = useState(userKey ?? "");
@@ -93,6 +110,7 @@ export const UsersTab = ({ app, sub }: TabProps) => {
           )}
         </div>
       )}
+      {!userKey && <CohortList appId={app.id} />}
       {error && <div className="error-box">{error}</div>}
       {userKey && data && (
         <div className={`stack${loading ? " loading" : ""}`}>
