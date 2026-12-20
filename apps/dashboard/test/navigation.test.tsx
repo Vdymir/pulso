@@ -20,7 +20,7 @@ it("keeps desktop and compact navigation in sync for legacy routes", async () =>
   const nav = await setup();
   const links = within(nav).getAllByRole("link");
   const select = screen.getByRole("combobox", { name: "App sections" }) as HTMLSelectElement;
-  expect(links).toHaveLength(15);
+  expect(links).toHaveLength(16);
   expect(Array.from(select.options, (option) => "#/apps/demo/" + option.value)).toEqual(
     links.map((link) => link.getAttribute("href")),
   );

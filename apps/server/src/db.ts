@@ -296,6 +296,48 @@ CREATE TABLE IF NOT EXISTS api_tokens (
   last_used_at INTEGER,
   revoked_at INTEGER
 );
+
+-- Outbound alert rules per app. Destinations are IDs of server-configured destinations, never URLs.
+CREATE TABLE IF NOT EXISTS alert_rules (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free')),
+  destinations TEXT NOT NULL,
+  fatal_only INTEGER NOT NULL DEFAULT 0,
+  threshold REAL,
+  window_hours INTEGER,
+  min_sessions INTEGER,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  state TEXT NOT NULL DEFAULT 'ok',
+  last_value REAL,
+  last_evaluated_at INTEGER,
+  last_fired_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind);
+
+-- Alert outbox: one row per notification and destination. dedup_key keeps one per issue, regression or breach.
+CREATE TABLE IF NOT EXISTS alert_deliveries (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  rule_id TEXT REFERENCES alert_rules(id) ON DELETE CASCADE,
+  destination TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  dedup_key TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'failed', 'suppressed')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  sent_at INTEGER,
+  UNIQUE (destination, dedup_key)
+);
+CREATE INDEX IF NOT EXISTS alert_deliveries_due ON alert_deliveries(status, next_attempt_at);
+CREATE INDEX IF NOT EXISTS alert_deliveries_app ON alert_deliveries(app_id, created_at);
+CREATE INDEX IF NOT EXISTS alert_deliveries_rule ON alert_deliveries(rule_id, created_at);
 `;
 
 /**

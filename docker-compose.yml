@@ -8,6 +8,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4318}
       # Set to 1 when a reverse proxy on the host forwards to Pulso and appends X-Forwarded-For.
       TRUST_PROXY: ${TRUST_PROXY:-0}
+      # Outbound alert destinations (JSON with webhook URLs and API keys). See docs/alerts.md.
+      PULSO_ALERT_DESTINATIONS: ${PULSO_ALERT_DESTINATIONS:-}
     volumes:
       - pulso-data:/data
     read_only: true

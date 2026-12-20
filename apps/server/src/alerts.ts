@@ -1,0 +1,656 @@
+// Outbound alerts: rules per app that notify server-configured destinations about new issues,
+// regressions and crash-free sessions dropping below a threshold.
+//
+// Destinations (webhook, Slack, Discord, email) are configured only by whoever runs the server, through
+// PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
+// name and type, so a dashboard user can neither point Pulso at an arbitrary URL nor read a secret.
+//
+// Alerts go through a durable outbox (alert_deliveries): matching writes a row in the same transaction as the
+// ingest that caused it, and the dispatcher sends pending rows with retries and backoff. A unique dedup key
+// per destination keeps one notification per issue, regression or threshold breach.
+import { DateTime, Effect, Option } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { z } from "zod";
+import type { Audit } from "./audit.ts";
+import { type DB, parse } from "./db.ts";
+import { scrubText } from "./privacy.ts";
+import { nowMillis, shortId } from "./util.ts";
+
+// ───────── Destinations (server configuration) ─────────
+
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((u) => u.startsWith("https://"), "must use https://");
+const destinationBase = {
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "use 1-40 lowercase letters, digits, _ or -"),
+  name: z.string().trim().min(1).max(80),
+  /** Language of the notification text. */
+  locale: z.enum(["en", "es"]).default("en"),
+};
+
+export const destinationSchema = z.discriminatedUnion("type", [
+  z.object({
+    ...destinationBase,
+    type: z.literal("webhook"),
+    url: httpsUrl,
+    /** Signs each request with HMAC-SHA256 so the receiver can verify it came from Pulso. */
+    secret: z.string().min(16).max(256).optional(),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("slack"),
+    url: httpsUrl.refine((u) => new URL(u).hostname === "hooks.slack.com", "must be a hooks.slack.com URL"),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("discord"),
+    url: httpsUrl.refine((u) => {
+      const url = new URL(u);
+      return ["discord.com", "discordapp.com"].includes(url.hostname) && url.pathname.startsWith("/api/webhooks/");
+    }, "must be a discord.com/api/webhooks URL"),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("email"),
+    /** HTTP email API that accepts { from, to, subject, text } with a bearer key, such as Resend's /emails. */
+    endpoint: httpsUrl,
+    apiKey: z.string().min(1).max(512),
+    from: z.string().min(3).max(200),
+    to: z.array(z.email()).min(1).max(20),
+  }),
+]);
+export type Destination = z.infer<typeof destinationSchema>;
+export const DESTINATION_TYPES = ["webhook", "slack", "discord", "email"] as const;
+
+/**
+ * Parses the destinations JSON. Errors name the entry and field, never a value, because the JSON
+ * holds webhook URLs and API keys.
+ */
+export const parseDestinations = (raw: string | undefined): Destination[] => {
+  if (!raw?.trim()) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error("PULSO_ALERT_DESTINATIONS is not valid JSON");
+  }
+  const parsed = z.array(destinationSchema).max(50).safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`PULSO_ALERT_DESTINATIONS: ${issue?.path.join(".") || "value"} ${issue?.message ?? "is invalid"}`);
+  }
+  const ids = new Set<string>();
+  for (const d of parsed.data) {
+    if (ids.has(d.id)) throw new Error(`PULSO_ALERT_DESTINATIONS: duplicate id "${d.id}"`);
+    ids.add(d.id);
+  }
+  return parsed.data;
+};
+
+/** What the API shows of a destination. */
+export const publicDestination = (d: Destination) => ({ id: d.id, name: d.name, type: d.type });
+
+// ───────── Rules (dashboard configuration) ─────────
+
+export const ALERT_KINDS = ["new_issue", "regression", "crash_free"] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
+
+const ruleBase = {
+  name: z.string().trim().min(1).max(80),
+  destinations: z
+    .array(z.string().max(40))
+    .min(1)
+    .max(5)
+    .refine((ids) => new Set(ids).size === ids.length, "duplicate destination"),
+  enabled: z.boolean().default(true),
+};
+export const ruleSchema = z.discriminatedUnion("kind", [
+  z.object({ ...ruleBase, kind: z.literal("new_issue"), fatalOnly: z.boolean().default(false) }),
+  z.object({ ...ruleBase, kind: z.literal("regression"), fatalOnly: z.boolean().default(false) }),
+  z.object({
+    ...ruleBase,
+    kind: z.literal("crash_free"),
+    /** Alert when crash-free sessions fall below this percentage. */
+    threshold: z.number().min(50).max(100),
+    windowHours: z.int().min(1).max(168).default(24),
+    /** Below this many sessions in the window the rate is too noisy to alert on. */
+    minSessions: z.int().min(1).max(1_000_000).default(100),
+  }),
+]);
+export type RuleInput = z.infer<typeof ruleSchema>;
+
+type RuleRow = {
+  id: string;
+  app_id: string;
+  name: string;
+  kind: AlertKind;
+  destinations: string;
+  fatal_only: number;
+  threshold: number | null;
+  window_hours: number | null;
+  min_sessions: number | null;
+  enabled: number;
+  state: "ok" | "firing";
+  last_value: number | null;
+  last_evaluated_at: number | null;
+  last_fired_at: number | null;
+  created_at: number;
+  updated_at: number;
+};
+
+const ruleOf = (r: RuleRow) => ({
+  id: r.id,
+  name: r.name,
+  kind: r.kind,
+  destinations: parse<string[]>(r.destinations) ?? [],
+  enabled: r.enabled === 1,
+  ...(r.kind === "crash_free"
+    ? { threshold: r.threshold ?? 99, windowHours: r.window_hours ?? 24, minSessions: r.min_sessions ?? 100 }
+    : { fatalOnly: r.fatal_only === 1 }),
+  state: r.state,
+  lastValue: r.last_value,
+  lastEvaluatedAt: r.last_evaluated_at,
+  lastFiredAt: r.last_fired_at,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+export type AlertRule = ReturnType<typeof ruleOf>;
+
+// ───────── Notifications ─────────
+
+export type NotificationKind = AlertKind | "crash_free_recovered" | "test";
+
+/** What a notification says, kept apart from how each destination type formats it. Never holds PII. */
+export interface Notification {
+  kind: NotificationKind;
+  app: { id: string; name: string };
+  /** Facts the text is built from: issue type, scrubbed message, release, rate… */
+  facts: Record<string, string | number | null>;
+  /** Dashboard link to the issue or app. */
+  url: string;
+  at: number;
+}
+
+const TEXT = {
+  en: {
+    new_issue: "New issue",
+    regression: "Regression",
+    crash_free: "Crash-free sessions below threshold",
+    crash_free_recovered: "Crash-free sessions recovered",
+    test: "Test notification",
+    testBody: "Alerts from Pulso reach this destination.",
+    rate: (rate: number, threshold: number, sessions: number, hours: number) =>
+      `${rate}% crash-free sessions (threshold ${threshold}%) over ${sessions} sessions in the last ${hours} h`,
+    release: "Release",
+    open: "Open in Pulso",
+  },
+  es: {
+    new_issue: "Nueva incidencia",
+    regression: "Regresión",
+    crash_free: "Sesiones sin crashes por debajo del umbral",
+    crash_free_recovered: "Sesiones sin crashes recuperadas",
+    test: "Notificación de prueba",
+    testBody: "Las alertas de Pulso llegan a este destino.",
+    rate: (rate: number, threshold: number, sessions: number, hours: number) =>
+      `${rate}% de sesiones sin crashes (umbral ${threshold}%) en ${sessions} sesiones de las últimas ${hours} h`,
+    release: "Versión",
+    open: "Abrir en Pulso",
+  },
+} as const;
+
+/** Title and plain-text lines of a notification in the destination's language. */
+export const describe = (n: Notification, locale: "en" | "es" = "en") => {
+  const t = TEXT[locale];
+  const f = n.facts;
+  const title = `[${n.app.name}] ${t[n.kind]}`;
+  const lines: string[] = [];
+  if (n.kind === "new_issue" || n.kind === "regression") {
+    lines.push(`${f.type ?? "Error"}: ${f.message ?? ""}`.trim());
+    if (f.culprit) lines.push(String(f.culprit));
+    if (f.release) lines.push(`${t.release}: ${f.release}`);
+  } else if (n.kind === "crash_free" || n.kind === "crash_free_recovered") {
+    lines.push(t.rate(Number(f.rate), Number(f.threshold), Number(f.sessions), Number(f.windowHours)));
+  } else lines.push(t.testBody);
+  return { title, lines, open: t.open };
+};
+
+const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const discordEscape = (s: string) => s.replace(/([\\*_~`|[\]()<>#@])/g, "\\$1");
+
+export interface OutboundRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** Formats a notification as the HTTP request a destination expects. */
+export const render = (d: Destination, n: Notification, deliveryId: string, sentAt: number): OutboundRequest => {
+  const { title, lines, open } = describe(n, d.locale);
+  const json = { "content-type": "application/json", "user-agent": "Pulso-Alerts/1" };
+  switch (d.type) {
+    case "webhook": {
+      const body = JSON.stringify({
+        type: "pulso.alert",
+        version: 1,
+        id: deliveryId,
+        kind: n.kind,
+        app: n.app,
+        title,
+        text: lines.join("\n"),
+        facts: n.facts,
+        url: n.url,
+        at: n.at,
+      });
+      const headers: Record<string, string> = { ...json, "x-pulso-delivery": deliveryId, "x-pulso-timestamp": String(sentAt) };
+      if (d.secret) headers["x-pulso-signature"] = `sha256=${signature(d.secret, sentAt, body)}`;
+      return { url: d.url, headers, body };
+    }
+    case "slack":
+      return {
+        url: d.url,
+        headers: json,
+        body: JSON.stringify({
+          text: slackEscape(title),
+          blocks: [
+            { type: "header", text: { type: "plain_text", text: title.slice(0, 150) } },
+            { type: "section", text: { type: "mrkdwn", text: lines.map(slackEscape).join("\n").slice(0, 2900) } },
+            { type: "section", text: { type: "mrkdwn", text: `<${n.url}|${slackEscape(open)}>` } },
+          ],
+        }),
+      };
+    case "discord":
+      return {
+        url: d.url,
+        headers: json,
+        body: JSON.stringify({
+          username: "Pulso",
+          // Never ping @everyone, roles or users from text that came from an app.
+          allowed_mentions: { parse: [] },
+          embeds: [
+            {
+              title: title.slice(0, 256),
+              description: lines.map(discordEscape).join("\n").slice(0, 4000),
+              url: n.url,
+              timestamp: DateTime.formatIso(DateTime.makeUnsafe(n.at)),
+              color: n.kind === "crash_free_recovered" || n.kind === "test" ? 0x2e9e6b : 0xd64545,
+            },
+          ],
+        }),
+      };
+    case "email":
+      return {
+        url: d.endpoint,
+        headers: { ...json, authorization: `Bearer ${d.apiKey}`, "idempotency-key": deliveryId },
+        body: JSON.stringify({
+          from: d.from,
+          to: d.to,
+          subject: `[Pulso] ${title}`.slice(0, 200),
+          text: [...lines, "", `${open}: ${n.url}`].join("\n"),
+        }),
+      };
+  }
+};
+
+/** HMAC-SHA256 of `${timestamp}.${body}`, hex encoded. Receivers recompute it with the shared secret. */
+export const signature = (secret: string, timestamp: number, body: string) =>
+  new Bun.CryptoHasher("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+
+// ───────── Outbox and dispatcher ─────────
+
+/** Wait before each retry; after the last one the delivery is marked failed. */
+export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000];
+/** Most issue notifications one rule sends per hour; the rest are kept as suppressed. */
+export const RULE_HOURLY_LIMIT = 20;
+/** At most this many test notifications per destination every 10 minutes. */
+export const TEST_LIMIT = 5;
+/** Minimum time between two crash-free alerts of the same rule. */
+export const CRASH_FREE_COOLDOWN_MS = 3_600_000;
+export const DELIVERY_RETENTION_MS = 30 * 86_400_000;
+const REQUEST_TIMEOUT = "10 seconds";
+
+type DeliveryRow = {
+  id: string;
+  app_id: string;
+  rule_id: string | null;
+  destination: string;
+  kind: NotificationKind;
+  dedup_key: string;
+  payload: string;
+  status: "pending" | "sent" | "failed" | "suppressed";
+  attempts: number;
+  next_attempt_at: number | null;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+};
+
+/** Fetch-compatible function. Tests inject one so no notification leaves the process. */
+export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+export interface AlertsOptions {
+  destinations: readonly Destination[];
+  /** Dashboard base URL for links in notifications. */
+  publicUrl: string;
+  audit: Audit;
+  now?: () => number;
+  /** Replaces the fetch implementation behind the HTTP client. Injected by tests. */
+  fetch?: Fetch;
+}
+
+export const createAlerts = (db: DB, opts: AlertsOptions) => {
+  const now = opts.now ?? nowMillis;
+  const byId = new Map(opts.destinations.map((d) => [d.id, d]));
+  const base = opts.publicUrl.replace(/\/+$/, "");
+
+  const q = {
+    rules: db.prepare("SELECT * FROM alert_rules WHERE app_id = ? ORDER BY created_at"),
+    rule: db.prepare("SELECT * FROM alert_rules WHERE app_id = ? AND id = ?"),
+    activeRules: db.prepare("SELECT * FROM alert_rules WHERE app_id = ? AND kind = ? AND enabled = 1"),
+    crashRules: db.prepare("SELECT * FROM alert_rules WHERE kind = 'crash_free' AND enabled = 1"),
+    appName: db.prepare("SELECT name FROM apps WHERE id = ?"),
+    insertDelivery: db.prepare(
+      `INSERT OR IGNORE INTO alert_deliveries (id, app_id, rule_id, destination, kind, dedup_key, payload, status, attempts, next_attempt_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    ),
+    ruleSentSince: db.prepare(
+      "SELECT COUNT(DISTINCT dedup_key) n FROM alert_deliveries WHERE rule_id = ? AND created_at >= ? AND status != 'suppressed'",
+    ),
+    testsSince: db.prepare("SELECT COUNT(*) n FROM alert_deliveries WHERE destination = ? AND kind = 'test' AND created_at >= ?"),
+    due: db.prepare(
+      "SELECT * FROM alert_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
+    ),
+    deliveries: db.prepare(
+      `SELECT id, rule_id, destination, kind, status, attempts, next_attempt_at, last_error, created_at, sent_at, payload
+       FROM alert_deliveries WHERE app_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+    ),
+    sessions: db.prepare(
+      "SELECT COUNT(*) sessions, COALESCE(SUM(crashed), 0) crashed FROM sessions WHERE app_id = ? AND started_at >= ?",
+    ),
+  };
+
+  const appOf = (appId: string) => ({
+    id: appId,
+    name: (q.appName.get(appId) as { name: string } | undefined)?.name ?? appId,
+  });
+
+  /** Queues one notification per destination of a rule. Returns how many rows were new. */
+  const enqueue = (appId: string, ruleId: string | null, destinations: readonly string[], key: string, n: Notification) => {
+    let added = 0;
+    const suppressed = ruleId !== null && n.kind !== "test" && overLimit(ruleId);
+    for (const destination of destinations) {
+      const res = q.insertDelivery.run(
+        shortId(),
+        appId,
+        ruleId,
+        destination,
+        n.kind,
+        ruleId ? `${ruleId}:${key}` : key,
+        JSON.stringify(n),
+        suppressed ? "suppressed" : "pending",
+        suppressed ? null : now(),
+        now(),
+      );
+      added += Number(res.changes);
+    }
+    return added;
+  };
+
+  const overLimit = (ruleId: string) => {
+    const rule = db.prepare("SELECT kind FROM alert_rules WHERE id = ?").get(ruleId) as { kind: AlertKind } | undefined;
+    if (rule?.kind === "crash_free") return false;
+    return Number((q.ruleSentSince.get(ruleId, now() - 3_600_000) as { n: number }).n) >= RULE_HOURLY_LIMIT;
+  };
+
+  /**
+   * Called by ingest, inside its transaction, when an error opens a new issue or reopens a resolved one.
+   * The message is scrubbed of emails, tokens and card numbers whatever the app's privacy settings.
+   */
+  const onIssue = (event: {
+    appId: string;
+    issueId: string;
+    kind: "new_issue" | "regression";
+    eventId: string;
+    type: string;
+    message: string;
+    culprit: string | null;
+    release: string | null;
+    fatal: boolean;
+  }) => {
+    const rules = q.activeRules.all(event.appId, event.kind) as RuleRow[];
+    if (rules.length === 0) return;
+    const n: Notification = {
+      kind: event.kind,
+      app: appOf(event.appId),
+      facts: {
+        issueId: event.issueId,
+        type: event.type.slice(0, 120),
+        message: scrubText(event.message).slice(0, 300),
+        culprit: event.culprit ? scrubText(event.culprit).slice(0, 200) : null,
+        release: event.release,
+        fatal: event.fatal ? 1 : 0,
+      },
+      url: `${base}/#/apps/${encodeURIComponent(event.appId)}/errors/${encodeURIComponent(event.issueId)}`,
+      at: now(),
+    };
+    // A regression can happen again after the issue is resolved once more; the error ID tells them apart.
+    const key = event.kind === "new_issue" ? `new_issue:${event.issueId}` : `regression:${event.issueId}:${event.eventId}`;
+    for (const rule of rules) {
+      if (rule.fatal_only === 1 && !event.fatal) continue;
+      enqueue(event.appId, rule.id, parse<string[]>(rule.destinations) ?? [], key, n);
+    }
+  };
+
+  /** Checks every crash-free rule; fires on the way below the threshold and notifies on recovery. */
+  const evaluate = () => {
+    const at = now();
+    for (const rule of q.crashRules.all() as RuleRow[]) {
+      const hours = rule.window_hours ?? 24;
+      const threshold = rule.threshold ?? 99;
+      const stats = q.sessions.get(rule.app_id, at - hours * 3_600_000) as { sessions: number; crashed: number };
+      const sessions = Number(stats.sessions);
+      const enough = sessions >= (rule.min_sessions ?? 100);
+      const rate = sessions > 0 ? Math.round((1 - Number(stats.crashed) / sessions) * 10_000) / 100 : null;
+      let state = rule.state;
+      let firedAt = rule.last_fired_at;
+      if (enough && rate !== null) {
+        const breach = rate < threshold;
+        const cooled = firedAt === null || at - firedAt >= CRASH_FREE_COOLDOWN_MS;
+        if (breach && state === "ok" && cooled) {
+          state = "firing";
+          firedAt = at;
+          notifyCrashFree(rule, "crash_free", `crash_free:${at}`, { rate, threshold, sessions, windowHours: hours });
+        } else if (!breach && state === "firing") {
+          state = "ok";
+          notifyCrashFree(rule, "crash_free_recovered", `recovered:${at}`, { rate, threshold, sessions, windowHours: hours });
+        }
+      }
+      db.prepare("UPDATE alert_rules SET state = ?, last_value = ?, last_evaluated_at = ?, last_fired_at = ? WHERE id = ?").run(
+        state,
+        rate,
+        at,
+        firedAt,
+        rule.id,
+      );
+    }
+  };
+
+  const notifyCrashFree = (
+    rule: RuleRow,
+    kind: "crash_free" | "crash_free_recovered",
+    key: string,
+    facts: Record<string, number>,
+  ) =>
+    enqueue(rule.app_id, rule.id, parse<string[]>(rule.destinations) ?? [], key, {
+      kind,
+      app: appOf(rule.app_id),
+      facts: { ruleId: rule.id, ...facts },
+      url: `${base}/#/apps/${encodeURIComponent(rule.app_id)}/overview`,
+      at: now(),
+    });
+
+  /** Sends one delivery and records the outcome. Errors keep only a status or a short reason, never a URL. */
+  const deliver = Effect.fn("alerts.deliver")(function* (row: DeliveryRow) {
+    const destination = byId.get(row.destination);
+    const attempts = row.attempts + 1;
+    const fail = (error: string, retry: boolean) => {
+      const delay = RETRY_DELAYS_MS[attempts - 1];
+      if (retry && delay !== undefined) {
+        db.prepare("UPDATE alert_deliveries SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?").run(
+          attempts,
+          now() + delay,
+          error,
+          row.id,
+        );
+        return "retry" as const;
+      }
+      db.prepare(
+        "UPDATE alert_deliveries SET status = 'failed', attempts = ?, next_attempt_at = NULL, last_error = ? WHERE id = ?",
+      ).run(attempts, error, row.id);
+      opts.audit.record({
+        action: "alert.failed",
+        actor: null,
+        appId: row.app_id,
+        target: row.destination,
+        details: { kind: row.kind, attempts, error, ...(row.rule_id ? { rule: row.rule_id } : {}) },
+      });
+      return "failed" as const;
+    };
+    if (!destination) return fail("destination not configured", false);
+    const n = parse<Notification>(row.payload);
+    if (!n) return fail("invalid payload", false);
+    const request = render(destination, n, row.id, now());
+    const response = yield* HttpClient.execute(
+      HttpClientRequest.post(request.url).pipe(
+        HttpClientRequest.setHeaders(request.headers),
+        HttpClientRequest.bodyText(request.body, "application/json"),
+      ),
+    ).pipe(
+      Effect.timeoutOption(REQUEST_TIMEOUT),
+      Effect.result,
+      // Never follow redirects: a destination must not bounce Pulso to another host.
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      Effect.provide(FetchHttpClient.layer),
+      opts.fetch ? Effect.provideService(FetchHttpClient.Fetch, opts.fetch as typeof globalThis.fetch) : (self) => self,
+    );
+    if (response._tag === "Failure") return fail("network error", true);
+    if (Option.isNone(response.success)) return fail("timeout", true);
+    const status = response.success.value.status;
+    if (status >= 200 && status < 300) {
+      db.prepare(
+        "UPDATE alert_deliveries SET status = 'sent', attempts = ?, sent_at = ?, next_attempt_at = NULL, last_error = NULL WHERE id = ?",
+      ).run(attempts, now(), row.id);
+      return "sent" as const;
+    }
+    // Rate limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not.
+    return fail(`HTTP ${status}`, status === 408 || status === 429 || status >= 500);
+  });
+
+  /** Sends every delivery that is due, one at a time. */
+  const dispatch = Effect.fn("alerts.dispatch")(function* (limit = 25) {
+    const rows = q.due.all(now(), limit) as DeliveryRow[];
+    const outcomes = { sent: 0, retry: 0, failed: 0 };
+    for (const row of rows) outcomes[yield* deliver(row)]++;
+    return outcomes;
+  });
+
+  const listRules = (appId: string) => (q.rules.all(appId) as RuleRow[]).map(ruleOf);
+  const getRule = (appId: string, id: string) => {
+    const row = q.rule.get(appId, id) as RuleRow | undefined;
+    return row ? ruleOf(row) : null;
+  };
+
+  /** The first destination ID that the server does not know, if any. */
+  const unknownDestination = (ids: readonly string[]) => ids.find((id) => !byId.has(id)) ?? null;
+
+  const saveRule = (appId: string, input: RuleInput, id: string = shortId()) => {
+    const at = now();
+    const existing = q.rule.get(appId, id) as RuleRow | undefined;
+    const crash = input.kind === "crash_free" ? input : null;
+    const issue = input.kind === "crash_free" ? null : input;
+    // Changing what a rule watches starts its state over.
+    const reset = !existing || existing.kind !== input.kind || existing.threshold !== (crash?.threshold ?? null);
+    db.prepare(
+      `INSERT INTO alert_rules (id, app_id, name, kind, destinations, fatal_only, threshold, window_hours, min_sessions, enabled, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, destinations = excluded.destinations,
+         fatal_only = excluded.fatal_only, threshold = excluded.threshold, window_hours = excluded.window_hours,
+         min_sessions = excluded.min_sessions, enabled = excluded.enabled, updated_at = excluded.updated_at,
+         state = CASE WHEN ? THEN 'ok' ELSE alert_rules.state END`,
+    ).run(
+      id,
+      appId,
+      input.name,
+      input.kind,
+      JSON.stringify(input.destinations),
+      issue?.fatalOnly ? 1 : 0,
+      crash?.threshold ?? null,
+      crash?.windowHours ?? null,
+      crash?.minSessions ?? null,
+      input.enabled ? 1 : 0,
+      at,
+      at,
+      reset ? 1 : 0,
+    );
+    return getRule(appId, id) as AlertRule;
+  };
+
+  const deleteRule = (appId: string, id: string) =>
+    Number(db.prepare("DELETE FROM alert_rules WHERE app_id = ? AND id = ?").run(appId, id).changes) > 0;
+
+  /** Queues a test notification. Returns false when the destination already got too many tests recently. */
+  const test = (appId: string, destination: string) => {
+    if (Number((q.testsSince.get(destination, now() - 10 * 60_000) as { n: number }).n) >= TEST_LIMIT) return null;
+    const key = `test:${shortId()}`;
+    enqueue(appId, null, [destination], key, {
+      kind: "test",
+      app: appOf(appId),
+      facts: {},
+      url: `${base}/#/apps/${encodeURIComponent(appId)}/alerts`,
+      at: now(),
+    });
+    return key;
+  };
+
+  /** Recent deliveries of an app, with the notification facts but nothing about the destination's address. */
+  const listDeliveries = (appId: string, limit = 50) =>
+    (q.deliveries.all(appId, limit) as (DeliveryRow & { payload: string })[]).map((r) => {
+      const n = parse<Notification>(r.payload);
+      return {
+        id: r.id,
+        ruleId: r.rule_id,
+        destination: r.destination,
+        kind: r.kind,
+        status: r.status,
+        attempts: r.attempts,
+        nextAttemptAt: r.next_attempt_at,
+        lastError: r.last_error,
+        createdAt: r.created_at,
+        sentAt: r.sent_at,
+        summary: n ? (describe(n).lines[0] ?? null) : null,
+      };
+    });
+
+  const prune = () =>
+    Number(
+      db.prepare("DELETE FROM alert_deliveries WHERE created_at < ? AND status != 'pending'").run(now() - DELIVERY_RETENTION_MS)
+        .changes,
+    );
+
+  return {
+    destinations: opts.destinations.map(publicDestination),
+    onIssue,
+    evaluate,
+    dispatch,
+    listRules,
+    getRule,
+    saveRule,
+    deleteRule,
+    unknownDestination,
+    test,
+    listDeliveries,
+    prune,
+  };
+};
+
+export type Alerts = ReturnType<typeof createAlerts>;

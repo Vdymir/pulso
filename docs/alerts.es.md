@@ -1,0 +1,168 @@
+# Alertas salientes
+
+[English](alerts.md) · Español · [Privacidad](privacy.es.md) · [Política de seguridad](../SECURITY.es.md)
+
+Pulso puede avisar a un webhook, a un canal de Slack o Discord o a una dirección de email cuando algo va mal en una app:
+
+| Regla                | Se dispara cuando                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Nueva incidencia     | Llega un error o crash con una huella que Pulso no había visto antes en esa app                               |
+| Regresión            | Llega una nueva aparición de una incidencia marcada como resuelta                                             |
+| Sesiones sin crashes | El porcentaje de sesiones sin crash en una ventana de tiempo baja de un umbral, y otra vez cuando se recupera |
+
+Los destinos los define quien administra el servidor. Quien gestiona una app elige a qué destinos avisa cada regla en la sección **Alertas** de la app. El panel y la API solo muestran el ID, el nombre y el tipo de cada destino, nunca su URL, su clave de API ni sus destinatarios.
+
+## Configurar destinos
+
+Define `PULSO_ALERT_DESTINATIONS` con un array JSON, o guarda el mismo JSON en un fichero y pon su ruta en `PULSO_ALERT_DESTINATIONS_FILE`. Usa una de las dos, nunca ambas. El JSON contiene URLs de webhooks y claves de API, así que trátalo como `ADMIN_TOKEN`: guárdalo en un gestor de secretos o en un fichero que solo pueda leer el servidor.
+
+```json
+[
+  {
+    "id": "ops",
+    "name": "Webhook de operaciones",
+    "type": "webhook",
+    "url": "https://hooks.example.invalid/pulso",
+    "secret": "una-cadena-aleatoria-de-al-menos-16-caracteres"
+  },
+  {
+    "id": "slack-alertas",
+    "name": "Slack #alertas",
+    "type": "slack",
+    "url": "https://hooks.slack.com/services/T000/B000/XXXX",
+    "locale": "es"
+  },
+  {
+    "id": "discord",
+    "name": "Discord #incidencias",
+    "type": "discord",
+    "url": "https://discord.com/api/webhooks/123/XXXX",
+    "locale": "es"
+  },
+  {
+    "id": "guardia",
+    "name": "Email de guardia",
+    "type": "email",
+    "endpoint": "https://api.resend.com/emails",
+    "apiKey": "re_XXXX",
+    "from": "Pulso <alertas@example.invalid>",
+    "to": ["guardia@example.invalid"],
+    "locale": "es"
+  }
+]
+```
+
+| Campo      | Tipos   | Notas                                                                                                                               |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Todos   | De 1 a 40 minúsculas, números, `_` o `-`. Las reglas lo usan, así que no lo cambies                                                 |
+| `name`     | Todos   | Se muestra en el panel                                                                                                              |
+| `type`     | Todos   | `webhook`, `slack`, `discord` o `email`                                                                                             |
+| `locale`   | Todos   | `en` (por defecto) o `es`: idioma del texto de la notificación                                                                      |
+| `url`      | Webhook | Cualquier URL `https://`                                                                                                            |
+| `secret`   | Webhook | Opcional, 16 caracteres o más. Firma cada petición (consulta [Verificar webhooks](#verificar-webhooks))                             |
+| `url`      | Slack   | Un [webhook entrante](https://api.slack.com/messaging/webhooks) en `hooks.slack.com`                                                |
+| `url`      | Discord | Un webhook de canal en `discord.com/api/webhooks/…`                                                                                 |
+| `endpoint` | Email   | URL `https://` de una API de email por HTTP que acepte `{ from, to, subject, text }` con una clave bearer, como `/emails` de Resend |
+| `apiKey`   | Email   | Se envía como `Authorization: Bearer …`                                                                                             |
+| `from`     | Email   | Remitente que acepte la API de email                                                                                                |
+| `to`       | Email   | De 1 a 20 destinatarios                                                                                                             |
+
+Pulso revisa la configuración al arrancar y no se inicia si no es válida. El error indica la entrada y el campo, nunca su valor. Todas las URLs deben usar HTTPS; las de Slack y Discord deben estar en sus dominios oficiales.
+
+Con Docker Compose, pasa la variable en `docker-compose.yml` (ya está incluida) o monta un fichero:
+
+```sh
+PULSO_ALERT_DESTINATIONS="$(cat alert-destinations.json)" docker compose up -d
+```
+
+Reinicia el servidor después de cambiar los destinos. Si quitas un destino, sus notificaciones pendientes fallan con `destination not configured`; las reglas conservan el ID hasta que alguien las edite.
+
+## Crear reglas
+
+Abre una app y ve a **Configuración › Alertas**. Quien tiene el permiso **manage** (propietario, administradores y tokens de API con el permiso `manage`) puede:
+
+- crear, editar, pausar y borrar reglas;
+- enviar una notificación de prueba a un destino (5 por destino cada 10 minutos).
+
+Quien puede leer la app ve sus reglas, su estado y las últimas 50 notificaciones con su estado, intentos y último error.
+
+| Ajuste           | Reglas                      | Por defecto | Rango      |
+| ---------------- | --------------------------- | ----------- | ---------- |
+| Solo crashes     | Nueva incidencia, regresión | No          |            |
+| Umbral           | Sesiones sin crashes        | 99 %        | 50 a 100 % |
+| Ventana          | Sesiones sin crashes        | 24 h        | 1 a 168 h  |
+| Sesiones mínimas | Sesiones sin crashes        | 100         | 1 o más    |
+
+La misma API sirve al panel:
+
+| Ruta                                     | Permiso  | Cuerpo                                    |
+| ---------------------------------------- | -------- | ----------------------------------------- |
+| `GET /api/alerts/destinations`           | `read`   |                                           |
+| `GET /api/apps/:appId/alerts`            | `read`   |                                           |
+| `POST /api/apps/:appId/alerts`           | `manage` | `{ name, kind, destinations, enabled, …}` |
+| `PUT /api/apps/:appId/alerts/:ruleId`    | `manage` | Igual que `POST`                          |
+| `DELETE /api/apps/:appId/alerts/:ruleId` | `manage` |                                           |
+| `POST /api/apps/:appId/alerts/test`      | `manage` | `{ destination }`                         |
+
+```sh
+curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
+  -H "authorization: Bearer $PULSO_TOKEN" \
+  -d '{"name":"Sin crashes 99,5 %","kind":"crash_free","destinations":["slack-alertas"],"threshold":99.5,"windowHours":24,"minSessions":200}'
+```
+
+`kind` es `new_issue` o `regression` (con `fatalOnly` opcional), o `crash_free` (con `threshold`, `windowHours` y `minSessions`).
+
+## Envío, deduplicación y reintentos
+
+Pulso guarda cada notificación en una bandeja de salida dentro de la misma transacción de base de datos que los datos que la provocan, y una tarea en segundo plano envía las pendientes cada 30 segundos. Las notificaciones sobreviven a un reinicio.
+
+- **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes avisa al bajar del umbral, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el porcentaje recupera el umbral.
+- **Límite de avalancha.** Una regla de nuevas incidencias o regresiones envía como mucho 20 notificaciones por hora. El resto se guarda como `suppressed`, visible en el panel, y no se envía.
+- **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
+- **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
+- **Historial.** Las notificaciones enviadas, fallidas u omitidas se borran a los 30 días.
+
+Los cambios de reglas y las pruebas se registran como `alert.create`, `alert.update`, `alert.delete` y `alert.test`.
+
+## Qué contiene una notificación
+
+Las notificaciones describen la app, no a sus usuarios:
+
+- el nombre de la app y un enlace a la incidencia o a la app en el panel (a partir de `PUBLIC_URL`);
+- en incidencias: el tipo de error, el mensaje, el origen y la versión. El mensaje y el origen pasan por el mismo filtro que la [limpieza en el servidor](privacy.es.md#limpieza-en-el-servidor), sean cuales sean los ajustes de privacidad de la app, y se recortan a 300 y 200 caracteres;
+- en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana.
+
+Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.
+
+## Verificar webhooks
+
+Un webhook genérico recibe un `POST` JSON:
+
+```json
+{
+  "type": "pulso.alert",
+  "version": 1,
+  "id": "id del envío",
+  "kind": "new_issue",
+  "app": { "id": "id de la app", "name": "Tienda" },
+  "title": "[Tienda] Nueva incidencia",
+  "text": "TypeError: Cannot read properties of undefined\nVersión: 2.3.0",
+  "facts": { "issueId": "…", "type": "TypeError", "message": "…", "culprit": "…", "release": "2.3.0", "fatal": 1 },
+  "url": "https://pulso.example.invalid/#/apps/…/errors/…",
+  "at": 1767225600000
+}
+```
+
+`kind` es `new_issue`, `regression`, `crash_free`, `crash_free_recovered` o `test`. Usa la cabecera `x-pulso-delivery` para ignorar un reintento que ya procesaste. Si el destino tiene `secret`, `x-pulso-signature` vale `sha256=` seguido del HMAC-SHA256 en hexadecimal de `${x-pulso-timestamp}.${cuerpo sin modificar}`:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const verify = (secret: string, timestamp: string, body: string, header: string) => {
+  const expected = `sha256=${createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex")}`;
+  const fresh = Math.abs(Date.now() - Number(timestamp)) < 5 * 60_000;
+  return fresh && expected.length === header.length && timingSafeEqual(Buffer.from(expected), Buffer.from(header));
+};
+```
+
+Los destinos de email reciben la cabecera `idempotency-key` con el ID del envío, para que las APIs que la admiten no manden el mismo email dos veces.

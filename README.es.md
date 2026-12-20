@@ -39,14 +39,16 @@ pública (`pk_…`) y la URL del webhook de RevenueCat.
 Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
 `bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).
 
-| Variable           | Por defecto                              | Para qué                                                                                                                                                                |
-| ------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`      | Temporal en desarrollo si no hay archivo | Credencial del propietario para el panel y `/api`. Al rotarlo se cierran las sesiones abiertas con él.                                                                  |
-| `ADMIN_TOKEN_FILE` | Sin definir                              | Ruta a un archivo secreto. En producción define este valor o `ADMIN_TOKEN`, nunca ambos.                                                                                |
-| `PUBLIC_URL`       | `http://localhost:4318`                  | URL pública (la del webhook que ves en Ajustes). Con `https://`, las cookies de sesión se marcan como `Secure`                                                          |
-| `TRUST_PROXY`      | Desactivado                              | Pon `1` detrás de un único proxy inverso que añada `X-Forwarded-For`, para que los límites de inicio de sesión y el registro de actividad vean la dirección del cliente |
-| `DATABASE_PATH`    | `apps/server/pulso.db`                   | Fichero SQLite                                                                                                                                                          |
-| `PORT`             | `4318`                                   | Puerto                                                                                                                                                                  |
+| Variable                        | Por defecto                              | Para qué                                                                                                                                                                |
+| ------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`                   | Temporal en desarrollo si no hay archivo | Credencial del propietario para el panel y `/api`. Al rotarlo se cierran las sesiones abiertas con él.                                                                  |
+| `ADMIN_TOKEN_FILE`              | Sin definir                              | Ruta a un archivo secreto. En producción define este valor o `ADMIN_TOKEN`, nunca ambos.                                                                                |
+| `PUBLIC_URL`                    | `http://localhost:4318`                  | URL pública (la del webhook que ves en Ajustes). Con `https://`, las cookies de sesión se marcan como `Secure`                                                          |
+| `TRUST_PROXY`                   | Desactivado                              | Pon `1` detrás de un único proxy inverso que añada `X-Forwarded-For`, para que los límites de inicio de sesión y el registro de actividad vean la dirección del cliente |
+| `PULSO_ALERT_DESTINATIONS`      | Sin definir                              | Lista JSON de destinos webhook, Slack, Discord y email para las [alertas salientes](docs/alerts.es.md). Contiene secretos                                               |
+| `PULSO_ALERT_DESTINATIONS_FILE` | Sin definir                              | Ruta a un fichero con el mismo JSON. Define este valor o `PULSO_ALERT_DESTINATIONS`, nunca ambos                                                                        |
+| `DATABASE_PATH`                 | `apps/server/pulso.db`                   | Fichero SQLite                                                                                                                                                          |
+| `PORT`                          | `4318`                                   | Puerto                                                                                                                                                                  |
 
 ### Producción
 

@@ -59,6 +59,15 @@ const messages: Record<string, string> = {
   "Enter a name and at least one scope": tr("Enter a name and at least one scope", "Introduce un nombre y al menos un permiso"),
   "Unknown app": tr("One of the selected apps no longer exists", "Una de las apps elegidas ya no existe"),
   "Invalid privacy settings": tr("Invalid privacy settings", "Ajustes de privacidad no válidos"),
+  "Invalid alert rule": tr("Check the alert rule fields", "Revisa los campos de la regla de alerta"),
+  "Unknown destination": tr(
+    "That destination is not configured on this server",
+    "Ese destino no está configurado en este servidor",
+  ),
+  "Too many test notifications. Try again later.": tr(
+    "Too many test notifications. Try again in a few minutes.",
+    "Demasiadas notificaciones de prueba. Inténtalo de nuevo en unos minutos.",
+  ),
 };
 
 /**
@@ -230,6 +239,62 @@ export type PrivacyDeleted = Record<
 
 export interface PrivacySaved extends PrivacyState {
   deleted: PrivacyDeleted;
+}
+
+// ───────── Outbound alerts (apps/server/src/alerts.ts) ─────────
+
+export type DestinationType = "webhook" | "slack" | "discord" | "email";
+/** A destination configured on the server. Its URL and secrets never reach the dashboard. */
+export interface AlertDestination {
+  id: string;
+  name: string;
+  type: DestinationType;
+}
+
+export type AlertKind = "new_issue" | "regression" | "crash_free";
+
+/** What POST and PUT /api/apps/:appId/alerts take. */
+export type AlertRuleInput =
+  | { kind: "new_issue" | "regression"; name: string; destinations: string[]; enabled: boolean; fatalOnly: boolean }
+  | {
+      kind: "crash_free";
+      name: string;
+      destinations: string[];
+      enabled: boolean;
+      threshold: number;
+      windowHours: number;
+      minSessions: number;
+    };
+
+export type AlertRule = AlertRuleInput & {
+  id: string;
+  state: "ok" | "firing";
+  lastValue: number | null;
+  lastEvaluatedAt: number | null;
+  lastFiredAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export interface AlertDelivery {
+  id: string;
+  ruleId: string | null;
+  destination: string;
+  kind: AlertKind | "crash_free_recovered" | "test";
+  status: "pending" | "sent" | "failed" | "suppressed";
+  attempts: number;
+  nextAttemptAt: number | null;
+  lastError: string | null;
+  createdAt: number;
+  sentAt: number | null;
+  summary: string | null;
+}
+
+/** What GET /api/apps/:appId/alerts returns. */
+export interface AlertsState {
+  destinations: AlertDestination[];
+  rules: AlertRule[];
+  deliveries: AlertDelivery[];
 }
 
 // ───────── Security Center and audit log (apps/server/src/security.ts, audit.ts) ─────────
