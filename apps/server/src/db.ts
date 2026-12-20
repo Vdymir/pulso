@@ -338,6 +338,19 @@ CREATE TABLE IF NOT EXISTS alert_deliveries (
 CREATE INDEX IF NOT EXISTS alert_deliveries_due ON alert_deliveries(status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS alert_deliveries_app ON alert_deliveries(app_id, created_at);
 CREATE INDEX IF NOT EXISTS alert_deliveries_rule ON alert_deliveries(rule_id, created_at);
+
+-- Saved dynamic cohorts. Only the definition is stored: members are computed on read (see cohorts.ts).
+CREATE TABLE IF NOT EXISTS cohorts (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  definition TEXT NOT NULL,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cohorts_app_name ON cohorts(app_id, name COLLATE NOCASE);
 `;
 
 /**
