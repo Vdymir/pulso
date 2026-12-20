@@ -19,6 +19,9 @@ class Pulso with WidgetsBindingObserver {
   final SharedPreferences _storage;
   final _queue = <Data>[];
   final String? appVersion;
+
+  /// The build number (CFBundleVersion or versionCode) sent with every event.
+  final String? buildNumber;
   final String platform = kIsWeb ? 'web' : defaultTargetPlatform.name;
   late String _anonymous;
   String? _user;
@@ -78,6 +81,7 @@ class Pulso with WidgetsBindingObserver {
       {required String publicKey,
       required String endpoint,
       String? appVersion,
+      String? buildNumber,
       http.Client? client,
       bool? consent,
       bool debug = false,
@@ -95,7 +99,8 @@ class Pulso with WidgetsBindingObserver {
       throw ArgumentError('Invalid public key or endpoint');
     final prefs = await SharedPreferences.getInstance();
     final p = Pulso._(publicKey, endpoint.replaceFirst(RegExp(r'/+$'), ''),
-        appVersion, client ?? http.Client(), prefs);
+        appVersion, client ?? http.Client(), prefs,
+        buildNumber: buildNumber);
     p._debug = debug;
     p._excluded = excludeScreens;
     p._rates = eventSampleRates;
@@ -113,7 +118,8 @@ class Pulso with WidgetsBindingObserver {
   }
 
   Pulso._(this.publicKey, this.endpoint, this.appVersion, this._http,
-      this._storage) {
+      this._storage,
+      {this.buildNumber}) {
     _anonymous = _storage.getString('$_key.anon') ?? _id();
     unawaited(_storage.setString('$_key.anon', _anonymous));
     try {
@@ -210,8 +216,11 @@ class Pulso with WidgetsBindingObserver {
     if (!_closed) _changes.add(null);
   }
 
-  Data get _context =>
-      {'platform': platform, if (appVersion != null) 'appVersion': appVersion};
+  Data get _context => {
+        'platform': platform,
+        if (appVersion != null) 'appVersion': appVersion,
+        if (buildNumber != null) 'buildNumber': buildNumber
+      };
   void _schedule() {
     _timer ??= Timer(const Duration(seconds: 5), () {
       _timer = null;
@@ -224,11 +233,12 @@ class Pulso with WidgetsBindingObserver {
     unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
   }
 
-  void _record(String kind, [Data fields = const {}, bool sample = true]) {
+  void _record(String kind, [Data fields = const {}, bool native = false, bool sample = true]) {
     if (!_allowed(kind) || _closed) return;
     if (sample && kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
       return;
-    final detached = !_enabled || fields['fatal'] == true;
+    // Reports of an earlier process never belong to the current session.
+    final detached = native || !_enabled || fields['fatal'] == true;
     if (!detached && _started == null) {
       _started = _now();
       _record('session_start');
@@ -397,19 +407,34 @@ class Pulso with WidgetsBindingObserver {
 
   void captureMessage(String message) =>
       _record('error', {'type': 'Message', 'message': message, 'fatal': false});
+  /// Record a crash, ANR or hang the operating system reported for an earlier
+  /// process, detached from the current session. [version] and [build] name the
+  /// build that produced it.
   void captureNativeCrash(String type, int ts,
-      {String? stack, String? version}) {
+      {String? stack,
+      String? version,
+      String message = 'Native crash',
+      bool fatal = true,
+      String? build}) {
     if (ts <= 0) return;
-    _record('error', {
-      'type': type,
-      'ts': ts,
-      'fatal': true,
-      'handled': false,
-      'message': 'Native crash',
-      'tags': {'source': 'native'},
-      if (stack != null) 'stack': stack.substring(0, min(stack.length, 10000)),
-      'ctx': {'platform': platform, if (version != null) 'appVersion': version}
-    });
+    _record(
+        'error',
+        {
+          'type': type.substring(0, min(type.length, 200)),
+          'ts': ts,
+          'fatal': fatal,
+          'handled': false,
+          'message': message.substring(0, min(message.length, 4000)),
+          'tags': {'source': 'native'},
+          if (stack != null)
+            'stack': stack.substring(0, min(stack.length, 10000)),
+          'ctx': {
+            'platform': platform,
+            if (version != null) 'appVersion': version,
+            if (build != null) 'buildNumber': build
+          }
+        },
+        true);
   }
 
   static const _diagnostics = MethodChannel('dev.pulso/diagnostics');
@@ -424,7 +449,10 @@ class Pulso with WidgetsBindingObserver {
       if (ts is! int || ts <= last || type is! String) continue;
       captureNativeCrash(type, ts,
           stack: report['stack'] as String?,
-          version: report['version'] as String?);
+          version: report['version'] as String?,
+          message: report['message'] as String? ?? 'Native crash',
+          fatal: report['fatal'] as bool? ?? true,
+          build: report['build'] as String?);
       newest = max(newest, ts);
       count++;
     }
@@ -432,7 +460,8 @@ class Pulso with WidgetsBindingObserver {
     return count;
   }
 
-  /// Forward MetricKit crashes on iOS and ApplicationExitInfo crashes on Android 11+.
+  /// Forward MetricKit crashes and hangs on iOS, and ApplicationExitInfo crashes
+  /// and ANRs on Android 11+.
   /// Returns 0 on other platforms or without the native plugin.
   Future<int> collectNativeCrashes() async {
     if (kIsWeb || _closed || !_crashes) return 0;
@@ -487,7 +516,7 @@ class Pulso with WidgetsBindingObserver {
   void trackCampaign(PulsoCampaign campaign) {
     final props = campaign.props;
     if (props != null)
-      _record('track', {'name': 'campaign_open', 'props': props}, false);
+      _record('track', {'name': 'campaign_open', 'props': props}, false, false);
   }
 
   Future<void> feedback(String message,

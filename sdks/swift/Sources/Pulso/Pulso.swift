@@ -126,6 +126,7 @@ public actor Pulso {
   private var context: Properties {
     var c: Properties = ["platform": platform]
     c["appVersion"] = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    c["buildNumber"] = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
     return c
   }
   private func persist() {
@@ -140,11 +141,12 @@ public actor Pulso {
     }
   }
   private var began = false
-  private func record(_ kind: String, _ fields: Properties = [:]) {
+  private func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
     guard !closed, kind == "error" ? crashes : enabled && (kind != "perf" || performance) else {
       return
     }
-    let detached = !enabled || fields["fatal"] as? Bool == true
+    // Reports of an earlier process never belong to the current session.
+    let detached = native || !enabled || fields["fatal"] as? Bool == true
     if !began && !detached {
       began = true
       started = Date()
@@ -328,18 +330,22 @@ public actor Pulso {
   public func captureMessage(_ message: String) {
     record("error", ["type": "Message", "message": String(message.prefix(4000)), "fatal": false])
   }
+  /// Record a crash or hang the operating system reported for an earlier process, detached from the
+  /// current session. `version` and `build` name the build that produced it.
   public func captureNativeCrash(
-    _ type: String, ts: Int64, stack: String? = nil, version: String? = nil
+    _ type: String, ts: Int64, stack: String? = nil, version: String? = nil,
+    message: String = "Native crash", fatal: Bool = true, build: String? = nil
   ) {
     guard ts > 0 else { return }
     var ctx: Properties = ["platform": platform]
     ctx["appVersion"] = version
+    ctx["buildNumber"] = build
     var fields: Properties = [
-      "type": type, "message": "Native crash", "fatal": true, "handled": false, "ts": ts,
-      "ctx": ctx, "tags": ["source": "native"],
+      "type": String(type.prefix(200)), "message": String(message.prefix(4000)), "fatal": fatal,
+      "handled": false, "ts": ts, "ctx": ctx, "tags": ["source": "native"],
     ]
     fields["stack"] = stack.map { String($0.prefix(10000)) }
-    record("error", fields)
+    record("error", fields, native: true)
   }
   /// Forward crash reports newer than the last forwarded one. Returns how many were recorded.
   @discardableResult
@@ -349,7 +355,9 @@ public actor Pulso {
     let last = (store.object(forKey: cursor) as? NSNumber)?.int64Value ?? 0
     let fresh = reports.filter { $0.ts > last }
     for report in fresh {
-      captureNativeCrash(report.type, ts: report.ts, stack: report.stack, version: report.version)
+      captureNativeCrash(
+        report.type, ts: report.ts, stack: report.stack, version: report.version,
+        message: report.message, fatal: report.fatal, build: report.build)
     }
     if let newest = fresh.map(\.ts).max() { store.set(NSNumber(value: newest), forKey: cursor) }
     return fresh.count

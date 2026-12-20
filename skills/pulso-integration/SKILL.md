@@ -147,7 +147,10 @@ stringly-typed calls. Rules, generated file per platform and CI check:
 | KMP            | `installCrashHandler()` (JVM, iOS)               | `collectNativeCrashes()` iOS / `collectNativeCrashes(context)` Android                       |
 
 OS reports need crash consent, are forwarded once, are not attributed to the current user or
-session, and arrive late on iOS (MetricKit). Add breadcrumbs for key actions and
+session, and arrive late on iOS (MetricKit). They include Android ANRs and MetricKit hangs. On
+Android also start `val stop = pulso.monitorHangs()` (`import dev.pulso.monitorHangs`; KMP:
+`monitorMainThreadHangs(worker)`) to report a blocked main thread. Always pass the build number
+(`buildNumber`, `app.buildNumber` in JS) so reports match the exact build. Add breadcrumbs for key actions and
 `captureException` in existing catch blocks that swallow errors. For JS, set up source map upload
 in CI with `PULSO_API_TOKEN` from CI secrets: an API token with only the `sourcemaps` scope.
 

@@ -8,8 +8,12 @@ Future<void> main() async {
   final client = await Pulso.create(
     publicKey: 'pk_demo',
     endpoint: 'https://example.invalid',
+    // This release's version and build (Flutter's default 1.0.0+1 here).
+    appVersion: '1.0.0',
+    buildNumber: '1',
     captureUnhandled: true,
   );
+  // Crashes and ANRs (Android), crashes and hangs (iOS) of earlier runs.
   await client.collectNativeCrashes();
   final campaign = PulsoCampaign.fromUri(Uri.base);
   if (campaign != null) client.trackCampaign(campaign);

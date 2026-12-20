@@ -35,11 +35,13 @@ class Pulso(
     endpoint: String,
     directory: File? = null,
     private val platform: String = "android",
-    private val version: String? = null,
+    internal val version: String? = null,
     private val debug: Boolean = false,
     private val excludeScreens: Set<String> = emptySet(),
     private val eventSampleRates: Map<String, Double> = emptyMap(),
     private val beforeSend: (JSONObject) -> Boolean = { true },
+    /** The build number (Android versionCode). R8 mappings are matched by version and build. */
+    internal val buildNumber: String? = null,
     private val send: Sender = ::post,
 ) : AutoCloseable {
     constructor(
@@ -181,7 +183,8 @@ class Pulso(
         }
     }
 
-    private fun context() = JSONObject().put("platform", platform).put("appVersion", version)
+    private fun context() =
+        JSONObject().put("platform", platform).put("appVersion", version).put("buildNumber", buildNumber)
 
     private fun redact(value: Any, key: String = ""): Any =
         when {
@@ -198,9 +201,10 @@ class Pulso(
             else -> value
         }
 
-    private fun record(kind: String, fields: JSONObject) {
+    private fun record(kind: String, fields: JSONObject, native: Boolean = false) {
         if (!allowed(kind)) return
-        val detached = !enabled || fields.optBoolean("fatal", false)
+        // Reports of an earlier process never belong to the current session.
+        val detached = native || !enabled || fields.optBoolean("fatal", false)
         if (!detached && started == 0L) {
             started = System.currentTimeMillis()
             record("session_start", JSONObject())
@@ -338,32 +342,69 @@ class Pulso(
         )
     }
 
-    fun captureNativeCrash(type: String, ts: Long, stack: String? = null, version: String? = null) =
-        enqueue {
-            if (ts > 0)
-                record(
-                    "error",
-                    JSONObject()
-                        .put("type", type.take(200))
-                        .put("message", "Native crash")
-                        .put("ts", ts)
-                        .put("stack", stack?.take(10000))
-                        .put("fatal", true)
-                        .put("handled", false)
-                        .put("tags", JSONObject().put("source", "native"))
-                        .put(
-                            "ctx",
-                            JSONObject().put("platform", platform).put("appVersion", version),
-                        ),
-                )
-        }
+    /**
+     * Record a crash, ANR or hang that the operating system reported for an earlier process. It is
+     * detached from the current session. [version] and [build] name the build that produced it.
+     */
+    fun captureNativeCrash(
+        type: String,
+        ts: Long,
+        stack: String? = null,
+        version: String? = null,
+        message: String = "Native crash",
+        fatal: Boolean = true,
+        build: String? = null,
+    ) = enqueue {
+        if (ts > 0)
+            record(
+                "error",
+                JSONObject()
+                    .put("type", type.take(200))
+                    .put("message", message.take(4000))
+                    .put("ts", ts)
+                    .put("stack", stack?.take(10000))
+                    .put("fatal", fatal)
+                    .put("handled", false)
+                    .put("tags", JSONObject().put("source", "native"))
+                    .put(
+                        "ctx",
+                        JSONObject()
+                            .put("platform", platform)
+                            .put("appVersion", version)
+                            .put("buildNumber", build),
+                    ),
+                native = true,
+            )
+    }
+
+    /** Record a main thread hang seen by [monitorHangs] in this process. */
+    internal fun captureHang(blockedMs: Long, trace: Array<StackTraceElement>) = enqueue {
+        val stack =
+            "AppHang: Main thread blocked for at least $blockedMs ms\n" +
+                trace.joinToString("\n") { "\tat $it" }
+        record(
+            "error",
+            JSONObject()
+                .put("type", "AppHang")
+                .put("message", "Main thread blocked for at least $blockedMs ms")
+                .put("stack", stack.take(10000))
+                .put("fatal", false)
+                .put("handled", false)
+                .put("tags", JSONObject().put("source", "watchdog")),
+        )
+    }
+
+    internal val reportsCrashes
+        get() = crashes && !worker.isShutdown
 
     /** Record crash reports newer than the last forwarded one. Completes with the count. */
     fun captureNativeCrashes(reports: List<NativeCrash>): Future<Int> =
         worker.submit<Int> {
             if (!crashes) return@submit 0
             val fresh = reports.filter { it.ts > nativeCursor }
-            fresh.forEach { captureNativeCrash(it.type, it.ts, it.stack, it.version) }
+            fresh.forEach {
+                captureNativeCrash(it.type, it.ts, it.stack, it.version, it.message, it.fatal, it.build)
+            }
             fresh.maxOfOrNull { it.ts }?.let {
                 nativeCursor = it
                 persist()

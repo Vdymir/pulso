@@ -169,4 +169,55 @@ void main() {
     expect(sdk.pending, 0);
     sdk.close();
   });
+  test('keeps the build of ANRs and hangs and detaches them from the session',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('dev.pulso/diagnostics');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => [
+              {
+                'type': 'ANR',
+                'ts': 100,
+                'stack': '"main" prio=5 tid=1 Blocked\n  at a.b(SourceFile:5)',
+                'message': 'Application Not Responding: Input dispatching timed out',
+                'version': '1.3.0',
+                'build': '41'
+              },
+              {
+                'type': 'AppHang',
+                'ts': 100,
+                'fatal': false,
+                'message': 'App hang for 2500 ms',
+                'stack':
+                    '  at Runner + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}'
+              },
+            ]);
+    final sdk = await Pulso.create(
+        publicKey: 'pk_anr',
+        debug: true,
+        observe: false,
+        appVersion: '1.4.0',
+        buildNumber: '42',
+        endpoint: 'https://example.invalid',
+        client: MockClient((_) async => http.Response('', 503)));
+    expect(await sdk.collectNativeCrashes(), 2);
+    final anr = sdk.recentErrors.firstWhere((e) => e['type'] == 'ANR');
+    expect(anr['ctx'], {
+      'platform': sdk.platform,
+      'appVersion': '1.3.0',
+      'buildNumber': '41'
+    });
+    expect(anr['fatal'], true);
+    final hang = sdk.recentErrors.firstWhere((e) => e['type'] == 'AppHang');
+    expect(hang['fatal'], false);
+    expect(hang['message'], 'App hang for 2500 ms');
+    expect(hang.containsKey('sessionId'), false);
+    sdk.captureMessage('live');
+    expect(sdk.recentErrors.last['ctx']['buildNumber'], '42');
+    sdk.close();
+    messenger.setMockMethodCallHandler(channel, null);
+  });
 }

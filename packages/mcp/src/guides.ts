@@ -117,7 +117,7 @@ export const pulso = createPulso({
       { title: "Consent", text: "Persist consent in your app and pass it at initialization.", code: jsConsent, lang: "ts" },
       {
         title: "Errors and crashes",
-        text: "Unhandled JS errors are captured through ErrorUtils, and promise rejections on Hermes. nativeCrashes() from @vdymirlabs/pulso-native forwards Android 11+ exit reasons and iOS MetricKit reports once, with crash consent, outside the current session. Not available in Expo Go.",
+        text: "Unhandled JS errors are captured through ErrorUtils, and promise rejections on Hermes. nativeCrashes() from @vdymirlabs/pulso-native forwards Android 11+ exit reasons and ANRs and iOS MetricKit crashes and hangs once, with crash consent, outside the current session. Not available in Expo Go.",
         code: `pulso.captureException(error, { tags: { screen: "checkout" } });`,
         lang: "ts",
       },
@@ -225,7 +225,7 @@ let client = try Pulso(publicKey: "pk_demo", endpoint: URL(string: "https://exam
       },
       {
         title: "Errors and crashes",
-        text: "collectNativeCrashes() subscribes to MetricKit on iOS 14+ and macOS 12+ and forwards reports once, with crash consent, outside the current session. MetricKit delivers late. Report handled errors with captureException.",
+        text: "collectNativeCrashes() subscribes to MetricKit on iOS 14+ and macOS 12+ and forwards crashes and hangs once, with crash consent, outside the current session. MetricKit delivers late. Report handled errors with captureException.",
         code: `.task { await client.collectNativeCrashes() }\n\ndo { try await sync() } catch { await client.captureException(error) }`,
         lang: "swift",
       },
@@ -258,11 +258,15 @@ dependencies { implementation("dev.pulso:pulso-kotlin:0.2.0") }
       },
       {
         title: "Initialize",
-        text: "Create one client. Work runs on a single background thread.",
+        text: "Create one client. Work runs on a single background thread. Pass version and buildNumber (enable buildConfig) so crash reports match the exact build.",
         code: `import dev.pulso.Pulso
 import dev.pulso.collectNativeCrashes
+import dev.pulso.monitorHangs
 
-private val client by lazy { Pulso("pk_demo", "https://example.invalid", filesDir) }`,
+private val client by lazy {
+    Pulso("pk_demo", "https://example.invalid", filesDir,
+        version = BuildConfig.VERSION_NAME, buildNumber = BuildConfig.VERSION_CODE.toString())
+}`,
         lang: "kotlin",
       },
       {
@@ -279,11 +283,12 @@ private val client by lazy { Pulso("pk_demo", "https://example.invalid", filesDi
       },
       {
         title: "Errors and crashes",
-        text: "installCrashHandler() stores uncaught exception stacks on disk and sends them on the next launch; it returns an uninstaller. collectNativeCrashes(context) reads ApplicationExitInfo on Android 11+ (no stacks; Java exits are skipped while the handler is active). Call both once at startup.",
+        text: "installCrashHandler() stores uncaught exception stacks on disk and sends them on the next launch; it returns an uninstaller. collectNativeCrashes(context) reads ApplicationExitInfo on Android 11+: crashes without stacks (Java exits are skipped while the handler is active) and ANRs with the main thread. monitorHangs() reports a blocked main thread and returns a stop function. Call them once at startup.",
         code: `override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     uninstall = client.installCrashHandler()
     client.collectNativeCrashes(this)
+    stopHangs = client.monitorHangs()
 }
 // handled errors
 client.captureException(error)`,
@@ -339,7 +344,7 @@ Future<void> main() async {
       },
       {
         title: "Errors and crashes",
-        text: "captureUnhandled: true records Flutter and platform dispatcher errors. collectNativeCrashes() forwards iOS MetricKit and Android 11+ exit reports once, with crash consent, outside the current session.",
+        text: "captureUnhandled: true records Flutter and platform dispatcher errors. collectNativeCrashes() forwards iOS MetricKit crashes and hangs and Android 11+ exits and ANRs once, with crash consent, outside the current session.",
         code: `final forwarded = await client.collectNativeCrashes();`,
         lang: "dart",
       },
@@ -385,7 +390,7 @@ implementation("dev.pulso:pulso-multiplatform:0.2.0")`,
       },
       {
         title: "Errors and crashes",
-        text: "installCrashHandler() records unhandled Kotlin exceptions on JVM and iOS through persist and sends them on the next launch. collectNativeCrashes() forwards MetricKit on iOS; collectNativeCrashes(context) forwards ApplicationExitInfo on Android 11+.",
+        text: "installCrashHandler() records unhandled Kotlin exceptions on JVM and iOS through persist and sends them on the next launch. collectNativeCrashes() forwards MetricKit on iOS; collectNativeCrashes(context) forwards ApplicationExitInfo crashes and ANRs on Android 11+.",
         code: `import dev.pulso.shared.installCrashHandler
 import dev.pulso.shared.collectNativeCrashes
 

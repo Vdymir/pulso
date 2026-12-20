@@ -722,16 +722,21 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     captureNativeCrash: (report) => {
       if (!reporting || closed || !Number.isSafeInteger(report.ts) || report.ts <= 0) return;
       const appVersion = clipOptional(report.version, 80);
+      const buildNumber = clipOptional(report.build, 80);
       emit(
         {
           kind: "error",
           id: randomId(),
           ts: report.ts,
           type: clip(report.type, 200),
-          message: "Native crash",
-          fatal: true,
+          message: clip(report.message ?? "Native crash", 4000),
+          fatal: report.fatal !== false,
           handled: false,
-          ctx: { platform, ...(appVersion !== undefined ? { appVersion } : {}) },
+          ctx: {
+            platform,
+            ...(appVersion !== undefined ? { appVersion } : {}),
+            ...(buildNumber !== undefined ? { buildNumber } : {}),
+          },
           ...(report.stack != null ? { stack: report.stack.slice(0, 32000) } : {}),
           tags: { source: "native" },
         },
