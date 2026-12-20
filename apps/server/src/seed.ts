@@ -31,6 +31,11 @@ const between = (a: number, b: number) => a + rand() * (b - a);
 const lognormal = (median: number, spread = 0.5) =>
   median * Math.exp(spread * Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand()));
 let n = 0;
+/** Random lowercase hex for trace (32) and span (16) identifiers. */
+const hex = (length: number) =>
+  Array.from({ length }, () => Math.floor(rand() * 16).toString(16))
+    .join("")
+    .replace(/^0/, "1");
 const uid = () => `seed-${(++n).toString(36)}-${Math.floor(rand() * 1e9).toString(36)}`;
 
 interface AppSpec {
@@ -264,6 +269,7 @@ for (const spec of APPS) {
           name: spec.web ? "web.lcp" : "app.start",
           value: lognormal(spec.web ? 1900 : 1300 + (version === "3.2.0" ? 500 : 0), 0.35),
           unit: "ms",
+          ...(spec.web ? {} : { attrs: { type: "cold" }, traceId: hex(32), spanId: hex(16), status: "ok" }),
         });
         if (spec.web) {
           events.push({ ...base(), kind: "perf", name: "web.inp", value: lognormal(140, 0.6), unit: "ms" });
@@ -292,7 +298,12 @@ for (const spec of APPS) {
         let crashed = false;
         for (let a = 0; a < actions && !crashed; a++) {
           t += between(5, 120) * 1000;
-          events.push({ ...base(), kind: "screen", name: pick(spec.screens) });
+          const screen = pick(spec.screens);
+          events.push({ ...base(), kind: "screen", name: screen });
+          // Each screen visit is one trace: the screen load span, with its HTTP request as a child.
+          const traceId = hex(32),
+            screenSpan = hex(16);
+          const screenLoad = lognormal(screen === spec.screens[0] ? 250 : 420, 0.5);
           if (chance(0.6))
             events.push({
               ...base(),
@@ -303,15 +314,33 @@ for (const spec of APPS) {
           if (chance(0.5)) {
             const route = pick(spec.routes);
             const status = chance(0.02) ? pick([0, 500, 503]) : 200;
+            const requestMs = Math.min(lognormal(route.ms, 0.45), screenLoad * 0.9);
             events.push({
               ...base(),
+              ts: Math.round(t + screenLoad * 0.95),
               kind: "perf",
               name: "http.request",
-              value: lognormal(route.ms, 0.45),
+              value: requestMs,
               unit: "ms",
               attrs: { method: route.method, host: route.host, path: route.path, status },
+              traceId,
+              spanId: hex(16),
+              parentSpanId: screenSpan,
+              status: status === 200 ? "ok" : "error",
             });
           }
+          events.push({
+            ...base(),
+            ts: Math.round(t + screenLoad),
+            kind: "perf",
+            name: "screen.load",
+            value: screenLoad,
+            unit: "ms",
+            attrs: { screen },
+            traceId,
+            spanId: screenSpan,
+            status: "ok",
+          });
           for (const err of spec.errors) {
             if (err.onlyVersion && err.onlyVersion !== version) continue;
             if (!chance(err.p / actions)) continue;

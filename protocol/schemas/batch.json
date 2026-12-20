@@ -402,6 +402,25 @@
                     "boolean"
                   ]
                 }
+              },
+              "traceId": {
+                "type": "string",
+                "pattern": "^(?!0{32}$)[0-9a-f]{32}$"
+              },
+              "spanId": {
+                "type": "string",
+                "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+              },
+              "parentSpanId": {
+                "type": "string",
+                "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "error"
+                ]
               }
             },
             "required": [

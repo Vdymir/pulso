@@ -29,6 +29,10 @@ const base = {
   ctx: ctxSchema.optional(),
 };
 
+/** W3C trace context identifiers: lowercase hex, never all zeros. */
+const traceId = z.string().regex(/^(?!0{32}$)[0-9a-f]{32}$/);
+const spanId = z.string().regex(/^(?!0{16}$)[0-9a-f]{16}$/);
+
 const breadcrumb = z.object({ ts: z.number(), category: str(40), message: str(300), data: record.optional() });
 
 export const eventSchema = z.discriminatedUnion("kind", [
@@ -43,6 +47,11 @@ export const eventSchema = z.discriminatedUnion("kind", [
     value: z.number(),
     unit: z.enum(["ms", "score", "bytes", "count"]),
     attrs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+    /** Optional span fields. A span ends at `ts` and lasts `value` milliseconds. */
+    traceId: traceId.optional(),
+    spanId: spanId.optional(),
+    parentSpanId: spanId.optional(),
+    status: z.enum(["ok", "error"]).optional(),
   }),
   z.object({
     ...base,
@@ -62,6 +71,19 @@ export const eventSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type IngestEvent = z.infer<typeof eventSchema>;
+
+type PerfAttrs = Record<string, string | number | boolean>;
+/**
+ * Request paths and URLs never keep their query string or fragment, even from clients that skip the SDK's
+ * normalization: they often carry tokens, emails or search terms.
+ */
+export const withoutQueries = (attrs: PerfAttrs | undefined): PerfAttrs | undefined => {
+  if (!attrs) return attrs;
+  const out: PerfAttrs = {};
+  for (const [k, v] of Object.entries(attrs))
+    out[k] = (k === "path" || k === "url") && typeof v === "string" ? v.split(/[?#]/)[0]! : v;
+  return out;
+};
 
 export const batchSchema = z.object({
   device: record.optional(),
@@ -166,8 +188,8 @@ export const createIngest = (
        WHERE id = ?4`,
     ),
     insertPerf: db.prepare(
-      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     upsertAlias: db.prepare(
       `INSERT INTO rc_aliases (app_id, rc_app_user_id, user_key, updated_at) VALUES (?, ?, ?, ?)
@@ -273,7 +295,11 @@ export const createIngest = (
               userKey,
               platform,
               version,
-              json(e.attrs),
+              json(withoutQueries(e.attrs)),
+              e.traceId && e.spanId ? e.traceId : null,
+              e.traceId && e.spanId ? e.spanId : null,
+              e.traceId && e.spanId ? (e.parentSpanId ?? null) : null,
+              e.status ?? null,
             );
             break;
           case "identify":
