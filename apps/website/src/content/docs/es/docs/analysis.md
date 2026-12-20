@@ -1,6 +1,6 @@
 ---
 title: Explora la demo
-description: Usa los datos de FitTrack para crear un embudo, evaluar un experimento de paywall e investigar errores por versión.
+description: Usa los datos de FitTrack para crear un embudo, leer un experimento de paywall guardado, comparar campañas y cohortes de adquisición, e investigar errores por versión.
 ---
 
 Inicia la [demo local opcional](/es/docs/#demo-opcional), selecciona FitTrack y elige 30 días. Tus cifras pueden variar respecto a las capturas.
@@ -13,7 +13,23 @@ Elige **Desglose** por versión de la app y vuelve a calcular para ver si alguna
 
 ## Evalúa el paywall
 
-En Experimentos introduce `new-paywall` y `trial_started`. Compara las conversiones tras la exposición. Si el intervalo de confianza de la diferencia incluye el cero, la mejora observada por sí sola no permite declarar una variante ganadora.
+En Experimentos abre el experimento guardado **New paywall**. Compara los valores `control` y `v2` del flag `new-paywall` sobre `trial_started`, y su periodo planificado ya terminó, así que muestra un veredicto.
+
+Revisa primero **Reparto esperado frente a observado**. Si los usuarios expuestos no se reparten cerca del 50/50 previsto, la comprobación indica un descuadre del reparto (SRM) y las conversiones no son fiables hasta que corrijas la asignación. Después compara la conversión de cada variante y su diferencia con el control. En la demo, el intervalo del 95 % de la diferencia incluye el cero, así que el veredicto es **Sin diferencia clara**: la mejora observada por sí sola no permite declarar una variante ganadora.
+
+En **Métricas de protección**, comprueba que `v2` no empeora los cierres, los errores no fatales, la latencia de arranque o de carga de pantalla, ni los reembolsos. Una métrica marcada es motivo para investigar aunque el objetivo mejore. Para probar otro flag u otro objetivo sin guardar un experimento, usa **Comparación rápida** debajo de la lista. Consulta [Experimentos](https://github.com/Vdymir/pulso/blob/main/docs/experiments.es.md) para las reglas del veredicto y las llamadas del SDK que registran las exposiciones.
+
+## Compara campañas
+
+En Atribución deja el modelo **Primer contacto del usuario**, escribe `trial_started` como evento de conversión y aplica. La tabla muestra de dónde llegaron los usuarios nuevos. Debajo, **Conversión e ingresos por campaña** muestra, para cada fuente, medio y campaña, cuántos de esos usuarios empezaron una prueba en 30 días, con un intervalo del 95 %, la diferencia con el total de usuarios nuevos y sus ingresos netos en la misma ventana.
+
+En los últimos 30 días la mayoría de los usuarios nuevos llegó de la campaña `spring_launch`. Las filas con menos de 30 usuarios se marcan como **muestra pequeña**: su intervalo es demasiado amplio para ordenarlas frente a las demás. Cambia al modelo **Sesión** para atribuir cada sesión a su propia campaña. Su ventana por defecto es la misma sesión y las compras de la demo empiezan como pruebas gratuitas, así que elige una ventana más larga para ver ingresos. La tabla describe lo que pasó después de cada campaña, no lo que la campaña provocó. Consulta [Atribución de campañas](https://github.com/Vdymir/pulso/blob/main/docs/attribution.es.md) para las ventanas y las reglas.
+
+## Compara cohortes de adquisición
+
+En Ingresos busca **LTV por cohorte**. Cada fila agrupa a los usuarios por la semana en que se vieron por primera vez, y cada columna muestra los ingresos netos por usuario hasta ese día: D0 son las primeras 24 horas, D7 los primeros 8 días, y así sucesivamente. Las celdas rayadas están incompletas porque algunos usuarios del grupo aún no han llegado a ese día.
+
+Compara los grupos en el mismo día y no por ARPU, porque los grupos más antiguos han tenido más tiempo para pagar. Agrupa por mes de alta para una vista más estable, o por plataforma inicial para comparar iOS y Android. Consulta [Ingresos](https://github.com/Vdymir/pulso/blob/main/docs/revenue.es.md#ltv-por-cohorte) para las definiciones.
 
 ## Investiga una versión
 
