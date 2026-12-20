@@ -5,7 +5,7 @@
 //
 // The audit is the last line of defence before a package reaches users: it fails on files outside the
 // package's `files` list, tests, local configuration, credentials, install scripts, unexpected
-// dependencies and unresolved workspace ranges.
+// dependencies, unresolved workspace ranges and executables that need a runtime other than Node.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -113,8 +113,9 @@ export const auditPackage = (dir, name) => {
 
   const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   for (const bin of typeof manifest.bin === "string" ? [manifest.bin] : Object.values(manifest.bin ?? {})) {
-    if (!files.includes(bin.replace(/^\.\//, "")) || !readFileSync(join(dir, bin), "utf8").startsWith("#!"))
-      problems.push(`${name}: ${bin} must exist and start with a shebang`);
+    // `npx` and MCP clients run bins with whatever runtime the shebang names, and Node is the one users have.
+    if (!files.includes(bin.replace(/^\.\//, "")) || !readFileSync(join(dir, bin), "utf8").startsWith("#!/usr/bin/env node\n"))
+      problems.push(`${name}: ${bin} must exist and start with #!/usr/bin/env node`);
   }
   if (manifest.name !== name) problems.push(`${name}: packed as ${manifest.name}`);
   if (manifest.license !== "MIT") problems.push(`${name}: license must be MIT`);

@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- **Bun 1.5 or newer** on the `PATH` of your MCP client (see `engines`). The published binary starts with `#!/usr/bin/env bun`, so Bun is required even when you launch it with `npx`.
+- **Node.js 18 or newer** on the `PATH` of your MCP client, which provides `npx`. Bun 1.5 or newer works too, through `bunx`.
 - **A running Pulso server.** See [Run locally](https://github.com/Vdymir/pulso/blob/main/README.md#run-locally) or [Deploy](https://github.com/Vdymir/pulso/blob/main/README.md#deploy). The integration tools work offline except `pulso_send_test_event`.
 - **Credentials:**
   - The app's **public key** (`pk_…`), passed to `pulso_send_test_event` as an argument.
@@ -15,18 +15,18 @@
 No install step is needed. MCP clients start it on demand:
 
 ```sh
-bunx @vdymirlabs/pulso-mcp
-npx -y @vdymirlabs/pulso-mcp   # also works when Bun is on the PATH
+npx -y @vdymirlabs/pulso-mcp
+bunx @vdymirlabs/pulso-mcp     # with Bun
 ```
 
-Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setups. To install it instead, run `bun add --global @vdymirlabs/pulso-mcp` and use the `pulso-mcp` command.
+Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setups. To install it instead, run `npm install --global @vdymirlabs/pulso-mcp` (or `bun add --global @vdymirlabs/pulso-mcp`) and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
 
 ## Step-by-step setup
 
 1. **Check the configuration.** The server waits for an MCP client on stdin (press Ctrl+C to quit). It exits with code 1 and a message on stderr if the configuration is invalid:
 
    ```sh
-   PULSO_URL=https://pulso.example.com bunx @vdymirlabs/pulso-mcp
+   PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp
    ```
 
 2. **Create a read-only API token** (optional). In the dashboard, open **Access**, create a token with only the `read` scope and only the apps the agent needs, and export it in your shell as `PULSO_API_TOKEN`. Skip this step to expose only the integration tools.
@@ -38,7 +38,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setup
    claude mcp add pulso \
      --env PULSO_URL=https://pulso.example.com \
      --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
-     -- bunx @vdymirlabs/pulso-mcp
+     -- npx -y @vdymirlabs/pulso-mcp
    ```
 
    For a shared project `.mcp.json`, reference the token from the environment instead of committing it:
@@ -47,8 +47,8 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setup
    {
      "mcpServers": {
        "pulso": {
-         "command": "bunx",
-         "args": ["@vdymirlabs/pulso-mcp"],
+         "command": "npx",
+         "args": ["-y", "@vdymirlabs/pulso-mcp"],
          "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
        }
      }
@@ -69,7 +69,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setup
    }
    ```
 
-   Desktop apps may not inherit your shell `PATH`; if the server fails to start, use the absolute path to `bunx` or `npx` as `command`. Claude Desktop does not expand environment variables, so the token is stored in that local file: keep it out of source control. Cursor supports `"${env:PULSO_API_TOKEN}"` instead.
+   Desktop apps may not inherit your shell `PATH`; if the server fails to start, use the absolute path to `npx` (or `bunx`) as `command`. Claude Desktop does not expand environment variables, so the token is stored in that local file: keep it out of source control. Cursor supports `"${env:PULSO_API_TOKEN}"` instead.
 
    **VS Code** (`.vscode/mcp.json`), prompting for the token once:
 
@@ -81,8 +81,8 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setup
      "servers": {
        "pulso": {
          "type": "stdio",
-         "command": "bunx",
-         "args": ["@vdymirlabs/pulso-mcp"],
+         "command": "npx",
+         "args": ["-y", "@vdymirlabs/pulso-mcp"],
          "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
        }
      }
@@ -93,8 +93,8 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.2.0`) for reproducible setup
 
    ```toml
    [mcp_servers.pulso]
-   command = "bunx"
-   args = ["@vdymirlabs/pulso-mcp"]
+   command = "npx"
+   args = ["-y", "@vdymirlabs/pulso-mcp"]
    env = { PULSO_URL = "https://pulso.example.com" }
    env_vars = ["PULSO_API_TOKEN"]
    ```

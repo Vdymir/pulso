@@ -1,5 +1,5 @@
-#!/usr/bin/env bun
-// Stdio entry point: bun src/index.ts
+#!/usr/bin/env node
+// Stdio entry point: bun src/index.ts in development. The published bundle (dist/index.js) runs on Node.js or Bun.
 // Configuration: PULSO_URL (default http://localhost:4318) and optional PULSO_API_TOKEN, an API token (pat_…)
 // with the read scope. The deprecated PULSO_ADMIN_TOKEN still works when PULSO_API_TOKEN is unset.
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

@@ -2,7 +2,7 @@
 
 English · [Español](mcp.es.md) · [Platform SDKs](platforms.md) · [Protocol v1](../protocol/README.md)
 
-`packages/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI coding agents (Claude Code, Cursor, VS Code, Codex and other MCP clients) instrument apps with Pulso and read app metrics. It runs locally over stdio with Bun 1.5 or newer.
+`packages/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI coding agents (Claude Code, Cursor, VS Code, Codex and other MCP clients) instrument apps with Pulso and read app metrics. It runs locally over stdio with Node.js 18 or newer, or Bun 1.5 or newer.
 
 ## Evaluation
 
@@ -50,10 +50,10 @@ Build the MCP server and keep the other pieces as complements. The MCP server is
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
 ```sh
-PULSO_URL=https://pulso.example.com bunx @vdymirlabs/pulso-mcp@0.2.0
+PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.2.0
 ```
 
-Version 0.2.0 bundles the event generator and all six documentation resources. Make sure your MCP client can find `bunx` on its PATH.
+Version 0.2.0 bundles the event generator and all six documentation resources. Make sure your MCP client can find `npx` on its PATH; desktop apps may not inherit your shell's, so use the absolute path to `npx` as the command if the server fails to start. With Bun, replace `npx -y` with `bunx` in the commands and configurations below.
 
 Create the token in the dashboard under **Access** with only the `read` scope and only the apps the agent needs. An admin can also create it through the API. The response shows the `secret` once:
 
@@ -99,7 +99,7 @@ Omit `PULSO_API_TOKEN` to expose only the integration tools.
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
-  -- bunx @vdymirlabs/pulso-mcp@0.2.0
+  -- npx -y @vdymirlabs/pulso-mcp@0.2.0
 ```
 
 The default scope is local to the current project. For a shared `.mcp.json`, reference the token as `${PULSO_API_TOKEN}` instead of committing it:
@@ -108,8 +108,8 @@ The default scope is local to the current project. For a shared `.mcp.json`, ref
 {
   "mcpServers": {
     "pulso": {
-      "command": "bunx",
-      "args": ["@vdymirlabs/pulso-mcp@0.2.0"],
+      "command": "npx",
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.2.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
@@ -124,8 +124,8 @@ Add to `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`:
 {
   "mcpServers": {
     "pulso": {
-      "command": "bunx",
-      "args": ["@vdymirlabs/pulso-mcp@0.2.0"],
+      "command": "npx",
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.2.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
@@ -144,8 +144,8 @@ Add to `.vscode/mcp.json`. VS Code prompts for the token once and stores it secu
   "servers": {
     "pulso": {
       "type": "stdio",
-      "command": "bunx",
-      "args": ["@vdymirlabs/pulso-mcp@0.2.0"],
+      "command": "npx",
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.2.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
@@ -158,13 +158,13 @@ Add to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.pulso]
-command = "bunx"
-args = ["@vdymirlabs/pulso-mcp@0.2.0"]
+command = "npx"
+args = ["-y", "@vdymirlabs/pulso-mcp@0.2.0"]
 env = { PULSO_URL = "https://pulso.example.com" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- bunx @vdymirlabs/pulso-mcp@0.2.0`.
+`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.2.0`.
 
 ## Development
 
