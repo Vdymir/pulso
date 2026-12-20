@@ -145,6 +145,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final sent = <Map<String, dynamic>>[];
     final sdk = await Pulso.create(
+        eventSampleRates: const {'campaign_open': 0},
         publicKey: 'pk_demo',
         endpoint: 'https://example.invalid',
         client: MockClient((request) async {

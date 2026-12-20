@@ -224,9 +224,9 @@ class Pulso with WidgetsBindingObserver {
     unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
   }
 
-  void _record(String kind, [Data fields = const {}]) {
+  void _record(String kind, [Data fields = const {}, bool sample = true]) {
     if (!_allowed(kind) || _closed) return;
-    if (kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
+    if (sample && kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
       return;
     final detached = !_enabled || fields['fatal'] == true;
     if (!detached && _started == null) {
@@ -487,7 +487,7 @@ class Pulso with WidgetsBindingObserver {
   void trackCampaign(PulsoCampaign campaign) {
     final props = campaign.props;
     if (props != null)
-      _record('track', {'name': 'campaign_open', 'props': props});
+      _record('track', {'name': 'campaign_open', 'props': props}, false);
   }
 
   Future<void> feedback(String message,
