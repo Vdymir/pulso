@@ -14,6 +14,8 @@ import {
   type ExperimentResults,
   type ExperimentStatus,
   type Flag,
+  type Guardrail,
+  type GuardrailResult,
   type SavedExperiment,
   type VerdictReason,
 } from "../api.ts";
@@ -78,6 +80,7 @@ export interface Draft {
   start: string;
   end: string;
   status: ExperimentStatus;
+  guardrails: { crashes: boolean; errors: boolean; refunds: boolean; latency: string };
 }
 
 export const blankDraft = (): Draft => ({
@@ -94,6 +97,7 @@ export const blankDraft = (): Draft => ({
   start: "",
   end: "",
   status: "draft",
+  guardrails: { crashes: true, errors: true, refunds: true, latency: "app.start" },
 });
 
 const local = (ms: number | null) => {
@@ -114,6 +118,12 @@ export const draftOf = (e: SavedExperiment): Draft => ({
   start: local(e.start),
   end: local(e.end),
   status: e.status,
+  guardrails: {
+    crashes: e.guardrails.some((g) => g.type === "crashes"),
+    errors: e.guardrails.some((g) => g.type === "errors"),
+    refunds: e.guardrails.some((g) => g.type === "refunds"),
+    latency: e.guardrails.flatMap((g) => (g.type === "latency" ? [g.name] : [])).join(", "),
+  },
 });
 
 /** The split a flag's rollout gives, as the server derives it: default value first, then the rollout value. */
@@ -153,6 +163,27 @@ export const toInput = (d: Draft): { input: ExperimentInput } | { problem: strin
   const end = d.end ? new Date(d.end).getTime() : null;
   if (start !== null && end !== null && start >= end)
     return { problem: tr("The planned end must be after the start.", "El fin previsto debe ser posterior al inicio.") };
+  const latency = [
+    ...new Set(
+      d.guardrails.latency
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (latency.length > 5 || latency.some((x) => x.length > 120))
+    return {
+      problem: tr(
+        "List at most 5 latency measurements, such as app.start.",
+        "Indica como máximo 5 medidas de latencia, como app.start.",
+      ),
+    };
+  const guardrails: Guardrail[] = [
+    ...(d.guardrails.crashes ? [{ type: "crashes" as const }] : []),
+    ...(d.guardrails.errors ? [{ type: "errors" as const }] : []),
+    ...latency.map((name) => ({ type: "latency" as const, name })),
+    ...(d.guardrails.refunds ? [{ type: "refunds" as const }] : []),
+  ];
   return {
     input: {
       key: d.key.trim(),
@@ -165,6 +196,7 @@ export const toInput = (d: Draft): { input: ExperimentInput } | { problem: strin
       start,
       end,
       status: d.status,
+      guardrails,
     },
   };
 };
@@ -180,6 +212,7 @@ const inputOf = (e: SavedExperiment, status: ExperimentStatus): ExperimentInput 
   start: e.start,
   end: e.end,
   status,
+  guardrails: e.guardrails,
 });
 
 const STATUS_LABEL: Record<ExperimentStatus, string> = {
@@ -346,6 +379,41 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
           )}
         </div>
       </fieldset>
+      <fieldset className="stack">
+        <legend>{tr("Guardrails", "Métricas de protección")}</legend>
+        <p className="muted small" style={{ margin: 0 }}>
+          {tr(
+            "Metrics a variant must not make worse, shown next to the conversion. A variant is flagged when it is significantly worse than the control.",
+            "Métricas que una variante no debe empeorar, junto a la conversión. Se marca la variante que es significativamente peor que el control.",
+          )}
+        </p>
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          {(
+            [
+              ["crashes", tr("Crash rate", "Tasa de cierres")],
+              ["errors", tr("Non-fatal error rate", "Tasa de errores no fatales")],
+              ["refunds", tr("Refund rate", "Tasa de reembolsos")],
+            ] as const
+          ).map(([id, label]) => (
+            <label key={id} className="row">
+              <input
+                type="checkbox"
+                checked={draft.guardrails[id]}
+                onChange={(e) => update({ guardrails: { ...draft.guardrails, [id]: e.target.checked } })}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        <label className="field">
+          <span>{tr("Latency p75 of (comma-separated, optional)", "Latencia p75 de (separadas por comas, opcional)")}</span>
+          <input
+            value={draft.guardrails.latency}
+            placeholder="app.start, screen.load"
+            onChange={(e) => update({ guardrails: { ...draft.guardrails, latency: e.target.value } })}
+          />
+        </label>
+      </fieldset>
       <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
         <label className="field">
           <span>{tr("Planned start (optional)", "Inicio previsto (opcional)")}</span>
@@ -479,6 +547,11 @@ const reasonText = (reason: VerdictReason, r: ExperimentResults) => {
         `Some exposures have values that are not variants of this experiment: ${r.srm.unexpected.map((u) => `${u.variant} (${int(u.users)})`).join(", ")}. They are left out of the split check.`,
         `Algunas exposiciones tienen valores que no son variantes de este experimento: ${r.srm.unexpected.map((u) => `${u.variant} (${int(u.users)})`).join(", ")}. Quedan fuera de la comprobación del reparto.`,
       );
+    case "guardrail":
+      return tr(
+        `Significantly worse on a guardrail: ${guardrailAlerts(r)}. Check it before shipping the variant, whatever the conversion says.`,
+        `Significativamente peor en una métrica de protección: ${guardrailAlerts(r)}. Revísalo antes de publicar la variante, diga lo que diga la conversión.`,
+      );
     case "stopped_early":
       return tr(
         "It was stopped before its planned end. Early stops overstate differences more often, so read the result with care.",
@@ -523,6 +596,120 @@ const SplitCheck = ({ r }: { r: ExperimentResults }) => (
     />
   </section>
 );
+
+const guardrailLabel = (g: Pick<GuardrailResult, "type" | "name">) =>
+  g.type === "crashes"
+    ? tr("Crash rate", "Tasa de cierres")
+    : g.type === "errors"
+      ? tr("Non-fatal error rate", "Tasa de errores no fatales")
+      : g.type === "refunds"
+        ? tr("Refund rate", "Tasa de reembolsos")
+        : tr(`Latency p75 of ${g.name ?? ""}`, `Latencia p75 de ${g.name ?? ""}`);
+
+/** "v2 (Crash rate), v3 (Refund rate)" for the guardrail reason. */
+const guardrailAlerts = (r: ExperimentResults) =>
+  r.guardrails.flatMap((g) => g.worse.map((v) => `${v} (${guardrailLabel(g)})`)).join(", ");
+
+const rateText = (v: { count: number; n: number; rate: number | null; low: number | null; high: number | null }) =>
+  v.rate === null ? "—" : `${pct(v.rate)} [${pct(v.low ?? 0)}, ${pct(v.high ?? 0)}] · ${int(v.count)} / ${int(v.n)}`;
+
+const GuardrailTable = ({ g }: { g: GuardrailResult }) => {
+  const latency = g.type === "latency";
+  const unit =
+    g.unit === "payers"
+      ? tr("refunded payers / payers", "pagadores reembolsados / pagadores")
+      : latency
+        ? tr("slow users / measured users", "usuarios lentos / usuarios medidos")
+        : tr("users / exposed users", "usuarios / usuarios expuestos");
+  return (
+    <div className="stack" data-testid={`guardrail-${g.type}${g.name ? `-${g.name}` : ""}`}>
+      <h3 style={{ margin: 0 }}>
+        {guardrailLabel(g)}{" "}
+        {g.worse.length > 0 && (
+          <span className="badge warn">
+            {tr("worse: ", "peor: ")}
+            {g.worse.join(", ")}
+          </span>
+        )}
+      </h3>
+      <DataTable
+        rows={g.variants}
+        columns={[
+          {
+            key: "variant",
+            label: tr("Variant", "Variante"),
+            render: (v) => `${v.variant}${v.isControl ? ` (${tr("control", "control")})` : ""}`,
+          },
+          ...(latency
+            ? [
+                {
+                  key: "p75",
+                  label: "p75",
+                  num: true,
+                  render: (v: (typeof g.variants)[number]) => (v.p75 == null ? "—" : `${decimal(v.p75, 0)} ms`),
+                },
+                {
+                  key: "p75d",
+                  label: tr("p75 vs. control", "p75 frente al control"),
+                  num: true,
+                  render: (v: (typeof g.variants)[number]) =>
+                    v.p75Difference == null ? "—" : `${v.p75Difference > 0 ? "+" : ""}${decimal(v.p75Difference, 0)} ms`,
+                },
+              ]
+            : []),
+          { key: "rate", label: `${tr("Rate", "Tasa")} (${unit})`, num: true, render: (v) => rateText(v) },
+          {
+            key: "difference",
+            label: tr("Difference vs. control (pp, 95% CI)", "Diferencia frente al control (pp, IC 95 %)"),
+            num: true,
+            render: (v) =>
+              v.vsControl ? `${pp(v.vsControl.difference)} [${pp(v.vsControl.low)}, ${pp(v.vsControl.high)}]` : "—",
+          },
+          ...(g.type === "crashes"
+            ? [
+                {
+                  key: "sessions",
+                  label: tr("Crashed sessions", "Sesiones con cierre"),
+                  num: true,
+                  render: (v: (typeof g.variants)[number]) =>
+                    v.sessionRate == null ? "—" : `${pct(v.sessionRate)} · ${int(v.crashedSessions)} / ${int(v.sessions)}`,
+                },
+              ]
+            : []),
+          {
+            key: "flag",
+            label: tr("Guardrail", "Protección"),
+            render: (v) =>
+              v.isControl
+                ? "—"
+                : v.worse
+                  ? tr("worse", "peor")
+                  : v.vsControl?.lowSample
+                    ? tr("low sample", "muestra baja")
+                    : tr("ok", "bien"),
+          },
+        ]}
+      />
+    </div>
+  );
+};
+
+const Guardrails = ({ r }: { r: ExperimentResults }) =>
+  r.guardrails.length === 0 ? null : (
+    <section className="card stack" data-testid="guardrails">
+      <h2>{tr("Guardrails", "Métricas de protección")}</h2>
+      {r.guardrails.map((g) => (
+        <GuardrailTable key={`${g.type}:${g.name ?? ""}`} g={g} />
+      ))}
+      <p className="muted small" style={{ margin: 0 }}>
+        {tr(
+          "Counted from each user's first exposure until the run end or their conversion window. Guardrails are flagged as soon as they are significantly worse, before the verdict is mature, so a flag early in the run is a reason to look, not proof.",
+          "Se cuentan desde la primera exposición de cada usuario hasta el fin de la ejecución o su ventana de conversión. Las métricas de protección se marcan en cuanto son significativamente peores, antes de que el veredicto sea firme, así que una marca al principio es un motivo para revisar, no una prueba.",
+        )}
+      </p>
+      <Definitions inline metrics={["experimentGuardrails"]} />
+    </section>
+  );
 
 const ResultsView = ({ r }: { r: ExperimentResults }) => {
   const decided = r.verdict.state !== "collecting" && r.verdict.state !== "srm";
@@ -627,6 +814,7 @@ const ResultsView = ({ r }: { r: ExperimentResults }) => {
         </p>
         <Definitions inline metrics={["experimentConversion", "experimentDifference", "experimentSrm", "experimentVerdict"]} />
       </section>
+      <Guardrails r={r} />
     </>
   );
 };

@@ -44,6 +44,39 @@ const meanDifference = (a: { n: number; sum: number; sq: number }, b: { n: numbe
   return { difference: delta, low: delta - Z * se, high: delta + Z * se };
 };
 
+type Param = string | number | null;
+
+/**
+ * The `exposures` and `cohort` CTEs of one experiment run, shared by conversion and guardrail queries. `cohort` has
+ * one row per user: their first exposure inside the run (`ts`), its variant, and the end of their window (`until`).
+ * `from` and `to` are the run bounds every joined table can also be limited to.
+ */
+export const cohortCte = (
+  app: string,
+  key: string,
+  range: { from: number; to: number },
+  options: Pick<ExperimentOptions, "start" | "end" | "windowMs"> = {},
+): { sql: string; params: Param[]; from: number; to: number } => {
+  const runStart = options.start ?? null;
+  const from = options.start ?? range.from;
+  const to = options.end ?? range.to;
+  const window = options.windowMs ?? null;
+  return {
+    sql: `exposures AS (
+    SELECT user_key,ts,json_extract(props,'$.variant') variant,
+      row_number() OVER (PARTITION BY user_key ORDER BY ts, rowid) position
+    FROM events WHERE app_id=? AND kind='track' AND name='experiment_exposure'
+    AND user_key IS NOT NULL AND json_extract(props,'$.experiment')=? AND ts<=? AND (? IS NULL OR ts>=?)
+  ), cohort AS (
+    SELECT user_key,ts,variant,CASE WHEN ? IS NULL THEN ? ELSE min(?, ts + ?) END until
+    FROM exposures WHERE position=1 AND ts>=? AND variant IS NOT NULL
+  )`,
+    params: [app, key, to, runStart, runStart, window, to, to, window, from],
+    from,
+    to,
+  };
+};
+
 /**
  * Conversion and revenue per variant for one experiment run.
  *
@@ -60,21 +93,10 @@ export function experiment(
   range: { from: number; to: number },
   options: ExperimentOptions = {},
 ) {
-  const runStart = options.start ?? null;
-  const from = options.start ?? range.from;
-  const to = options.end ?? range.to;
-  const window = options.windowMs ?? null;
+  const cohort = cohortCte(app, key, range, options);
   const rows = db
     .prepare(
-      `WITH exposures AS (
-    SELECT user_key,ts,json_extract(props,'$.variant') variant,
-      row_number() OVER (PARTITION BY user_key ORDER BY ts, rowid) position
-    FROM events WHERE app_id=? AND kind='track' AND name='experiment_exposure'
-    AND user_key IS NOT NULL AND json_extract(props,'$.experiment')=? AND ts<=? AND (? IS NULL OR ts>=?)
-  ), cohort AS (
-    SELECT user_key,ts,variant,CASE WHEN ? IS NULL THEN ? ELSE min(?, ts + ?) END until
-    FROM exposures WHERE position=1 AND ts>=? AND variant IS NOT NULL
-  ), conversions AS (
+      `WITH ${cohort.sql}, conversions AS (
     SELECT DISTINCT c.user_key FROM cohort c JOIN events e ON e.user_key=c.user_key
     WHERE e.app_id=? AND e.kind='track' AND e.name=? AND e.ts BETWEEN c.ts AND c.until
   ), purchases AS (
@@ -91,7 +113,7 @@ export function experiment(
     LEFT JOIN crossovers x USING(user_key)
   GROUP BY c.variant ORDER BY c.variant`,
     )
-    .all(app, key, to, runStart, runStart, window, to, to, window, from, app, goal, app) as {
+    .all(...cohort.params, app, goal, app) as {
     variant: string;
     users: number;
     converted: number;

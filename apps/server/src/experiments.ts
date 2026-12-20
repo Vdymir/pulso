@@ -11,9 +11,12 @@
 //   3. better/worse the 95% interval of some variant's difference with the control excludes 0. The experiment is
 //                   "better" when at least one variant is better, "worse" when none is better and one is worse.
 //   4. inconclusive every interval includes 0.
+// Guardrails (guardrails.ts) never change the state: a variant that is significantly worse on one adds the
+// "guardrail" reason, at any maturity, because their job is to stop harm early.
 import { z } from "zod";
 import { type DB, parse } from "./db.ts";
 import { experiment, MIN_USERS_PER_ARM, sampleRatio } from "./experiment.ts";
+import { DEFAULT_GUARDRAILS, type Guardrail, guardrailId, guardrails, guardrailSchema } from "./guardrails.ts";
 import { DAY, nowMillis, shortId } from "./util.ts";
 
 export const MAX_EXPERIMENTS = 200;
@@ -51,6 +54,8 @@ export const experimentSchema = z
     start: instant,
     end: instant,
     status: z.enum(STATUSES).default("draft"),
+    /** Metrics a variant must not make worse. Defaults to crashes, errors, app.start latency and refunds. */
+    guardrails: z.array(guardrailSchema).max(8).default(DEFAULT_GUARDRAILS),
   })
   .superRefine((e, ctx) => {
     const names = e.variants?.map((v) => v.name) ?? [];
@@ -58,6 +63,9 @@ export const experimentSchema = z
       ctx.addIssue({ code: "custom", path: ["variants"], message: "variant names must be unique" });
     if (e.variants && e.control !== undefined && !names.includes(e.control))
       ctx.addIssue({ code: "custom", path: ["control"], message: "the control must be one of the variants" });
+    const ids = e.guardrails.map(guardrailId);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: "custom", path: ["guardrails"], message: "each guardrail can be listed once" });
     if (e.start !== null && e.end !== null && e.start >= e.end)
       ctx.addIssue({ code: "custom", path: ["end"], message: "the end must be after the start" });
   });
@@ -72,6 +80,7 @@ type Definition = {
   windowHours: number | null;
   start: number | null;
   end: number | null;
+  guardrails: Guardrail[];
 };
 
 export interface SavedExperiment extends Definition {
@@ -111,6 +120,8 @@ const toExperiment = (r: Row): SavedExperiment => {
     windowHours: d.windowHours,
     start: d.start,
     end: d.end,
+    // Experiments saved before guardrails existed show the defaults.
+    guardrails: d.guardrails ?? DEFAULT_GUARDRAILS,
     status: r.status,
     startedAt: r.started_at,
     stoppedAt: r.stopped_at,
@@ -140,7 +151,8 @@ export type Reason =
   | "srm"
   | "srm_unchecked"
   | "unexpected_variants"
-  | "stopped_early";
+  | "stopped_early"
+  | "guardrail";
 
 export const createExperiments = (
   db: DB,
@@ -200,6 +212,7 @@ export const createExperiments = (
         windowHours: input.windowHours,
         start: input.start,
         end: input.end,
+        guardrails: input.guardrails,
       },
     };
   };
@@ -239,18 +252,22 @@ export const createExperiments = (
     const ends = [e.end, e.stoppedAt].filter((x): x is number => x !== null);
     const runEnd = ends.length ? Math.min(...ends) : null;
     const until = Math.min(at, runEnd ?? at);
-    const arms = experiment(
+    const range = { from: at - days * DAY, to: at };
+    const options = {
+      start: runStart ?? undefined,
+      end: runEnd ?? undefined,
+      windowMs: e.windowHours === null ? undefined : e.windowHours * 3_600_000,
+      control: e.control,
+    };
+    const arms = experiment(db, appId, e.key, e.goal, range, options);
+    const guards = guardrails(
       db,
       appId,
       e.key,
-      e.goal,
-      { from: at - days * DAY, to: at },
-      {
-        start: runStart ?? undefined,
-        end: runEnd ?? undefined,
-        windowMs: e.windowHours === null ? undefined : e.windowHours * 3_600_000,
-        control: e.control,
-      },
+      range,
+      options,
+      e.variants.map((v) => v.name),
+      e.guardrails,
     );
     const srm = sampleRatio(arms, e.variants);
     const elapsedDays = runStart === null ? 0 : Math.max(0, until - runStart) / DAY;
@@ -265,6 +282,7 @@ export const createExperiments = (
     if (!srm.checked) reasons.push("srm_unchecked");
     if (srm.unexpected.length) reasons.push("unexpected_variants");
     if (e.status === "stopped" && e.end !== null && e.stoppedAt !== null && e.stoppedAt < e.end) reasons.push("stopped_early");
+    if (guards.some((g) => g.worse.length > 0)) reasons.push("guardrail");
 
     const variants: Record<string, "better" | "worse" | "inconclusive"> = {};
     let state: VerdictState = srm.mismatch ? "srm" : collecting ? "collecting" : "inconclusive";
@@ -290,6 +308,7 @@ export const createExperiments = (
       },
       arms,
       srm,
+      guardrails: guards,
       verdict: { state, reasons, winner, variants },
     };
   };

@@ -100,6 +100,7 @@ const saved: SavedExperiment = {
   start: null,
   end: null,
   status: "running",
+  guardrails: [{ type: "crashes" }, { type: "latency", name: "app.start" }],
   startedAt: 1,
   stoppedAt: null,
   createdBy: "self",
@@ -110,6 +111,7 @@ const saved: SavedExperiment = {
 const resultsOf = (
   verdict: Partial<ExperimentResults["verdict"]>,
   srm: Partial<ExperimentResults["srm"]> = {},
+  guardrails: ExperimentResults["guardrails"] = [],
 ): ExperimentResults => ({
   experiment: saved,
   run: { start: 1, end: null, elapsedDays: 10, minDays: 7, minUsersPerArm: 100, computedAt: 2 },
@@ -154,6 +156,7 @@ const resultsOf = (
     unexpected: [],
     ...srm,
   },
+  guardrails,
   verdict: { state: "srm", reasons: ["srm"], winner: null, variants: {}, ...verdict },
 });
 
@@ -189,6 +192,14 @@ it("checks drafts and takes the split from the flag rollout", () => {
   Object.assign(draft, { end: "" });
   expect(toInput(draft)).toMatchObject({
     input: { name: "Paywall", control: "control", start: new Date("2026-12-10T00:00").getTime(), end: null, windowHours: null },
+  });
+  Object.assign(draft, {
+    guardrails: { crashes: true, errors: false, refunds: false, latency: " app.start, screen.load,app.start " },
+  });
+  expect(toInput(draft)).toMatchObject({
+    input: {
+      guardrails: [{ type: "crashes" }, { type: "latency", name: "app.start" }, { type: "latency", name: "screen.load" }],
+    },
   });
   const flag = { key: "paywall", type: "string" as const, defaultValue: "classic", enabled: true, rules: [] };
   expect(flagVariants({ ...flag, rollout: { percentage: 20, value: "v2" } })).toEqual([
@@ -294,4 +305,102 @@ it("explains a mature verdict and why an immature one waits", async () => {
   expect(waiting.textContent).toContain("Still collecting data");
   expect(waiting.textContent).toContain("Fewer than 100 exposed users in: control (40), v2 (50).");
   expect(waiting.textContent).toContain("of at least 7 days");
+});
+
+it("shows guardrails next to the conversion and flags a variant that crashes more", async () => {
+  const guardrails: ExperimentResults["guardrails"] = [
+    {
+      type: "crashes",
+      unit: "users",
+      worse: ["v2"],
+      variants: [
+        {
+          variant: "control",
+          isControl: true,
+          n: 500,
+          count: 10,
+          rate: 0.02,
+          low: 0.011,
+          high: 0.036,
+          vsControl: null,
+          worse: false,
+          sessions: 900,
+          crashedSessions: 10,
+          sessionRate: 0.0111,
+        },
+        {
+          variant: "v2",
+          isControl: false,
+          n: 500,
+          count: 60,
+          rate: 0.12,
+          low: 0.094,
+          high: 0.151,
+          vsControl: { difference: 0.1, low: 0.07, high: 0.13, lowSample: false },
+          worse: true,
+          sessions: 880,
+          crashedSessions: 60,
+          sessionRate: 0.0682,
+        },
+      ],
+    },
+    {
+      type: "latency",
+      name: "app.start",
+      unit: "users",
+      threshold: 1150,
+      worse: [],
+      variants: [
+        {
+          variant: "control",
+          isControl: true,
+          n: 400,
+          count: 80,
+          rate: 0.2,
+          low: 0.16,
+          high: 0.24,
+          vsControl: null,
+          worse: false,
+          measurements: 900,
+          p75: 1150,
+          p75Difference: null,
+        },
+        {
+          variant: "v2",
+          isControl: false,
+          n: 410,
+          count: 86,
+          rate: 0.21,
+          low: 0.17,
+          high: 0.25,
+          vsControl: { difference: 0.01, low: -0.04, high: 0.06, lowSample: false },
+          worse: false,
+          measurements: 920,
+          p75: 1180,
+          p75Difference: 30,
+        },
+      ],
+    },
+  ];
+  serve({
+    "GET /api/apps/app_1/experiments/saved/x1": () => saved,
+    "GET /api/apps/app_1/experiments/saved/x1/results": () =>
+      resultsOf(
+        { state: "better", reasons: ["guardrail"], winner: "v2", variants: { v2: "better" } },
+        { mismatch: false, pValue: 0.4 },
+        guardrails,
+      ),
+  });
+  renderTab(["x1"]);
+  const verdict = await screen.findByTestId("verdict");
+  expect(verdict.textContent).toContain("Significantly worse on a guardrail: v2 (Crash rate)");
+  const crashes = screen.getByTestId("guardrail-crashes");
+  expect(crashes.textContent).toContain("worse: v2");
+  expect(crashes.textContent).toContain("12.0% [9.4%, 15.1%] · 60 / 500");
+  expect(crashes.textContent).toContain("+10.00 [+7.00, +13.00]");
+  expect(crashes.textContent).toContain("6.8% · 60 / 880");
+  const latency = screen.getByTestId("guardrail-latency-app.start");
+  expect(latency.textContent).toContain("Latency p75 of app.start");
+  expect(latency.textContent).toContain("+30 ms");
+  expect(latency.textContent).not.toContain("worse:");
 });

@@ -134,6 +134,13 @@ const DEFINITIONS = {
       "Primero el descuadre del reparto; después, recogiendo datos hasta que cada variante tiene 100 usuarios expuestos, la ejecución dura 7 días y ha pasado el fin previsto. A partir de ahí una variante es mejor o peor cuando el intervalo del 95 % de su diferencia excluye el cero, y no concluyente si no.",
     ),
   ],
+  experimentGuardrails: () => [
+    tr("Guardrails", "Métricas de protección"),
+    tr(
+      "Per variant, from each user's first exposure: users with a crash and users with a non-fatal error out of exposed users, production payers with a refund out of payers, and for latency the p75 plus the share of users whose median is above the control's p75. A variant is worse when the 95% Newcombe interval of its difference with the control is above zero. Crashed sessions are shown without an interval.",
+      "Por variante, desde la primera exposición de cada usuario: usuarios con un cierre y usuarios con un error no fatal sobre los expuestos, pagadores de producción con un reembolso sobre los pagadores y, para la latencia, el p75 y la proporción de usuarios cuya mediana supera el p75 del control. Una variante es peor cuando el intervalo de Newcombe al 95 % de su diferencia con el control está por encima de cero. Las sesiones con cierre se muestran sin intervalo.",
+    ),
+  ],
 } satisfies Record<string, () => [string, string]>;
 
 export type MetricId = keyof typeof DEFINITIONS;
