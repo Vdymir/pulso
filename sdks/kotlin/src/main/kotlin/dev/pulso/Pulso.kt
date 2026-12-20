@@ -234,7 +234,7 @@ class Pulso(
                         JSONObject()
                             .put("name", "pulso-kotlin")
                             .put("language", "kotlin")
-                            .put("version", "0.1.0")
+                            .put("version", "0.1.1")
                             .put("protocol", 1)
                     val result =
                         request(

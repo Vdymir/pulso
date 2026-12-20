@@ -233,7 +233,7 @@ packages:
       path: "../../sdks/flutter"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   record_use:
     dependency: transitive
     description:
