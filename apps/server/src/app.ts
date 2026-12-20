@@ -24,6 +24,7 @@ import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
 import { eraseUser } from "./erase.ts";
+import { sessionTimelines } from "./session-timeline.ts";
 import { experiment } from "./experiment.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
@@ -853,6 +854,22 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "manage", audit: "user.erase" },
   );
   scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
+  const sessions = sessionTimelines(db);
+  // Session drill-down, scoped to the user's own rows. Pages forward with ?afterTs=&afterKey= from `next`.
+  scoped("users/:userKey/sessions", (c, a) =>
+    json(sessions.list(a.id, c.param("userKey") ?? "", c.query("limit") ? Number(c.query("limit")) : undefined)),
+  );
+  scoped("users/:userKey/sessions/:sessionId", (c, a) => {
+    const afterTs = c.query("afterTs"),
+      afterKey = c.query("afterKey");
+    if ((afterTs === undefined) !== (afterKey === undefined) || (afterTs !== undefined && !/^\d+$/.test(afterTs)))
+      return json({ error: "afterTs and afterKey go together" }, 400);
+    const detail = sessions.detail(a.id, c.param("userKey") ?? "", c.param("sessionId") ?? "", {
+      limit: c.query("limit") ? Number(c.query("limit")) : undefined,
+      after: afterTs !== undefined && afterKey !== undefined ? { ts: Number(afterTs), key: afterKey } : undefined,
+    });
+    return detail ? json(detail) : json({ error: "not found" }, 404);
+  });
   // Access and portability requests: everything stored about one user, as a JSON download.
   get(
     "/api/apps/:appId/users/:userKey/export",
