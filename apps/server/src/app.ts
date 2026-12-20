@@ -27,6 +27,7 @@ import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
+import { createReports, definitionSchema, MAX_REPORTS_PER_APP, reportSchema, reportUpdateSchema } from "./reports.ts";
 import { securityChecks } from "./security.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -117,6 +118,7 @@ export const createApp = (db: DB, config: Config) => {
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const metrics = createMetrics(db);
   const releaseHealth = createReleaseHealth(db);
+  const reports = createReports(db, { now });
   const rc = createRevenueCat(db);
   const access = createAccess(db, config.adminToken, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
@@ -556,7 +558,10 @@ export const createApp = (db: DB, config: Config) => {
     (c) => {
       if (isSelf(c)) return selfChange();
       c.audit.details = { email: access.findMember(c.param("memberId"))?.email };
-      return access.deleteMember(c.param("memberId")) ? noContent() : json({ error: "not found" }, 404);
+      if (!access.deleteMember(c.param("memberId"))) return json({ error: "not found" }, 404);
+      // Nobody else can open a removed member's private reports, so they go with the member.
+      c.audit.details.privateReports = reports.dropPrivate(c.param("memberId"));
+      return noContent();
     },
     { guard: "admin", audit: "member.remove" },
   );
@@ -1068,6 +1073,99 @@ export const createApp = (db: DB, config: Config) => {
         return json({ queued: true }, 202);
       }),
     { guard: "manage", audit: "alert.test", limit: 1_000 },
+  );
+
+  // ───────── Saved reports ─────────
+  // Customizable dashboards. Reading and running them needs read access to the app, saving needs write, and
+  // private reports are only visible to whoever created them. See apps/server/src/reports.ts.
+
+  const reportError = (error: "not found" | "forbidden" | "conflict" | "owner only") =>
+    error === "conflict"
+      ? json({ error: "This report changed since you opened it" }, 409)
+      : error === "owner only"
+        ? json({ error: "Only the owner can change who sees a report" }, 403)
+        : error === "forbidden"
+          ? json({ error: "forbidden" }, 403)
+          : json({ error: "not found" }, 404);
+  const reportAudit = (r: { name: string; visibility: string; definition: { widgets: readonly unknown[] } }) => ({
+    name: r.name,
+    visibility: r.visibility,
+    widgets: r.definition.widgets.length,
+  });
+  const invalidReport = (issues: readonly { message: string }[]) =>
+    json({ error: "Invalid report", detail: issues[0]?.message ?? null }, 400);
+
+  scoped("reports", (c, a) => json({ reports: reports.list(a.id, c.principal as Principal) }));
+  scoped("reports/options", (_c, a) => json(reports.suggestions(a.id)));
+  scoped("reports/:reportId", (c, a) => {
+    const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
+    return report ? json(report) : json({ error: "not found" }, 404);
+  });
+  scoped("reports/:reportId/data", (c, a) => {
+    const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
+    return report ? json(reports.run(a.id, report.definition)) : json({ error: "not found" }, 404);
+  });
+
+  // Running an unsaved draft only reads data, even though the definition travels in a POST body.
+  add(
+    "POST",
+    "/api/apps/:appId/reports/preview",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const parsed = definitionSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        return json(reports.run(a.id, parsed.data));
+      }),
+    { guard: "read", limit: 32_000 },
+  );
+
+  add(
+    "POST",
+    "/api/apps/:appId/reports",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const parsed = reportSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        if (reports.count(a.id) >= MAX_REPORTS_PER_APP) return json({ error: "This app has too many reports" }, 409);
+        const report = reports.create(a.id, parsed.data, c.principal as Principal);
+        c.audit.target = report.id;
+        c.audit.details = reportAudit(report);
+        return json(report, 201);
+      }),
+    { guard: "write", audit: "report.create", limit: 32_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/reports/:reportId",
+    (c) =>
+      Effect.gen(function* () {
+        const parsed = reportUpdateSchema.safeParse(yield* c.body);
+        if (!parsed.success) return invalidReport(parsed.error.issues);
+        const outcome = reports.update(c.param("appId"), c.param("reportId"), parsed.data, c.principal as Principal);
+        if ("error" in outcome) return reportError(outcome.error);
+        c.audit.target = outcome.report.id;
+        c.audit.details = { ...reportAudit(outcome.report), revision: outcome.report.revision };
+        return json(outcome.report);
+      }),
+    { guard: "write", audit: "report.update", limit: 32_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/reports/:reportId",
+    (c) => {
+      const outcome = reports.remove(c.param("appId"), c.param("reportId"), c.principal as Principal);
+      if ("error" in outcome) return reportError(outcome.error);
+      c.audit.target = outcome.report.id;
+      c.audit.details = { name: outcome.report.name, visibility: outcome.report.visibility };
+      return noContent();
+    },
+    { guard: "write", audit: "report.delete" },
   );
 
   // ───────── Audit log and Security Center (admins only) ─────────

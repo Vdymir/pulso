@@ -186,6 +186,24 @@ CREATE TABLE IF NOT EXISTS flags (
   PRIMARY KEY (app_id, key)
 );
 
+-- Saved reports (customizable dashboards). Private reports are visible only to owner_id, a principal ID.
+-- definition is JSON: the date range, filters and ordered widgets. revision guards against lost updates.
+CREATE TABLE IF NOT EXISTS reports (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  visibility TEXT NOT NULL CHECK (visibility IN ('private', 'shared')),
+  owner_id TEXT NOT NULL,
+  owner_name TEXT,
+  definition TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT
+);
+CREATE INDEX IF NOT EXISTS reports_app_owner ON reports(app_id, visibility, owner_id);
+
 -- Webhooks de RevenueCat (idempotentes por id de evento).
 CREATE TABLE IF NOT EXISTS revenue_events (
   id TEXT PRIMARY KEY,

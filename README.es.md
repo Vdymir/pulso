@@ -125,6 +125,7 @@ el último precio de cada suscripción activa (sin contar trials).
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
+| Informes    | Paneles guardados por app con cifras, tendencias, listas y desgloses, filtros y rangos de fechas, privados o compartidos ([guía](docs/reports.es.md))                                          |
 
 Tus datos se quedan en tu servidor. Pulso limpia emails, tokens y números de tarjeta antes de guardarlos, permite que cada app haga caducar los datos antiguos y exporta o borra todo lo relativo a un usuario para atender solicitudes de acceso y supresión. Consulta [Privacidad y protección de datos](docs/privacy.es.md).
 
