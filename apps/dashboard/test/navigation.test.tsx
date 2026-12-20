@@ -20,12 +20,32 @@ it("keeps desktop and compact navigation in sync for legacy routes", async () =>
   const nav = await setup();
   const links = within(nav).getAllByRole("link");
   const select = screen.getByRole("combobox", { name: "App sections" }) as HTMLSelectElement;
-  expect(links).toHaveLength(16);
+  const routes = links.map((link) => link.getAttribute("href"));
+  expect(new Set(routes).size).toBe(routes.length);
+  const original = [
+    "overview",
+    "events",
+    "live",
+    "funnels",
+    "retention",
+    "users",
+    "revenue",
+    "experiments",
+    "flags",
+    "errors",
+    "performance",
+    "feedback",
+    "sdk-health",
+    "privacy",
+    "settings",
+  ];
+  expect(routes).toEqual(expect.arrayContaining(original.map((id) => "#/apps/demo/" + id)));
   expect(Array.from(select.options, (option) => "#/apps/demo/" + option.value)).toEqual(
     links.map((link) => link.getAttribute("href")),
   );
   expect(select.value).toBe("settings");
   expect(within(nav).getByRole("link", { current: "page" }).textContent).toBe("Settings");
+  expect(routes).toContain("#/apps/demo/releases");
   fireEvent.change(select, { target: { value: "errors" } });
   expect(window.location.hash).toBe("#/apps/demo/errors");
 });
