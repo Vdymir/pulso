@@ -20,6 +20,7 @@
     "index.d.ts",
     "debugger.js",
     "debugger.d.ts",
+    "README.md",
     "LICENSE"
   ],
   "publishConfig": {
