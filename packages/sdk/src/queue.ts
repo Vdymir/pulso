@@ -40,6 +40,15 @@ export class PersistentQueue<T extends { id: string }> {
   private blocks: { key: string; items: T[] }[] = [];
   private generation = 0;
   private incompleteRead = false;
+  // The previous run's emergency copy. Its read starts in the constructor, before any write, and every
+  // emergency write carries what it returned: an unread copy may hold the crash that ended that run.
+  private emergencyRead: Promise<void>;
+  private emergencyKnown = false;
+  private emergencyFound = false;
+  /** Items of the emergency copy read before `load`, which merges them. */
+  private carry: T[] = [];
+  /** The emergency key was written before its read answered, so the disk copy may lack the old items. */
+  private clobbered = false;
   private sending = new Set<T>();
   private loaded = false;
   private wroteEmergency = false;
@@ -53,6 +62,7 @@ export class PersistentQueue<T extends { id: string }> {
   private readonly o: QueueOptions<T>;
   constructor(o: QueueOptions<T>) {
     this.o = o;
+    this.emergencyRead = this.readEmergency();
   }
 
   get size(): number {
@@ -90,10 +100,8 @@ export class PersistentQueue<T extends { id: string }> {
   }
 
   private async doLoad(): Promise<void> {
-    const [index, emergency] = await Promise.all([
-      this.readIndex(),
-      within(readJson(this.o.storage, this.o.emergencyKey), LOAD_TIMEOUT_MS, null),
-    ]);
+    // A slow emergency read does not block the queue: `acceptEmergency` merges it when it answers.
+    const [index] = await Promise.all([this.readIndex(), within(this.emergencyRead, LOAD_TIMEOUT_MS, undefined)]);
     // Keep the old index and its blocks untouched for the next run; this run persists to the emergency key.
     if (!index.ok) this.incompleteRead = true;
     const stored = index.value;
@@ -112,7 +120,17 @@ export class PersistentQueue<T extends { id: string }> {
       );
       saved = this.blocks.flatMap((b) => b.items);
     }
-    const restored = [...saved, ...(Array.isArray(emergency) ? emergency : [])] as T[];
+    const restored = [...saved, ...this.carry];
+    this.carry = [];
+    const fresh = this.merge(restored);
+    this.loaded = true;
+    if (this.emergencyFound) this.wroteEmergency = true;
+    if (restored.length > 0 || this.items.length > 0) void this.persist();
+    if (this.items.length > 0) this.schedule(fresh.length > 0 ? 0 : this.o.flushDelayMs);
+  }
+
+  /** Adds items read back from disk that are not queued yet, through `restore`. Returns the ones added. */
+  private merge(restored: T[]): T[] {
     const seen = new Set(this.items.map((e) => e.id));
     const fresh: T[] = [];
     for (const raw of restored) {
@@ -123,10 +141,66 @@ export class PersistentQueue<T extends { id: string }> {
     }
     this.items = [...fresh, ...this.items];
     this.trim();
-    this.loaded = true;
-    if (restored.length > 0 || this.items.length > 0) void this.persist();
-    if (Array.isArray(emergency)) this.wroteEmergency = true;
-    if (this.items.length > 0) this.schedule(fresh.length > 0 ? 0 : this.o.flushDelayMs);
+    return fresh;
+  }
+
+  /**
+   * Starts reading the emergency copy. Synchronous storage answers at once; asynchronous storage that runs
+   * requests in order (AsyncStorage) answers with the copy from before this run's writes.
+   */
+  private readEmergency(): Promise<void> {
+    let raw: string | null | Promise<string | null>;
+    try {
+      raw = this.o.storage.getItem(this.o.emergencyKey);
+    } catch {
+      raw = null;
+    }
+    if (typeof (raw as Promise<unknown> | null)?.then !== "function") {
+      this.acceptEmergency(raw as string | null);
+      return Promise.resolve();
+    }
+    return (raw as Promise<string | null>).then(
+      (value) => this.acceptEmergency(value),
+      // A read that fails cannot be recovered through this storage either: there is nothing to keep.
+      () => this.acceptEmergency(null),
+    );
+  }
+
+  private acceptEmergency(raw: string | null): void {
+    let parsed: unknown;
+    try {
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch {
+      parsed = null;
+    }
+    const found = Array.isArray(parsed) ? (parsed as T[]) : [];
+    const rewrite = this.clobbered;
+    this.emergencyKnown = true;
+    this.emergencyFound = Array.isArray(parsed);
+    this.clobbered = false;
+    if (this.loaded && !this.closed) {
+      if (!this.emergencyFound && !rewrite) return;
+      // The read missed the load timeout: queue what it found now, put back on disk what an earlier write
+      // replaced, and keep a persist that snapshotted before this merge from removing the copy.
+      const fresh = this.merge(found);
+      this.generation++;
+      this.wroteEmergency = true;
+      this.writeEmergency();
+      void this.persist();
+      if (fresh.length > 0) this.schedule(0);
+      return;
+    }
+    // Before load (or after close), `load` merges the items; a replaced copy is put back on disk now.
+    this.carry = found;
+    if (rewrite) this.writeEmergency();
+  }
+
+  /** Synchronous write of the emergency copy, which keeps what an earlier run left there and was not loaded yet. */
+  private writeEmergency(): void {
+    if (!this.emergencyKnown) this.clobbered = true;
+    const seen = new Set<string>();
+    const copy = [...this.carry, ...this.items].filter((item) => !seen.has(item.id) && Boolean(seen.add(item.id)));
+    this.o.writer.now(this.o.emergencyKey, copy);
   }
 
   push(item: T, opts: { urgent?: boolean } = {}): void {
@@ -153,7 +227,8 @@ export class PersistentQueue<T extends { id: string }> {
   /** Borra (memoria y disco) los elementos que cumplan `match`; sin argumento, todos. */
   clear(match: (item: T) => boolean = () => true): void {
     this.items = this.items.filter((item) => !match(item));
-    if (this.wroteEmergency) this.o.writer.now(this.o.emergencyKey, this.items);
+    this.carry = this.carry.filter((item) => !match(item));
+    if (this.wroteEmergency) this.writeEmergency();
     if (this.items.length === 0) {
       this.retries = 0;
       this.clearFlushTimer();
@@ -240,7 +315,9 @@ export class PersistentQueue<T extends { id: string }> {
     if (!this.loaded) return Promise.resolve();
     if (this.incompleteRead) {
       // El índice anterior es la única referencia a bloques temporalmente inaccesibles.
-      this.o.writer.now(this.o.emergencyKey, this.items);
+      // Nothing urgent is pending here: until the emergency read answers (and writes the copy itself),
+      // writing would replace a copy this run has not read.
+      if (this.emergencyKnown) this.writeEmergency();
       return Promise.resolve();
     }
     const { storage, key, writer } = this.o;
@@ -270,7 +347,8 @@ export class PersistentQueue<T extends { id: string }> {
       const prev = this.blocks;
       this.blocks = next;
       for (const b of prev) if (!next.includes(b)) await remove(b.key);
-      if (generation === this.generation && this.wroteEmergency) {
+      // An emergency copy that was never read may hold items this index lacks.
+      if (generation === this.generation && this.wroteEmergency && this.emergencyKnown) {
         this.wroteEmergency = false;
         await remove(this.o.emergencyKey);
       }
@@ -291,7 +369,7 @@ export class PersistentQueue<T extends { id: string }> {
   private persistNow(): void {
     this.generation++;
     this.wroteEmergency = true;
-    this.o.writer.now(this.o.emergencyKey, this.items);
+    this.writeEmergency();
     if (this.loaded) void this.persist();
   }
 

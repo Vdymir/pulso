@@ -24,6 +24,30 @@ const queue = (storage: StorageAdapter) =>
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
+const ids = (raw: string | null | Promise<string | null>) => (JSON.parse(raw as string) as Item[]).map((item) => item.id);
+
+/**
+ * Asynchronous storage that answers reads in order, like AsyncStorage: a read returns the value from when it
+ * was issued. Reads of the keys in `held` wait until `answer()`.
+ */
+const slowStorage = (disk: StorageAdapter, held: string[]) => {
+  const waiting: (() => void)[] = [];
+  const storage: StorageAdapter = {
+    getItem: (key) => {
+      const value = disk.getItem(key) as string | null;
+      if (!held.includes(key)) return Promise.resolve(value);
+      return new Promise<string | null>((resolve) => waiting.push(() => resolve(value)));
+    },
+    setItem: (key, value) => disk.setItem(key, value),
+    removeItem: (key) => disk.removeItem?.(key),
+  };
+  const answer = async () => {
+    for (const release of waiting.splice(0)) release();
+    await settle();
+  };
+  return { storage, answer };
+};
+
 describe("PersistentQueue persistence", () => {
   test("keeps the previous run's queue when the saved index cannot be read", async () => {
     const disk = memoryStorage();
@@ -60,4 +84,63 @@ describe("PersistentQueue persistence", () => {
     expect(recovered.snapshot().map((item) => item.id)).toEqual(["old1", "old2", "new1"]);
     recovered.close();
   });
+
+  test("keeps the previous run's crash report when an urgent event arrives before load", async () => {
+    const disk = memoryStorage();
+    await disk.setItem("q:emergency", JSON.stringify([{ id: "crash1" }]));
+
+    const next = queue(disk);
+    next.push({ id: "crash2" }, { urgent: true });
+    expect(ids(disk.getItem("q:emergency"))).toEqual(["crash1", "crash2"]);
+
+    await next.load();
+    expect(next.snapshot().map((item) => item.id)).toEqual(["crash1", "crash2"]);
+    next.close();
+  });
+
+  test("puts back the crash report an urgent write replaced while the slow read was pending", async () => {
+    const disk = memoryStorage();
+    await disk.setItem("q:emergency", JSON.stringify([{ id: "crash1" }]));
+    const { storage, answer } = slowStorage(disk, ["q:emergency"]);
+
+    const next = queue(storage);
+    next.push({ id: "crash2" }, { urgent: true });
+    await answer();
+
+    expect(ids(disk.getItem("q:emergency"))).toEqual(["crash1", "crash2"]);
+    await next.load();
+    expect(next.snapshot().map((item) => item.id)).toEqual(["crash1", "crash2"]);
+    next.close();
+  });
+
+  test("merges a crash report whose read misses the load timeout instead of overwriting it", async () => {
+    const disk = memoryStorage();
+    const previous = queue(disk);
+    await previous.load();
+    previous.push({ id: "old1" }, { urgent: true });
+    await settle();
+    previous.close();
+    await disk.setItem("q:emergency", JSON.stringify([{ id: "crash1" }]));
+    const savedIndex = disk.getItem("q");
+
+    // Cold start on slow storage: neither the index nor the emergency copy answers within the load timeout.
+    const { storage, answer } = slowStorage(disk, ["q", "q:emergency"]);
+    const next = queue(storage);
+    const loading = next.load();
+    next.push({ id: "app_open" });
+    await loading;
+    await next.flush(); // the send fails and the queue persists: the unread copy must stay as it was
+    expect(disk.getItem("q")).toBe(savedIndex);
+    expect(ids(disk.getItem("q:emergency"))).toEqual(["crash1"]);
+
+    await answer();
+    expect(next.snapshot().map((item) => item.id)).toEqual(["crash1", "app_open"]);
+    expect(ids(disk.getItem("q:emergency"))).toEqual(["crash1", "app_open"]);
+    next.close();
+
+    const recovered = queue(disk);
+    await recovered.load();
+    expect(recovered.snapshot().map((item) => item.id)).toEqual(["old1", "crash1", "app_open"]);
+    recovered.close();
+  }, 10_000);
 });
