@@ -22,6 +22,15 @@ describe("pulso CLI usage", () => {
     }
   });
 
+  it("keeps Spanish placeholders out of the English usage", () => {
+    const english = cli(["--help"]).out;
+    expect(english).toContain("--release VERSION_OR_UPDATE_ID");
+    expect(english).not.toMatch(/VERSION_O_|ruta|Las subidas/);
+    const spanish = cli(["--lang", "es", "--help"]).out;
+    expect(spanish).toContain("--release VERSION_O_UPDATE_ID");
+    expect(spanish).toContain("Las subidas leen PULSO_API_TOKEN");
+  });
+
   it("prints only the requested command for <command> --help", () => {
     for (const name of COMMANDS) {
       const { code, out } = cli([name, "--help"]);

@@ -34,8 +34,10 @@ if (values.lang && !["en", "es"].includes(values.lang)) {
 const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym"];
 const USAGE = {
   init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
-  "upload-map":
-    "pulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map",
+  "upload-map": tr(
+    "pulso upload-map --endpoint URL --app ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map",
+    "pulso upload-map --endpoint URL --app ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map",
+  ),
   "upload-mapping":
     "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt",
   "upload-dsym": "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM",
