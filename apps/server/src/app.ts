@@ -1,3 +1,4 @@
+import { incidents } from "./incidents.ts";
 import { sdkHealth } from "./health.ts";
 import { gunzipSync } from "node:zlib";
 import { Data, Effect, Layer, Option, Schema } from "effect";
@@ -605,6 +606,13 @@ export const createApp = (db: DB, config: Config) => {
   });
   const requireApp = (c: Ctx) => appById.get(c.param("appId")) as AppRow | undefined;
 
+  get("/api/portfolio/incidents", (c) => {
+    const page = Number(c.query("page") ?? 0);
+    const filter = c.query("filter") ?? "all";
+    if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000 || !["all", "regressed", "fatal"].includes(filter))
+      return json({ error: "Invalid incident filter or page" }, 400);
+    return json(incidents(db, c.principal ? c.principal.appIds : [], rangeOf(days(c), now()), filter, page));
+  });
   get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)), c.principal?.appIds ?? null)));
 
   get("/api/apps", (c) =>

@@ -314,3 +314,35 @@ describe("API tokens", () => {
     );
   });
 });
+
+it("scopes the incident center before sorting, filtering and paging", async () => {
+  const path = "/api/portfolio/incidents";
+  const issue = db.prepare(
+    "INSERT INTO issues(id,app_id,fingerprint,type,message,first_seen,last_seen,status) VALUES(?,?,?,'Crash','private',?,?,?)",
+  );
+  const event = db.prepare(
+    "INSERT INTO errors(id,app_id,issue_id,ts,type,message,fatal,handled,user_key) VALUES(?,?,?,?,'Crash','private',?,0,'u')",
+  );
+  for (let i = 0; i < 14; i++) {
+    const id = String(i);
+    const appId = i < 11 ? appB.id : appA.id;
+    issue.run(id, appId, id, clock, clock, i === 13 ? "resolved" : i === 11 ? "open" : "regressed");
+    event.run(id, appId, id, clock, Number(i !== 12));
+  }
+  event.run("repeat", appA.id, "11", clock, 0);
+  event.run("old", appA.id, "12", clock - 40 * 86400000, 1);
+  expect((await call(path)).status).toBe(401);
+  expect((await admin(path)).body.more).toBe(true);
+  expect((await admin(path + "?page=1")).body.rows).toHaveLength(3);
+  expect((await admin(path + "?page=-1")).status).toBe(400);
+  const { cookie } = await join("triage@example.com", "viewer", [appA.id]);
+  const scoped = (await call(path, { cookie })).body;
+  expect(scoped.more).toBe(false);
+  expect(scoped.rows).toMatchObject([
+    { id: "12", fatal: 0, status: "regressed" },
+    { id: "11", users: 1, events: 2, fatal: 1 },
+  ]);
+  expect(JSON.stringify(scoped)).not.toContain("private");
+  expect((await call(path + "?filter=fatal", { cookie })).body.rows).toMatchObject([{ id: "11" }]);
+  expect((await call(path + "?filter=regressed", { cookie })).body.rows).toMatchObject([{ id: "12" }]);
+});

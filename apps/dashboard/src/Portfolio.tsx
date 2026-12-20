@@ -1,3 +1,4 @@
+import { IncidentCenter } from "./IncidentCenter.tsx";
 import { tr } from "./locale.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import { type AppInfo, api, type Portfolio as PortfolioData } from "./api.ts";
@@ -180,6 +181,7 @@ export const Portfolio = () => {
               ]}
             />
           </section>
+          <IncidentCenter key={days} days={days} />
           <div className="grid cols-2">
             <ChartCard
               title={tr("Net revenue by app", "Ingresos netos por app")}
