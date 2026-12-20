@@ -118,8 +118,18 @@ Si el workflow falla antes de publicar nada, borra la etiqueta (`git push origin
 
 - **Limita quién puede crear etiquetas de versión.** En **Settings → Rules → Rulesets**, añade un ruleset de etiquetas para `v*` que active **Restrict creations**, **Restrict updates** y **Restrict deletions**, con solo los mantenedores en la lista de excepciones (bypass list).
 - **Protege los entornos `release` y `npm`.** En **Settings → Environments**, configura **Required reviewers** en cada uno y limita sus ramas y etiquetas de despliegue al patrón de etiqueta `v*`.
-- **Configura la publicación de confianza de npm.** La publicación en npm está desactivada hasta que la actives. En npmjs.com, añade un trusted publisher en los ajustes de cada paquete `@vdymirlabs/pulso*`: `@vdymirlabs/pulso`, `@vdymirlabs/pulso-react`, `@vdymirlabs/pulso-expo`, `@vdymirlabs/pulso-native`, `@vdymirlabs/pulso-revenuecat`, `@vdymirlabs/pulso-performance`, `@vdymirlabs/pulso-devtools`, `@vdymirlabs/pulso-experiments`, `@vdymirlabs/pulso-cli` y `@vdymirlabs/pulso-mcp`. Elige GitHub Actions con el usuario `Vdymir`, el repositorio `pulso`, el workflow `platforms.yml` y el entorno `npm`, y permite `npm publish`, que es lo que usa el workflow. Después, configura cada paquete para exigir la verificación en dos pasos y no admitir tokens. npm añade los trusted publishers desde los ajustes de un paquete que ya existe; para un paquete que nunca se ha publicado, sigue la [guía de publicación de confianza](https://docs.npmjs.com/trusted-publishers) de npm. Nunca guardes un token de npm en el repositorio.
-- **Activa la publicación en npm** dando el valor `true` a la variable del repositorio `NPM_PUBLISH`:
+- **Publicación de confianza de npm.** Cada uno de los diez paquetes `@vdymirlabs/pulso*` confía en GitHub Actions para ejecutar `npm publish` desde el repositorio `Vdymir/pulso`, el workflow `platforms.yml` y el entorno `npm`. Además, cada uno exige la verificación en dos pasos y no admite tokens. npm solo añade un trusted publisher a un paquete que ya existe, así que la primera versión de un paquete nuevo se publica a mano, desde una cuenta de npm con verificación en dos pasos:
+
+  ```sh
+  # el .tgz del borrador de versión verificado; npm solo genera la procedencia en la CI
+  npm publish vdymirlabs-pulso-nuevo-1.2.3.tgz --access public --provenance=false
+  npm trust github @vdymirlabs/pulso-nuevo --file platforms.yml --repo Vdymir/pulso --env npm --allow-publish
+  npm access set mfa=publish @vdymirlabs/pulso-nuevo
+  ```
+
+  Nunca guardes un token de npm en el repositorio.
+
+- **La publicación en npm está activa** mientras la variable del repositorio `NPM_PUBLISH` valga `true`. Dale el valor `false` para pausarla y `true` para reanudarla:
 
   ```sh
   gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso

@@ -102,10 +102,17 @@ Una vez verificado `SHA256SUMS`, la comprobación de las sumas cubre también lo
 
 La SBOM enumera, en formato SPDX, las dependencias que hay en el código de Pulso, con sus versiones y licencias. Cárgala en un analizador como Grype o Dependency-Track para comprobar si la versión tiene vulnerabilidades conocidas.
 
-Los paquetes `@vdymirlabs/pulso*` todavía no están en npm. La publicación en npm, con procedencia, está preparada, pero sigue desactivada hasta que el mantenedor la active. Mientras tanto, instala los archivos `.tgz` de una versión verificada o compílalos desde el código como se explica en [Instalar desde este repositorio](docs/integraciones.md#instalar-desde-este-repositorio). Cuando los paquetes estén en npm:
+Los paquetes `@vdymirlabs/pulso*` están publicados en npm. Desde la 0.1.1, GitHub Actions los publica desde el workflow de versiones mediante la publicación de confianza de npm, con procedencia:
 
 - Ejecuta `npm audit signatures` en tu proyecto después de instalar. Comprueba las firmas del registro y las atestaciones de procedencia de los paquetes instalados.
 - Abre el paquete en npmjs.com. La sección **Provenance** enlaza con el commit del código y con la ejecución del workflow que lo publicó.
+
+La versión 0.1.0 se publicó a mano con los archivos de la versión verificada de GitHub, así que tiene firmas del registro pero no procedencia de npm. Para comprobarla, descarga los paquetes de npm y compáralos con el `SHA256SUMS` de la versión, verificado como se indica arriba:
+
+```sh
+npm pack @vdymirlabs/pulso@0.1.0 @vdymirlabs/pulso-react@0.1.0
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
 
 ## Cadena de suministro
 

@@ -7,15 +7,8 @@ export type Platform = (typeof platforms)[number];
 type Step = { title: string; text: string; code?: string; lang?: string };
 type Guide = { name: string; summary: string; steps: Step[] };
 
-const localPackages = `# In the Pulso repository (Bun 1.5+)
-bun install --frozen-lockfile
-bun run --filter @vdymirlabs/pulso build
-mkdir -p dist/packages
-for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
-export PULSO_REPO="$PWD"
-
-# In your app directory (same shell). --test sends a real pulso_test event.
-node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" --test`;
+const cliInit = `# In your app directory. --test sends a real pulso_test event.
+npx @vdymirlabs/pulso-cli init --test`;
 
 const jsTrack = `pulso.screen("Home");
 pulso.track("workout_completed", { minutes: 32 });
@@ -35,8 +28,8 @@ const guides: Record<Platform, Guide> = {
     steps: [
       {
         title: "Install",
-        text: "Build and pack the local packages, then let the CLI install them and create pulso.ts.",
-        code: localPackages,
+        text: "Run the CLI from your app. It installs @vdymirlabs/pulso from npm and creates pulso.ts.",
+        code: cliInit,
         lang: "sh",
       },
       {
@@ -93,8 +86,8 @@ export const Root = () => (
     steps: [
       {
         title: "Install",
-        text: "Build and pack the local packages, then run the CLI from your app. Install @react-native-async-storage/async-storage (or use mmkvStorage).",
-        code: localPackages,
+        text: "Run the CLI from your app. It installs @vdymirlabs/pulso from npm. Install @react-native-async-storage/async-storage (or use mmkvStorage).",
+        code: cliInit,
         lang: "sh",
       },
       {
@@ -143,8 +136,8 @@ export const pulso = createPulso({
     steps: [
       {
         title: "Install",
-        text: "Build and pack the local packages, then run the CLI. It installs native dependencies through Expo and creates pulso.ts.",
-        code: localPackages,
+        text: "Run the CLI from your app. It installs the packages from npm and the native dependencies through Expo, and creates pulso.ts.",
+        code: cliInit,
         lang: "sh",
       },
       {
@@ -185,8 +178,8 @@ export default function Layout() {
       },
       {
         title: "Errors and crashes",
-        text: "JS errors are captured automatically. Install the @vdymirlabs/pulso-native tarball, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps from CI with the CLI and PULSO_API_TOKEN (sourcemaps scope only), using updateId as the release for OTA bundles.",
-        code: `node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \\
+        text: "JS errors are captured automatically. Install @vdymirlabs/pulso-native, add nativeCrashes() and rebuild with Expo Modules (not Expo Go). Upload Hermes source maps from CI with the CLI and PULSO_API_TOKEN (sourcemaps scope only), using updateId as the release for OTA bundles.",
+        code: `npx @vdymirlabs/pulso-cli upload-map --endpoint https://example.invalid \\
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map`,
         lang: "sh",
       },

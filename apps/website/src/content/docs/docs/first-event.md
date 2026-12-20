@@ -5,7 +5,7 @@ description: Connect a JavaScript app, send a test event and troubleshoot missin
 
 ## Connect a JavaScript app
 
-Create a separate app for testing. Copy its public key from Settings. Follow [local package installation](/docs/reference/integrations/) from the repository root, then run the CLI in your app with `--test`. It sends `pulso_test` to the selected server.
+Create a separate app for testing. Copy its public key from Settings. In your app directory, run `npx @vdymirlabs/pulso-cli init --test`, as described in the [integration guide](/docs/reference/integrations/). It sends `pulso_test` to the selected server.
 
 ## Check delivery
 

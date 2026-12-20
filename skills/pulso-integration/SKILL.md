@@ -92,9 +92,10 @@ environment. If the user only has a dashboard login or token, explain they must 
 
 ### 3. Locate the Pulso checkout
 
-The SDKs are source integrations built from the Pulso repository (no public registry). Ask for its
-path and use it as `PULSO_REPO`. JS packages are packed tarballs; Swift/Kotlin/Flutter/KMP are
-local path dependencies. Details per platform in the reference file.
+The JavaScript packages are on npm (`@vdymirlabs/pulso*`), so web, React Native and Expo apps
+don't need a checkout. Swift/Kotlin/Flutter/KMP are source integrations: ask for the path of the
+Pulso repository, use it as `PULSO_REPO` and add the SDK as a local path dependency. The typed
+event generator also runs from the checkout. Details per platform in the reference file.
 
 ### 4–5. Install, initialize once, consent
 

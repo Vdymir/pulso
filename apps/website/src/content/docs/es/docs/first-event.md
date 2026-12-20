@@ -5,7 +5,7 @@ description: Conecta una app JavaScript, envía un evento de prueba y diagnostic
 
 ## Conecta una app JavaScript
 
-Crea una app para pruebas. Copia su clave pública desde Ajustes. Sigue la [instalación de paquetes locales](/es/docs/reference/integrations/) desde la raíz del repositorio y ejecuta la CLI en tu app con `--test`. Enviará `pulso_test` al servidor elegido.
+Crea una app para pruebas. Copia su clave pública desde Ajustes. En el directorio de tu app, ejecuta `npx @vdymirlabs/pulso-cli init --test`, como se explica en la [guía de integración](/es/docs/reference/integrations/). Enviará `pulso_test` al servidor elegido.
 
 ## Comprueba la entrega
 

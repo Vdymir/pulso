@@ -102,10 +102,17 @@ Once `SHA256SUMS` is verified, a passing checksum check covers the other files t
 
 The SBOM lists the dependencies found in Pulso's source tree, with their versions and licenses, in the SPDX format. Load it into a scanner such as Grype or Dependency-Track to check the release against known vulnerabilities.
 
-The `@vdymirlabs/pulso*` packages aren't on npm yet. Publishing to npm is prepared, with provenance, but stays off until the maintainer enables it. Until then, install the `.tgz` files from a verified release or build them from source as described in [Install local packages](docs/integrations.md#install-local-packages). Once the packages are on npm:
+The `@vdymirlabs/pulso*` packages are published on npm. From 0.1.1 on, GitHub Actions publishes them from the release workflow through npm trusted publishing, with provenance:
 
 - Run `npm audit signatures` in your project after installing. It checks the registry signatures and provenance attestations of the installed packages.
 - Open the package on npmjs.com. The **Provenance** section links to the source commit and to the workflow run that published it.
+
+Version 0.1.0 was published by hand from the files of the verified GitHub release, so it has registry signatures but no npm provenance. To check it, download the packages from npm and compare them with the release's `SHA256SUMS`, verified as shown above:
+
+```sh
+npm pack @vdymirlabs/pulso@0.1.0 @vdymirlabs/pulso-react@0.1.0
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
 
 ## Supply chain
 

@@ -7,24 +7,19 @@ are thin re-exports of those subpaths. For React Native/Expo use `expo-react-nat
 
 ## Install
 
-The packages are built from a local Pulso checkout (not from the npm registry). With `PULSO_REPO`
-pointing at the checkout:
+The packages are on npm. In the app directory, the CLI detects the package manager, installs the
+packages and writes `pulso.ts` or `pulso.mjs`:
 
 ```sh
-# once, in the Pulso checkout
-bun install --frozen-lockfile
-bun run --filter @vdymirlabs/pulso build
-mkdir -p dist/packages
-for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
-
-# in the app directory: detects the package manager, installs, writes pulso.ts or pulso.mjs
-node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" \
-  --endpoint https://example.invalid --key pk_demo --test
+npx @vdymirlabs/pulso-cli init --endpoint https://example.invalid --key pk_demo --test
 ```
 
 CLI flags: `--dry-run` (preview), `--skip-install`, `--lang es`, `--test` (sends a real `pulso_test`
 event). It refuses to overwrite an existing `pulso.ts`/`pulso.mjs`. Manual alternative:
-`npm install "$PULSO_REPO/dist/packages/vdymirlabs-pulso-0.1.0.tgz"`.
+`npm install @vdymirlabs/pulso` (plus any integration package, all on the same version).
+
+Only to test unreleased changes from a Pulso checkout (`PULSO_REPO`): build and pack the packages as
+in `docs/integrations.md` → Install from source, then add `--local "$PULSO_REPO/dist/packages"`.
 
 ## Initialize once
 
@@ -165,7 +160,7 @@ Upload flat v3 source maps from CI only — `PULSO_API_TOKEN` (an API token with
 scope, limited to the app) lives in the CI environment, never in the bundle:
 
 ```sh
-node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://example.invalid \
   --app APP_ID --release VERSION --platform web --file index-3f9a1c.js --map ./dist/assets/index-3f9a1c.js.map
 ```
 
