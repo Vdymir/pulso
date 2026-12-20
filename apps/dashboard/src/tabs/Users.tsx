@@ -63,10 +63,10 @@ const KIND: Record<string, string> = {
 
 /**
  * Users: the user search and saved cohorts, a user's timeline at /users/:userKey, and cohorts at
- * /users/cohorts/:cohortId[/edit]. User keys are one encoded segment, so two segments always mean a cohort.
+ * /users/cohorts/:cohortId[/edit]. Reserve deeper user session paths even when the user ID is "cohorts".
  */
 export const UsersTab = (props: TabProps) =>
-  props.sub[0] === "cohorts" && props.sub[1] ? (
+  props.sub[0] === "cohorts" && props.sub[1] && !(props.sub[1] === "sessions" && props.sub[2]) ? (
     <CohortPage
       key={props.sub.slice(1).join("/")}
       appId={props.app.id}

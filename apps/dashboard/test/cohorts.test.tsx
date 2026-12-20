@@ -199,3 +199,10 @@ it("keeps viewers out of the editor", async () => {
   renderUsers(viewer, ["cohorts", "c1", "edit"]);
   expect(await screen.findByText("Only people who can edit can create or change cohorts.")).toBeTruthy();
 });
+
+it("does not treat the sessions of a user named cohorts as a cohort", async () => {
+  const calls = serve({ "GET /api/apps/app_1": () => Response.json(app) });
+  renderUsers(viewer, ["cohorts", "sessions", "edit"]);
+  expect(await screen.findByDisplayValue("cohorts")).toBeTruthy();
+  expect(calls.some(({ path }) => path.includes("/cohorts/sessions") && !path.includes("/users/"))).toBe(false);
+});
