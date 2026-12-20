@@ -5,10 +5,9 @@
 // - members, who sign in with email and password and get a session cookie;
 // - API tokens (pat_…), long-lived bearer credentials for the MCP server, the CLI and CI.
 // Secrets are stored only as SHA-256 hashes (tokens, sessions, invites) or argon2id hashes (passwords).
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { type DB, parse } from "./db.ts";
-import { safeEqual, shortId, token } from "./util.ts";
+import { nowMillis, safeEqual, sha256, shortId, token } from "./util.ts";
 
 /** What a principal may do. Routes declare the one they need. */
 export const PERMISSIONS = ["read", "write", "sourcemaps", "manage", "admin"] as const;
@@ -65,7 +64,6 @@ export const passwordSchema = z
   .max(256, "Use at most 256 characters")
   .refine((v) => v.trim().length >= 12, "Use at least 12 characters");
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const appIdsOf = (raw: unknown): string[] | null => {
   const value = parse<unknown>(raw);
   return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : null;
@@ -135,7 +133,7 @@ export const publicToken = (t: TokenRow) => ({
 let decoy: Promise<string> | undefined;
 const decoyHash = () => (decoy ??= Bun.password.hash(token("decoy_"), { algorithm: "argon2id" }));
 
-export const createAccess = (db: DB, adminToken: string, now: () => number = Date.now) => {
+export const createAccess = (db: DB, adminToken: string, now: () => number = nowMillis) => {
   const ownerHash = sha256(adminToken);
   const memberById = db.prepare("SELECT * FROM members WHERE id = ?");
   const memberByEmail = db.prepare("SELECT * FROM members WHERE email = ?");
@@ -289,7 +287,10 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = Dat
   const findMember = (id: string) => (memberById.get(id) as MemberRow | undefined) ?? null;
 
   /** Changes role, apps or name. Changing access signs the member out everywhere. */
-  const updateMember = (id: string, input: { name?: string; role?: Role; appIds?: string[] | null }) => {
+  const updateMember = (
+    id: string,
+    input: { name?: string | undefined; role?: Role | undefined; appIds?: string[] | null | undefined },
+  ) => {
     const m = findMember(id);
     if (!m) return null;
     const role = input.role ?? m.role;
@@ -378,7 +379,7 @@ export type Access = ReturnType<typeof createAccess>;
  * Counts failed sign-ins per key in memory. After `limit` failures inside `windowMs`,
  * the key is blocked until the oldest failure leaves the window.
  */
-export const createLimiter = (limit: number, windowMs: number, now: () => number = Date.now) => {
+export const createLimiter = (limit: number, windowMs: number, now: () => number = nowMillis) => {
   const failures = new Map<string, number[]>();
   const recent = (key: string) => (failures.get(key) ?? []).filter((t) => t > now() - windowMs);
   return {

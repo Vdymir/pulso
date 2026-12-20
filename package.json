@@ -7,11 +7,12 @@
   "scripts": {
     "build": "bun run --filter '*' build",
     "test": "bun run --filter '*' test",
-    "typecheck": "bun run --filter '*' typecheck",
+    "typecheck": "bun run --filter '*' typecheck && bun run typecheck:effect",
     "lint": "bun lint --no-script --max-warnings 0",
     "fmt:check": "bun fmt --check",
     "dev": "bun run --filter @vdymirlabs/pulso-server dev",
-    "dev:dashboard": "bun run --filter @vdymirlabs/pulso-dashboard dev"
+    "dev:dashboard": "bun run --filter @vdymirlabs/pulso-dashboard dev",
+    "typecheck:effect": "effect-tsgo tsc -b tsconfig.json"
   },
   "engines": {
     "bun": ">=1.5.0"
@@ -20,5 +21,8 @@
     "packages/*",
     "apps/*"
   ],
-  "packageManager": "bun@1.5.0"
+  "packageManager": "bun@1.5.0",
+  "devDependencies": {
+    "@effect/tsgo": "0.78.0"
+  }
 }

@@ -1,6 +1,6 @@
 import { sdkHealth } from "./health.ts";
 import { gunzipSync } from "node:zlib";
-import { Data, Effect, Layer, Option } from "effect";
+import { Data, Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { z } from "zod";
 import {
@@ -26,7 +26,7 @@ import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { securityChecks } from "./security.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
-import { shortId, token } from "./util.ts";
+import { nowMillis, shortId, token } from "./util.ts";
 
 export interface Config {
   adminToken: string;
@@ -93,13 +93,15 @@ type Guard = Permission | "session" | "public";
 const CSRF_HEADER = "x-requested-with";
 const CSRF_VALUE = "pulso";
 
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
 export const createApp = (db: DB, config: Config) => {
   const health = sdkHealth(db);
   const privacy = createPrivacy(db, config.now);
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor });
   const metrics = createMetrics(db);
   const rc = createRevenueCat(db);
-  const now = config.now ?? Date.now;
+  const now = config.now ?? nowMillis;
   const access = createAccess(db, config.adminToken, now);
   const audit = createAudit(db, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
@@ -218,15 +220,7 @@ export const createApp = (db: DB, config: Config) => {
         param: (name) => params[name] ?? "",
         bytes: read,
         text,
-        body: text.pipe(
-          Effect.map((raw) => {
-            try {
-              return JSON.parse(raw) as unknown;
-            } catch {
-              return undefined;
-            }
-          }),
-        ),
+        body: text.pipe(Effect.flatMap((raw) => decodeJson(raw).pipe(Effect.orElseSucceed(() => undefined)))),
       };
       const result = handler(ctx);
       const response = HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
@@ -289,11 +283,12 @@ export const createApp = (db: DB, config: Config) => {
         let body: unknown;
         if (c.query("gzip") === "1") {
           const raw = yield* c.bytes;
-          try {
-            body = JSON.parse(gunzipSync(raw, { maxOutputLength: 1_000_000 }).toString());
-          } catch {
-            return json({ error: "invalid gzip batch" }, 400);
-          }
+          const decoded = yield* Effect.try(() => gunzipSync(raw, { maxOutputLength: 1_000_000 }).toString()).pipe(
+            Effect.flatMap(decodeJson),
+            Effect.option,
+          );
+          if (Option.isNone(decoded)) return json({ error: "invalid gzip batch" }, 400);
+          body = decoded.value;
         } else body = yield* c.body;
         const parsed = batchSchema.safeParse(body);
         if (!parsed.success) return json({ error: "invalid batch" }, 400);
@@ -342,13 +337,9 @@ export const createApp = (db: DB, config: Config) => {
       if (a.rc_signing_secret && !verifySignature(a.rc_signing_secret, raw, c.header("x-revenuecat-webhook-signature"))) {
         return json({ error: "invalid signature" }, 401);
       }
-      let payload: unknown;
-      try {
-        payload = JSON.parse(raw);
-      } catch {
-        return json({ error: "invalid json" }, 400);
-      }
-      return json({ ok: true, ...rc.store(a.id, payload) });
+      const payload = yield* Effect.option(decodeJson(raw));
+      if (Option.isNone(payload)) return json({ error: "invalid json" }, 400);
+      return json({ ok: true, ...rc.store(a.id, payload.value) });
     }),
   );
 
@@ -639,7 +630,7 @@ export const createApp = (db: DB, config: Config) => {
           public_key: token("pk_"),
           rc_webhook_auth: token("rcw_", 24),
           rc_signing_secret: null,
-          created_at: Date.now(),
+          created_at: now(),
         };
         db.prepare(
           "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -754,13 +745,7 @@ export const createApp = (db: DB, config: Config) => {
         const result = schema.safeParse((yield* c.body) ?? null);
         if (!result.success) return json({ error: "A flat v3 source map is required" }, 400);
         const { release, platform, file, map } = result.data;
-        db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(
-          a.id,
-          release,
-          platform,
-          file,
-          JSON.stringify(map),
-        );
+        db.prepare("INSERT OR REPLACE INTO source_maps VALUES (?,?,?,?,?)").run(a.id, release, platform, file, toJson(map));
         c.audit.details = { release, platform, file };
         return noContent();
       }),
@@ -944,12 +929,12 @@ export const createApp = (db: DB, config: Config) => {
           a.id,
           key,
           f.type,
-          JSON.stringify(f.defaultValue),
+          toJson(f.defaultValue),
           f.enabled ? 1 : 0,
-          JSON.stringify(f.rules),
+          toJson(f.rules),
           toJson(f.rollout),
           f.description ?? null,
-          Date.now(),
+          now(),
         );
         c.audit.details = { type: f.type, enabled: f.enabled, rules: f.rules.length, rollout: f.rollout ?? null };
         return json({ key, ...f });

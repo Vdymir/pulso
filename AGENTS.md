@@ -108,7 +108,7 @@ The workspace runs on Bun 1.5 and uses Bun's built-in tools. Shared settings liv
 | Task       | Command             | Notes                                                                    |
 | ---------- | ------------------- | ------------------------------------------------------------------------ |
 | Install    | `bun install`       | Workspaces and `bun.lock`; never commit another lockfile                 |
-| Type check | `bun run typecheck` | `bun check` in every package. `tsc` only builds the SDK's `.d.ts` files  |
+| Type check | `bun run typecheck` | `bun check` in workspaces, then `effect-tsgo` for server and SDK types   |
 | Lint       | `bun run lint`      | `bun lint` with type-aware rules, zero warnings allowed                  |
 | Format     | `bun fmt`           | Prettier-compatible, width 130. CI runs `bun run fmt:check`              |
 | Test       | `bun run test`      | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |

@@ -27,11 +27,10 @@ export interface FeedbackBody {
 }
 
 class RetryableError extends Error {
-  constructor(
-    message: string,
-    readonly slow = false,
-  ) {
+  readonly slow: boolean;
+  constructor(message: string, slow = false) {
     super(message);
+    this.slow = slow;
   }
 }
 

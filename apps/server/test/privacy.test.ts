@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { nowMillis, shortId } from "../src/util.ts";
+import { BunFileSystem } from "@effect/platform-bun";
+import { Effect, FileSystem } from "effect";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
@@ -30,7 +30,7 @@ const api = async (path: string, init: { method?: string; body?: unknown; bearer
 const ingest = (events: Record<string, unknown>[], device?: Record<string, unknown>) =>
   app.request(`/v1/ingest?key=${created.publicKey}`, {
     method: "POST",
-    body: JSON.stringify({ device, events: events.map((e, i) => ({ id: `e${i}-${Math.random()}`, ts: Date.now(), ...e })) }),
+    body: JSON.stringify({ device, events: events.map((e, i) => ({ id: `e${i}-${shortId()}`, ts: nowMillis(), ...e })) }),
   });
 
 const settings = (overrides: Record<string, unknown> = {}) => ({
@@ -177,32 +177,31 @@ describe("RevenueCat", () => {
     expect(JSON.parse(raw).event).toMatchObject({ id: "rc1", app_user_id: "u1" });
   });
 
-  it("removes attributes already stored when the database opens", () => {
-    const dir = mkdtempSync(join(tmpdir(), "pulso-privacy-"));
-    try {
-      const file = join(dir, "old.db");
-      const old = openDb(file);
-      old
-        .prepare("INSERT INTO apps (id, name, public_key, rc_webhook_auth, created_at) VALUES ('a', 'A', 'pk_a', 'rcw', 0)")
-        .run();
-      old
-        .prepare("INSERT INTO revenue_events (id, app_id, type, ts, raw, received_at) VALUES ('r', 'a', 'RENEWAL', 0, ?, 0)")
-        .run(JSON.stringify({ event: { id: "r", subscriber_attributes: { $email: { value: "a@b.co" } } } }));
-      old.close();
-      const reopened = openDb(file);
-      expect((reopened.prepare("SELECT raw FROM revenue_events").get() as { raw: string }).raw).toBe(
-        JSON.stringify({ event: { id: "r" } }),
-      );
-      reopened.close();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it("removes attributes already stored when the database opens", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "pulso-privacy-" });
+        const file = `${dir}/old.db`;
+        const old = openDb(file);
+        old
+          .prepare("INSERT INTO apps (id, name, public_key, rc_webhook_auth, created_at) VALUES ('a', 'A', 'pk_a', 'rcw', 0)")
+          .run();
+        old
+          .prepare("INSERT INTO revenue_events (id, app_id, type, ts, raw, received_at) VALUES ('r', 'a', 'RENEWAL', 0, ?, 0)")
+          .run('{"event":{"id":"r","subscriber_attributes":{"$email":{"value":"a@b.co"}}}}');
+        old.close();
+        const reopened = openDb(file);
+        expect((reopened.prepare("SELECT raw FROM revenue_events").get() as { raw: string }).raw).toBe('{"event":{"id":"r"}}');
+        reopened.close();
+      }).pipe(Effect.scoped, Effect.provide(BunFileSystem.layer)),
+    );
   });
 });
 
 describe("retention", () => {
-  const old = Date.now() - 40 * DAY;
-  const recent = Date.now() - DAY;
+  const old = nowMillis() - 40 * DAY;
+  const recent = nowMillis() - DAY;
   const seed = () => {
     const a = created.id;
     for (const [id, ts] of [

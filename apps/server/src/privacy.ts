@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { type DB, parse, tx } from "./db.ts";
 import { userKeys } from "./erase.ts";
-import { DAY } from "./util.ts";
+import { nowMillis, DAY } from "./util.ts";
 
 /** Keys whose values are always replaced, whatever they hold. Same list as the SDKs. */
 const SECRET_KEY = /password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card/i;
@@ -132,7 +132,7 @@ export type SweepResult = Record<
 /** Deletes in chunks so one sweep never holds the write lock for long. */
 const CHUNK = 5_000;
 
-export const createPrivacy = (db: DB, now: () => number = Date.now) => {
+export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
   const rowOf = db.prepare("SELECT * FROM app_privacy WHERE app_id = ?");
 
   const settings = (appId: string) => fromRow(rowOf.get(appId) as PrivacyRow | undefined);

@@ -1,6 +1,6 @@
-import { createHmac } from "node:crypto";
+import { nowMillis } from "../src/util.ts";
 import { beforeEach, describe, expect, it } from "bun:test";
-import { createPulso, memoryStorage } from "../../../packages/sdk/src/index.ts";
+import { createPulso, memoryStorage } from "../../../packages/sdk/src/index.js";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 
@@ -73,8 +73,32 @@ it("rejects invalid gzip", async () => {
   expect(r.status).toBe(400);
 });
 
+it("distinguishes malformed gzip JSON from an invalid batch", async () => {
+  for (const [input, error] of [
+    ["{", "invalid gzip batch"],
+    ["null", "invalid batch"],
+  ] as const) {
+    const response = await app.request("/v1/ingest?gzip=1&key=" + created.publicKey, {
+      method: "POST",
+      body: Bun.gzipSync(input),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error });
+  }
+});
+
+it("rejects malformed RevenueCat JSON after authorization", async () => {
+  const response = await app.request(`/v1/integrations/revenuecat/${created.id}`, {
+    method: "POST",
+    headers: { authorization: created.revenueCat.authorizationHeader },
+    body: "{",
+  });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: "invalid json" });
+});
+
 it("keeps issue bounds right when older errors arrive late", async () => {
-  const now = Date.now();
+  const now = nowMillis();
   const error = (id: string, ts: number, appVersion: string) => ({
     kind: "error",
     type: "TypeError",
@@ -236,7 +260,7 @@ describe("SDK to dashboard", () => {
 describe("RevenueCat", () => {
   it("checks authorization, deduplicates events and calculates revenue, MRR and trial conversion", async () => {
     const auth = created.revenueCat.authorizationHeader;
-    const now = Date.now();
+    const now = nowMillis();
     expect((await rcEvent(created.id, "wrong", { id: "x", type: "TEST" })).status).toBe(401);
     expect(((await (await rcEvent(created.id, auth, { id: "t", type: "TEST" })).json()) as any).stored).toBe(false);
 
@@ -348,17 +372,21 @@ describe("RevenueCat", () => {
     const auth = created.revenueCat.authorizationHeader;
     const body = JSON.stringify({
       api_version: "1.0",
-      event: { id: "s1", type: "RENEWAL", app_user_id: "u", product_id: "p", price: 1, event_timestamp_ms: Date.now() },
+      event: { id: "s1", type: "RENEWAL", app_user_id: "u", product_id: "p", price: 1, event_timestamp_ms: nowMillis() },
     });
-    const t = Math.floor(Date.now() / 1000);
-    const sign = (secret: string) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
+    const t = Math.floor(nowMillis() / 1000);
+    const sign = async (secret: string) => {
+      const key = await crypto.subtle.importKey("raw", Buffer.from(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const signature = await crypto.subtle.sign("HMAC", key, Buffer.from(`${t}.${body}`));
+      return `t=${t},v1=${Buffer.from(signature).toString("hex")}`;
+    };
     const send = (sig: string) =>
       app.request(`/v1/integrations/revenuecat/${created.id}`, {
         method: "POST",
         headers: { authorization: auth, "x-revenuecat-webhook-signature": sig },
         body,
       });
-    expect((await send(sign("otro"))).status).toBe(401);
-    expect((await send(sign("whsec_1"))).status).toBe(200);
+    expect((await send(await sign("otro"))).status).toBe(401);
+    expect((await send(await sign("whsec_1"))).status).toBe(200);
   });
 });

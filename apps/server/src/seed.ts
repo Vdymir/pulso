@@ -6,15 +6,14 @@
  *
  * Todo es SIMULADO: sirve para ver el dashboard con datos, no para sacar conclusiones.
  */
-import { dirname, join } from "node:path";
+import { Console, Effect } from "effect";
 import { fileURLToPath } from "node:url";
 import { openDb, tx } from "./db.ts";
 import { createIngest, type IngestEvent } from "./ingest.ts";
 import { createRevenueCat } from "./revenuecat.ts";
-import { DAY, token } from "./util.ts";
+import { nowMillis, DAY, token } from "./util.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const db = openDb(process.env.DATABASE_PATH ?? join(here, "..", "pulso.db"));
+const db = openDb(process.env.DATABASE_PATH ?? fileURLToPath(new URL("../pulso.db", import.meta.url)));
 const ingest = createIngest(db, { maxAgeMs: 120 * DAY });
 const rc = createRevenueCat(db);
 
@@ -176,7 +175,7 @@ const APPS: AppSpec[] = [
   },
 ];
 
-const NOW = Date.now();
+const NOW = nowMillis();
 const DAYS = 60;
 const start = Math.floor(NOW / DAY) * DAY - (DAYS - 1) * DAY;
 
@@ -190,7 +189,7 @@ const insertFlag = db.prepare(
 for (const spec of APPS) {
   const previousName = spec.name === "Recipes+" ? "Recetas+" : spec.name === "Notes Pro" ? "Notas Pro" : spec.name;
   if (db.prepare("SELECT 1 FROM apps WHERE name IN (?, ?)").get(spec.name, previousName)) {
-    console.log(`· ${spec.name} already exists, skipping`);
+    Effect.runSync(Console.log(`· ${spec.name} already exists, skipping`));
     continue;
   }
   const appId = token("", 6);
@@ -490,6 +489,6 @@ for (const spec of APPS) {
     });
   }
   if (rejected > 0) throw new Error(`${spec.name}: the server rejected ${rejected} simulated events`);
-  console.log(`✓ ${spec.name}: appId=${appId} publicKey=${publicKey} · ${revenue.length} RevenueCat events`);
+  Effect.runSync(Console.log(`✓ ${spec.name}: appId=${appId} publicKey=${publicKey} · ${revenue.length} RevenueCat events`));
 }
-console.log("Simulated demo data is ready.");
+Effect.runSync(Console.log("Simulated demo data is ready."));

@@ -2,10 +2,9 @@
 //
 // Entries never hold secrets (passwords, tokens, invites, webhook secrets). End-user IDs are stored as a
 // short hash, so the log can prove an erasure or export happened without keeping the person's ID.
-import { createHash } from "node:crypto";
 import type { Principal } from "./access.ts";
 import { type DB, parse } from "./db.ts";
-import { DAY, shortId } from "./util.ts";
+import { nowMillis, DAY, sha256, shortId } from "./util.ts";
 
 /** Entries older than this are deleted by the hourly sweep. */
 export const AUDIT_RETENTION_MS = 365 * DAY;
@@ -38,9 +37,9 @@ type AuditRow = {
 };
 
 /** Short, stable pseudonym for an end-user ID. */
-export const pseudonym = (value: string) => `sha256:${createHash("sha256").update(value).digest("hex").slice(0, 16)}`;
+export const pseudonym = (value: string) => `sha256:${sha256(value).slice(0, 16)}`;
 
-export const createAudit = (db: DB, now: () => number = Date.now) => {
+export const createAudit = (db: DB, now: () => number = nowMillis) => {
   const insert = db.prepare(
     `INSERT INTO audit_log (id, at, app_id, actor_kind, actor_id, actor_name, via, action, target, details, client)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -63,7 +62,13 @@ export const createAudit = (db: DB, now: () => number = Date.now) => {
   };
 
   /** Newest first. `before` is the `next` cursor of the previous page. */
-  const list = (filter: { limit: number; before?: number; action?: string; appId?: string; actorId?: string }) => {
+  const list = (filter: {
+    limit: number;
+    before?: number;
+    action?: string | undefined;
+    appId?: string | undefined;
+    actorId?: string | undefined;
+  }) => {
     const where: string[] = [];
     const args: (string | number)[] = [];
     const when = (clause: string, ...values: (string | number)[]) => {

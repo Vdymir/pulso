@@ -143,7 +143,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   const transport = createTransport({
     endpoint,
     publicKey,
-    compression: options.compression,
+    ...(options.compression !== undefined ? { compression: options.compression } : {}),
     fetch: (...args) => (online ? doFetch(...args) : Promise.reject(new Error("offline"))),
   });
   const ns = options.namespace ? `pulso:${options.namespace}:${publicKey}` : `pulso:${publicKey.slice(0, 16)}`;
@@ -183,7 +183,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   let reporting = options.consent?.crashes ?? options.reportErrors !== false;
   let superProps: Props = {};
   let recentErrors: { type: string; message: string; ts: number }[] = [];
-  let lastError: { type: string; message: string; stack?: string; ts: number } | null = null;
+  let lastError: { type: string; message: string; stack: string | undefined; ts: number } | null = null;
   let appReadyMarked = false;
   let closed = false;
   const initAt = Date.now();
@@ -526,11 +526,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       kind,
       payload,
       {
-        userId: userId ?? undefined,
-        anonymousId: anonymousId ?? undefined,
+        ...(userId != null ? { userId } : {}),
+        ...(anonymousId != null ? { anonymousId } : {}),
         sessionId: sessions.id,
-        appVersion: ctx.appVersion,
-        platform: ctx.platform,
+        ...(ctx.appVersion !== undefined ? { appVersion: ctx.appVersion } : {}),
+        ...(ctx.platform !== undefined ? { platform: ctx.platform } : {}),
       },
       { ...(options.redact === false ? extra : redact(extra)), ...(device ? { device } : {}), ctx },
     );
@@ -597,8 +597,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
           inspect: () => ({
             session: sessions.id,
             user: userId,
-            version: ctx.appVersion,
-            premium: typeof superProps.premium === "boolean" ? superProps.premium : undefined,
+            ...(ctx.appVersion !== undefined ? { version: ctx.appVersion } : {}),
+            ...(typeof superProps.premium === "boolean" ? { premium: superProps.premium } : {}),
             pending: queue.size,
             sent,
             events: history,
@@ -710,6 +710,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
     captureNativeCrash: (report) => {
       if (!reporting || closed || !Number.isSafeInteger(report.ts) || report.ts <= 0) return;
+      const appVersion = clipOptional(report.version, 80);
       emit(
         {
           kind: "error",
@@ -719,8 +720,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
           message: "Native crash",
           fatal: true,
           handled: false,
-          ctx: { platform, appVersion: clipOptional(report.version, 80) },
-          stack: report.stack?.slice(0, 32000),
+          ctx: { platform, ...(appVersion !== undefined ? { appVersion } : {}) },
+          ...(report.stack != null ? { stack: report.stack.slice(0, 32000) } : {}),
           tags: { source: "native" },
         },
         { urgent: true },
