@@ -128,6 +128,91 @@ final class ClientTests: XCTestCase {
     _ = await restarted.collectNativeCrashes()
     await restarted.close()
   }
+  func testMetricKitFramesForSymbolication() throws {
+    // Shape of MXCallStackTree.jsonRepresentation() for a crash: the root frame is where it crashed.
+    let tree = Data(
+      #"""
+      {"callStackPerThread":true,"callStacks":[
+        {"threadAttributed":false,"callStackRootFrames":[{"binaryUUID":"0B1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9","offsetIntoBinaryTextSegment":10,"binaryName":"libsystem_kernel.dylib","address":1}]},
+        {"threadAttributed":true,"callStackRootFrames":[{"binaryUUID":"7240c87c-8bc8-3118-b7ea-c4ede7c9382a","offsetIntoBinaryTextSegment":1204,"binaryName":"Checkout","address":4294968500,
+          "subFrames":[{"binaryUUID":"7240C87C-8BC8-3118-B7EA-C4EDE7C9382A","offsetIntoBinaryTextSegment":1140,"binaryName":"Checkout","address":4294968436}]}]}
+      ]}
+      """#.utf8)
+    XCTAssertEqual(
+      NativeFormat.frames(callStackTree: tree),
+      "  at Checkout + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}\n"
+        + "  at Checkout + 0x474 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}")
+    XCTAssertNil(NativeFormat.frames(callStackTree: Data("{}".utf8)))
+    XCTAssertEqual(
+      NativeFormat.crashMessage(exceptionType: 1, signal: 11), "EXC_BAD_ACCESS (SIGSEGV)")
+    XCTAssertEqual(
+      NativeFormat.crashMessage(exceptionType: 10, signal: 6, reason: "boom"),
+      "EXC_CRASH (SIGABRT): boom")
+  }
+  func testHangsAreNotFatalAndKeepTheirBuild() async throws {
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let client = try Pulso(
+      publicKey: "pk_hang", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      debug: true)
+    let count = await client.captureNativeCrashes([
+      NativeCrash(
+        type: "AppHang", ts: 100, stack: "  at Checkout + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}",
+        version: "1.3.0", message: "App hang for 2500 ms", fatal: false, build: "41"),
+      NativeCrash(
+        type: "MetricKitCrash", ts: 100, message: "EXC_BAD_ACCESS (SIGSEGV)", build: "41"),
+    ])
+    XCTAssertEqual(count, 2)
+    let errors = await client.recentErrors
+    let hang = try XCTUnwrap(errors.first { $0["type"] as? String == "AppHang" })
+    XCTAssertEqual(hang["fatal"] as? Bool, false)
+    XCTAssertEqual(hang["message"] as? String, "App hang for 2500 ms")
+    // Reported after the process ended, so detached from the current session even when not fatal.
+    XCTAssertNil(hang["sessionId"])
+    let ctx = try XCTUnwrap(hang["ctx"] as? Properties)
+    XCTAssertEqual(ctx["buildNumber"] as? String, "41")
+    XCTAssertEqual(ctx["appVersion"] as? String, "1.3.0")
+    let crash = try XCTUnwrap(errors.first { $0["type"] as? String == "MetricKitCrash" })
+    XCTAssertEqual(crash["message"] as? String, "EXC_BAD_ACCESS (SIGSEGV)")
+    XCTAssertEqual(crash["fatal"] as? Bool, true)
+    await client.close()
+  }
+  func testCampaign() async throws {
+    let link = URL(
+      string: "myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret")!
+    XCTAssertEqual(PulsoCampaign(url: link)?.props, ["source": "newsletter", "medium": "email"])
+    XCTAssertNil(PulsoCampaign(url: URL(string: "https://example.invalid/?utm_term=shoes")!))
+    XCTAssertEqual(
+      PulsoCampaign(source: "https://ads.example.invalid", medium: "cpc", content: "me@example.invalid").props,
+      ["medium": "cpc"])
+    XCTAssertEqual(PulsoCampaign(source: String(repeating: "x", count: 150)).props?["source"]?.count, 100)
+
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let sent = Sent()
+    let client = try Pulso(
+      publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      transport: { request in
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
+        await sent.add(body["events"] as! [Properties])
+        return Data(#"{"accepted":1,"rejected":0}"#.utf8)
+      })
+    await client.setSuperProperties(["plan": "pro"])
+    await client.trackCampaign(PulsoCampaign(source: "ads", medium: "cpc", campaign: "spring"))
+    await client.trackCampaign(PulsoCampaign(term: "only-term"))
+    await client.flush()
+    let opens = await sent.events.filter { $0["name"] as? String == "campaign_open" }
+    XCTAssertEqual(opens.count, 1)
+    XCTAssertEqual(
+      opens.first?["props"] as? [String: String],
+      ["source": "ads", "medium": "cpc", "campaign": "spring"])
+    XCTAssertNotNil(opens.first?["sessionId"])
+    await client.setConsent(false)
+    await client.trackCampaign(PulsoCampaign(source: "ads"))
+    let pending = await client.pending
+    XCTAssertEqual(pending, 0)
+    await client.close()
+  }
   func testTracing() async throws {
     let suite = UUID().uuidString
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -171,4 +256,9 @@ final class ClientTests: XCTestCase {
     let after = await client.inspect()["events"] as! [Properties]
     XCTAssertEqual(after.filter { $0["kind"] as? String == "perf" }.count, 0)
   }
+}
+
+private actor Sent {
+  var events: [Properties] = []
+  func add(_ batch: [Properties]) { events += batch }
 }

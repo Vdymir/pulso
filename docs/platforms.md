@@ -21,7 +21,7 @@ The new clients are source integrations. See [samples](../examples/README.md) fo
 | Flutter              | `captureUnhandled: true` in `Pulso.create`                                              | `await client.collectNativeCrashes()` uses the bundled iOS and Android plugin code |
 | Kotlin Multiplatform | `installCrashHandler()` on JVM and iOS                                                  | `collectNativeCrashes()` on iOS, `collectNativeCrashes(context)` on Android        |
 
-Call these once at startup. Each report is forwarded once, needs crash consent and is not attributed to the current user or session. MetricKit delivers reports late and dates them at the end of its reporting interval. Android exit records carry no stack. With the Android crash handler active, Java exits are skipped because the handler already sent the stack. None of these guarantee coverage of every native crash.
+Call these once at startup. Each report is forwarded once, needs crash consent and is not attributed to the current user or session. Android also forwards ANRs with the main thread of their trace, and MetricKit also forwards hangs. On Android, `client.monitorHangs()` (Kotlin) or `monitorMainThreadHangs(worker)` (KMP) reports a blocked main thread while the app runs. Pass the build number (`buildNumber`) so reports match the exact build; see [ANRs, hangs and native stacks](native-diagnostics.md). MetricKit delivers reports late and dates them at the end of its reporting interval. Android crash exit records carry no stack. With the Android crash handler active, Java exits are skipped because the handler already sent the stack. None of these guarantee coverage of every native crash.
 
 ## Share a tracking plan
 

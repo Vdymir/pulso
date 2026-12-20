@@ -33,6 +33,8 @@ const messages: Record<string, string> = {
     "Indica el flag y el evento de conversión",
   ),
   "Choose between 2 and 10 funnel steps": tr("Choose between 2 and 10 funnel steps", "Elige entre 2 y 10 pasos del embudo"),
+  "Invalid funnel definition": tr("Invalid funnel definition", "Definición del embudo no válida"),
+  "Invalid path definition": tr("Invalid path definition", "Definición de rutas no válida"),
   "Invalid key (letters, numbers, _ . : -)": tr(
     "Invalid key (letters, numbers, _ . : -)",
     "Clave no válida (letras, números, _ . : -)",
@@ -64,9 +66,28 @@ const messages: Record<string, string> = {
     "That destination is not configured on this server",
     "Ese destino no está configurado en este servidor",
   ),
+  "Invalid cohort": tr("Check the cohort conditions", "Revisa las condiciones de la cohorte"),
+  "A cohort with that name already exists": tr("A cohort with that name already exists", "Ya existe una cohorte con ese nombre"),
+  "An app can have at most 100 cohorts": tr(
+    "An app can have at most 100 cohorts",
+    "Una app puede tener como máximo 100 cohortes",
+  ),
   "Too many test notifications. Try again later.": tr(
     "Too many test notifications. Try again in a few minutes.",
     "Demasiadas notificaciones de prueba. Inténtalo de nuevo en unos minutos.",
+  ),
+  "Invalid report": tr("Check the report fields", "Revisa los campos del informe"),
+  "This report changed since you opened it": tr(
+    "Someone saved this report after you opened it. Reload it to see their changes, then apply yours again.",
+    "Alguien guardó este informe después de que lo abrieras. Recárgalo para ver sus cambios y vuelve a aplicar los tuyos.",
+  ),
+  "Only the owner can change who sees a report": tr(
+    "Only the owner can change who sees a report",
+    "Solo quien creó el informe puede cambiar quién lo ve",
+  ),
+  "This app has too many reports": tr(
+    "This app has too many reports. Delete one before saving another.",
+    "Esta app tiene demasiados informes. Borra uno antes de guardar otro.",
   ),
 };
 
@@ -239,6 +260,70 @@ export type PrivacyDeleted = Record<
 
 export interface PrivacySaved extends PrivacyState {
   deleted: PrivacyDeleted;
+}
+
+// ───────── Saved reports (apps/server/src/reports.ts) ─────────
+
+export type ReportMetric = "active_users" | "sessions" | "crash_free_sessions" | "events" | "errors" | "crashes";
+export type ReportRange = { type: "relative"; days: number } | { type: "absolute"; from: string; to: string };
+export interface ReportFilters {
+  platforms: string[];
+  appVersions: string[];
+}
+export type ReportWidget = { id: string; title?: string } & (
+  | { type: "kpi" | "trend"; metric: ReportMetric; event?: string }
+  | { type: "top_events"; kind: "track" | "screen"; limit: number }
+  | {
+      type: "breakdown";
+      dimension: "platform" | "app_version";
+      metric: "sessions" | "active_users" | "crash_free_sessions";
+      limit: number;
+    }
+  | { type: "top_issues"; fatalOnly: boolean; limit: number }
+);
+export interface ReportDefinition {
+  range: ReportRange;
+  filters: ReportFilters;
+  widgets: ReportWidget[];
+}
+/** What POST /api/apps/:appId/reports takes. PUT also takes the `revision` being edited. */
+export interface ReportInput {
+  name: string;
+  description: string;
+  visibility: "private" | "shared";
+  definition: ReportDefinition;
+}
+export interface Report extends ReportInput {
+  id: string;
+  owner: { id: string; name: string | null };
+  mine: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  revision: number;
+  createdAt: number;
+  updatedAt: number;
+}
+export type WidgetResult =
+  | { id: string; type: "kpi"; value: number | null; previous: number | null }
+  | { id: string; type: "trend"; points: { day: string; value: number | null }[] }
+  | { id: string; type: "top_events"; rows: { name: string; count: number; users: number }[] }
+  | { id: string; type: "breakdown"; rows: { value: string; metric: number | null }[] }
+  | {
+      id: string;
+      type: "top_issues";
+      rows: { id: string; type: string; message: string; count: number; fatal: number; users: number }[];
+    }
+  | { id: string; type: ReportWidget["type"]; skipped: true };
+/** What running a report (GET …/reports/:id/data or POST …/reports/preview) returns. */
+export interface ReportRun {
+  range: { from: number; to: number; days: number };
+  widgets: WidgetResult[];
+  truncated: boolean;
+}
+export interface ReportSuggestions {
+  platforms: string[];
+  appVersions: string[];
+  events: string[];
 }
 
 // ───────── Outbound alerts (apps/server/src/alerts.ts) ─────────
@@ -448,6 +533,36 @@ export interface FunnelStep {
   stepConversion: number | null;
   medianSecFromPrev: number | null;
 }
+export type FilterOp = "eq" | "neq" | "contains" | "gt" | "lt" | "exists" | "not_exists";
+export interface PropertyFilter {
+  property: string;
+  op: FilterOp;
+  value?: string;
+}
+export type FunnelMode = "closed" | "open";
+export type FunnelBreakdownBy = "platform" | "app_version";
+export interface FunnelBreakdown {
+  by: FunnelBreakdownBy;
+  segments: { value: string; users: number; steps: FunnelStep[] }[];
+  omitted: number;
+}
+export interface PathNode {
+  id: number;
+  parent: number | null;
+  depth: number;
+  type: "event" | "end" | "other";
+  name: string | null;
+  sessions: number;
+  share: number | null;
+}
+export interface PathResult {
+  event: string;
+  direction: "forward" | "backward";
+  depth: number;
+  sessions: number;
+  sampled: boolean;
+  nodes: PathNode[];
+}
 export interface Cohort {
   week: string;
   size: number;
@@ -470,6 +585,30 @@ export interface Issue {
   users: number;
   fatal: number;
 }
+export interface Symbolication {
+  kind: "r8" | "dsym";
+  status: "symbolicated" | "partial" | "missing_debug_files" | "missing_build" | "toolchain_unavailable" | "failed";
+  missing?: string[];
+  release?: string | null;
+  build?: string | null;
+}
+
+export interface DebugFiles {
+  files: {
+    id: string;
+    kind: "r8" | "dsym";
+    name: string;
+    release: string | null;
+    build: string | null;
+    uuid: string | null;
+    arch: string | null;
+    mapId: string | null;
+    size: number;
+    uploadedAt: number;
+  }[];
+  toolchain: { retrace: boolean; symbolizer: "llvm-symbolizer" | "atos" | null };
+}
+
 export interface IssueDetail {
   releases: { version: string | null; ota: string | null; firstSeen: number; lastSeen: number; events: number; users: number }[];
   issue: {
@@ -489,6 +628,8 @@ export interface IssueDetail {
     id: string;
     ts: number;
     rawStack?: string | null;
+    /** How a native stack was resolved. Null for JavaScript stacks, which use source maps. */
+    symbolication?: Symbolication | null;
     stack: string | null;
     fatal: number;
     handled: number;
@@ -685,4 +826,55 @@ export interface UserTimeline {
     periodDays: number | null;
   }[];
   timeline: { ts: number; kind: string; title: string; detail: string | null; session_id: string | null }[];
+}
+
+// ───────── Saved cohorts (apps/server/src/cohorts.ts) ─────────
+
+export type CohortCondition =
+  | {
+      type: "trait";
+      key: string;
+      op: "eq" | "neq" | "contains" | "gt" | "lt" | "exists" | "not_exists";
+      value?: string | number;
+    }
+  | { type: "platform" | "app_version"; op: "eq" | "neq"; value: string }
+  | { type: "first_seen"; op: "within" | "before"; days: number }
+  | {
+      type: "event";
+      op: "did" | "did_not";
+      kind: "track" | "screen";
+      name: string;
+      count: number;
+      days: number;
+      where?: { key: string; value: string };
+    }
+  | { type: "revenue"; op: "paid" | "not_paid"; days: number };
+
+export interface CohortDefinition {
+  match: "all" | "any";
+  activeDays: number;
+  conditions: CohortCondition[];
+}
+
+/** What POST and PUT /api/apps/:appId/cohorts take. */
+export interface CohortInput {
+  name: string;
+  description: string;
+  definition: CohortDefinition;
+}
+
+export interface Cohort extends CohortInput {
+  id: string;
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What GET /api/apps/:appId/cohorts/:id/members and POST /api/apps/:appId/cohorts/preview return. */
+export interface CohortMembership {
+  size: number;
+  population: number;
+  members: { userKey: string; firstSeen: number; lastSeen: number; sessions: number }[];
+  nextCursor: string | null;
+  computedAt: number;
 }

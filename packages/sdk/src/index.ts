@@ -20,6 +20,8 @@ export function createTypedPulso<E extends Record<string, Props>>(
 }
 export { installGlobalHandlers } from "./handlers.js";
 export { normalizeUrl } from "./url.js";
+export { campaignFromUrl, cleanCampaign, CAMPAIGN_EVENT } from "./campaign.js";
+export type { Campaign } from "./campaign.js";
 export { memoryStorage, mmkvStorage } from "./storage.js";
 export { PulsoClosedError, PulsoDisabledError } from "./transport.js";
 export type * from "./types.js";

@@ -1,0 +1,66 @@
+# ANR, bloqueos y pilas nativas
+
+Cada SDK nativo reenvía lo que el sistema operativo registró sobre ejecuciones anteriores: cierres, ANR de Android (la app no responde) y bloqueos en Apple. Los informes dependen del mismo permiso de **fallos** que el resto de errores, se envían una sola vez y nunca se asignan a la sesión ni al usuario actuales, porque pertenecen a un proceso que ya terminó. Sus pilas usan el formato de frames nativos del protocolo, así que pueden simbolizarse con el mapping de R8 o el dSYM de la build exacta.
+
+[English version](native-diagnostics.md)
+
+| Informe                              | Tipo                                 | Fatal | Origen                                                                                          |
+| ------------------------------------ | ------------------------------------ | ----- | ----------------------------------------------------------------------------------------------- |
+| Cierre en Android                    | `AndroidCrash`, `AndroidNativeCrash` | Sí    | ApplicationExitInfo, Android 11+ (sin pila)                                                     |
+| ANR en Android                       | `ANR`                                | Sí    | ApplicationExitInfo, Android 11+: el motivo del sistema y el hilo principal del volcado del ANR |
+| Bloqueo del hilo principal (Android) | `AppHang`                            | No    | `monitorHangs()` en la app en ejecución (Kotlin y KMP), con la pila del hilo bloqueado          |
+| Cierre en Apple                      | `MetricKitCrash`                     | Sí    | MetricKit, iOS 14+ y macOS 12+: excepción, señal y frames del hilo que falló                    |
+| Bloqueo en Apple                     | `AppHang`                            | No    | Diagnósticos de bloqueo de MetricKit: duración y frames del hilo principal                      |
+
+## Builds exactas
+
+- **Android:** al ejecutar `collectNativeCrashes`, el SDK guarda la versión y el número de build en el registro de salida que Android conserva para este proceso (`setProcessStateSummary`). Así, un informe leído después de actualizar la app indica la build en la que ocurrió y no la que lo lee. Las salidas registradas antes de esta versión del SDK no traen build y no se simbolizan.
+- **Apple:** los informes de MetricKit traen la versión y la build de la ejecución que los produjo, y cada frame lleva el UUID Mach-O de su imagen.
+- Envía también el número de build con los eventos en vivo, para emparejar los informes del manejador de fallos de la JVM y los bloqueos:
+
+```swift
+// Swift: CFBundleShortVersionString y CFBundleVersion se leen del Info.plist.
+await client.collectNativeCrashes()            // cierres y bloqueos de MetricKit
+```
+
+```kotlin
+// Android
+val client = Pulso("pk_demo", "https://example.invalid", filesDir,
+    version = BuildConfig.VERSION_NAME, buildNumber = BuildConfig.VERSION_CODE.toString())
+val uninstall = client.installCrashHandler()   // fallos de la JVM con su pila
+client.collectNativeCrashes(context)           // cierres y ANR de ejecuciones anteriores
+val stopHangs = client.monitorHangs()          // hilo principal bloqueado 2 s o más
+```
+
+```dart
+// Flutter
+final client = await Pulso.create(publicKey: 'pk_demo', endpoint: 'https://example.invalid',
+    appVersion: '1.4.0', buildNumber: '42');
+await client.collectNativeCrashes();           // cierres y bloqueos en iOS, cierres y ANR en Android
+```
+
+```kotlin
+// Kotlin Multiplatform
+val pulso = Pulso("https://example.invalid", "pk_demo", "android", restored, persist,
+    appVersion = "1.4.0", buildNumber = "42", post = post)
+pulso.collectNativeCrashes(context)            // androidMain; collectNativeCrashes() en iOS
+val stop = pulso.monitorMainThreadHangs(worker = { block -> executor.execute(block) })
+```
+
+```ts
+// React Native y Expo: pasa la build en `app` y añade nativeCrashes() de @vdymirlabs/pulso-native.
+createPulso({ endpoint, publicKey, app: { version, buildNumber }, integrations: [nativeCrashes()] });
+```
+
+## Vigilancia de bloqueos en la app
+
+`monitorHangs(thresholdMs = 2000)` (SDK de Android) y `monitorMainThreadHangs(worker, thresholdMs)` (KMP en Android) envían una comprobación al hilo principal desde un hilo en segundo plano. Si no se ha ejecutado al pasar el umbral, registran un único `AppHang` no fatal con la pila del hilo principal y esperan a que se recupere antes de volver a vigilar. No envían nada mientras el informe de fallos esté desactivado. Ambas devuelven una función para detener la vigilancia; en otras plataformas no hacen nada. `monitorHangs(thread, post, thresholdMs)` vigila cualquier hilo que ejecute trabajo enviado, como el hilo de interfaz de una app de escritorio.
+
+En Apple los bloqueos llegan por MetricKit: los captura con menos coste que un vigilante dentro del proceso y los entrega con el siguiente informe.
+
+## Limitaciones
+
+- MetricKit entrega los informes con retraso, normalmente una vez al día, y los fecha al final de su intervalo. Aquí solo se envía el hilo que falló o se bloqueó.
+- Android solo registra salidas del proceso principal. Las trazas de ANR se recortan al hilo principal y a 10.000 caracteres. Los cierres de Android no traen pila; usa `installCrashHandler()` para los fallos de la JVM.
+- El vigilante de la app captura la pila cuando se supera el umbral, que puede ser después de que empezara el trabajo lento. No existe en Swift, Flutter (isolate de Dart) ni en JavaScript de React Native; ahí se usan los informes del sistema.
+- Ninguno detecta todos los cierres o bloqueos. No cubren las terminaciones del sistema en segundo plano, los cierres por falta de memoria ni los del watchdog durante el arranque.

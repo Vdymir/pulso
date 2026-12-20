@@ -1,3 +1,5 @@
+import type { Campaign } from "./campaign.js";
+
 // ───────────────────────── Flags ─────────────────────────
 
 export type FlagValue = boolean | string | number;
@@ -335,6 +337,11 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
 
   // Analítica
   track: (name: string, props?: Props) => void;
+  /**
+   * Record where this app open came from, for campaign attribution. Sends a `campaign_open` event with only the
+   * allowed campaign fields; does nothing without analytics consent or when source, medium and campaign are missing.
+   */
+  trackCampaign: (campaign: Campaign) => void;
   screenDuration: (name: string, ms: number) => void;
   screen: (name: string, props?: Props) => void;
   /** Properties added to every track and screen event. */
@@ -345,7 +352,21 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   setAnalytics: (enabled: boolean) => void;
 
   // Errores
-  captureNativeCrash: (report: { type: string; ts: number; stack?: string; version?: string }) => void;
+  /**
+   * Record a crash, ANR or hang the operating system reported for an earlier process. It is never
+   * attached to the current session. `version` and `build` name the build that produced it.
+   */
+  captureNativeCrash: (report: {
+    type: string;
+    ts: number;
+    stack?: string;
+    version?: string;
+    build?: string;
+    /** Defaults to "Native crash". */
+    message?: string;
+    /** Defaults to true. Hangs did not end the process and are not fatal. */
+    fatal?: boolean;
+  }) => void;
   captureException: (error: unknown, opts?: CaptureOptions) => void;
   captureMessage: (message: string, opts?: CaptureOptions) => void;
   addBreadcrumb: (crumb: Omit<Breadcrumb, "ts">) => void;

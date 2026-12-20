@@ -120,7 +120,8 @@ With `observe: true` (default) the client also records slow frames (`frames.slow
 - `await pulso.collectNativeCrashes()` reads MetricKit on iOS and ApplicationExitInfo on Android 11+
   through the bundled plugin; returns the number forwarded (0 on web, without the plugin, or without
   crash consent). Reports are forwarded once and not attributed to a user/session. Call it once at
-  startup.
+  startup. It includes Android ANRs and iOS MetricKit hangs. Pass `appVersion` and `buildNumber` to
+  `Pulso.create` so reports match the exact build.
 
 ## Flush and lifecycle
 

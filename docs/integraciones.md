@@ -90,6 +90,8 @@ El filtro predeterminado oculta campos sensibles comunes, emails en texto y cred
 
 En Usuarios, el borrado requiere confirmar el identificador. DELETE /api/apps/:appId/users/:userKey requiere autenticación administrativa y un cuerpo JSON con confirm igual al identificador. Elimina datos vinculados, incluidas transacciones locales, y recalcula incidencias. Afecta los totales históricos. No cubre copias de seguridad, datos incrustados en texto libre, dispositivos ni RevenueCat. Los eventos nuevos pueden recrear el perfil. Para exportar los datos de un usuario, definir plazos de conservación o configurar la limpieza en el servidor, consulta [Privacidad y protección de datos](privacy.es.md).
 
+Para seguir a un usuario durante una sesión, con pantallas, eventos, errores, rendimiento y feedback en orden, consulta [Línea de tiempo de una sesión](sessions.es.md).
+
 ## RevenueCat
 
 Configura Purchases antes de iniciar Pulso. Añade la integración al array integrations del cliente. Mantén las llamadas de autenticación de Purchases y Pulso coordinadas. Usa el mismo identificador interno en ambos.
@@ -120,7 +122,7 @@ Con debug activo monta `<Debugger client={pulso} />` de @vdymirlabs/pulso/devtoo
 
 ## Diagnóstico nativo y mapas
 
-Instala `@vdymirlabs/pulso-native`, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
+Instala `@vdymirlabs/pulso-native`, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila, y envía los ANR con el hilo principal de su traza. iOS usa diagnósticos históricos de cierres y bloqueos de MetricKit, con frames que el servidor puede simbolizar con un dSYM. Pasa `app: { version, buildNumber }` a `createPulso` para asociar los informes a la build exacta ([ANR, bloqueos y pilas nativas](native-diagnostics.es.md)). Los diagnósticos de MetricKit pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
 
 Sube mapas JavaScript v3 planos desde CI con `PULSO_API_TOKEN` en el entorno del proceso, nunca en la app: un token de API creado en **Acceso** solo con el alcance `sourcemaps` y limitado a la app. `PULSO_ADMIN_TOKEN` está obsoleto, pero sigue funcionando con un aviso. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
 
@@ -129,7 +131,7 @@ npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
-El servidor descarta sourcesContent y conserva la traza original. Los mapas no simbolizan binarios nativos.
+El servidor descarta sourcesContent y conserva la traza original. Los mapas no simbolizan binarios nativos: sube los mappings de R8 y los dSYM como se explica en [Simbolización nativa](symbolication.es.md).
 
 ## Rendimiento
 

@@ -1589,6 +1589,15 @@ button.primary[aria-disabled="true"]:hover {
   }
 }
 
+.badge.good {
+  border-color: var(--status-good);
+  color: var(--status-good);
+}
+/* Yellow text is unreadable on light backgrounds, so only the border carries the warning colour. */
+.badge.warn {
+  border-color: var(--status-warning);
+  color: var(--text);
+}
 /* Trace waterfall: one row per span, bars positioned by offset and duration within the trace. */
 .waterfall {
   list-style: none;

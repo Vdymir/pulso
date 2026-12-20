@@ -10,7 +10,11 @@ import Pulso
           await client.track("demo_tap")
           await client.flush()
         }
-      }.padding().task {
+      }.padding().onOpenURL { url in
+        if let campaign = PulsoCampaign(url: url) {
+          Task { await client.trackCampaign(campaign) }
+        }
+      }.task {
         await client.collectNativeCrashes()
         await client.screen("Home")
         await client.setTracePropagationTargets(["https://example.invalid"])

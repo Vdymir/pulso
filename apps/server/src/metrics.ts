@@ -32,9 +32,10 @@ const round = (n: number | null, digits = 2) => (n === null || !Number.isFinite(
 const ratio = (part: number, total: number) => (total > 0 ? round(part / total, 4) : null);
 
 import { symbolicate } from "./maps.ts";
-import { type FunnelEvent, userProgress } from "./funnel.ts";
+import { createExplore } from "./explore.ts";
 
 export const createMetrics = (db: DB) => {
+  const explore = createExplore(db);
   const all = (sql: string, ...params: (string | number | null)[]) => db.prepare(sql).all(...params) as Row[];
   const get = (sql: string, ...params: (string | number | null)[]) => (db.prepare(sql).get(...params) ?? {}) as Row;
 
@@ -143,55 +144,11 @@ export const createMetrics = (db: DB) => {
   };
 
   /**
-   * Funnel: each user counts once, at the furthest step reached by any attempt (see `userProgress`).
-   * Returns users per step and the median time from the previous step within that attempt.
+   * Closed funnel over plain event names: each user counts once, at the furthest step reached by any attempt (see
+   * `userProgress`). Advanced options (open mode, step filters, breakdowns) live in `explore.ts`.
    */
-  const funnel = (appId: string, steps: string[], r: Range, windowMs: number) => {
-    const placeholders = steps.map(() => "?").join(",");
-    const rows = db
-      .prepare(
-        `SELECT user_key, name, ts FROM events
-         WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
-         ORDER BY user_key, ts, received_at, rowid`,
-      )
-      .iterate(appId, ...steps, r.from, r.to) as Iterable<{ user_key: string; name: string; ts: number }>;
-    const counts = steps.map(() => 0);
-    const gaps: number[][] = steps.map(() => []);
-    const finish = (events: FunnelEvent[]) => {
-      const { times } = userProgress(events, steps, windowMs);
-      times.forEach((t, i) => {
-        counts[i] = (counts[i] ?? 0) + 1;
-        if (i > 0) gaps[i]?.push(t - (times[i - 1] as number));
-      });
-    };
-    let current: string | null = null;
-    let events: FunnelEvent[] = [];
-    for (const row of rows) {
-      if (row.user_key !== current) {
-        if (current !== null) finish(events);
-        current = row.user_key;
-        events = [];
-      }
-      events.push({ name: row.name, ts: row.ts });
-    }
-    if (current !== null) finish(events);
-    return steps.map((name, i) => ({
-      name,
-      users: counts[i] ?? 0,
-      conversion: i === 0 ? 1 : ratio(counts[i] ?? 0, counts[0] ?? 0),
-      stepConversion: i === 0 ? 1 : ratio(counts[i] ?? 0, counts[i - 1] ?? 0),
-      medianSecFromPrev:
-        i === 0
-          ? null
-          : round(
-              (percentile(
-                [...(gaps[i] ?? [])].sort((a, b) => a - b),
-                0.5,
-              ) ?? NaN) / 1000,
-              1,
-            ),
-    }));
-  };
+  const funnel = (appId: string, steps: string[], r: Range, windowMs: number) =>
+    explore.funnel(appId, { steps, days: r.days, windowHours: windowMs / 3_600_000, mode: "closed" }, r);
 
   /** Cohortes semanales: % de usuarios de cada cohorte activos N semanas después (una pasada, O(sesiones)). */
   const retention = (appId: string, weeks: number) => {

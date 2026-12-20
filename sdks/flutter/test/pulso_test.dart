@@ -135,6 +135,103 @@ void main() {
     expect(await missing.collectNativeCrashes(), 0);
     missing.close();
   });
+  test('campaign attribution keeps only allowed fields', () async {
+    expect(
+        PulsoCampaign.fromUri(Uri.parse(
+                'myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret'))
+            ?.props,
+        {'source': 'newsletter', 'medium': 'email'});
+    expect(
+        PulsoCampaign.fromUri(
+            Uri.parse('https://example.invalid/?utm_term=shoes')),
+        isNull);
+    expect(
+        const PulsoCampaign(
+                source: 'https://ads.example.invalid',
+                medium: 'cpc',
+                content: 'me@example.invalid')
+            .props,
+        {'medium': 'cpc'});
+    expect(PulsoCampaign(source: 'x' * 150).props?['source']?.length, 100);
+
+    SharedPreferences.setMockInitialValues({});
+    final sent = <Map<String, dynamic>>[];
+    final sdk = await Pulso.create(
+        eventSampleRates: const {'campaign_open': 0},
+        publicKey: 'pk_demo',
+        endpoint: 'https://example.invalid',
+        client: MockClient((request) async {
+          final events = jsonDecode(request.body)['events'] as List;
+          sent.addAll(events.cast<Map<String, dynamic>>());
+          return http.Response(
+              jsonEncode({'accepted': events.length, 'rejected': 0}), 200);
+        }));
+    sdk.setSuperProperties({'plan': 'pro'});
+    sdk.trackCampaign(const PulsoCampaign(
+        source: 'ads', medium: 'cpc', campaign: 'spring'));
+    sdk.trackCampaign(const PulsoCampaign(term: 'only-term'));
+    expect(await sdk.flush(), true);
+    final opens = sent.where((e) => e['name'] == 'campaign_open').toList();
+    expect(opens.length, 1);
+    expect(opens.single['props'],
+        {'source': 'ads', 'medium': 'cpc', 'campaign': 'spring'});
+    expect(opens.single.containsKey('sessionId'), true);
+    sdk.setConsent(false);
+    sdk.trackCampaign(const PulsoCampaign(source: 'ads'));
+    expect(sdk.pending, 0);
+    sdk.close();
+  });
+  test('keeps the build of ANRs and hangs and detaches them from the session',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('dev.pulso/diagnostics');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => [
+              {
+                'type': 'ANR',
+                'ts': 100,
+                'stack': '"main" prio=5 tid=1 Blocked\n  at a.b(SourceFile:5)',
+                'message': 'Application Not Responding: Input dispatching timed out',
+                'version': '1.3.0',
+                'build': '41'
+              },
+              {
+                'type': 'AppHang',
+                'ts': 100,
+                'fatal': false,
+                'message': 'App hang for 2500 ms',
+                'stack':
+                    '  at Runner + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}'
+              },
+            ]);
+    final sdk = await Pulso.create(
+        publicKey: 'pk_anr',
+        debug: true,
+        observe: false,
+        appVersion: '1.4.0',
+        buildNumber: '42',
+        endpoint: 'https://example.invalid',
+        client: MockClient((_) async => http.Response('', 503)));
+    expect(await sdk.collectNativeCrashes(), 2);
+    final anr = sdk.recentErrors.firstWhere((e) => e['type'] == 'ANR');
+    expect(anr['ctx'], {
+      'platform': sdk.platform,
+      'appVersion': '1.3.0',
+      'buildNumber': '41'
+    });
+    expect(anr['fatal'], true);
+    final hang = sdk.recentErrors.firstWhere((e) => e['type'] == 'AppHang');
+    expect(hang['fatal'], false);
+    expect(hang['message'], 'App hang for 2500 ms');
+    expect(hang.containsKey('sessionId'), false);
+    sdk.captureMessage('live');
+    expect(sdk.recentErrors.last['ctx']['buildNumber'], '42');
+    sdk.close();
+    messenger.setMockMethodCallHandler(channel, null);
+  });
   test('traces spans and propagates only to allowed origins', () async {
     SharedPreferences.setMockInitialValues({});
     final sdk = await Pulso.create(

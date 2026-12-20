@@ -20,6 +20,9 @@ class Pulso(
     private val excludeScreens: Set<String> = emptySet(),
     private val eventSampleRates: Map<String, Double> = emptyMap(),
     private val beforeSend: (JsonObject) -> Boolean = { true },
+    /** App version and build number sent with every event. R8 mappings are matched by both. */
+    internal val appVersion: String? = null,
+    internal val buildNumber: String? = null,
     private val post: (String, String) -> String,
 ) {
     constructor(
@@ -253,9 +256,10 @@ class Pulso(
             else -> value
         }
 
-    private fun record(kind: String, fields: JsonObject = empty) {
+    private fun record(kind: String, fields: JsonObject = empty, native: Boolean = false) {
         if (closed || !allowed(kind)) return
-        val detached = !enabled || fields["fatal"] == JsonPrimitive(true)
+        // Reports of an earlier process never belong to the current session.
+        val detached = native || !enabled || fields["fatal"] == JsonPrimitive(true)
         if (!detached && started == null) {
             started = now()
             record("session_start")
@@ -270,7 +274,11 @@ class Pulso(
                 user?.let { put("userId", it) }
                 if (kind == "error") put("breadcrumbs", JsonArray(crumbs.toList()))
             }
-            putJsonObject("ctx") { put("platform", platform) }
+            putJsonObject("ctx") {
+                put("platform", platform)
+                appVersion?.let { put("appVersion", it) }
+                buildNumber?.let { put("buildNumber", it) }
+            }
             fields.forEach { (key, value) -> put(key, value) }
         }
         if (!runCatching { beforeSend(raw) }.getOrDefault(false)) return
@@ -432,14 +440,26 @@ class Pulso(
             },
         )
 
-    fun captureNativeCrash(type: String, ts: Long, stack: String? = null, version: String? = null) {
+    /**
+     * Record a crash, ANR or hang that the operating system reported for an earlier process. It is
+     * detached from the current session. [version] and [build] name the build that produced it.
+     */
+    fun captureNativeCrash(
+        type: String,
+        ts: Long,
+        stack: String? = null,
+        version: String? = null,
+        message: String = "Native crash",
+        fatal: Boolean = true,
+        build: String? = null,
+    ) {
         if (ts > 0)
             record(
                 "error",
                 buildJsonObject {
                     put("type", type.take(200))
-                    put("message", "Native crash")
-                    put("fatal", true)
+                    put("message", message.take(4000))
+                    put("fatal", fatal)
                     put("handled", false)
                     put("ts", ts)
                     stack?.let { put("stack", it.take(10000)) }
@@ -447,17 +467,33 @@ class Pulso(
                     putJsonObject("ctx") {
                         put("platform", platform)
                         version?.let { put("appVersion", it) }
+                        build?.let { put("buildNumber", it) }
                     }
                 },
+                native = true,
             )
     }
+
+    /** Record a hang of the main thread seen in this process, with the stack it was blocked in. */
+    fun captureHang(blockedMs: Long, stack: String?) =
+        record(
+            "error",
+            buildJsonObject {
+                put("type", "AppHang")
+                put("message", "Main thread blocked for at least $blockedMs ms")
+                put("fatal", false)
+                put("handled", false)
+                stack?.let { put("stack", it.take(10000)) }
+                putJsonObject("tags") { put("source", "watchdog") }
+            },
+        )
 
     /** Record crash reports newer than the last forwarded one and return the count. */
     fun captureNativeCrashes(reports: List<NativeCrash>): Int {
         if (closed || !crashes) return 0
         val fresh = reports.filter { it.ts > nativeCursor }
         fresh.maxOfOrNull { it.ts }?.let { nativeCursor = it }
-        fresh.forEach { captureNativeCrash(it.type, it.ts, it.stack, it.version) }
+        fresh.forEach { captureNativeCrash(it.type, it.ts, it.stack, it.version, it.message, it.fatal, it.build) }
         return fresh.size
     }
 
@@ -540,6 +576,21 @@ class Pulso(
             },
         )
         return value
+    }
+
+    /**
+     * Records where this app open came from as a `campaign_open` event with only the campaign fields.
+     * Does nothing without analytics consent or when source, medium and campaign are all missing.
+     */
+    fun trackCampaign(campaign: PulsoCampaign) {
+        val props = campaign.props() ?: return
+        record(
+            "track",
+            buildJsonObject {
+                put("name", "campaign_open")
+                putJsonObject("props") { props.forEach { (key, value) -> put(key, value) } }
+            },
+        )
     }
 
     fun linkRevenueCat(id: String) =

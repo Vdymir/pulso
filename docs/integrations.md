@@ -99,6 +99,8 @@ Default redaction masks common sensitive keys, email addresses in text and beare
 
 Under **Users**, confirm the user ID to delete linked records. The administrative endpoint `DELETE /api/apps/:appId/users/:userKey` requires a JSON body with `confirm` matching the ID. Deletion removes linked local revenue, changes historical totals and recalculates affected issues. It does not erase backups, free text in unrelated records, device storage or RevenueCat data. New events can recreate a profile. To export a user's data, set retention periods or configure server-side scrubbing, see [Privacy and data protection](privacy.md).
 
+To follow one user through a single session, with screens, events, errors, performance samples and feedback in order, see [Session timeline](sessions.md).
+
 ## RevenueCat
 
 Configure Purchases first. Add `revenueCat({ purchases: Purchases, entitlement: "pro" })` to the client's `integrations` array. Import `revenueCat` and `commerce` from `@vdymirlabs/pulso/revenuecat`. Keep the same internal ID in both systems.
@@ -129,7 +131,7 @@ With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/puls
 
 ## Native diagnostics and JavaScript source maps
 
-Install `@vdymirlabs/pulso-native`, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
+Install `@vdymirlabs/pulso-native`, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks, and ANRs with the main thread of their trace. iOS reads historical MetricKit crash and hang reports, with frames the server can symbolicate from a dSYM. Pass `app: { version, buildNumber }` to `createPulso` so reports match the exact build ([ANRs, hangs and native stacks](native-diagnostics.md)). MetricKit reports may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
 
 Upload flat v3 source maps from CI with `PULSO_API_TOKEN` in the process environment: an API token created under **Access** with only the `sourcemaps` scope, limited to the app. Never embed it in the app. The deprecated `PULSO_ADMIN_TOKEN` still works with a warning. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
 
@@ -138,7 +140,7 @@ npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
-The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries.
+The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries: upload R8 mappings and dSYMs as described in [Native symbolication](symbolication.md).
 
 ## Performance checks
 

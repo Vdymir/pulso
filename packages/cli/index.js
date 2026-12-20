@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { randomUUID } from "node:crypto";
@@ -19,6 +19,7 @@ const { positionals, values } = parseArgs({
     app: { type: "string" },
     file: { type: "string" },
     release: { type: "string" },
+    build: { type: "string" },
     platform: { type: "string" },
     map: { type: "string" },
   },
@@ -29,12 +30,16 @@ if (values.lang && !["en", "es"].includes(values.lang)) {
   console.error("Expected --lang en or --lang es");
   process.exit(1);
 }
-if (!["init", "upload-map"].includes(positionals[0])) {
+const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym"];
+if (!["init", ...UPLOADS].includes(positionals[0])) {
   console.log(
-    "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\npulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map\n  " +
+    "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]\n" +
+      "pulso upload-map --endpoint URL --app ID --release VERSION_O_OTA --platform ios --file main.jsbundle --map ruta.map\n" +
+      "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt\n" +
+      "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM\n  " +
       tr(
-        "upload-map reads PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
-        "upload-map lee PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
+        "Uploads read PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
+        "Las subidas leen PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
       ),
   );
   process.exit(positionals[0] ? 1 : 0);
@@ -56,8 +61,8 @@ try {
       ),
     );
   const endpoint = url.href.replace(/\/+$/, "");
-  if (positionals[0] === "upload-map") {
-    const { app, release, platform, file, map } = values;
+  if (UPLOADS.includes(positionals[0])) {
+    const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.
     const apiToken = process.env.PULSO_API_TOKEN?.trim();
     const token = apiToken || process.env.PULSO_ADMIN_TOKEN?.trim();
@@ -69,18 +74,20 @@ try {
           "PULSO_ADMIN_TOKEN está obsoleto y da acceso completo. Crea un token de API solo con el alcance sourcemaps (panel → Acceso) y defínelo como PULSO_API_TOKEN.",
         ),
       );
-    if (!app || !release || !platform || !file || !map || !token)
-      throw Error(tr("Missing source map parameters or PULSO_API_TOKEN", "Faltan datos del mapa o PULSO_API_TOKEN"));
-    const body = JSON.stringify({ release, platform, file, map: JSON.parse(readFileSync(map, "utf8")) });
-    if (!values["dry-run"]) {
-      const response = await fetch(endpoint + "/api/apps/" + encodeURIComponent(app) + "/maps", {
+    const upload = async (path, body, contentType, failure) => {
+      if (values["dry-run"]) return null;
+      const response = await fetch(endpoint + "/api/apps/" + encodeURIComponent(app) + path, {
         method: "PUT",
         redirect: "error",
-        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        headers: { authorization: "Bearer " + token, "content-type": contentType },
         body,
       });
       if (!response.ok) {
         const reason = {
+          400: await response
+            .json()
+            .then((b) => b.error)
+            .catch(() => undefined),
           401: tr(
             `check ${tokenEnv}: the token is wrong, expired or revoked`,
             `revisa ${tokenEnv}: el token es incorrecto, caducó o fue revocado`,
@@ -90,10 +97,70 @@ try {
             "unknown app ID, or the token is limited to other apps",
             "ID de app desconocido, o el token está limitado a otras apps",
           ),
+          413: tr("the file is too large", "el archivo es demasiado grande"),
         }[response.status];
-        throw Error(tr("Source map rejected: ", "Mapa rechazado: ") + response.status + (reason ? ` (${reason})` : ""));
+        throw Error(failure + response.status + (reason ? ` (${reason})` : ""));
       }
-      console.log(tr("Source map saved", "Mapa guardado"));
+      return response.status === 204 ? null : response.json();
+    };
+    if (positionals[0] === "upload-map") {
+      if (!app || !release || !platform || !file || !map || !token)
+        throw Error(tr("Missing source map parameters or PULSO_API_TOKEN", "Faltan datos del mapa o PULSO_API_TOKEN"));
+      const body = JSON.stringify({ release, platform, file, map: JSON.parse(readFileSync(map, "utf8")) });
+      await upload("/maps", body, "application/json", tr("Source map rejected: ", "Mapa rechazado: "));
+      if (!values["dry-run"]) console.log(tr("Source map saved", "Mapa guardado"));
+    } else if (positionals[0] === "upload-mapping") {
+      // An R8 mapping only fits the build it came from, so both the version and the build number are required.
+      if (!app || !release || !build || !file || !token)
+        throw Error(
+          tr(
+            "upload-mapping needs --app, --release, --build, --file and PULSO_API_TOKEN",
+            "upload-mapping necesita --app, --release, --build, --file y PULSO_API_TOKEN",
+          ),
+        );
+      const query = new URLSearchParams({ release, build, name: basename(file) });
+      const result = await upload(
+        "/debug-files/r8?" + query,
+        readFileSync(file),
+        "text/plain",
+        tr("Mapping rejected: ", "Mapping rechazado: "),
+      );
+      console.log(
+        values["dry-run"]
+          ? tr(`Would upload ${file} for ${release} (${build})`, `Se subiría ${file} para ${release} (${build})`)
+          : tr(`R8 mapping saved for ${release} (${build})`, `Mapping de R8 guardado para ${release} (${build})`) +
+              (result?.files?.[0]?.mapId ? ` · pg_map_id ${result.files[0].mapId.slice(0, 12)}` : ""),
+      );
+    } else {
+      if (!app || !file || !token)
+        throw Error(
+          tr("upload-dsym needs --app, --file and PULSO_API_TOKEN", "upload-dsym necesita --app, --file y PULSO_API_TOKEN"),
+        );
+      // Accepts a .dSYM bundle, a folder of them (such as an .xcarchive's dSYMs) or one DWARF file.
+      const dwarfFiles = (path) => {
+        if (!statSync(path).isDirectory()) return [path];
+        const dwarf = join(path, "Contents", "Resources", "DWARF");
+        if (existsSync(dwarf)) return readdirSync(dwarf).map((name) => join(dwarf, name));
+        return readdirSync(path)
+          .filter((name) => name.endsWith(".dSYM"))
+          .flatMap((name) => dwarfFiles(join(path, name)));
+      };
+      const found = dwarfFiles(file);
+      if (found.length === 0) throw Error(tr("No dSYM found in ", "No se encontró ningún dSYM en ") + file);
+      for (const dwarf of found) {
+        const result = await upload(
+          "/debug-files/dsym?" + new URLSearchParams({ name: basename(dwarf) }),
+          readFileSync(dwarf),
+          "application/octet-stream",
+          tr(`dSYM ${basename(dwarf)} rejected: `, `dSYM ${basename(dwarf)} rechazado: `),
+        );
+        const slices = result?.files?.map((f) => `${f.arch} ${f.uuid}`).join(", ");
+        console.log(
+          values["dry-run"]
+            ? tr(`Would upload ${dwarf}`, `Se subiría ${dwarf}`)
+            : tr(`dSYM saved: ${basename(dwarf)} (${slices})`, `dSYM guardado: ${basename(dwarf)} (${slices})`),
+        );
+      }
     }
   } else {
     const publicKey = values.key ?? (await rl.question(tr("Public key (pk_): ", "Clave pública pk_: ")));

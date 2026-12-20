@@ -125,4 +125,8 @@ Both are extension functions in `dev.pulso.shared` defined per platform source s
 commonMain). `installCrashHandler()` records the fatal error through `persist` before the previous
 handler runs — that is why `persist` must write synchronously — and it is sent on the next launch.
 Native reports are forwarded once, need crash consent and are not attributed to a user/session.
-On Android, Java exits are skipped while the crash handler is active.
+On Android, Java exits are skipped while the crash handler is active, ANRs are forwarded with the
+main thread of their trace, and MetricKit hangs are forwarded on iOS. Pass `appVersion` and
+`buildNumber` to `Pulso(...)` so reports match the exact build. On Android,
+`val stop = pulso.monitorMainThreadHangs(worker)` (`import dev.pulso.shared.monitorMainThreadHangs`)
+reports a main thread blocked for 2 s or more as a non-fatal `AppHang`.

@@ -88,6 +88,7 @@ Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavi
 | `track(name, props?)`, `screen(name, props?)`                                     | Record a product event or screen view                                    |
 | `screenDuration(name, ms)`                                                        | Record foreground time without another screen view                       |
 | `setSuperProperties(props)`                                                       | Add properties to subsequent events and views                            |
+| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                 | Record where an app open came from ([attribution](attribution.md))       |
 | `identify(userId, traits?)`                                                       | Associate prior anonymous activity with the user and refresh flags       |
 | `reset()`                                                                         | Sign out, rotate the anonymous ID and start a new session                |
 | `linkRevenueCat(appUserId)`                                                       | Link a RevenueCat customer ID                                            |

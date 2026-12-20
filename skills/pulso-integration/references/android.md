@@ -148,8 +148,14 @@ load.end()
 - `collectNativeCrashes(context)` (extension in `dev.pulso`) reads ApplicationExitInfo on
   Android 11+ via reflection: native crashes (`AndroidNativeCrash`) and, only when the handler is
   not installed, Java crashes (`AndroidCrash`). No stacks; each exit is forwarded once; needs crash
-  consent; not attributed to a user/session. Returns `Future<Int>`.
-- Call both once at startup.
+  consent; not attributed to a user/session. Returns `Future<Int>`. ANRs (`ANR`) are forwarded too,
+  with the system's reason and the main thread of the ANR trace. It also stores the running
+  version and build with the process exit record, so later reports name the build they ran in.
+- Call both once at startup. Pass `version = BuildConfig.VERSION_NAME` and
+  `buildNumber = BuildConfig.VERSION_CODE.toString()` to `Pulso(...)` (needs `buildConfig = true`).
+- `val stop = pulso.monitorHangs()` (`import dev.pulso.monitorHangs`) reports a main thread blocked
+  for 2 s or more as a non-fatal `AppHang` with its stack, once per hang, only with crash consent.
+  Call `stop()` in `onDestroy`.
 
 ## RevenueCat and feedback
 

@@ -88,16 +88,36 @@ class PulsoTest {
         dir.deleteRecursively()
     }
 
-    class FakeExit(val reason: Int, val timestamp: Long, val processName: String)
+    class FakeExit(
+        val reason: Int,
+        val timestamp: Long,
+        val processName: String,
+        private val summary: ByteArray? = null,
+        private val trace: String? = null,
+    ) {
+        fun getProcessStateSummary() = summary
+
+        fun getDescription() = if (reason == 6) "Input dispatching timed out" else null
+
+        fun getTraceInputStream() = trace?.byteInputStream()
+    }
 
     class FakeManager(private val exits: List<FakeExit>) {
+        var summary: ByteArray? = null
+
         fun getHistoricalProcessExitReasons(pkg: String, pid: Int, max: Int) = exits
+
+        fun setProcessStateSummary(bytes: ByteArray) {
+            summary = bytes
+        }
     }
 
     class FakeContext(private val exits: List<FakeExit>) {
+        val manager = FakeManager(exits)
+
         fun getPackageName() = "dev.app"
 
-        fun getSystemService(name: String): Any? = if (name == "activity") FakeManager(exits) else null
+        fun getSystemService(name: String): Any? = if (name == "activity") manager else null
     }
 
     @Test
@@ -114,11 +134,11 @@ class PulsoTest {
             )
         assertEquals(emptyList(), AndroidDiagnostics.exitCrashes(context, sdk = 29))
         assertEquals(
-            listOf("AndroidNativeCrash", "AndroidCrash"),
+            listOf("AndroidNativeCrash", "AndroidCrash", "ANR"),
             AndroidDiagnostics.exitCrashes(context, sdk = 30).map { it.type },
         )
         val sdk = Pulso("pk_native", "https://example.invalid", dir, debug = true) { _, _ -> error("offline") }
-        assertEquals(1, sdk.captureNativeCrashes(AndroidDiagnostics.exitCrashes(context, false, 30)).get())
+        assertEquals(2, sdk.captureNativeCrashes(AndroidDiagnostics.exitCrashes(context, false, 30)).get())
         val uninstall = sdk.installCrashHandler()
         assertEquals(0, sdk.collectNativeCrashes(context).get())
         val handler = Thread.getDefaultUncaughtExceptionHandler()
@@ -134,6 +154,147 @@ class PulsoTest {
         assertEquals(1, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 100), NativeCrash("AndroidCrash", 200))).get())
         next.close()
         dir.deleteRecursively()
+    }
+
+    @Test
+    fun campaign() {
+        assertEquals(
+            mapOf("source" to "newsletter", "medium" to "email"),
+            PulsoCampaign.fromUrl("myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret")
+                ?.props(),
+        )
+        assertNull(PulsoCampaign.fromUrl("https://example.invalid/?utm_term=shoes"))
+        assertNull(PulsoCampaign.fromUrl("::not a url::"))
+        assertEquals(
+            mapOf("medium" to "cpc"),
+            PulsoCampaign(source = "https://ads.example.invalid", medium = "cpc", content = "me@example.invalid").props(),
+        )
+        assertEquals(100, PulsoCampaign(source = "x".repeat(150)).props()?.get("source")?.length)
+
+        val dir = Files.createTempDirectory("pulso").toFile()
+        val sent = mutableListOf<JSONObject>()
+        val sdk =
+            Pulso("pk_demo", "https://example.invalid", dir) { _, body ->
+                val events = JSONObject(body).getJSONArray("events")
+                repeat(events.length()) { sent += events.getJSONObject(it) }
+                """{"accepted":${events.length()},"rejected":0}"""
+            }
+        sdk.setSuperProperties(mapOf("plan" to "pro"))
+        sdk.trackCampaign(PulsoCampaign(source = "ads", medium = "cpc", campaign = "spring"))
+        sdk.trackCampaign(PulsoCampaign(term = "only-term"))
+        assertTrue(sdk.flush().get())
+        val opens = sent.filter { it.optString("name") == "campaign_open" }
+        assertEquals(1, opens.size)
+        assertEquals(
+            mapOf("source" to "ads", "medium" to "cpc", "campaign" to "spring"),
+            opens[0].getJSONObject("props").toMap(),
+        )
+        assertTrue(opens[0].has("sessionId"))
+        sdk.setConsent(false)
+        sdk.trackCampaign(PulsoCampaign(source = "ads"))
+        assertEquals(0, sdk.inspect().get().getInt("pending"))
+        sdk.close()
+        dir.deleteRecursively()
+    }
+
+    private val anrTrace =
+        """
+        ----- pid 4242 at 2026-12-19 10:00:00 -----
+        "Signal Catcher" daemon prio=10 tid=2 Runnable
+          at dalvik.system.VMStack.getThreadStackTrace(Native method)
+
+        "main" prio=5 tid=1 Blocked
+          | group="main" sCount=1
+          at dev.pulso.sample.b.a(SourceFile:5)
+          - waiting to lock <0x0a1b2c3d> (a java.lang.Object)
+          at dev.pulso.sample.Main.main(SourceFile:1)
+
+        "RenderThread" prio=7 tid=12 Native
+          native: #00 pc 000a1b2c  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+28)
+        """
+            .trimIndent()
+
+    @Test
+    fun anrExitsKeepTheMainThreadAndTheirOwnBuild() {
+        val dir = Files.createTempDirectory("pulso").toFile()
+        val context =
+            FakeContext(
+                listOf(
+                    FakeExit(6, 300, "dev.app", AndroidDiagnostics.summary("1.3.0", "41"), anrTrace),
+                    FakeExit(4, 200, "dev.app"),
+                )
+            )
+        val reports = AndroidDiagnostics.exitCrashes(context, sdk = 30)
+        val anr = reports.first { it.type == "ANR" }
+        assertEquals("Application Not Responding: Input dispatching timed out", anr.message)
+        assertEquals("1.3.0" to "41", anr.version to anr.build)
+        assertTrue(anr.fatal)
+        assertTrue(anr.stack!!.startsWith("\"main\" prio=5 tid=1 Blocked"))
+        assertTrue("at dev.pulso.sample.b.a(SourceFile:5)" in anr.stack!!)
+        assertFalse("RenderThread" in anr.stack!!)
+        // Exits recorded before Pulso stored a summary carry no build, rather than the current one.
+        assertEquals(null, reports.first { it.type == "AndroidCrash" }.build)
+        assertEquals(null, AndroidDiagnostics.parseSummary("other".toByteArray()))
+
+        val events = mutableListOf<JSONObject>()
+        val sdk =
+            Pulso("pk_anr", "https://example.invalid", dir, version = "1.4.0", buildNumber = "42") { url, body ->
+                val batch = JSONObject(body).optJSONArray("events") ?: org.json.JSONArray()
+                repeat(batch.length()) { events.add(batch.getJSONObject(it)) }
+                """{"accepted":${batch.length()},"rejected":0}"""
+            }
+        assertEquals(0, sdk.collectNativeCrashes(context, sdk = 29).get())
+        assertEquals(null, context.manager.summary)
+        assertEquals(2, sdk.collectNativeCrashes(context, sdk = 30).get())
+        // This process's own build is stored for its future exit record.
+        assertEquals("1.4.0" to "42", AndroidDiagnostics.parseSummary(context.manager.summary))
+        sdk.track("after")
+        assertTrue(sdk.flush().get())
+        val error = events.first { it.optString("type") == "ANR" }
+        assertEquals("41", error.getJSONObject("ctx").getString("buildNumber"))
+        assertEquals("1.3.0", error.getJSONObject("ctx").getString("appVersion"))
+        assertFalse(error.has("sessionId"))
+        assertEquals("42", events.first { it.optString("name") == "after" }.getJSONObject("ctx").getString("buildNumber"))
+        sdk.close()
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun hangsReportTheBlockedThreadOnceAndRespectConsent() {
+        val dir = Files.createTempDirectory("pulso").toFile()
+        val sdk = Pulso("pk_hang", "https://example.invalid", dir, debug = true) { _, _ -> error("offline") }
+        val main = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
+        val mainThread = main.submit<Thread> { Thread.currentThread() }.get()
+        val stop = sdk.monitorHangs(mainThread, { main.execute(it) }, thresholdMs = 100)
+        val release = java.util.concurrent.CountDownLatch(1)
+        main.execute { blockCheckout(release) }
+        Thread.sleep(600)
+        release.countDown()
+        Thread.sleep(300)
+        var hangs = sdk.recentErrors().get().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
+        assertEquals(1, hangs.count { it.getString("type") == "AppHang" })
+        val hang = hangs.first { it.getString("type") == "AppHang" }
+        assertFalse(hang.getBoolean("fatal"))
+        assertTrue("blockCheckout" in hang.getString("stack"))
+        assertTrue(hang.has("sessionId"))
+
+        sdk.configureConsent(crashes = false)
+        val blocked = java.util.concurrent.CountDownLatch(1)
+        main.execute { blockCheckout(blocked) }
+        Thread.sleep(400)
+        blocked.countDown()
+        sdk.configureConsent(crashes = true)
+        Thread.sleep(200)
+        hangs = sdk.recentErrors().get().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
+        assertEquals(0, hangs.count { it.getString("type") == "AppHang" })
+        stop()
+        main.shutdown()
+        sdk.close()
+        dir.deleteRecursively()
+    }
+
+    private fun blockCheckout(latch: java.util.concurrent.CountDownLatch) {
+        latch.await()
     }
 
     @Test

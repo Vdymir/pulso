@@ -17,8 +17,12 @@ const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi;
 const BEARER = /Bearer\s+[^\s"']+/gi;
 const QUERY_SECRET = /([?&](?:token|key|password|secret|access_token|api_key)=)[^&\s"']+/gi;
 const JWT = /\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}/g;
-/** 13 to 19 digits, optionally grouped by spaces or dashes, that pass the Luhn check and look like a card. */
-const CARD = /\b(?:\d[ -]?){12,18}\d\b/g;
+/**
+ * 13 to 19 digits, optionally grouped by spaces or dashes, that pass the Luhn check and look like a card.
+ * UUIDs match first so their digit groups, such as Mach-O image UUIDs in native stacks, stay intact.
+ */
+const CARD = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b|\b(?:\d[ -]?){12,18}\d\b/gi;
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 const luhn = (digits: string) => {
   let sum = 0;
@@ -42,7 +46,7 @@ export const scrubText = (text: string): string =>
     .replace(BEARER, `Bearer ${REDACTED}`)
     .replace(QUERY_SECRET, `$1${REDACTED}`)
     .replace(JWT, "[jwt]")
-    .replace(CARD, (m) => (looksLikeCard(m) ? "[card]" : m));
+    .replace(CARD, (m) => (!UUID.test(m) && looksLikeCard(m) ? "[card]" : m));
 
 /**
  * Returns a scrubbed copy of a JSON value. Values under a sensitive key (built-in list or `extraKeys`,
