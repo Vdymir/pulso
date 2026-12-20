@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { DOCS } from "./resources.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -61,16 +61,6 @@ export function resolveBaseUrl(raw: string = DEFAULT_URL): string {
     throw new Error("PULSO_URL must use https (http is only allowed for localhost)");
   return (url.origin + url.pathname).replace(/\/+$/, "");
 }
-
-const DOCS = {
-  platforms: ["docs/platforms.md", "Platform SDKs, crash reports and typed events"],
-  integrations: ["docs/integrations.md", "JavaScript, Expo, privacy, RevenueCat and source maps"],
-  sdk: ["docs/sdk.md", "JavaScript SDK reference and network contract"],
-  protocol: ["protocol/README.md", "Protocol v1 rules"],
-  "tracking-plan": ["protocol/events.json", "Example tracking plan"],
-  mcp: ["docs/mcp.md", "This MCP server"],
-} as const;
-const REPO_ROOT = new URL("../../../", import.meta.url);
 
 const text = (value: string, isError = false): CallToolResult => ({ content: [{ type: "text", text: value }], isError });
 const json = (value: unknown) => text(JSON.stringify(value, null, 2));
@@ -205,11 +195,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
   );
 
-  for (const [key, [path, description]] of Object.entries(DOCS)) {
+  for (const [key, [path, content, description]] of Object.entries(DOCS)) {
     const uri = `pulso://docs/${key}`;
     const mimeType = path.endsWith(".json") ? "application/json" : "text/markdown";
-    server.registerResource(key, uri, { title: path, description, mimeType }, async () => ({
-      contents: [{ uri, mimeType, text: await readFile(new URL(path, REPO_ROOT), "utf8") }],
+    server.registerResource(key, uri, { title: path, description, mimeType }, () => ({
+      contents: [{ uri, mimeType, text: content }],
     }));
   }
 

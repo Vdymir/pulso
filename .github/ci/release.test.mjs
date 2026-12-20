@@ -98,3 +98,18 @@ test("the repository declares one version, and tags must match it", () => {
   expect(checkVersions("v99.0.0")).toContain("packages/sdk/package.json: 0.1.0, expected 99.0.0 from v99.0.0");
   expect(checkVersions("release-1")).toContain("release-1: tags look like v1.2.3");
 });
+
+test("packed modules cannot import files outside the package", () => {
+  const dir = tarball({
+    "src/plan.ts": 'import { generate } from "../../../protocol/events.mjs"; export { generate };',
+    "src/local.js": 'export * from "../index.js";',
+  });
+  expect(auditPackage(dir, "@vdymirlabs/pulso-react")).toEqual([
+    "@vdymirlabs/pulso-react: src/plan.ts imports outside the package: ../../../protocol/events.mjs",
+  ]);
+});
+
+test("packed executables require a shebang", () => {
+  const dir = tarball({}, { bin: { pulso: "./index.js" } });
+  expect(auditPackage(dir, "@vdymirlabs/pulso-react")).toHaveLength(1);
+});

@@ -28,7 +28,7 @@ export function select(paths, full = false) {
       if (/^sdks\/kotlin\/(gradlew|gradle\/wrapper\/)/.test(path)) jobs.add("kmp");
     } else if (/^(sdks\/flutter\/|examples\/(flutter\/|generated\/events\.dart$))/.test(path)) jobs.add("flutter");
     else if (path.startsWith("apps/dashboard/")) jobs.add("dashboard");
-    else if (path.startsWith("packages/mcp/")) jobs.add("mcp");
+    else if (path.startsWith("packages/mcp/")) jobs.add("mcp").add("sdk");
     else if (path.startsWith("apps/server/") && path !== "apps/server/src/protocol.ts") {
       jobs.add("server");
       jobs.add("protocol");

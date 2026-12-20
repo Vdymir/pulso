@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 // Stdio entry point: bun src/index.ts
 // Configuration: PULSO_URL (default http://localhost:4318) and optional PULSO_API_TOKEN, an API token (pat_…)
 // with the read scope. The deprecated PULSO_ADMIN_TOKEN still works when PULSO_API_TOKEN is unset.

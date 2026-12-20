@@ -14,13 +14,14 @@
   },
   "type": "module",
   "bin": {
-    "pulso-mcp": "./src/index.ts"
+    "pulso-mcp": "./dist/index.js"
   },
   "files": [
-    "src",
+    "dist/index.js",
     "LICENSE"
   ],
   "scripts": {
+    "prepack": "bun build src/index.ts --target=bun --packages=external --outfile=dist/index.js",
     "start": "bun src/index.ts",
     "typecheck": "bun check",
     "test": "bun test"

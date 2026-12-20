@@ -1,6 +1,5 @@
-// Tracking plan validation and code generation. Both reuse protocol/events.mjs, the same module
-// behind `bun protocol/events.mjs`, so the rules and generated files never drift from the CLI.
-import { generate } from "../../../protocol/events.mjs";
+// Share the pure generator with the protocol CLI without bundling its filesystem entry point.
+import { generate } from "../../../protocol/generate-events.mjs";
 
 export const languages = {
   typescript: { file: "events.ts", usage: 'track_purchase_completed(client, "premium", 9.99)' },
