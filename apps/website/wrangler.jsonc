@@ -1,0 +1,13 @@
+// Serves the built site (apps/website/dist) as static assets on a Cloudflare Worker.
+// Deploy with: bun run --filter @vdymirlabs/pulso-website deploy
+{
+  "name": "pulso-website",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
+  "routes": [{ "pattern": "pulso.vdymirlabs.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+}
