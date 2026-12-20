@@ -24,6 +24,7 @@ import { eraseUser } from "./erase.ts";
 import { experiment } from "./experiment.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
+import { createReleaseHealth } from "./release-health.ts";
 import { securityChecks } from "./security.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -100,6 +101,7 @@ export const createApp = (db: DB, config: Config) => {
   const privacy = createPrivacy(db, config.now);
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor });
   const metrics = createMetrics(db);
+  const releaseHealth = createReleaseHealth(db);
   const rc = createRevenueCat(db);
   const now = config.now ?? nowMillis;
   const access = createAccess(db, config.adminToken, now);
@@ -779,6 +781,7 @@ export const createApp = (db: DB, config: Config) => {
     return detail ? json(detail) : json({ error: "not found" }, 404);
   });
   scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
+  scoped("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
   scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
   add(
     "DELETE",
