@@ -32,6 +32,7 @@ const round = (n: number | null, digits = 2) => (n === null || !Number.isFinite(
 const ratio = (part: number, total: number) => (total > 0 ? round(part / total, 4) : null);
 
 import { symbolicate } from "./maps.ts";
+import { type FunnelEvent, userProgress } from "./funnel.ts";
 
 export const createMetrics = (db: DB) => {
   const all = (sql: string, ...params: (string | number | null)[]) => db.prepare(sql).all(...params) as Row[];
@@ -142,42 +143,38 @@ export const createMetrics = (db: DB) => {
   };
 
   /**
-   * Embudo: usuarios que hacen los pasos en orden, cada uno como mucho `windowMs` después del primero.
-   * Devuelve usuarios por paso y la mediana de tiempo desde el paso anterior.
+   * Funnel: each user counts once, at the furthest step reached by any attempt (see `userProgress`).
+   * Returns users per step and the median time from the previous step within that attempt.
    */
   const funnel = (appId: string, steps: string[], r: Range, windowMs: number) => {
     const placeholders = steps.map(() => "?").join(",");
-    const rows = all(
-      `SELECT user_key, name, ts FROM events
-       WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
-       ORDER BY user_key, ts`,
-      appId,
-      ...steps,
-      r.from,
-      r.to,
-    );
+    const rows = db
+      .prepare(
+        `SELECT user_key, name, ts FROM events
+         WHERE app_id = ? AND name IN (${placeholders}) AND ts BETWEEN ? AND ? AND user_key IS NOT NULL
+         ORDER BY user_key, ts, received_at, rowid`,
+      )
+      .iterate(appId, ...steps, r.from, r.to) as Iterable<{ user_key: string; name: string; ts: number }>;
     const counts = steps.map(() => 0);
     const gaps: number[][] = steps.map(() => []);
-    const finish = (times: number[]) => {
+    const finish = (events: FunnelEvent[]) => {
+      const { times } = userProgress(events, steps, windowMs);
       times.forEach((t, i) => {
         counts[i] = (counts[i] ?? 0) + 1;
         if (i > 0) gaps[i]?.push(t - (times[i - 1] as number));
       });
     };
     let current: string | null = null;
-    let times: number[] = [];
+    let events: FunnelEvent[] = [];
     for (const row of rows) {
       if (row.user_key !== current) {
-        if (current !== null) finish(times);
+        if (current !== null) finish(events);
         current = row.user_key;
-        times = [];
+        events = [];
       }
-      const next = times.length;
-      if (next >= steps.length) continue;
-      if (row.name === steps[next] && (next === 0 || row.ts - (times[0] as number) <= windowMs)) times.push(row.ts);
-      else if (row.name === steps[0] && next > 0 && row.ts - (times[0] as number) > windowMs) times = [row.ts]; // ventana vencida: reintenta
+      events.push({ name: row.name, ts: row.ts });
     }
-    if (current !== null) finish(times);
+    if (current !== null) finish(events);
     return steps.map((name, i) => ({
       name,
       users: counts[i] ?? 0,
@@ -234,6 +231,50 @@ export const createMetrics = (db: DB) => {
 
   // ───────── Errores ─────────
 
+  /** SQL condition on an `errors` row: its user has made a production purchase at any time (a historical buyer). */
+  const boughtEver = (e: string) =>
+    `${e}.user_key IN (SELECT user_key FROM revenue_events WHERE app_id = ${e}.app_id AND price_usd > 0
+       AND coalesce(environment, 'PRODUCTION') = 'PRODUCTION')`;
+  /**
+   * SQL condition on an `errors` row: when it happened, its user was inside a paid production subscription period
+   * (purchase or renewal whose expiration is later than the error) that had not been refunded before the error.
+   * Trials and one-time purchases do not count.
+   */
+  const subscribedAtError = (e: string) =>
+    `EXISTS (SELECT 1 FROM revenue_events s WHERE s.app_id = ${e}.app_id AND s.user_key = ${e}.user_key
+       AND coalesce(s.environment, 'PRODUCTION') = 'PRODUCTION' AND s.price_usd > 0 AND s.type <> 'NON_RENEWING_PURCHASE'
+       AND coalesce(s.purchased_at, s.ts) <= ${e}.ts AND s.expiration_at > ${e}.ts
+       AND NOT EXISTS (SELECT 1 FROM revenue_events f WHERE f.app_id = s.app_id AND f.user_key = s.user_key
+         AND f.product_id IS s.product_id AND f.price_usd < 0 AND f.ts BETWEEN coalesce(s.purchased_at, s.ts) AND ${e}.ts))`;
+
+  /**
+   * Open issues that reached paying users in the period. `buyers` (also returned as `users`, its previous name) counts
+   * affected users with any production purchase; `activeSubscribers` only those whose paid subscription covered the
+   * error. Coverage: errors without a user ID cannot be matched to purchases.
+   */
+  const payerAlerts = (appId: string, r: Range) =>
+    all(
+      `SELECT i.id, i.type, COUNT(*) events, COUNT(e.user_key) identified_events, COUNT(DISTINCT e.user_key) affected_users,
+              COUNT(DISTINCT CASE WHEN ${boughtEver("e")} THEN e.user_key END) buyers,
+              COUNT(DISTINCT CASE WHEN ${subscribedAtError("e")} THEN e.user_key END) active_subscribers
+       FROM errors e JOIN issues i ON e.issue_id = i.id
+       WHERE e.app_id = ? AND e.ts BETWEEN ? AND ? AND i.status IN ('open', 'regressed')
+       GROUP BY i.id HAVING buyers > 0 ORDER BY active_subscribers DESC, buyers DESC LIMIT 5`,
+      appId,
+      r.from,
+      r.to,
+    ).map((x) => ({
+      id: x.id as string,
+      type: x.type as string,
+      users: Number(x.buyers),
+      buyers: Number(x.buyers),
+      activeSubscribers: Number(x.active_subscribers),
+      affectedUsers: Number(x.affected_users),
+      events: Number(x.events),
+      identifiedEvents: Number(x.identified_events),
+      identifiedShare: ratio(Number(x.identified_events), Number(x.events)),
+    }));
+
   const issues = (appId: string, r: Range, status?: string) =>
     all(
       `SELECT i.id, i.type, i.message, i.culprit, i.status, i.first_seen, i.last_seen, i.count total, i.fatal_count,
@@ -267,6 +308,12 @@ export const createMetrics = (db: DB) => {
       issueId,
       appId,
     );
+    const subscribers = get(
+      `SELECT COUNT(DISTINCT CASE WHEN ${subscribedAtError("e")} THEN e.user_key END) n, COUNT(*) events,
+              COUNT(e.user_key) identified
+       FROM errors e WHERE e.issue_id = ?`,
+      issueId,
+    );
     return {
       issue,
       latest: latest.id
@@ -293,6 +340,8 @@ export const createMetrics = (db: DB) => {
       platforms: by("platform"),
       users: Number(get("SELECT COUNT(DISTINCT user_key) n FROM errors WHERE issue_id = ?", issueId).n ?? 0),
       payingUsers: Number(payers.n ?? 0),
+      activeSubscribers: Number(subscribers.n ?? 0),
+      identifiedShare: ratio(Number(subscribers.identified ?? 0), Number(subscribers.events ?? 0)),
     };
   };
 
@@ -548,6 +597,18 @@ export const createMetrics = (db: DB) => {
       .filter((s) => s.billingIssue || !s.willRenew)
       .reduce((sum, s) => sum + (s.lastPrice && s.periodDays ? (s.lastPrice * 30.4375) / s.periodDays : 0), 0);
 
+    // Coverage: production revenue rows in the period whose buyer also appears in this app's sessions. RevenueCat
+    // anonymous IDs and users who never opened an instrumented build cannot be joined with usage.
+    const revenueLinks = get(
+      `SELECT COUNT(*) total,
+              SUM(CASE WHEN r.user_key IS NOT NULL AND EXISTS (SELECT 1 FROM sessions s WHERE s.app_id = r.app_id AND s.user_key = r.user_key)
+                  THEN 1 ELSE 0 END) linked
+       FROM revenue_events r WHERE r.app_id = ? AND r.ts BETWEEN ? AND ? ${env}`,
+      appId,
+      r.from,
+      r.to,
+    );
+
     const sortDesc = (m: Map<string, number>) =>
       [...m.entries()]
         .map(([key, value]) => ({ key, revenue: round(value) }))
@@ -587,6 +648,10 @@ export const createMetrics = (db: DB) => {
       byStore: sortDesc(byStore),
       byCountry: sortDesc(byCountry).slice(0, 15),
       byPlatform: sortDesc(byPlatform),
+      coverage: {
+        revenueEvents: Number(revenueLinks.total ?? 0),
+        linkedRevenueEvents: Number(revenueLinks.linked ?? 0),
+      },
       recent: all(
         `SELECT id, type, app_user_id, user_key, product_id, period_type, store, environment, price_usd, currency, price_local, country, cancel_reason, ts
          FROM revenue_events WHERE app_id = ? ${env} ORDER BY ts DESC LIMIT 50`,
@@ -613,6 +678,21 @@ export const createMetrics = (db: DB) => {
       r.to,
     );
     const errByDay = new Map(errorsDaily.map((x) => [x.day as number, x]));
+    // Coverage: how much of the period's data can be attributed to a user, and so enters user-based metrics.
+    const sessionCoverage = get(
+      `SELECT COUNT(*) sessions, COUNT(user_key) with_user,
+              COUNT(DISTINCT user_key) users, COUNT(DISTINCT CASE WHEN user_key NOT LIKE 'anon:%' THEN user_key END) identified_users
+       FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?`,
+      appId,
+      r.from,
+      r.to,
+    );
+    const eventCoverage = get(
+      "SELECT COUNT(*) events, COUNT(user_key) with_user FROM events WHERE app_id = ? AND ts BETWEEN ? AND ?",
+      appId,
+      r.from,
+      r.to,
+    );
     const revByDay = new Map(rev.daily.map((x) => [x.day, x]));
     return {
       kpis: {
@@ -636,6 +716,15 @@ export const createMetrics = (db: DB) => {
           revenue: revByDay.get(d.day)?.revenue ?? 0,
         };
       }),
+      coverage: {
+        sessions: Number(sessionCoverage.sessions ?? 0),
+        sessionsWithUser: Number(sessionCoverage.with_user ?? 0),
+        users: Number(sessionCoverage.users ?? 0),
+        identifiedUsers: Number(sessionCoverage.identified_users ?? 0),
+        events: Number(eventCoverage.events ?? 0),
+        eventsWithUser: Number(eventCoverage.with_user ?? 0),
+        ...rev.coverage,
+      },
       topEvents: topEvents(appId, r, "track"),
       topScreens: topEvents(appId, r, "screen"),
       platforms: breakdown(appId, r, "platform"),
@@ -727,6 +816,7 @@ export const createMetrics = (db: DB) => {
     retention,
     issues,
     issueDetail,
+    payerAlerts,
     performance,
     revenue,
     portfolio,

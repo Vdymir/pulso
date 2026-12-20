@@ -1,0 +1,134 @@
+import type { ReactNode } from "react";
+import { tr } from "./locale.ts";
+import { int, pct } from "./format.ts";
+
+/** How each metric is computed, in the dashboard's language. Keep in sync with apps/server/src/metrics.ts. */
+const DEFINITIONS = {
+  activeUsers: () => [
+    tr("Active users", "Usuarios activos"),
+    tr(
+      "Distinct users with a session that started in the period. A user is their user ID, or their anonymous ID until they are identified. Sessions without either are not counted.",
+      "Usuarios distintos con una sesión iniciada en el período. Se identifican por su ID de usuario o, hasta que se identifican, por su ID anónimo. Las sesiones sin ninguno no cuentan.",
+    ),
+  ],
+  newUsers: () => [
+    tr("New users", "Usuarios nuevos"),
+    tr("Users whose first session ever started in the period.", "Usuarios cuya primera sesión se inició en el período."),
+  ],
+  dauWauMau: () => [
+    "DAU · WAU · MAU",
+    tr(
+      "Distinct users active in the last 1, 7 and 30 days, counted back from now. They ignore the selected period.",
+      "Usuarios distintos activos en los últimos 1, 7 y 30 días contados desde ahora. No dependen del período elegido.",
+    ),
+  ],
+  sessions: () => [
+    tr("Sessions", "Sesiones"),
+    tr(
+      "Sessions that started in the period. Duration is the reported duration or, if longer, the time from start to last activity.",
+      "Sesiones iniciadas en el período. La duración es la informada o, si es mayor, el tiempo desde el inicio hasta la última actividad.",
+    ),
+  ],
+  netRevenue: () => [
+    tr("Net revenue", "Ingresos netos"),
+    tr(
+      "Production purchases and renewals in the period minus refunds, in USD before store fees and taxes. Sandbox is excluded unless you include it.",
+      "Compras y renovaciones de producción del período menos reembolsos, en USD antes de comisiones e impuestos. Sandbox queda fuera salvo que lo incluyas.",
+    ),
+  ],
+  mrr: () => [
+    "MRR",
+    tr(
+      "Monthly value of the subscriptions active now, including those with billing issues, from each one's last paid price. Trials are excluded.",
+      "Valor mensual de las suscripciones activas ahora, incluidas las que tienen problemas de cobro, según el último precio pagado. Excluye pruebas gratuitas.",
+    ),
+  ],
+  activeSubscriptions: () => [
+    tr("Active subscriptions", "Suscripciones activas"),
+    tr(
+      "Paid subscriptions whose latest known expiration is in the future, counted now rather than over the period.",
+      "Suscripciones de pago cuya última expiración conocida es futura, contadas ahora y no durante el período.",
+    ),
+  ],
+  arpu: () => [
+    "ARPU · ARPPU",
+    tr(
+      "Net revenue in the period divided by active users (ARPU) or by users with a purchase in the period (ARPPU).",
+      "Ingresos netos del período divididos entre usuarios activos (ARPU) o entre usuarios con una compra en el período (ARPPU).",
+    ),
+  ],
+  payerConversion: () => [
+    tr("Paid conversion", "Conversión a pago"),
+    tr(
+      "Identified users with a purchase in the period divided by active users. RevenueCat anonymous IDs cannot be matched and are left out.",
+      "Usuarios identificados con una compra en el período divididos entre usuarios activos. Los ID anónimos de RevenueCat no se pueden asociar y quedan fuera.",
+    ),
+  ],
+  funnel: () => [
+    tr("Funnel conversion", "Conversión del embudo"),
+    tr(
+      "Each user counts once, at the furthest step reached in one attempt: steps in order, all within the window from that attempt's first step. Every repeat of the first step opens a new attempt; steps from different attempts are never combined. Only identified users with events in the period count.",
+      "Cada usuario cuenta una vez, en el paso más avanzado que alcanzó en un mismo intento: pasos en orden y todos dentro de la ventana desde el primer paso de ese intento. Cada repetición del primer paso abre un intento nuevo y nunca se combinan pasos de intentos distintos. Solo cuentan usuarios con ID y eventos en el período.",
+    ),
+  ],
+  funnelTime: () => [
+    tr("Median time", "Tiempo mediano"),
+    tr(
+      "Median time from the previous step within the attempt that went furthest.",
+      "Mediana del tiempo desde el paso anterior dentro del intento que llegó más lejos.",
+    ),
+  ],
+  experimentConversion: () => [
+    tr("Experiment conversion", "Conversión del experimento"),
+    tr(
+      "Users in a variant who triggered the goal event after their first exposure in the run, until the run end or the conversion window. The range is a 95% Wilson interval.",
+      "Usuarios de una variante que dispararon el evento objetivo tras su primera exposición en la ejecución, hasta el fin o la ventana de conversión. El rango es un intervalo de Wilson al 95 %.",
+    ),
+  ],
+  experimentDifference: () => [
+    tr("Difference vs. control", "Diferencia frente al control"),
+    tr(
+      "Conversion difference in percentage points with a 95% Newcombe interval, and revenue per user difference with a 95% normal interval. It is clear only when the interval excludes zero.",
+      "Diferencia de conversión en puntos porcentuales con un intervalo de Newcombe al 95 % y diferencia de ingresos por usuario con un intervalo normal al 95 %. Solo es clara si el intervalo excluye el cero.",
+    ),
+  ],
+} satisfies Record<string, () => [string, string]>;
+
+export type MetricId = keyof typeof DEFINITIONS;
+
+/** A collapsible list of metric definitions, with optional data coverage below it. `inline` drops the card frame. */
+export function Definitions({ metrics, inline, children }: { metrics: MetricId[]; inline?: boolean; children?: ReactNode }) {
+  return (
+    <details className={inline ? "definitions" : "card definitions"}>
+      <summary>{tr("How these metrics are measured", "Cómo se miden estas métricas")}</summary>
+      <dl>
+        {metrics.map((id) => {
+          const [term, description] = DEFINITIONS[id]();
+          return [<dt key={`${id}-t`}>{term}</dt>, <dd key={`${id}-d`}>{description}</dd>];
+        })}
+      </dl>
+      {children}
+    </details>
+  );
+}
+
+/** One coverage line: how many of `total` items could be attributed, as a count and a share. */
+export function CoverageLine({ label, part, total }: { label: string; part: number; total: number }) {
+  return (
+    <li>
+      {label}:{" "}
+      {total === 0
+        ? tr("no data in this period", "sin datos en este período")
+        : `${int(part)} / ${int(total)} (${pct(part / total)})`}
+    </li>
+  );
+}
+
+export function Coverage({ children }: { children: ReactNode }) {
+  return (
+    <div className="coverage">
+      <h3>{tr("Data coverage", "Cobertura de datos")}</h3>
+      <ul>{children}</ul>
+    </div>
+  );
+}

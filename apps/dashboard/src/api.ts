@@ -356,6 +356,17 @@ export interface Overview {
   topScreens: EventStat[];
   platforms: Breakdown[];
   versions: Breakdown[];
+  /** Missing on servers older than the coverage report. */
+  coverage?: {
+    sessions: number;
+    sessionsWithUser: number;
+    users: number;
+    identifiedUsers: number;
+    events: number;
+    eventsWithUser: number;
+    revenueEvents: number;
+    linkedRevenueEvents: number;
+  };
 }
 
 export interface EventDetail {
@@ -429,7 +440,25 @@ export interface IssueDetail {
   versions: { value: string; events: number }[];
   platforms: { value: string; events: number }[];
   users: number;
+  /** Affected users with a production purchase at any time (historical buyers). */
   payingUsers: number;
+  /** Affected users whose paid subscription covered the error. */
+  activeSubscribers?: number;
+  /** Share of this issue's events that carry a user ID and can be matched to purchases. */
+  identifiedShare?: number | null;
+}
+
+export interface PayerAlert {
+  id: string;
+  type: string;
+  /** Same as `buyers`; kept for older clients. */
+  users: number;
+  buyers?: number;
+  activeSubscribers?: number;
+  affectedUsers?: number;
+  events?: number;
+  identifiedEvents?: number;
+  identifiedShare?: number | null;
 }
 
 export interface Performance {
@@ -474,6 +503,7 @@ export interface Revenue {
   byStore: { key: string; revenue: number | null }[];
   byCountry: { key: string; revenue: number | null }[];
   byPlatform: { key: string; revenue: number | null }[];
+  coverage?: { revenueEvents: number; linkedRevenueEvents: number };
   recent: {
     id: string;
     type: string;

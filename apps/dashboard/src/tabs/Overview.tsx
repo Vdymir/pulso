@@ -6,6 +6,7 @@ import type { Breakdown, Overview } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable, Health, LineChart, Tile } from "../charts.tsx";
 import { compact, int, money, moneyCompact, pct, seconds } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
+import { Coverage, CoverageLine, Definitions } from "../definitions.tsx";
 
 // Same thresholds as <Health> in charts.tsx (≥ 99.5 % healthy, ≥ 98 % needs attention): context only.
 const healthScale = tr(
@@ -187,6 +188,32 @@ export const OverviewTab = ({ app, days }: TabProps) => {
           <DataTable rows={data.versions} columns={breakdownColumns(tr("Version", "Versión"))} />
         </section>
       </div>
+      <Definitions metrics={["activeUsers", "newUsers", "dauWauMau", "sessions", "netRevenue", "mrr", "arpu"]}>
+        {data.coverage && (
+          <Coverage>
+            <CoverageLine
+              label={tr("Sessions attributed to a user", "Sesiones atribuidas a un usuario")}
+              part={data.coverage.sessionsWithUser}
+              total={data.coverage.sessions}
+            />
+            <CoverageLine
+              label={tr("Active users with a user ID (not anonymous)", "Usuarios activos con ID de usuario (no anónimos)")}
+              part={data.coverage.identifiedUsers}
+              total={data.coverage.users}
+            />
+            <CoverageLine
+              label={tr("Events attributed to a user", "Eventos atribuidos a un usuario")}
+              part={data.coverage.eventsWithUser}
+              total={data.coverage.events}
+            />
+            <CoverageLine
+              label={tr("Purchases matched to app usage", "Compras asociadas al uso de la app")}
+              part={data.coverage.linkedRevenueEvents}
+              total={data.coverage.revenueEvents}
+            />
+          </Coverage>
+        )}
+      </Definitions>
     </div>
   );
 };

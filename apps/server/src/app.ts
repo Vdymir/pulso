@@ -720,7 +720,27 @@ export const createApp = (db: DB, config: Config) => {
     const name = c.query("key"),
       goal = c.query("goal");
     if (!name || !goal) return json({ error: "Specify a flag and a conversion event" }, 400);
-    return json(experiment(db, a.id, name, goal, rangeOf(days(c))));
+    // Optional run boundaries: epoch milliseconds or ISO 8601 dates.
+    const instant = (value: string | undefined) => {
+      if (!value) return undefined;
+      const ms = /^\d+$/.test(value) ? Number(value) : Date.parse(value);
+      return Number.isFinite(ms) ? ms : null;
+    };
+    const start = instant(c.query("start")),
+      end = instant(c.query("end")),
+      windowHours = c.query("windowHours") ? Number(c.query("windowHours")) : undefined;
+    if (start === null || end === null || (start !== undefined && end !== undefined && start >= end))
+      return json({ error: "The run start must be a date before the run end" }, 400);
+    if (windowHours !== undefined && !(windowHours > 0 && windowHours <= 24 * 365))
+      return json({ error: "The conversion window must be more than 0 and at most 8760 hours" }, 400);
+    return json(
+      experiment(db, a.id, name, goal, rangeOf(days(c)), {
+        start,
+        end,
+        windowMs: windowHours === undefined ? undefined : windowHours * 3_600_000,
+        control: c.query("control") || undefined,
+      }),
+    );
   });
   scoped("sdk-health", (c, a) => json(health.list(a.id)));
   scoped("live", (c, a) =>
@@ -769,20 +789,7 @@ export const createApp = (db: DB, config: Config) => {
   });
   scoped("events/:name", (c, a) => json(metrics.eventDetail(a.id, c.param("name") ?? "", rangeOf(days(c)), c.query("prop"))));
   scoped("retention", (c, a) => json(metrics.retention(a.id, Math.min(Math.max(Number(c.query("weeks") ?? 8), 2), 26))));
-  scoped("payer-alerts", (c, a) => {
-    const r = rangeOf(days(c));
-    return json(
-      db
-        .prepare(
-          `SELECT i.id,i.type,count(distinct e.user_key) users FROM errors e
-      JOIN issues i ON e.issue_id=i.id WHERE e.app_id=? AND e.ts BETWEEN ? AND ? AND i.status IN ('open','regressed')
-      AND e.user_key IN (SELECT user_key FROM revenue_events WHERE app_id=? AND price_usd>0
-        AND coalesce(environment,'PRODUCTION')='PRODUCTION')
-      GROUP BY i.id ORDER BY users DESC LIMIT 5`,
-        )
-        .all(a.id, r.from, r.to, a.id),
-    );
-  });
+  scoped("payer-alerts", (c, a) => json(metrics.payerAlerts(a.id, rangeOf(days(c)))));
   scoped("issues", (c, a) => json(metrics.issues(a.id, rangeOf(days(c)), c.query("status"))));
   scoped("issues/:issueId", (c, a) => {
     const detail = metrics.issueDetail(a.id, c.param("issueId") ?? "", rangeOf(days(c)));

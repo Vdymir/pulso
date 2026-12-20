@@ -5,6 +5,7 @@ import { api, type EventStat, type FunnelStep } from "../api.ts";
 import { ChartCard } from "../charts.tsx";
 import { int, pct, seconds } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
+import { Definitions } from "../definitions.tsx";
 
 export const FunnelsTab = ({ app, days }: TabProps) => {
   const events = useApi<{ track: EventStat[]; screen: EventStat[] }>(`/api/apps/${app.id}/events?days=90`);
@@ -138,6 +139,7 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
           </ChartCard>
         </div>
       )}
+      <Definitions metrics={["funnel", "funnelTime"]} />
     </div>
   );
 };

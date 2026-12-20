@@ -117,11 +117,15 @@ The listener syncs the customer alias, premium status and entitlement changes. W
 
 In **Flags**, create a string flag with a control value and a 50% rollout for the alternative. Give each experiment a new key. Use `useExperiment("paywall_v2")` from `@vdymirlabs/pulso/experiments` inside the provider at the point of exposure. Wait for an assignment and avoid defining the experiment as a local default. Simulated flags do not count as exposures.
 
-In **Experiments**, enter the key and conversion event. Pulso counts one conversion per user after their first exposure for users first exposed in the selected interval. Revenue includes refunds and excludes sandbox transactions. Wilson intervals and the Newcombe difference for two variants assume a fixed analysis horizon. Choose the duration, goal and sample size in advance. There is no adjustment for repeated looks or multiple comparisons.
+In **Experiments**, enter the key and conversion event. Pulso counts one conversion per user after their first exposure for users first exposed in the selected interval. When you reuse a key, set the **run start** (and optionally the run end): exposures before the start are ignored, so users from an earlier run join the new one at their first exposure inside it. An optional conversion window limits conversions and revenue to that many hours after each exposure. Users who later saw another variant stay in their first one and are counted as crossovers. Revenue includes refunds and excludes sandbox transactions.
+
+Each variant shows a Wilson interval for its conversion rate. Every other variant is compared with the control (the variant named `control`, the one you choose, or else the first) with a Newcombe interval for the difference in percentage points, the relative lift and a normal interval for the difference in revenue per user. A difference is called clear only when its interval excludes zero, and arms under 100 users are flagged as a low sample. These intervals assume a fixed analysis horizon. Choose the duration, goal and sample size in advance. There is no adjustment for repeated looks or multiple comparisons.
+
+The API accepts the same options: `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, with `start` and `end` as ISO 8601 dates or epoch milliseconds.
 
 With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/pulso/devtools` on the web or `<PulsoDebugger client={pulso} />` from `@vdymirlabs/pulso-expo/debugger.js` on mobile. Pass `language="es"` for Spanish. Clearing the 50-event local history leaves the delivery queue intact. Disable debug mode in production.
 
-**Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting production purchasers and shows version and OTA release details.
+**Live** refreshes the latest 50 events and screen views every three seconds while the page is visible. **Errors** highlights open issues affecting paying users and separates **active subscribers** (a paid production subscription covered the error) from **buyers** (any production purchase at any time, which does not prove lost revenue). It also shows which share of events carries a user ID, because anonymous errors cannot be matched to purchases, and version and OTA release details.
 
 ## Native diagnostics and JavaScript source maps
 

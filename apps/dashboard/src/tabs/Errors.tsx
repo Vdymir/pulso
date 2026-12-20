@@ -1,9 +1,9 @@
 import { tr, locale } from "../locale.ts";
 import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
-import { api, type Issue, type IssueDetail } from "../api.ts";
+import { api, type Issue, type IssueDetail, type PayerAlert } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
-import { ago, date, int } from "../format.ts";
+import { ago, date, int, pct } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { useAccess } from "../session.tsx";
 
@@ -84,8 +84,14 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
           </dd>
           <dt>{tr("Affected users", "Usuarios afectados")}</dt>
           <dd>{int(data.users)}</dd>
-          <dt>{tr("Paying users affected", "Usuarios de pago afectados")}</dt>
+          <dt>{tr("Active subscribers affected", "Suscriptores activos afectados")}</dt>
+          <dd title={tr("Paid subscription covered the error", "Con suscripción de pago vigente en el momento del error")}>
+            {data.activeSubscribers === undefined ? "—" : int(data.activeSubscribers)}
+          </dd>
+          <dt>{tr("Buyers affected (any time)", "Compradores afectados (cualquier fecha)")}</dt>
           <dd>{int(data.payingUsers)}</dd>
+          <dt>{tr("Events with a user ID", "Eventos con ID de usuario")}</dt>
+          <dd>{pct(data.identifiedShare)}</dd>
           <dt>{tr("First seen", "Primera vez")}</dt>
           <dd>
             {date(issue.first_seen)} · {issue.first_release ?? "—"}
@@ -174,9 +180,7 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
   const { data, error, loading } = useApi<Issue[]>(
     sub[0] ? null : `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`,
   );
-  const alerts = useApi<{ id: string; type: string; users: number }[]>(
-    sub[0] ? null : `/api/apps/${app.id}/payer-alerts?days=${days}`,
-  );
+  const alerts = useApi<PayerAlert[]>(sub[0] ? null : `/api/apps/${app.id}/payer-alerts?days=${days}`);
   if (sub[0]) return <Detail appId={app.id} issueId={sub[0]} days={days} />;
   if (error) return <div className="error-box">{error}</div>;
   return (
@@ -196,16 +200,35 @@ export const ErrorsTab = ({ app, days, sub }: TabProps) => {
       </div>
       {alerts.data && alerts.data.length > 0 && (
         <div className="payer-alerts">
-          <h3>{tr("Paying users affected", "Usuarios de pago afectados")}</h3>
+          <h3>{tr("Open issues reaching paying users", "Incidencias abiertas que afectan a clientes de pago")}</h3>
           <ul>
             {alerts.data.map((a) => (
               <li key={a.id}>
                 <a href={`#/apps/${app.id}/errors/${a.id}`}>
-                  {a.type} <strong>{int(a.users)}</strong>
+                  {a.type}
+                  {a.activeSubscribers !== undefined && (
+                    <span>
+                      <strong>{int(a.activeSubscribers)}</strong> {tr("active subscribers", "suscriptores activos")} ·
+                    </span>
+                  )}
+                  <span>
+                    <strong>{int(a.buyers ?? a.users)}</strong> {tr("buyers", "compradores")}
+                  </span>
+                  {a.identifiedShare !== undefined && a.identifiedShare !== null && a.identifiedShare < 1 && (
+                    <span className="muted">
+                      ({pct(a.identifiedShare)} {tr("of events identified", "de eventos identificados")})
+                    </span>
+                  )}
                 </a>
               </li>
             ))}
           </ul>
+          <p className="muted small">
+            {tr(
+              "Active subscribers had a paid subscription when the error happened. Buyers made a production purchase at any time, which does not prove lost revenue. Errors without a user ID cannot be matched to purchases.",
+              "Los suscriptores activos tenían una suscripción de pago vigente al producirse el error. Los compradores hicieron alguna compra de producción en cualquier fecha, lo que no demuestra pérdida de ingresos. Los errores sin ID de usuario no se pueden asociar a compras.",
+            )}
+          </p>
         </div>
       )}
       {!data ? (
