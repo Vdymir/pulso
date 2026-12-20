@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   MessagesSquare,
   Radio,
+  Rocket,
   Search,
   Settings,
   ShieldCheck,
@@ -36,6 +37,7 @@ import { OverviewTab } from "./tabs/Overview.tsx";
 import { PerformanceTab } from "./tabs/Performance.tsx";
 import { PrivacyTab } from "./tabs/Privacy.tsx";
 import { RetentionTab } from "./tabs/Retention.tsx";
+import { ReleasesTab } from "./tabs/Releases.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
 import { SettingsTab } from "./tabs/Settings.tsx";
@@ -99,6 +101,7 @@ const groups: { label: string; sections: Section[] }[] = [
     label: tr("Quality", "Calidad"),
     sections: [
       { id: "errors", label: tr("Errors", "Errores"), icon: CircleAlert, ranged: true, Component: ErrorsTab },
+      { id: "releases", label: tr("Releases", "Versiones"), icon: Rocket, ranged: true, Component: ReleasesTab },
       { id: "performance", label: tr("Performance", "Rendimiento"), icon: Gauge, ranged: true, Component: PerformanceTab },
       { id: "feedback", label: "Feedback", icon: MessagesSquare, ranged: false, Component: FeedbackTab },
     ],
