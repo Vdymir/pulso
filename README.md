@@ -8,6 +8,8 @@ English · [Español](README.es.md)
 
 Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, Swift, Android and Flutter apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
 
+Build [saved reports](docs/reports.md) with your own metrics, date ranges and filters.
+
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
 [SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [MIT license](LICENSE)
@@ -62,6 +64,7 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 | Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates                                                                   |
 | Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
 | Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
+| Reports     | Saved dashboards per app with numbers, trends, top lists, filters and date ranges, private or shared                              |
 
 Funnels can be open or closed, filter steps on event properties and split by platform or app version; session paths show what users do before or after any event. See [Funnels and paths](docs/funnels.md).
 

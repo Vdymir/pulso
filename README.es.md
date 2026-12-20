@@ -125,6 +125,7 @@ el último precio de cada suscripción activa (sin contar trials).
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials, conversión de trial, churn, problemas de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma            |
 | Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
+| Informes    | Paneles guardados por app con cifras, tendencias, listas y desgloses, filtros y rangos de fechas, privados o compartidos ([guía](docs/reports.es.md))                                          |
 
 Los embudos pueden ser abiertos o cerrados, filtrar pasos por propiedades de eventos y desglosarse por plataforma o versión de la app; las rutas de sesión muestran qué hacen los usuarios antes o después de cualquier evento. Consulta [Embudos y rutas](docs/funnels.es.md).
 

@@ -13,6 +13,7 @@ import {
   Funnel,
   Gauge,
   LayoutDashboard,
+  LayoutPanelLeft,
   MessagesSquare,
   Radio,
   Rocket,
@@ -40,6 +41,7 @@ import { PerformanceTab } from "./tabs/Performance.tsx";
 import { PrivacyTab } from "./tabs/Privacy.tsx";
 import { RetentionTab } from "./tabs/Retention.tsx";
 import { ReleasesTab } from "./tabs/Releases.tsx";
+import { ReportsTab } from "./tabs/Reports.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
 import { SettingsTab } from "./tabs/Settings.tsx";
@@ -78,6 +80,7 @@ const groups: { label: string; sections: Section[] }[] = [
     label: tr("Analytics", "Analítica"),
     sections: [
       { id: "overview", label: tr("Overview", "Resumen"), icon: LayoutDashboard, ranged: true, Component: OverviewTab },
+      { id: "reports", label: tr("Reports", "Informes"), icon: LayoutPanelLeft, ranged: false, Component: ReportsTab },
       { id: "events", label: tr("Events", "Eventos"), icon: ChartNoAxesCombined, ranged: true, Component: EventsTab },
       { id: "live", label: tr("Live", "En vivo"), icon: Radio, ranged: false, Component: LiveTab },
       { id: "funnels", label: tr("Funnels", "Embudos"), icon: Funnel, ranged: true, Component: FunnelsTab },
