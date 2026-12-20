@@ -307,7 +307,21 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   setAnalytics: (enabled: boolean) => void;
 
   // Errores
-  captureNativeCrash: (report: { type: string; ts: number; stack?: string; version?: string }) => void;
+  /**
+   * Record a crash, ANR or hang the operating system reported for an earlier process. It is never
+   * attached to the current session. `version` and `build` name the build that produced it.
+   */
+  captureNativeCrash: (report: {
+    type: string;
+    ts: number;
+    stack?: string;
+    version?: string;
+    build?: string;
+    /** Defaults to "Native crash". */
+    message?: string;
+    /** Defaults to true. Hangs did not end the process and are not fatal. */
+    fatal?: boolean;
+  }) => void;
   captureException: (error: unknown, opts?: CaptureOptions) => void;
   captureMessage: (message: string, opts?: CaptureOptions) => void;
   addBreadcrumb: (crumb: Omit<Breadcrumb, "ts">) => void;

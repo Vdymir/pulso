@@ -102,10 +102,28 @@ class DeliveryTest {
         assertFalse(state!!.contains("test"))
     }
 
-    class FakeExit(val reason: Int, val timestamp: Long, val processName: String)
+    class FakeExit(
+        val reason: Int,
+        val timestamp: Long,
+        val processName: String,
+        private val summary: ByteArray? = null,
+        private val trace: String? = null,
+    ) {
+        fun getProcessStateSummary() = summary
+
+        fun getDescription() = if (reason == 6) "Input dispatching timed out" else null
+
+        fun getTraceInputStream() = trace?.byteInputStream()
+    }
 
     class FakeManager(private val exits: List<FakeExit>) {
+        var summary: ByteArray? = null
+
         fun getHistoricalProcessExitReasons(pkg: String, pid: Int, max: Int) = exits
+
+        fun setProcessStateSummary(bytes: ByteArray) {
+            summary = bytes
+        }
     }
 
     @Test
@@ -119,10 +137,12 @@ class DeliveryTest {
             create(endpoint, "pk_demo").close()
     }
 
-    class FakeContext(private val exits: List<FakeExit>) {
+    class FakeContext(exits: List<FakeExit>) {
+        val manager = FakeManager(exits)
+
         fun getPackageName() = "dev.app"
 
-        fun getSystemService(name: String): Any? = FakeManager(exits)
+        fun getSystemService(name: String): Any? = manager
     }
 
     @Test
@@ -145,5 +165,72 @@ class DeliveryTest {
         assertEquals(4, next.pending)
         next.configureConsent(crashes = false)
         assertEquals(0, next.captureNativeCrashes(listOf(NativeCrash("AndroidCrash", 300))))
+    }
+
+    @Test
+    fun formatsMetricKitStacksForSymbolication() {
+        // Shape of MXCallStackTree.JSONRepresentation for a crash: the root frame is where it crashed.
+        val tree =
+            """
+            {"callStackPerThread":true,"callStacks":[
+              {"threadAttributed":false,"callStackRootFrames":[{"binaryUUID":"0B1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9","offsetIntoBinaryTextSegment":10,"binaryName":"libsystem_kernel.dylib","address":1}]},
+              {"threadAttributed":true,"callStackRootFrames":[{"binaryUUID":"7240c87c-8bc8-3118-b7ea-c4ede7c9382a","offsetIntoBinaryTextSegment":1204,"binaryName":"Checkout","address":4294968500,"sampleCount":1,
+                "subFrames":[{"binaryUUID":"7240C87C-8BC8-3118-B7EA-C4EDE7C9382A","offsetIntoBinaryTextSegment":1140,"binaryName":"Checkout","address":4294968436}]}]}
+            ]}
+            """
+        assertEquals(
+            "  at Checkout + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}\n  at Checkout + 0x474 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}",
+            NativeFormat.appleFrames(tree),
+        )
+        assertEquals(null, NativeFormat.appleFrames("{}"))
+        assertEquals("EXC_BAD_ACCESS (SIGSEGV)", NativeFormat.appleCrashMessage(1, 11))
+        assertEquals("EXC_CRASH (SIGABRT): *** -[NSArray objectAtIndex:]", NativeFormat.appleCrashMessage(10, 6, "*** -[NSArray objectAtIndex:]"))
+        assertEquals("Native crash", NativeFormat.appleCrashMessage(null, null))
+    }
+
+    @Test
+    fun anrExitsCarryTheMainThreadAndTheirOwnBuild() {
+        val trace = "\"Signal Catcher\" daemon prio=10 tid=2\n  at a.b(SourceFile:1)\n\n\"main\" prio=5 tid=1 Blocked\n  at dev.pulso.sample.b.a(SourceFile:5)\n\n"
+        val context =
+            FakeContext(listOf(FakeExit(6, 300, "dev.app", AndroidDiagnostics.summary("1.3.0", "41"), trace), FakeExit(4, 200, "dev.app")))
+        val events = mutableListOf<JsonObject>()
+        val sdk =
+            Pulso("https://example.invalid", "pk_anr", "android", null, {}, appVersion = "1.4.0", buildNumber = "42") { _, body ->
+                val batch = Json.parseToJsonElement(body).jsonObject.getValue("events").jsonArray
+                events += batch.map { it.jsonObject }
+                """{"accepted":${batch.size},"rejected":0}"""
+            }
+        assertEquals(2, sdk.collectNativeCrashes(context, sdk = 30))
+        assertEquals("1.4.0" to "42", AndroidDiagnostics.parseSummary(context.manager.summary))
+        sdk.track("after")
+        assertTrue(sdk.flush())
+        val anr = events.first { it["type"]?.jsonPrimitive?.content == "ANR" }
+        assertEquals("Application Not Responding: Input dispatching timed out", anr.getValue("message").jsonPrimitive.content)
+        assertEquals("\"main\" prio=5 tid=1 Blocked\n  at dev.pulso.sample.b.a(SourceFile:5)", anr.getValue("stack").jsonPrimitive.content)
+        assertEquals("41", anr.getValue("ctx").jsonObject.getValue("buildNumber").jsonPrimitive.content)
+        assertFalse("sessionId" in anr)
+        val after = events.first { it["name"]?.jsonPrimitive?.content == "after" }
+        assertEquals("42", after.getValue("ctx").jsonObject.getValue("buildNumber").jsonPrimitive.content)
+    }
+
+    @Test
+    fun hangsAreHandedToTheClientsWorker() {
+        val sdk = Pulso("https://example.invalid", "pk_hang", "android", null, {}, debug = true) { _, _ -> error("offline") }
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val main = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
+        val mainThread = main.submit<Thread> { Thread.currentThread() }.get()
+        val stop = worker.submit<() -> Unit> { sdk.monitorHangs(mainThread, { main.execute(it) }, { worker.execute(it) }, 100) }.get()
+        val release = java.util.concurrent.CountDownLatch(1)
+        main.execute { release.await() }
+        Thread.sleep(600)
+        release.countDown()
+        Thread.sleep(200)
+        val hangs = worker.submit<List<JsonObject>> { sdk.recentErrors.filter { it["type"]?.jsonPrimitive?.content == "AppHang" } }.get()
+        assertEquals(1, hangs.size)
+        assertEquals(false, hangs[0].getValue("fatal").jsonPrimitive.boolean)
+        assertTrue("CountDownLatch.await" in hangs[0].getValue("stack").jsonPrimitive.content)
+        worker.submit { stop() }.get()
+        main.shutdown()
+        worker.shutdown()
     }
 }

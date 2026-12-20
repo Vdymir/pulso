@@ -125,6 +125,9 @@ MetricKit and forwards crash diagnostics delivered since the previous launch (re
 0 on other platforms or without crash consent). Call it once at startup. Reports arrive late (often
 the next day), are dated at the end of the MetricKit interval, carry a call-stack tree JSON as
 stack, and are not attributed to the current user/session. Each report is forwarded once.
+MetricKit hangs are forwarded as non-fatal `AppHang` reports. Frames use the protocol's native
+format with the image UUID, and `CFBundleVersion` is sent as the build number, so the exact build
+can be matched.
 
 ## Flush and lifecycle
 

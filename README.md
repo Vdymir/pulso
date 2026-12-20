@@ -10,7 +10,7 @@ Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, 
 
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
-[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [MIT license](LICENSE)
+[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
 

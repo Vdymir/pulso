@@ -199,6 +199,28 @@ describe("Errors", () => {
     );
     expect(saved).toContain("crash");
   });
+
+  it("keeps the build of native reports and sends hangs as non-fatal, outside the session", async () => {
+    const server = fakeServer();
+    const c = make(options({ fetch: server.fetch, app: { version: "1.4.0", buildNumber: "42" } }));
+    c.captureNativeCrash({
+      type: "ANR",
+      ts: 1_700_000_000_000,
+      stack: '"main" prio=5 tid=1 Blocked\n  at a.b(SourceFile:5)',
+      message: "Application Not Responding: Input dispatching timed out",
+      version: "1.3.0",
+      build: "41",
+    });
+    c.captureNativeCrash({ type: "AppHang", ts: 1_700_000_000_001, message: "App hang for 2500 ms", fatal: false });
+    c.captureNativeCrash({ type: "AndroidCrash", ts: 1_700_000_000_002 });
+    await c.flush();
+    const [anr, hang, crash] = server.events().filter((e: any) => e.kind === "error");
+    expect(anr).toMatchObject({ fatal: true, message: "Application Not Responding: Input dispatching timed out" });
+    expect(anr.ctx).toEqual({ platform: expect.any(String), appVersion: "1.3.0", buildNumber: "41" });
+    expect(hang).toMatchObject({ type: "AppHang", fatal: false, handled: false, message: "App hang for 2500 ms" });
+    expect(hang.sessionId).toBeUndefined();
+    expect(crash).toMatchObject({ fatal: true, message: "Native crash" });
+  });
 });
 
 describe("Flags", () => {
