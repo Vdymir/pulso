@@ -126,6 +126,15 @@ jobs:
       - *checkout
       - *bun
       - *install
+      # Real native toolchains, so symbolication tests run instead of being skipped: llvm-symbolizer for
+      # dSYMs and the official R8 release jar from Google's Maven repository, pinned by checksum.
+      - name: Install native symbolication tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends llvm
+          curl -fsSL -o "$RUNNER_TEMP/r8.jar" https://dl.google.com/dl/android/maven2/com/android/tools/r8/9.6.3/r8-9.6.3.jar
+          echo "1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac  $RUNNER_TEMP/r8.jar" | sha256sum -c -
+          echo "PULSO_R8_JAR=$RUNNER_TEMP/r8.jar" >> "$GITHUB_ENV"
       - run: |
           bun run --filter @vdymirlabs/pulso-server test
 

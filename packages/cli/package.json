@@ -1,6 +1,6 @@
 {
   "name": "@vdymirlabs/pulso-cli",
-  "description": "Set up Pulso and upload JavaScript source maps.",
+  "description": "Set up Pulso and upload JavaScript source maps, R8 mappings and dSYMs.",
   "version": "0.2.0",
   "license": "MIT",
   "repository": {

@@ -15,6 +15,8 @@ Future<void> main() async {
   );
   // Crashes and ANRs (Android), crashes and hangs (iOS) of earlier runs.
   await client.collectNativeCrashes();
+  final campaign = PulsoCampaign.fromUri(Uri.base);
+  if (campaign != null) client.trackCampaign(campaign);
   runApp(
     MaterialApp(
       navigatorObservers: [client.navigatorObserver],

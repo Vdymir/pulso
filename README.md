@@ -8,11 +8,15 @@ English · [Español](README.es.md)
 
 Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, Swift, Android and Flutter apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
 
+Build [saved reports](docs/reports.md) with your own metrics, date ranges and filters.
+
 Connect RevenueCat to see which issues affect paying customers and how much revenue each platform generates.
 
-[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
+[SDK reference](docs/sdk.md) · [Installation and integrations](docs/integrations.md) · [Privacy](docs/privacy.md) · [Alerts](docs/alerts.md) · [Cohorts](docs/cohorts.md) · [Native symbolication](docs/symbolication.md) · [ANRs and hangs](docs/native-diagnostics.md) · [MIT license](LICENSE)
 
 ![Pulso portfolio comparing net revenue, MRR, active users and crash-free sessions across three demo apps](docs/screenshots/01-portfolio.png)
+
+See [campaign attribution](docs/attribution.md) to compare user acquisition with session sources.
 
 ## Run locally
 
@@ -62,6 +66,9 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 | Performance | Startup, Web Vitals, custom spans, HTTP latency and error rates                                                                   |
 | Revenue     | Gross sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU and revenue by product, store, country and platform |
 | Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
+| Reports     | Saved dashboards per app with numbers, trends, top lists, filters and date ranges, private or shared                              |
+
+Funnels can be open or closed, filter steps on event properties and split by platform or app version; session paths show what users do before or after any event. See [Funnels and paths](docs/funnels.md).
 
 Your data stays on your server. Pulso scrubs emails, tokens and card numbers before storing them, lets each app expire old data and exports or erases everything about one user for access and erasure requests. See [Privacy and data protection](docs/privacy.md).
 
@@ -137,16 +144,17 @@ Compose publishes only on `127.0.0.1:4318`. Before upgrading, check volume permi
 
 Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log and Security Center](SECURITY.md#audit-log-and-security-center). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
 
-| Variable                        | Default                                                    | Purpose                                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ADMIN_TOKEN`                   | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it.  |
-| `ADMIN_TOKEN_FILE`              | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                           |
-| `PUBLIC_URL`                    | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                      |
-| `TRUST_PROXY`                   | Off                                                        | Set to `1` behind one reverse proxy that appends `X-Forwarded-For`, so sign-in limits and the audit log see client addresses |
-| `PULSO_ALERT_DESTINATIONS`      | Unset                                                      | JSON list of webhook, Slack, Discord and email destinations for [outbound alerts](docs/alerts.md). Holds secrets             |
-| `PULSO_ALERT_DESTINATIONS_FILE` | Unset                                                      | Path to a file with the same JSON. Set either this or `PULSO_ALERT_DESTINATIONS`, never both                                 |
-| `DATABASE_PATH`                 | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
-| `PORT`                          | `4318`                                                     | HTTP port                                                                                                                    |
+| Variable                                            | Default                                                    | Purpose                                                                                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `ADMIN_TOKEN`                                       | Temporary in development when no file is configured        | Owner credential for the dashboard and `/api`. Never embed it in an app. Rotating it signs out the sessions opened with it.  |
+| `ADMIN_TOKEN_FILE`                                  | Unset                                                      | Path to a secret file. Set either this or `ADMIN_TOKEN` in production, never both.                                           |
+| `PUBLIC_URL`                                        | `http://localhost:4318`                                    | Public base URL for webhook setup. With `https://`, session cookies are marked `Secure`                                      |
+| `TRUST_PROXY`                                       | Off                                                        | Set to `1` behind one reverse proxy that appends `X-Forwarded-For`, so sign-in limits and the audit log see client addresses |
+| `PULSO_ALERT_DESTINATIONS`                          | Unset                                                      | JSON list of webhook, Slack, Discord and email destinations for [outbound alerts](docs/alerts.md). Holds secrets             |
+| `PULSO_ALERT_DESTINATIONS_FILE`                     | Unset                                                      | Path to a file with the same JSON. Set either this or `PULSO_ALERT_DESTINATIONS`, never both                                 |
+| `PULSO_R8_JAR`, `PULSO_RETRACE`, `PULSO_SYMBOLIZER` | Found on the `PATH`; set in the `native` image             | R8 retrace and `llvm-symbolizer` or `atos` for [native symbolication](docs/symbolication.md) of Android and Apple crashes    |
+| `DATABASE_PATH`                                     | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
+| `PORT`                                              | `4318`                                                     | HTTP port                                                                                                                    |
 
 ## Development
 

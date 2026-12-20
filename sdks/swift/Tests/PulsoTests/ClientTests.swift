@@ -168,4 +168,45 @@ final class ClientTests: XCTestCase {
     XCTAssertEqual(crash["fatal"] as? Bool, true)
     await client.close()
   }
+  func testCampaign() async throws {
+    let link = URL(
+      string: "myapp://open?utm_source=%20newsletter%20&utm_medium=email&utm_term=a%3Db&token=secret")!
+    XCTAssertEqual(PulsoCampaign(url: link)?.props, ["source": "newsletter", "medium": "email"])
+    XCTAssertNil(PulsoCampaign(url: URL(string: "https://example.invalid/?utm_term=shoes")!))
+    XCTAssertEqual(
+      PulsoCampaign(source: "https://ads.example.invalid", medium: "cpc", content: "me@example.invalid").props,
+      ["medium": "cpc"])
+    XCTAssertEqual(PulsoCampaign(source: String(repeating: "x", count: 150)).props?["source"]?.count, 100)
+
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let sent = Sent()
+    let client = try Pulso(
+      publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      transport: { request in
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
+        await sent.add(body["events"] as! [Properties])
+        return Data(#"{"accepted":1,"rejected":0}"#.utf8)
+      })
+    await client.setSuperProperties(["plan": "pro"])
+    await client.trackCampaign(PulsoCampaign(source: "ads", medium: "cpc", campaign: "spring"))
+    await client.trackCampaign(PulsoCampaign(term: "only-term"))
+    await client.flush()
+    let opens = await sent.events.filter { $0["name"] as? String == "campaign_open" }
+    XCTAssertEqual(opens.count, 1)
+    XCTAssertEqual(
+      opens.first?["props"] as? [String: String],
+      ["source": "ads", "medium": "cpc", "campaign": "spring"])
+    XCTAssertNotNil(opens.first?["sessionId"])
+    await client.setConsent(false)
+    await client.trackCampaign(PulsoCampaign(source: "ads"))
+    let pending = await client.pending
+    XCTAssertEqual(pending, 0)
+    await client.close()
+  }
+}
+
+private actor Sent {
+  var events: [Properties] = []
+  func add(_ batch: [Properties]) { events += batch }
 }

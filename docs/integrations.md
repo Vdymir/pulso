@@ -99,6 +99,8 @@ Default redaction masks common sensitive keys, email addresses in text and beare
 
 Under **Users**, confirm the user ID to delete linked records. The administrative endpoint `DELETE /api/apps/:appId/users/:userKey` requires a JSON body with `confirm` matching the ID. Deletion removes linked local revenue, changes historical totals and recalculates affected issues. It does not erase backups, free text in unrelated records, device storage or RevenueCat data. New events can recreate a profile. To export a user's data, set retention periods or configure server-side scrubbing, see [Privacy and data protection](privacy.md).
 
+To follow one user through a single session, with screens, events, errors, performance samples and feedback in order, see [Session timeline](sessions.md).
+
 ## RevenueCat
 
 Configure Purchases first. Add `revenueCat({ purchases: Purchases, entitlement: "pro" })` to the client's `integrations` array. Import `revenueCat` and `commerce` from `@vdymirlabs/pulso/revenuecat`. Keep the same internal ID in both systems.
@@ -138,7 +140,7 @@ npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
-The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries.
+The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries: upload R8 mappings and dSYMs as described in [Native symbolication](symbolication.md).
 
 ## Performance checks
 

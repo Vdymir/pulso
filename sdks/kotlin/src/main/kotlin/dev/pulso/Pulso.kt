@@ -617,6 +617,15 @@ class Pulso(
             variant
         }
 
+    /**
+     * Records where this app open came from as a `campaign_open` event with only the campaign fields.
+     * Does nothing without analytics consent or when source, medium and campaign are all missing.
+     */
+    fun trackCampaign(campaign: PulsoCampaign) = enqueue {
+        val props = campaign.props() ?: return@enqueue
+        record("track", JSONObject().put("name", "campaign_open").put("props", JSONObject(props)))
+    }
+
     fun pendingFeedback() = worker.submit<Int> { outbox.size }
 
     fun feedback(

@@ -29,6 +29,8 @@ export function select(paths, full = false) {
     } else if (/^(sdks\/flutter\/|examples\/(flutter\/|generated\/events\.dart$))/.test(path)) jobs.add("flutter");
     else if (path.startsWith("apps/dashboard/")) jobs.add("dashboard");
     else if (path.startsWith("packages/mcp/")) jobs.add("mcp").add("sdk");
+    // The server tests drive the CLI's debug file uploads end to end.
+    else if (path.startsWith("packages/cli/")) jobs.add("sdk").add("server");
     else if (path.startsWith("apps/server/") && path !== "apps/server/src/protocol.ts") {
       jobs.add("server");
       jobs.add("protocol");

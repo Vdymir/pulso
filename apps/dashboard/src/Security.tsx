@@ -529,7 +529,11 @@ const CATEGORIES: { id: string; label: string; actions: (string | undefined)[] }
   { id: "flags", label: "Flags", actions: ["flag"] },
   { id: "issues", label: tr("Issues & feedback", "Incidencias y feedback"), actions: ["issue", "feedback"] },
   { id: "privacy", label: tr("Privacy & user data", "Privacidad y datos de usuarios"), actions: ["privacy", "user"] },
-  { id: "sourcemaps", label: "Source maps", actions: ["sourcemap"] },
+  {
+    id: "sourcemaps",
+    label: tr("Source maps & debug files", "Source maps y archivos de depuración"),
+    actions: ["sourcemap", "debugfile"],
+  },
   { id: "denied", label: tr("Denied requests", "Peticiones denegadas"), actions: ["access.denied"] },
 ];
 
@@ -782,6 +786,18 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         `Subió un source map de ${str(d.file) ?? "?"}${build ? ` (${build})` : ""}`,
       );
     }
+    case "debugfile.upload":
+    case "debugfile.delete": {
+      const removed = entry.action === "debugfile.delete";
+      const what =
+        d.kind === "r8"
+          ? tr(
+              `the R8 mapping of ${str(d.release) ?? "?"} (${str(d.build) ?? "?"})`,
+              `el mapping de R8 de ${str(d.release) ?? "?"} (${str(d.build) ?? "?"})`,
+            )
+          : tr(`the dSYM ${quote(str(d.name) ?? "?")}`, `el dSYM ${quote(str(d.name) ?? "?")}`);
+      return removed ? tr(`Deleted ${what}`, `Eliminó ${what}`) : tr(`Uploaded ${what}`, `Subió ${what}`);
+    }
     case "user.export":
       return tr(`Exported the data of user ${target}`, `Exportó los datos del usuario ${target}`);
     case "user.erase":
@@ -870,6 +886,7 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   privacy: ShieldCheck,
   user: UserX,
   sourcemap: FileCode,
+  debugfile: FileCode,
   access: Ban,
 };
 
