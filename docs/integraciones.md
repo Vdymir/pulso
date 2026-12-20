@@ -129,7 +129,7 @@ npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
-El servidor descarta sourcesContent y conserva la traza original. Los mapas no simbolizan binarios nativos.
+El servidor descarta sourcesContent y conserva la traza original. Los mapas no simbolizan binarios nativos: sube los mappings de R8 y los dSYM como se explica en [Simbolización nativa](symbolication.es.md).
 
 ## Rendimiento
 

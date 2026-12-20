@@ -138,7 +138,7 @@ npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
-The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries.
+The server strips `sourcesContent` and retains the original stack. JavaScript source maps cannot symbolicate native binaries: upload R8 mappings and dSYMs as described in [Native symbolication](symbolication.md).
 
 ## Performance checks
 

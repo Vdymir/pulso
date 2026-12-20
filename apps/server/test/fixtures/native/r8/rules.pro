@@ -1,0 +1,4 @@
+-keep class dev.pulso.sample.Main { public static void main(java.lang.String[]); }
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-dontoptimize

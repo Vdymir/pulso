@@ -5,3 +5,16 @@ The OpenAPI 3.1 document uses JSON syntax, a subset of YAML. Generate the standa
 POST UTF-8 JSON over HTTPS with the public key in the key query parameter or x-pulso-key header. Use Unix milliseconds and stable, globally unique IDs across retries. Keep identity in the body. A batch contains up to 200 events and at most 1,000,000 bytes. Optional gzip uses gzip=1 and the same inflated limit. Invalid envelopes return 400. Inside a valid envelope the server validates each event independently. A 200 acknowledges the entire batch including rejected rows. Counts describe validation, not unique inserts. Retry network failures, 408, 429 and 5xx with backoff. Split oversized batches. Never retry accepted rows with fresh IDs.
 
 Flags use a string context and optional etag in the body. Keep cached values scoped to that context. Feedback accepts a message that is nonempty after trimming. Screenshots have an 8,000,000 character limit. The feedback envelope limit is 10 MB. Use opaque IDs and clear cached identity on logout. RevenueCat amounts come from server webhooks only.
+
+## Native stack frames
+
+Error events keep `stack` as free text, so existing clients stay valid. Native SDKs format frames so the server can symbolicate them with the debug files of the exact build ([docs/symbolication.md](../docs/symbolication.md)):
+
+- **Apple** (MetricKit crashes and hangs): one frame per line, innermost first, as `at <image> + 0x<offset> {<UUID>}`. `<image>` is the binary name, `<offset>` the hexadecimal distance from the start of the image's `__TEXT` segment (MetricKit's `offsetIntoBinaryTextSegment`) and `<UUID>` the image's Mach-O UUID in its usual 8-4-4-4-12 form. Every frame after the first of a block is read as a return address. Other lines, such as a heading, pass through unchanged.
+- **Android** (JVM crashes and ANR traces): Java stack trace text, `at <class>.<method>(<file>:<line>)`. Send `ctx.appVersion` and `ctx.buildNumber`; R8 mappings are matched by both.
+
+```text
+MetricKitCrash: EXC_BAD_ACCESS (SIGSEGV)
+  at MyApp + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}
+  at libdyld.dylib + 0x1a2c {0B1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9}
+```

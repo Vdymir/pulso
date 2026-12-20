@@ -1,0 +1,21 @@
+# compiler: R8
+# compiler_version: 9.6.0-alpha15
+# compiler_hash: e651c0d3cd10cc3602da27678f5a3d9c77e5e03f
+# common_typos_disable
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# pg_map_id: b4fae0a69716b4e5b3efe35d340aafc9f291fbbab44ed03bdc8012f40fdcce65
+# pg_map_hash: SHA-256 b4fae0a69716b4e5b3efe35d340aafc9f291fbbab44ed03bdc8012f40fdcce65
+dev.pulso.sample.Cart -> dev.pulso.sample.a:
+# {"id":"sourceFile","fileName":"Cart.java"}
+    1:1:void <init>():3:3 -> <init>
+    int total(int) -> a
+dev.pulso.sample.Checkout -> dev.pulso.sample.b:
+# {"id":"sourceFile","fileName":"Checkout.java"}
+    dev.pulso.sample.Cart cart -> a
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ldev/pulso/sample/a;"}
+    1:2:void <init>():3:4 -> <init>
+    1:4:void pay(int):7:10 -> a
+    5:5:void pay(int):8:8 -> a
+dev.pulso.sample.Main -> dev.pulso.sample.Main:
+# {"id":"sourceFile","fileName":"Main.java"}
+    1:3:void main(java.lang.String[]):6:8 -> main

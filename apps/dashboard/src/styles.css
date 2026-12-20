@@ -1588,3 +1588,13 @@ button.primary[aria-disabled="true"]:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.badge.good {
+  border-color: var(--status-good);
+  color: var(--status-good);
+}
+/* Yellow text is unreadable on light backgrounds, so only the border carries the warning colour. */
+.badge.warn {
+  border-color: var(--status-warning);
+  color: var(--text);
+}

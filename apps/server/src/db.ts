@@ -37,6 +37,31 @@ CREATE TABLE IF NOT EXISTS source_maps (
   PRIMARY KEY(app_id,release,platform,file)
 );
 
+-- Native debug files: R8 mappings per exact Android build (key = release + build), dSYM slices per Mach-O UUID.
+CREATE TABLE IF NOT EXISTS debug_files (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('r8', 'dsym')),
+  key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  release TEXT, build TEXT, uuid TEXT, arch TEXT, text_vmaddr TEXT, map_id TEXT,
+  size INTEGER NOT NULL, sha256 TEXT NOT NULL, uploaded_at INTEGER NOT NULL,
+  payload BLOB NOT NULL,
+  UNIQUE (app_id, kind, key)
+);
+CREATE INDEX IF NOT EXISTS debug_files_uuid ON debug_files(app_id, kind, uuid);
+CREATE INDEX IF NOT EXISTS debug_files_build ON debug_files(app_id, kind, release, build);
+
+-- Resolved native stacks, so each error runs the toolchain once. Cleared when the app's debug files change,
+-- and erased with the error by retention and user erasure.
+CREATE TABLE IF NOT EXISTS symbolications (
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  error_id TEXT NOT NULL REFERENCES errors(id) ON DELETE CASCADE,
+  result TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, error_id)
+);
+
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
