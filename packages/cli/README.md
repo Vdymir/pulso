@@ -75,7 +75,7 @@ pulso init
 
 ## Commands
 
-Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag also exits with code 1.
+Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag, a missing value (`--endpoint` with nothing after it) or a value given to a switch (`--test=yes`) prints a one-line error naming the flag to stderr, followed by that command's usage, and exits with code 1.
 
 ### Global flags
 

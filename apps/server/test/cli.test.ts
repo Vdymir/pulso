@@ -46,7 +46,33 @@ describe("pulso CLI usage", () => {
   it("fails for an unknown command or flag", () => {
     expect(cli(["deploy"]).code).toBe(1);
     expect(cli(["deploy", "--help"]).code).toBe(1);
-    expect(cli(["init", "--bogus"]).code).toBe(1);
+  });
+
+  it("reports a bad flag in one line, then the command's usage, without a stack trace", () => {
+    const cases: [string[], string][] = [
+      [["init", "--bogus"], "Unknown flag: --bogus"],
+      [["upload-dsym", "--nope"], "Unknown flag: --nope"],
+      [["upload-dsym", "--nope", "--lang", "es"], "Opción desconocida: --nope"],
+      [["init", "-x"], "Unknown flag: -x"],
+      [["init", "--endpoint"], "--endpoint needs a value"],
+      [["upload-mapping", "--endpoint", "--app", "app_1"], "--endpoint needs a value"],
+      [["upload-map", "--lang", "es", "--release"], "--release necesita un valor"],
+      [["init", "--test=yes"], "--test does not take a value"],
+    ];
+    for (const [args, message] of cases) {
+      const { code, out, err } = cli(args);
+      expect(code).toBe(1);
+      expect(out).toBe("");
+      const [first, ...usage] = err.trimEnd().split("\n");
+      expect(first).toBe(message);
+      expect(usage[0]).toStartWith(`pulso ${args[0]} `);
+      expect(usage.filter((line) => line.startsWith("pulso "))).toHaveLength(1);
+      expect(err).not.toContain("ERR_PARSE_ARGS");
+    }
+    // Without a command, every command's usage follows the error.
+    const { code, err } = cli(["--bogus"]);
+    expect(code).toBe(1);
+    for (const name of COMMANDS) expect(err).toContain(`pulso ${name} `);
   });
 
   it("prints what upload-map --dry-run would upload without sending it", async () => {

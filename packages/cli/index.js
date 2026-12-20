@@ -6,31 +6,35 @@ import { createInterface } from "node:readline/promises";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: {
-    help: { type: "boolean", short: "h" },
-    lang: { type: "string" },
-    local: { type: "string" },
-    endpoint: { type: "string" },
-    key: { type: "string" },
-    "skip-install": { type: "boolean" },
-    test: { type: "boolean" },
-    "dry-run": { type: "boolean" },
-    app: { type: "string" },
-    file: { type: "string" },
-    release: { type: "string" },
-    build: { type: "string" },
-    platform: { type: "string" },
-    map: { type: "string" },
-  },
-});
+const OPTIONS = {
+  help: { type: "boolean", short: "h" },
+  lang: { type: "string" },
+  local: { type: "string" },
+  endpoint: { type: "string" },
+  key: { type: "string" },
+  "skip-install": { type: "boolean" },
+  test: { type: "boolean" },
+  "dry-run": { type: "boolean" },
+  app: { type: "string" },
+  file: { type: "string" },
+  release: { type: "string" },
+  build: { type: "string" },
+  platform: { type: "string" },
+  map: { type: "string" },
+};
+let parsed;
+let parseError;
+try {
+  parsed = parseArgs({ allowPositionals: true, options: OPTIONS });
+} catch (error) {
+  if (!error?.code?.startsWith("ERR_PARSE_ARGS_")) throw error;
+  parseError = error;
+  // Read the command and --lang leniently so the error can be reported in the right language.
+  parsed = parseArgs({ allowPositionals: true, strict: false, options: OPTIONS });
+}
+const { positionals, values } = parsed;
 const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const tr = (en, es) => (values.lang === "es" ? es : en);
-if (values.lang && !["en", "es"].includes(values.lang)) {
-  console.error("Expected --lang en or --lang es");
-  process.exit(1);
-}
 const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym"];
 const USAGE = {
   init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
@@ -44,19 +48,38 @@ const USAGE = {
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
+const usage = (names) =>
+  names.map((name) => USAGE[name]).join("\n") +
+  (names.some((name) => UPLOADS.includes(name))
+    ? "\n  " +
+      tr(
+        "Uploads read PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
+        "Las subidas leen PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
+      )
+    : "");
+if (parseError) {
+  // One line naming the flag instead of Node's stack trace, then the usage of the command it was given to.
+  const flag = /'(-[^' ]*)/.exec(parseError.message)?.[1] ?? "";
+  const option = OPTIONS[flag.replace(/^--?/, "")];
+  console.error(
+    parseError.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
+      ? tr(`Unknown flag: ${flag}`, `Opción desconocida: ${flag}`)
+      : parseError.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && option
+        ? option.type === "boolean"
+          ? tr(`${flag} does not take a value`, `${flag} no admite un valor`)
+          : tr(`${flag} needs a value`, `${flag} necesita un valor`)
+        : parseError.message.split("\n")[0],
+  );
+  console.error(usage(known ? [command] : Object.keys(USAGE)));
+  process.exit(1);
+}
+if (values.lang && !["en", "es"].includes(values.lang)) {
+  console.error("Expected --lang en or --lang es");
+  process.exit(1);
+}
 if (values.help || !known) {
   // `pulso <command> --help` shows only that command; anything else shows every command.
-  const shown = values.help && known ? [command] : Object.keys(USAGE);
-  console.log(
-    shown.map((name) => USAGE[name]).join("\n") +
-      (shown.some((name) => UPLOADS.includes(name))
-        ? "\n  " +
-          tr(
-            "Uploads read PULSO_API_TOKEN: an API token with the sourcemaps scope, limited to the app.",
-            "Las subidas leen PULSO_API_TOKEN: un token de API con el alcance sourcemaps, limitado a la app.",
-          )
-        : ""),
-  );
+  console.log(usage(values.help && known ? [command] : Object.keys(USAGE)));
   // Asking for help succeeds; an unknown command fails even with --help.
   process.exit(command && !known ? 1 : 0);
 }
