@@ -4,7 +4,7 @@ Operating system crash, ANR and hang reports for [Pulso](https://github.com/Vdym
 
 ## Prerequisites
 
-- An Expo app (or a React Native app with Expo Modules installed). The module uses the Expo Modules API and autolinking.
+- An Expo app (or a React Native app with Expo Modules installed). The module uses the Expo Modules API and autolinking, and `expo` is a required peer dependency.
 - A development build or a release build. **Expo Go does not include this module**; there the integration silently does nothing.
 - iOS 15.0 or later (the podspec deployment target), Swift 5.9 and the MetricKit framework, which the podspec links for you.
 - Android: the module builds on any API level your app supports, but reports are only available on Android 11 (API 30) and later.

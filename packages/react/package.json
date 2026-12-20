@@ -29,11 +29,6 @@
     "@vdymirlabs/pulso": "workspace:^"
   },
   "peerDependencies": {
-    "react": "*"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    }
+    "react": ">=18"
   }
 }

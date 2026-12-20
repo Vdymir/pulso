@@ -5,7 +5,7 @@ Automatic screen, session, startup, device and connectivity tracking for [Pulso]
 ## Prerequisites
 
 - An Expo app that uses Expo Router. The package has no native code of its own, so it runs in Expo Go, development builds and release builds.
-- These packages in your app, installed with `npx expo install` so their versions match your Expo SDK: `expo-router`, `expo-application`, `expo-device`, `expo-updates`, `@react-native-async-storage/async-storage` and `@react-native-community/netinfo`. They are declared as optional peers but `index.js` imports all of them.
+- These packages in your app, installed with `npx expo install` so their versions match your Expo SDK: `expo-router`, `expo-application`, `expo-device`, `expo-updates`, `@react-native-async-storage/async-storage` and `@react-native-community/netinfo`. `index.js` imports all of them, so they are required peer dependencies, as are `expo`, `react` 18 or later and `react-native`: your package manager warns when one is missing.
 - `@vdymirlabs/pulso` as a direct dependency, for the hooks in `@vdymirlabs/pulso/react`. Keep every `@vdymirlabs/pulso*` package on the same version.
 - A running Pulso server reachable from the device over HTTPS. See [Run locally](https://github.com/Vdymir/pulso/blob/main/README.md#run-locally) and [Deploy](https://github.com/Vdymir/pulso/blob/main/README.md#deploy).
 - An app created in the Pulso dashboard (**New app**) and its public key (`pk_...`) from **Settings**. Clients only ever use the public key. Never put the admin token, an API token (`pat_...`) or the RevenueCat webhook authorization (`rcw_...`) in an app: the SDK refuses them and stays disabled.
