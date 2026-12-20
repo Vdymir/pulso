@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
+import { DebugFiles } from "../DebugFiles.tsx";
 import { useAccess } from "../session.tsx";
 
 const Snippet = ({ code }: { code: string }) => {
@@ -128,6 +129,7 @@ useScreen("Paywall");`;
         <h2>React Native / Expo</h2>
         <Snippet code={expo} />
       </section>
+      <DebugFiles appId={app.id} />
       <section className="card stack">
         <h2>{tr("Connect RevenueCat", "Conectar RevenueCat")}</h2>
         <ol style={{ margin: 0, paddingLeft: 20 }}>

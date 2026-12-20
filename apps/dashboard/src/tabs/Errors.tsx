@@ -5,6 +5,7 @@ import { api, type Issue, type IssueDetail, type PayerAlert } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
 import { ago, date, int, pct } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
+import { SymbolicationNote } from "../DebugFiles.tsx";
 import { useAccess } from "../session.tsx";
 
 const STATUS: Record<string, string> = {
@@ -137,6 +138,7 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
             <span className="muted">{tr("User:", "Usuario:")}</span> <UserLink appId={appId} userKey={latest.user_key} />
           </div>
           <h3>Stack trace</h3>
+          {latest.symbolication && <SymbolicationNote value={latest.symbolication} />}
           {latest.rawStack && latest.stack !== latest.rawStack && (
             <details>
               <summary>{tr("Original stack trace", "Traza original")}</summary>

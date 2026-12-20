@@ -6,6 +6,7 @@ import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
+import { describeToolchain, resolveToolchain } from "./native.ts";
 import { token } from "./util.ts";
 
 const port = Number(process.env.PORT ?? 4318);
@@ -43,8 +44,19 @@ const alertDestinations = parseDestinations(
   destinationsFile ? await Bun.file(destinationsFile).text() : process.env.PULSO_ALERT_DESTINATIONS,
 );
 
+// Native symbolication uses R8 retrace and llvm-symbolizer or atos when the server can run them.
+const toolchain = resolveToolchain(process.env);
+const tools = describeToolchain(toolchain);
+Effect.runSync(
+  Effect.log(
+    `Native symbolication: R8 retrace ${tools.retrace ? "available" : "not found"}, Apple symbolizer ${tools.symbolizer ?? "not found"}`,
+  ),
+);
+
 const db = openDb(dbPath);
 const app = createApp(db, {
+  toolchain,
+  ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   adminToken,
   adminTokenSource,
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),

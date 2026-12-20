@@ -1,6 +1,9 @@
 services:
   pulso:
-    build: .
+    build:
+      context: .
+      # "native" adds R8 retrace and llvm-symbolizer for Android and Apple crash symbolication (larger image).
+      target: ${PULSO_IMAGE_TARGET:-server}
     ports:
       - "${PULSO_BIND_ADDRESS:-127.0.0.1}:${PULSO_HOST_PORT:-4318}:4318"
     environment:

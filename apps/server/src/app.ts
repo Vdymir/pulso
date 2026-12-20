@@ -29,6 +29,7 @@ import { experiment } from "./experiment.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { ATTRIBUTION_MODELS, CAMPAIGN_FIELDS, attribution, type AttributionModel, type CampaignField } from "./attribution.ts";
+import { createSymbolicator, isDsym, parseMachO, parseR8, type Toolchain } from "./native.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import {
@@ -59,6 +60,10 @@ export interface Config {
   alertDestinations?: readonly Destination[];
   /** HTTP client for outbound alerts. Injected by tests so nothing is really sent. */
   alertFetch?: Fetch;
+  /** Native symbolication tools (see native.ts resolveToolchain). Without them native stacks stay as sent. */
+  toolchain?: Toolchain;
+  /** Private directory for the debug files the tools read (PULSO_SYMBOL_CACHE_DIR). Defaults to a temporary one. */
+  symbolCacheDir?: string;
 }
 
 type AppRow = {
@@ -128,6 +133,11 @@ export const createApp = (db: DB, config: Config) => {
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const metrics = createMetrics(db);
   const explore = createExplore(db);
+  const symbols = createSymbolicator(db, {
+    toolchain: config.toolchain ?? { retrace: null, symbolizer: null, swiftDemangle: null },
+    ...(config.symbolCacheDir ? { cacheDir: config.symbolCacheDir } : {}),
+    now,
+  });
   const releaseHealth = createReleaseHealth(db);
   const cohorts = createCohorts(db, now);
   const rc = createRevenueCat(db);
@@ -811,6 +821,88 @@ export const createApp = (db: DB, config: Config) => {
     { limit: 25_000_000, guard: "sourcemaps", audit: "sourcemap.upload" },
   );
 
+  // ───────── Native debug files ─────────
+
+  scoped("debug-files", (_c, a) => json({ files: symbols.list(a.id), toolchain: symbols.toolchain }));
+
+  // Debug files come from CI with the sourcemaps scope, like JavaScript source maps.
+  const debugName = z.string().trim().min(1).max(200);
+  const buildPart = z.string().trim().min(1).max(80);
+
+  add(
+    "PUT",
+    "/api/apps/:appId/debug-files/r8",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const release = buildPart.safeParse(c.query("release"));
+        const build = buildPart.safeParse(c.query("build"));
+        if (!release.success || !build.success)
+          return json({ error: "release and build must name the exact app version and build number" }, 400);
+        const bytes = yield* c.bytes;
+        const mapping = parseR8(new TextDecoder().decode(bytes));
+        if (!mapping) return json({ error: "An R8 or ProGuard mapping file is required" }, 400);
+        const id = symbols.save(a.id, {
+          kind: "r8",
+          name: debugName.safeParse(c.query("name")).data ?? "mapping.txt",
+          release: release.data,
+          build: build.data,
+          mapId: mapping.mapId,
+          payload: bytes,
+        });
+        c.audit.details = { kind: "r8", release: release.data, build: build.data };
+        c.audit.target = id;
+        return json({ files: [{ id, kind: "r8", release: release.data, build: build.data, mapId: mapping.mapId }] });
+      }),
+    { limit: 200_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/debug-files/dsym",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const slices = parseMachO(yield* c.bytes);
+        if (slices.length === 0 || !slices.every(isDsym))
+          return json({ error: "A DWARF file from a .dSYM bundle (Contents/Resources/DWARF) is required" }, 400);
+        const name = debugName.safeParse(c.query("name")).data ?? "dSYM";
+        // Each architecture slice has its own UUID, so it is stored and matched on its own.
+        const files = slices.map((slice) => ({
+          id: symbols.save(a.id, {
+            kind: "dsym",
+            name,
+            uuid: slice.uuid,
+            arch: slice.arch,
+            textVmaddr: slice.textVmaddr,
+            payload: slice.bytes,
+          }),
+          kind: "dsym",
+          uuid: slice.uuid,
+          arch: slice.arch,
+        }));
+        c.audit.details = { kind: "dsym", name, uuids: files.map((f) => f.uuid) };
+        return json({ files });
+      }),
+    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/debug-files/:id",
+    (c) => {
+      const a = requireApp(c);
+      if (!a) return json({ error: "not found" }, 404);
+      const removed = symbols.remove(a.id, c.param("id"));
+      if (!removed) return json({ error: "not found" }, 404);
+      c.audit.details = Object.fromEntries(Object.entries(removed).filter(([, v]) => v !== null));
+      return noContent();
+    },
+    { guard: "sourcemaps", audit: "debugfile.delete" },
+  );
+
   scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
   scoped("events", (c, a) => {
     const r = rangeOf(days(c));
@@ -820,10 +912,28 @@ export const createApp = (db: DB, config: Config) => {
   scoped("retention", (c, a) => json(metrics.retention(a.id, Math.min(Math.max(Number(c.query("weeks") ?? 8), 2), 26))));
   scoped("payer-alerts", (c, a) => json(metrics.payerAlerts(a.id, rangeOf(days(c)))));
   scoped("issues", (c, a) => json(metrics.issues(a.id, rangeOf(days(c)), c.query("status"))));
-  scoped("issues/:issueId", (c, a) => {
-    const detail = metrics.issueDetail(a.id, c.param("issueId") ?? "", rangeOf(days(c)));
-    return detail ? json(detail) : json({ error: "not found" }, 404);
-  });
+  scoped("issues/:issueId", (c, a) =>
+    Effect.gen(function* () {
+      const detail = metrics.issueDetail(a.id, c.param("issueId") ?? "", rangeOf(days(c)));
+      if (!detail) return json({ error: "not found" }, 404);
+      const latest = detail.latest as (Row & { rawStack: string | null; tags: Record<string, unknown> | null }) | null;
+      if (!latest) return json(detail);
+      // Native stacks are resolved with the platform toolchain; the original stays in rawStack.
+      const native = yield* Effect.promise(() =>
+        symbols.symbolicate(a.id, {
+          id: String(latest.id),
+          stack: latest.rawStack,
+          platform: latest.platform ?? null,
+          app_version: latest.app_version ?? null,
+          tags: latest.tags,
+        }),
+      );
+      return json({
+        ...detail,
+        latest: { ...latest, stack: native?.stack ?? latest.stack, symbolication: native && { ...native, stack: undefined } },
+      });
+    }),
+  );
   scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
   scoped("attribution", (c, a) => {
     const model = c.query("model") ?? "first_user",

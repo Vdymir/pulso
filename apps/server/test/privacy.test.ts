@@ -60,6 +60,11 @@ describe("scrubText", () => {
     expect(scrubText("at 1700000000000")).toBe("at 1700000000000");
     expect(scrubText("order 4242424242424241")).toBe("order 4242424242424241");
     expect(scrubText("build 2024.12.19-rc1")).toBe("build 2024.12.19-rc1");
+    // Mach-O image UUIDs in native stacks can end in Luhn-valid digit groups.
+    expect(scrubText("at App + 0x4b4 {11111111-2222-3333-4444-555555555555}")).toBe(
+      "at App + 0x4b4 {11111111-2222-3333-4444-555555555555}",
+    );
+    expect(scrubText("card 42424242-4242-4242")).toBe("card [card]");
   });
 });
 

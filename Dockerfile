@@ -4,7 +4,7 @@ WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile && bun run --filter @vdymirlabs/pulso-dashboard build
 
-FROM oven/bun:1.5-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+FROM oven/bun:1.5-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS server
 WORKDIR /app
 COPY --from=build /app/package.json /app/bun.lock ./
 COPY --from=build /app/packages ./packages
@@ -19,3 +19,23 @@ USER bun
 VOLUME /data
 EXPOSE 4318
 CMD ["bun", "apps/server/src/index.ts"]
+
+# Optional image with the native symbolication toolchain: llvm-symbolizer for dSYMs and the official R8
+# release jar (checked against its SHA-256) for Android mappings. Build it with --target native or set
+# PULSO_IMAGE_TARGET=native for Compose. It is larger, so the default image leaves native stacks as sent.
+FROM server AS native
+USER root
+ARG R8_VERSION=9.6.3
+ARG R8_SHA256=1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends llvm default-jre-headless curl ca-certificates \
+  && mkdir -p /opt/r8 \
+  && curl -fsSL -o /opt/r8/r8.jar "https://dl.google.com/dl/android/maven2/com/android/tools/r8/${R8_VERSION}/r8-${R8_VERSION}.jar" \
+  && echo "${R8_SHA256}  /opt/r8/r8.jar" | sha256sum -c - \
+  && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+# Debug files are copied here for the tools; the data volume has room for large dSYMs, /tmp may not.
+ENV PULSO_R8_JAR=/opt/r8/r8.jar PULSO_SYMBOL_CACHE_DIR=/data/.symbols
+USER bun
+
+# The default image stays without the toolchain.
+FROM server

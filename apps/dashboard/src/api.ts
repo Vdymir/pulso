@@ -585,6 +585,30 @@ export interface Issue {
   users: number;
   fatal: number;
 }
+export interface Symbolication {
+  kind: "r8" | "dsym";
+  status: "symbolicated" | "partial" | "missing_debug_files" | "missing_build" | "toolchain_unavailable" | "failed";
+  missing?: string[];
+  release?: string | null;
+  build?: string | null;
+}
+
+export interface DebugFiles {
+  files: {
+    id: string;
+    kind: "r8" | "dsym";
+    name: string;
+    release: string | null;
+    build: string | null;
+    uuid: string | null;
+    arch: string | null;
+    mapId: string | null;
+    size: number;
+    uploadedAt: number;
+  }[];
+  toolchain: { retrace: boolean; symbolizer: "llvm-symbolizer" | "atos" | null };
+}
+
 export interface IssueDetail {
   releases: { version: string | null; ota: string | null; firstSeen: number; lastSeen: number; events: number; users: number }[];
   issue: {
@@ -604,6 +628,8 @@ export interface IssueDetail {
     id: string;
     ts: number;
     rawStack?: string | null;
+    /** How a native stack was resolved. Null for JavaScript stacks, which use source maps. */
+    symbolication?: Symbolication | null;
     stack: string | null;
     fatal: number;
     handled: number;
