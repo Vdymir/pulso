@@ -10,7 +10,7 @@ Los paquetes de JavaScript están publicados en npm con el prefijo `@vdymirlabs`
 npx @vdymirlabs/pulso-cli init --test
 ```
 
-La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa `--lang es` para ver la CLI en español, --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.es.md). El endpoint de una app física debe ser accesible desde el teléfono.
+La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa `--lang es` para ver la CLI en español, --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. `--lang es --help` muestra todos los comandos y sus opciones. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.es.md). El endpoint de una app física debe ser accesible desde el teléfono.
 
 Para instalar los paquetes tú mismo, añade `@vdymirlabs/pulso` y las integraciones que necesites, como `@vdymirlabs/pulso-expo`. Usa la misma versión en todos los paquetes `@vdymirlabs/pulso*`. [SECURITY.es.md](../SECURITY.es.md#verifica-las-versiones-de-pulso) explica cómo verificarlos.
 

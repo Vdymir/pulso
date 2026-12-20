@@ -75,7 +75,7 @@ pulso init
 
 ## Commands
 
-Run `pulso` with no arguments to print the usage summary (exit code 0). An unknown command or unknown flag exits with code 1.
+Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag, a missing value (`--endpoint` with nothing after it) or a value given to a switch (`--test=yes`) prints a one-line error naming the flag to stderr, followed by that command's usage, and exits with code 1.
 
 ### Global flags
 
@@ -83,6 +83,7 @@ Run `pulso` with no arguments to print the usage summary (exit code 0). An unkno
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `--endpoint URL` | Pulso server base URL. Prompted for when omitted. Must be HTTPS (HTTP only for localhost) without credentials, query or fragment. |
 | `--lang en\|es`  | Language of prompts and messages. Default `en`.                                                                                   |
+| `--help`, `-h`   | Print the usage and exit.                                                                                                         |
 | `--dry-run`      | Validate input and show what would happen without installing, writing or sending anything.                                        |
 
 ### `pulso init`
@@ -116,7 +117,7 @@ Uploads one flat v3 JavaScript source map to `PUT /api/apps/:appId/maps`, so err
 | `--file NAME`         | Yes      | Bundle file name exactly as it appears in stack traces, without a path, for example `main.jsbundle`. |
 | `--map PATH`          | Yes      | Local path to the source map JSON. Compose Hermes maps before uploading.                             |
 
-The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. With `--dry-run`, the CLI reads and parses the map but sends nothing and prints nothing.
+The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`. With `--dry-run` it reads and parses the map and prints `Would upload <map> for <file> (<platform> <release>)` without sending it.
 
 ### `pulso upload-mapping`
 
