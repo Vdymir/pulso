@@ -16,8 +16,9 @@ crash reporting with Pulso".
 ## Requirements
 
 - A Pulso server and an app created in the dashboard, so you have an endpoint and a public key (`pk_…`).
-- A local checkout of this repository. The SDKs are source integrations, and the agent installs
-  them from that checkout.
+- A local checkout of this repository, to install the skill. The JavaScript SDK comes from npm.
+  The Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs are source integrations, and the agent
+  adds them from that checkout.
 - Node.js 18 or newer for `scripts/detect_platform.mjs` and the typed event generator.
 
 Never give the agent's target app your admin token or an API token. The skill only puts the public key in app code.

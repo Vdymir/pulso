@@ -2,9 +2,21 @@
 
 [English](integrations.md) · Español
 
-## Instalar desde este repositorio
+## Instalar
 
-Los paquetes de este árbol son locales. Desde la raíz, con Bun 1.5 o superior, ejecuta lo siguiente.
+Los paquetes de JavaScript están publicados en npm con el prefijo `@vdymirlabs`. Ejecuta la CLI en el directorio de tu app. Te pedirá la URL del servidor y la clave pública de **Ajustes**. El parámetro opcional `--test` envía un evento real llamado `pulso_test`.
+
+```sh
+npx @vdymirlabs/pulso-cli init --test
+```
+
+La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa `--lang es` para ver la CLI en español, --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.es.md). El endpoint de una app física debe ser accesible desde el teléfono.
+
+Para instalar los paquetes tú mismo, añade `@vdymirlabs/pulso` y las integraciones que necesites, como `@vdymirlabs/pulso-expo`. Usa la misma versión en todos los paquetes `@vdymirlabs/pulso*`. [SECURITY.es.md](../SECURITY.es.md#verifica-las-versiones-de-pulso) explica cómo verificarlos.
+
+### Instalar desde el código
+
+Para probar cambios que aún no se han publicado, compila y empaqueta los paquetes desde la raíz del repositorio con Bun 1.5 o superior, y pásaselos a la CLI con `--local`:
 
 ```sh
 bun install --frozen-lockfile
@@ -12,15 +24,10 @@ bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
-```
 
-Cambia al directorio de la app destino. Conserva la variable PULSO_REPO y ejecuta la CLI. Solicitará la URL del servidor y la clave pública de Ajustes. El parámetro --test envía un evento real llamado pulso_test.
-
-```sh
+# en el directorio de tu app, en la misma terminal
 node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" --test
 ```
-
-La CLI detecta el gestor de paquetes y crea pulso.ts o pulso.mjs sin sobrescribir archivos. Usa `--lang es` para ver la CLI en español, --dry-run para revisar la selección y --skip-install si ya instalaste las dependencias. En Expo Router instala los módulos nativos mediante Expo. Importa el cliente generado al iniciar la app. En React Native sin Expo Router sigue la [configuración manual](sdk.es.md). El endpoint de una app física debe ser accesible desde el teléfono.
 
 ## Expo Router
 
@@ -109,12 +116,12 @@ Con debug activo monta `<Debugger client={pulso} />` de @vdymirlabs/pulso/devtoo
 
 ## Diagnóstico nativo y mapas
 
-Instala el tarball @vdymirlabs/pulso-native, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
+Instala `@vdymirlabs/pulso-native`, añade `nativeCrashes()` a integrations y recompila la app con Expo Modules. Expo Go no incluye el módulo. Android 11+ consulta cierres recientes del proceso principal y distingue cierres Java y nativos sin reconstruir la pila. iOS usa diagnósticos históricos de MetricKit, que pueden llegar con retraso. La fecha corresponde al fin del intervalo del informe. Estos registros no se asignan al usuario ni a la sesión que los recupera. No garantizan detectar cada cierre o calcular las sesiones nativas sin fallos.
 
 Sube mapas JavaScript v3 planos desde CI con `PULSO_API_TOKEN` en el entorno del proceso, nunca en la app: un token de API creado en **Acceso** solo con el alcance `sourcemaps` y limitado a la app. `PULSO_ADMIN_TOKEN` está obsoleto, pero sigue funcionando con un aviso. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
 
 ```sh
-node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 

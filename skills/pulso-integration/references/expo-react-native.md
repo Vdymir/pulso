@@ -7,11 +7,10 @@ peer deps `expo`, `expo-router`, `expo-application`, `expo-device`, `expo-update
 
 ## Install
 
-Build the tarballs in the Pulso checkout once (see `javascript.md` → Install), then in the app:
+The packages are on npm (unreleased changes: see `javascript.md` → Install). In the app:
 
 ```sh
-node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" \
-  --endpoint https://example.invalid --key pk_demo --test
+npx @vdymirlabs/pulso-cli init --endpoint https://example.invalid --key pk_demo --test
 ```
 
 When `package.json` has both `expo` and `expo-router`, the CLI installs `@vdymirlabs/pulso` + `@vdymirlabs/pulso-expo`,
@@ -24,7 +23,7 @@ HTTP by default — prefer an HTTPS URL or tunnel).
 Native crash module (optional):
 
 ```sh
-npm install "$PULSO_REPO/dist/packages/vdymirlabs-pulso-native-0.1.0.tgz"
+npx expo install @vdymirlabs/pulso-native
 npx expo prebuild   # or rebuild your dev client / EAS build
 ```
 
@@ -159,7 +158,7 @@ Call `pulso.markAppReady()` when the first useful screen renders.
   for OTA bundles, otherwise the app version. Compose Hermes maps first.
 
 ```sh
-node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://example.invalid \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://example.invalid \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 

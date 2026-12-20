@@ -16,8 +16,9 @@ Pulso a esta app" o "configura el reporte de crashes con Pulso".
 ## Requisitos
 
 - Un servidor Pulso y una app creada en el panel, para tener la URL y la clave pública (`pk_…`).
-- Una copia local de este repositorio. Los SDK se integran desde el código fuente y el agente los
-  instala desde esa copia.
+- Una copia local de este repositorio, para instalar la skill. El SDK de JavaScript se instala
+  desde npm. Los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform se integran desde el código
+  fuente, y el agente los añade desde esa copia.
 - Node.js 18 o posterior para `scripts/detect_platform.mjs` y el generador de eventos tipados.
 
 Nunca pongas el token de administrador ni un token de API en la app. La skill solo escribe la clave pública en el código de la app.

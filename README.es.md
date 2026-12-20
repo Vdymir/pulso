@@ -64,7 +64,7 @@ Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita
 
 ## Usar el SDK
 
-Consulta la [guía de integración modular](docs/integraciones.md) para instalar paquetes locales con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
+Consulta la [guía de integración modular](docs/integraciones.md) para instalar los paquetes de npm con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
 
 ```ts
 import { createPulso } from "@vdymirlabs/pulso";

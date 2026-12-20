@@ -118,8 +118,18 @@ If the workflow fails before anything is published, delete the tag (`git push or
 
 - **Restrict who can create release tags.** In **Settings → Rules → Rulesets**, add a tag ruleset that targets `v*` and enables **Restrict creations**, **Restrict updates** and **Restrict deletions**, with only the maintainers in the bypass list.
 - **Protect the `release` and `npm` environments.** In **Settings → Environments**, give each one **Required reviewers** and limit its deployment branches and tags to the tag pattern `v*`.
-- **Configure npm trusted publishing.** npm publishing is off until you enable it. On npmjs.com, add a trusted publisher in the settings of each `@vdymirlabs/pulso*` package: `@vdymirlabs/pulso`, `@vdymirlabs/pulso-react`, `@vdymirlabs/pulso-expo`, `@vdymirlabs/pulso-native`, `@vdymirlabs/pulso-revenuecat`, `@vdymirlabs/pulso-performance`, `@vdymirlabs/pulso-devtools`, `@vdymirlabs/pulso-experiments`, `@vdymirlabs/pulso-cli` and `@vdymirlabs/pulso-mcp`. Choose GitHub Actions with the user `Vdymir`, the repository `pulso`, the workflow `platforms.yml` and the environment `npm`, and allow `npm publish`, which the workflow uses. Then set each package to require two-factor authentication and disallow tokens. npm adds trusted publishers from the settings of a package that exists; for a package that has never been published, follow npm's [trusted publishing guide](https://docs.npmjs.com/trusted-publishers). Never store an npm token in the repository.
-- **Enable npm publishing** by setting the repository variable `NPM_PUBLISH` to `true`:
+- **npm trusted publishing.** Each of the ten `@vdymirlabs/pulso*` packages trusts GitHub Actions to run `npm publish` from the repository `Vdymir/pulso`, the workflow `platforms.yml` and the environment `npm`. Each one also requires two-factor authentication and disallows tokens. npm only adds a trusted publisher to a package that exists, so a new package needs its first version published by hand, from an npm account with two-factor authentication:
+
+  ```sh
+  # the .tgz from the verified draft release; npm generates provenance only in CI
+  npm publish vdymirlabs-pulso-new-1.2.3.tgz --access public --provenance=false
+  npm trust github @vdymirlabs/pulso-new --file platforms.yml --repo Vdymir/pulso --env npm --allow-publish
+  npm access set mfa=publish @vdymirlabs/pulso-new
+  ```
+
+  Never store an npm token in the repository.
+
+- **npm publishing is on** while the repository variable `NPM_PUBLISH` is `true`. Set it to `false` to pause it and back to `true` to resume it:
 
   ```sh
   gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso

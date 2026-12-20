@@ -2,9 +2,21 @@
 
 English · [Español](integraciones.md) · [SDK reference](sdk.md)
 
-## Install local packages
+## Install
 
-From the repository root, run these commands with Bun 1.5 or newer.
+The JavaScript packages are published on npm under `@vdymirlabs`. Run the CLI in your app directory. It prompts for the server URL and the public key from **Settings**. The optional `--test` flag sends a real `pulso_test` event.
+
+```sh
+npx @vdymirlabs/pulso-cli init --test
+```
+
+The CLI detects the package manager and creates `pulso.ts` or `pulso.mjs` without overwriting existing files. Use `--dry-run` to preview the selection, `--skip-install` for existing dependencies or `--lang es` for Spanish prompts. Import the generated client when your app starts. For physical devices, use an HTTPS endpoint reachable from the device.
+
+To install packages yourself, add `@vdymirlabs/pulso` and the integrations you need, such as `@vdymirlabs/pulso-expo`. Keep every `@vdymirlabs/pulso*` package on the same version. [SECURITY.md](../SECURITY.md#verify-pulso-releases) explains how to verify them.
+
+### Install from source
+
+To try changes that aren't released yet, build and pack the packages from the repository root with Bun 1.5 or newer, then point the CLI at them with `--local`:
 
 ```sh
 bun install --frozen-lockfile
@@ -12,15 +24,10 @@ bun run --filter @vdymirlabs/pulso build
 mkdir -p dist/packages
 for p in packages/*; do (cd "$p" && bun pm pack --quiet --destination ../../dist/packages); done
 export PULSO_REPO="$PWD"
-```
 
-Switch to your app directory in the same shell. The CLI prompts for the server URL and the public key from **Settings**. The optional `--test` flag sends a real `pulso_test` event.
-
-```sh
+# in your app directory, in the same shell
 node "$PULSO_REPO/packages/cli/index.js" init --local "$PULSO_REPO/dist/packages" --test
 ```
-
-The CLI detects the package manager and creates `pulso.ts` or `pulso.mjs` without overwriting existing files. Use `--dry-run` to preview the selection, `--skip-install` for existing dependencies or `--lang es` for Spanish prompts. Import the generated client when your app starts. For physical devices, use an HTTPS endpoint reachable from the device.
 
 ## Expo Router
 
@@ -118,12 +125,12 @@ With `debug` enabled, mount `<Debugger client={pulso} />` from `@vdymirlabs/puls
 
 ## Native diagnostics and JavaScript source maps
 
-Install the `@vdymirlabs/pulso-native` tarball, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
+Install `@vdymirlabs/pulso-native`, add `nativeCrashes()` to `integrations` and rebuild with Expo Modules. Expo Go does not include this module. Android 11+ reports recent Java and native crashes in the main process without reconstructing stacks. iOS reads historical MetricKit reports, which may arrive late and use the end of the reporting interval. These reports are not attributed to the current user or session. They cannot guarantee coverage of all native crashes.
 
 Upload flat v3 source maps from CI with `PULSO_API_TOKEN` in the process environment: an API token created under **Access** with only the `sourcemaps` scope, limited to the app. Never embed it in the app. The deprecated `PULSO_ADMIN_TOKEN` still works with a warning. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
 
 ```sh
-node "$PULSO_REPO/packages/cli/index.js" upload-map --endpoint https://pulso.example.com \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 
