@@ -46,6 +46,20 @@ const meanDifference = (a: { n: number; sum: number; sq: number }, b: { n: numbe
 
 type Param = string | number | null;
 
+/** Kahan-Babuska-Neumaier sum, the algorithm of SQLite's sum() on REAL values, so totals match it to the bit. */
+class Sum {
+  private sum = 0;
+  private err = 0;
+  add(x: number) {
+    const t = this.sum + x;
+    this.err += Math.abs(this.sum) > Math.abs(x) ? this.sum - t + x : x - t + this.sum;
+    this.sum = t;
+  }
+  value() {
+    return Number.isFinite(this.err) ? this.sum + this.err : this.sum;
+  }
+}
+
 /**
  * The `exposures` and `cohort` CTEs of one experiment run, shared by conversion and guardrail queries. `cohort` has
  * one row per user: their first exposure inside the run (`ts`), its variant, and the end of their window (`until`).
@@ -94,36 +108,69 @@ export function experiment(
   options: ExperimentOptions = {},
 ) {
   const cohort = cohortCte(app, key, range, options);
+  // One statement, so SQLite reads the exposures once: the cohort (first, by variant, so the arms keep SQLite's
+  // order), later exposures, and the goal events and production revenue of exposed users inside the run, read with
+  // the app's name/time indexes. Windows are matched here: joining the cohort to events or revenue in SQL made
+  // SQLite compare every converted user with every exposed user.
+  const inCohort = "user_key IN (SELECT user_key FROM cohort)";
   const rows = db
     .prepare(
-      `WITH ${cohort.sql}, conversions AS (
-    SELECT DISTINCT c.user_key FROM cohort c JOIN events e ON e.user_key=c.user_key
-    WHERE e.app_id=? AND e.kind='track' AND e.name=? AND e.ts BETWEEN c.ts AND c.until
-  ), purchases AS (
-    SELECT c.user_key,sum(r.price_usd) net FROM cohort c JOIN revenue_events r ON r.user_key=c.user_key
-    WHERE r.app_id=? AND coalesce(r.environment,'PRODUCTION')='PRODUCTION' AND r.ts BETWEEN c.ts AND c.until
-    GROUP BY c.user_key
-  ), crossovers AS (
-    SELECT DISTINCT c.user_key FROM cohort c JOIN exposures x ON x.user_key=c.user_key
-    WHERE x.position>1 AND x.variant IS NOT c.variant
-  )
-  SELECT c.variant,count(*) users,count(g.user_key) converted,coalesce(sum(p.net),0) revenue,
-    coalesce(sum(p.net*p.net),0) revenue_sq,count(x.user_key) crossovers
-  FROM cohort c LEFT JOIN conversions g USING(user_key) LEFT JOIN purchases p USING(user_key)
-    LEFT JOIN crossovers x USING(user_key)
-  GROUP BY c.variant ORDER BY c.variant`,
+      `WITH ${cohort.sql}
+  SELECT 0 source, user_key, variant, ts, until, NULL price FROM cohort
+  UNION ALL SELECT 1, user_key, variant, NULL, NULL, NULL FROM exposures WHERE position > 1
+  UNION ALL SELECT 2, user_key, NULL, ts, NULL, NULL FROM events
+    WHERE app_id = ? AND kind = 'track' AND name = ? AND ts BETWEEN ? AND ? AND ${inCohort}
+  UNION ALL SELECT 3, user_key, NULL, ts, NULL, price_usd FROM revenue_events
+    WHERE app_id = ? AND ts BETWEEN ? AND ? AND coalesce(environment, 'PRODUCTION') = 'PRODUCTION' AND ${inCohort}
+  ORDER BY source, variant`,
     )
-    .all(...cohort.params, app, goal, app) as {
-    variant: string;
-    users: number;
-    converted: number;
-    revenue: number;
-    revenue_sq: number;
-    crossovers: number;
+    .all(...cohort.params, app, goal, cohort.from, cohort.to, app, cohort.from, cohort.to) as {
+    source: 0 | 1 | 2 | 3;
+    user_key: string;
+    variant: string | null;
+    ts: number | null;
+    until: number | null;
+    price: number | null;
   }[];
-  const arms = rows.map(({ revenue_sq, ...row }) => {
-    const n = Number(row.users);
-    return { ...row, ...wilson(Number(row.converted), n), arpu: Number(row.revenue) / n, sq: Number(revenue_sq) };
+  const users = new Map<
+    string,
+    { variant: string; ts: number; until: number; converted: boolean; crossover: boolean; net?: Sum }
+  >();
+  for (const r of rows) {
+    if (r.source === 0) {
+      users.set(r.user_key, {
+        variant: r.variant as string,
+        ts: Number(r.ts),
+        until: Number(r.until),
+        converted: false,
+        crossover: false,
+      });
+      continue;
+    }
+    const c = users.get(r.user_key);
+    if (!c) continue;
+    // A later exposure to another variant (or to none) makes a crossover, as `variant IS NOT` did.
+    if (r.source === 1) c.crossover ||= r.variant !== c.variant;
+    else if (Number(r.ts) < c.ts || Number(r.ts) > c.until) continue;
+    else if (r.source === 2) c.converted = true;
+    else if (r.price !== null) (c.net ??= new Sum()).add(Number(r.price));
+  }
+  const totals = new Map<string, { users: number; converted: number; revenue: Sum; sq: Sum; crossovers: number }>();
+  for (const c of users.values()) {
+    let t = totals.get(c.variant);
+    if (!t) totals.set(c.variant, (t = { users: 0, converted: 0, revenue: new Sum(), sq: new Sum(), crossovers: 0 }));
+    t.users++;
+    if (c.converted) t.converted++;
+    if (c.crossover) t.crossovers++;
+    if (c.net) {
+      const net = c.net.value();
+      t.revenue.add(net);
+      t.sq.add(net * net);
+    }
+  }
+  const arms = [...totals].map(([variant, t]) => {
+    const row = { variant, users: t.users, converted: t.converted, revenue: t.revenue.value(), crossovers: t.crossovers };
+    return { ...row, ...wilson(row.converted, row.users), arpu: row.revenue / row.users, sq: t.sq.value() };
   });
   const control =
     arms.find((a) => a.variant === options.control) ??
