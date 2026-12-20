@@ -109,7 +109,11 @@ test("packed modules cannot import files outside the package", () => {
   ]);
 });
 
-test("packed executables require a shebang", () => {
-  const dir = tarball({}, { bin: { pulso: "./index.js" } });
-  expect(auditPackage(dir, "@vdymirlabs/pulso-react")).toHaveLength(1);
+test("packed executables require a Node shebang", () => {
+  const problem = "@vdymirlabs/pulso-react: ./index.js must exist and start with #!/usr/bin/env node";
+  const bin = (content) =>
+    auditPackage(tarball({ "index.js": content }, { bin: { pulso: "./index.js" } }), "@vdymirlabs/pulso-react");
+  expect(bin("export {};")).toEqual([problem]);
+  expect(bin("#!/usr/bin/env bun\n// @bun\nexport {};")).toEqual([problem]);
+  expect(bin("#!/usr/bin/env node\nexport {};")).toEqual([]);
 });
