@@ -170,8 +170,14 @@ public actor Pulso {
     }
     timer = Task { [weak self] in
       try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
-      if !Task.isCancelled { await self?.flush() }
+      if !Task.isCancelled { await self?.timerFired() }
     }
+  }
+  private func timerFired() async {
+    guard !Task.isCancelled else { return }
+    // `flush` cancels the pending timer: forget this one first, or it would cancel its own requests.
+    timer = nil
+    await flush()
   }
   private var began = false
   private func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
