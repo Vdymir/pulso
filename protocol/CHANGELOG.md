@@ -1,6 +1,6 @@
 # Protocol changelog
 
-## Unreleased
+## 1.2.0
 
 Documented two more native stack formats that the server symbolicates with uploaded ELF files: Android native library frames as `at <library> + 0x<offset> {<GNU build ID>}`, and Flutter's non-symbolic Dart traces (`build_id` line and `#NN abs … virt …` frames) from `--split-debug-info` builds. No schema change: `stack` stays free text.
 
