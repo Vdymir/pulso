@@ -1,4 +1,4 @@
-import { APPLE_FRAME } from "./native.ts";
+import { APPLE_FRAME, ELF_FRAME } from "./native.ts";
 import { sha1 } from "./util.ts";
 
 /** Quita lo variable de un mensaje para agrupar ("user 123 not found" ≈ "user 456 not found"). */
@@ -28,6 +28,25 @@ const appleCulprit = (lines: string[]): string | null => {
 };
 
 /**
+ * Android system and runtime libraries, plus the Flutter engine and the NDK's C++ runtime that apps ship.
+ * A crash surfaces in them (abort, the ART runtime) but is caused in the app's own library.
+ */
+const SYSTEM_LIBRARY =
+  /^(libc|libm|libdl|liblog|libz|libart|libartbase|libbase|libutils|libcutils|libbinder|libandroid|libandroid_runtime|libhwui|libgui|libui|libEGL|libGLES\w*|libvulkan|libnativehelper|libunwindstack|libc\+\+|libc\+\+_shared|libflutter|linker|linker64)\.so$|^(app_process(32|64)?|linker(64)?)$|\.(oat|odex|vdex|art|jar|apk)$/;
+
+/**
+ * First ELF frame (protocol "at library + 0xOFFSET {build ID}") from an app library, without the build ID or
+ * the symbol the device found. Like Apple offsets, ELF offsets are stable within one build.
+ */
+const elfCulprit = (lines: string[]): string | null => {
+  const frames = lines.flatMap((l) => {
+    const m = ELF_FRAME.exec(l);
+    return m ? [{ library: m[2]!, text: `at ${m[2]} + 0x${m[3]!.toLowerCase()}` }] : [];
+  });
+  return (frames.find((f) => !SYSTEM_LIBRARY.test(f.library)) ?? frames[0])?.text.slice(0, 200) ?? null;
+};
+
+/**
  * Primer frame útil del stack (sin línea/columna ni hash del bundle), p. ej.
  * "at checkout (app/screens/Checkout.tsx)" o "Checkout@index.bundle".
  */
@@ -35,6 +54,8 @@ export const topFrame = (stack: string | undefined): string | null => {
   if (!stack) return null;
   const apple = appleCulprit(stack.split("\n").slice(0, 60));
   if (apple) return apple;
+  const elf = elfCulprit(stack.split("\n").slice(0, 60));
+  if (elf) return elf;
   for (const raw of stack.split("\n").slice(0, 30)) {
     const line = raw.trim();
     if (!/^at |@/.test(line) || /node_modules|\(native\)|<anonymous>|^at new Promise/.test(line)) continue;

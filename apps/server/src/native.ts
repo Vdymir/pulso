@@ -6,9 +6,10 @@ import { nowMillis, shortId } from "./util.ts";
 
 /**
  * Native symbolication. Pulso keeps the stack an SDK sent and resolves it on read with the platform's
- * own tools: R8 `retrace` for obfuscated Android stacks and `llvm-symbolizer` or `atos` for Apple frames.
- * A debug file only applies to the exact build it came from: an R8 mapping to one app version and build
- * number, a dSYM slice to one Mach-O UUID.
+ * own tools: R8 `retrace` for obfuscated Android stacks, `llvm-symbolizer` or `atos` for Apple frames, and
+ * `llvm-symbolizer` for ELF frames (Android NDK libraries) and Dart stacks of Flutter builds made with
+ * `--split-debug-info`. A debug file only applies to the exact build it came from: an R8 mapping to one app
+ * version and build number, a dSYM slice to one Mach-O UUID, an ELF file to one GNU build ID.
  */
 
 // ───────── Apple frames ─────────
@@ -19,6 +20,18 @@ import { nowMillis, shortId } from "./util.ts";
  */
 export const APPLE_FRAME =
   /^(\s*)at (.+?) \+ 0x([0-9a-fA-F]{1,16}) \{([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})\}\s*$/;
+
+/**
+ * One ELF frame as SDKs send it (protocol/README.md): the library name, the frame's address in the library
+ * (`rel_pc` in an Android tombstone, already moved into the call instruction for return addresses), the
+ * library's GNU build ID in hex and, optionally, the symbol the device resolved.
+ */
+export const ELF_FRAME = /^(\s*)at (.+?) \+ 0x([0-9a-fA-F]{1,16}) \{([0-9a-fA-F]{8,80})\}(?: \((.*)\))?\s*$/;
+
+/** The build ID line of a Dart stack trace from a build with `--split-debug-info` (non-symbolic traces). */
+const DART_BUILD_ID = /^build_id: '([0-9a-fA-F]{8,80})'\s*$/m;
+/** A frame of that trace: `#00 abs <absolute address> virt <address in the snapshot> <symbol+offset>`. */
+const DART_FRAME = /^(\s*)#(\d+)\s+abs\s+[0-9a-fA-F]+\s+virt\s+([0-9a-fA-F]{1,16})\b.*$/;
 
 /** A Java or Kotlin frame, as `Throwable.printStackTrace` and Android ANR traces print it. */
 const JVM_FRAME = /^\s*at [\w$.<>-]+\(.*\)\s*$/m;
@@ -116,6 +129,89 @@ export const parseMachO = (bytes: Uint8Array): MachOSlice[] => {
 /** True for the DWARF companion file inside a .dSYM bundle, as opposed to the app binary itself. */
 export const isDsym = (slice: MachOSlice) => slice.fileType === MH_DSYM;
 
+// ───────── ELF files ─────────
+
+export interface ElfFile {
+  /** The GNU build ID in lowercase hex, which Android tombstones and Dart stack traces print. */
+  buildId: string;
+  arch: string;
+  /** False for a stripped library: only exported symbols, no file names or lines. */
+  debugInfo: boolean;
+}
+
+const ELF_MACHINES: Record<number, string> = { 3: "x86", 40: "arm", 62: "x86_64", 183: "arm64", 243: "riscv64" };
+const NT_GNU_BUILD_ID = 3;
+const SHT_NOTE = 7;
+const PT_NOTE = 4;
+
+/**
+ * Reads the GNU build ID, architecture and whether DWARF is present from an ELF file: an unstripped Android
+ * library or a Flutter `.symbols` file. Returns null for anything else or an ELF file without a build ID.
+ */
+export const parseElf = (bytes: Uint8Array): ElfFile | null => {
+  if (bytes.byteLength < 52 || bytes[0] !== 0x7f || bytes[1] !== 0x45 || bytes[2] !== 0x4c || bytes[3] !== 0x46) return null;
+  const wide = bytes[4] === 2;
+  const little = bytes[5] === 1;
+  if ((!wide && bytes[4] !== 1) || (!little && bytes[5] !== 2)) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = (at: number) => view.getUint16(at, little);
+  const u32 = (at: number) => view.getUint32(at, little);
+  const word = (at: number) => (wide ? Number(view.getBigUint64(at, little)) : u32(at));
+  const inside = (at: number, size: number) => at >= 0 && size >= 0 && at + size <= bytes.byteLength;
+  try {
+    const machine = u16(18);
+    const [phoff, shoff] = wide ? [word(32), word(40)] : [u32(28), u32(32)];
+    const [phentsize, phnum, shentsize, shnum, shstrndx] = wide
+      ? [u16(54), u16(56), u16(58), u16(60), u16(62)]
+      : [u16(42), u16(44), u16(46), u16(48), u16(50)];
+    /** The build ID in one note segment or section, if it holds one. */
+    const buildIdIn = (offset: number, size: number) => {
+      if (!inside(offset, size)) return null;
+      for (let at = offset; at + 12 <= offset + size;) {
+        const [namesz, descsz, type] = [u32(at), u32(at + 4), u32(at + 8)];
+        const desc = at + 12 + ((namesz + 3) & ~3);
+        if (!inside(desc, descsz)) return null;
+        const name = new TextDecoder().decode(bytes.subarray(at + 12, at + 12 + namesz)).replace(/\0+$/, "");
+        if (type === NT_GNU_BUILD_ID && name === "GNU" && descsz > 0)
+          return Array.from(bytes.subarray(desc, desc + descsz), (b) => b.toString(16).padStart(2, "0")).join("");
+        at = desc + ((descsz + 3) & ~3);
+      }
+      return null;
+    };
+    let buildId: string | null = null;
+    const sections: { name: number; type: number; offset: number; size: number }[] = [];
+    if (shoff && inside(shoff, shentsize * shnum))
+      for (let i = 0; i < shnum; i++) {
+        const at = shoff + i * shentsize;
+        sections.push({
+          name: u32(at),
+          type: u32(at + 4),
+          offset: wide ? word(at + 24) : u32(at + 16),
+          size: wide ? word(at + 32) : u32(at + 20),
+        });
+      }
+    for (const section of sections) if (!buildId && section.type === SHT_NOTE) buildId = buildIdIn(section.offset, section.size);
+    // Without section headers, the note segments still carry the build ID.
+    if (!buildId && phoff && inside(phoff, phentsize * phnum))
+      for (let i = 0; i < phnum && !buildId; i++) {
+        const at = phoff + i * phentsize;
+        if (u32(at) === PT_NOTE) buildId = buildIdIn(wide ? word(at + 8) : u32(at + 4), wide ? word(at + 32) : u32(at + 16));
+      }
+    if (!buildId) return null;
+    const names = sections[shstrndx];
+    const sectionName = (offset: number) => {
+      if (!names || !inside(names.offset + offset, 1)) return "";
+      const start = names.offset + offset;
+      const end = bytes.indexOf(0, start);
+      return new TextDecoder().decode(bytes.subarray(start, end < 0 ? bytes.byteLength : end));
+    };
+    const debugInfo = sections.some((section) => sectionName(section.name) === ".debug_info");
+    return { buildId, arch: ELF_MACHINES[machine] ?? `machine${machine}`, debugInfo };
+  } catch {
+    return null;
+  }
+};
+
 // ───────── R8 mappings ─────────
 
 export interface R8Mapping {
@@ -182,11 +278,14 @@ export type SymbolicationStatus =
   "symbolicated" | "partial" | "missing_debug_files" | "missing_build" | "toolchain_unavailable" | "failed";
 
 export interface Symbolication {
-  kind: "r8" | "dsym";
+  kind: "r8" | "dsym" | "elf";
   status: SymbolicationStatus;
   /** The resolved stack, or null when it could not be resolved and the original stack stands. */
   stack: string | null;
-  /** Apple images without an uploaded dSYM, as "Name UUID". System libraries never have one. */
+  /**
+   * Images without an uploaded debug file: Apple images as "Name UUID", ELF libraries as "name build-id" and
+   * Dart snapshots as "Dart build-id". System libraries never have one.
+   */
   missing?: string[];
   /** Build an Android stack needs a mapping for. */
   release?: string | null;
@@ -319,6 +418,7 @@ export const createSymbolicator = (
     dsym: db.prepare(
       "SELECT sha256, arch, text_vmaddr, payload FROM debug_files WHERE app_id = ? AND kind = 'dsym' AND uuid = ?",
     ),
+    elf: db.prepare("SELECT sha256, payload FROM debug_files WHERE app_id = ? AND kind = 'elf' AND uuid = ?"),
     cached: db.prepare("SELECT result FROM symbolications WHERE app_id = ? AND error_id = ?"),
     cache: db.prepare("INSERT OR REPLACE INTO symbolications (app_id, error_id, result, created_at) VALUES (?, ?, ?, ?)"),
     invalidate: db.prepare("DELETE FROM symbolications WHERE app_id = ?"),
@@ -349,7 +449,7 @@ export const createSymbolicator = (
   const save = (
     appId: string,
     file: {
-      kind: "r8" | "dsym";
+      kind: "r8" | "dsym" | "elf";
       name: string;
       release?: string | null;
       build?: string | null;
@@ -365,7 +465,8 @@ export const createSymbolicator = (
       shortId(),
       appId,
       file.kind,
-      // One mapping per exact Android build, one dSYM per Mach-O UUID: a new upload replaces the old one.
+      // One mapping per exact Android build, one dSYM per Mach-O UUID, one ELF file per build ID: a new upload
+      // replaces the old one. ELF files keep their build ID in the uuid column.
       file.kind === "r8" ? `${file.release}\n${file.build}` : (file.uuid ?? ""),
       file.name,
       file.release ?? null,
@@ -495,10 +596,108 @@ export const createSymbolicator = (
     };
   };
 
+  /**
+   * ELF frames and Dart frames, grouped by build ID, resolved with llvm-symbolizer on the uploaded ELF file.
+   * ELF frame addresses come already adjusted from the unwinder; Dart frames are return addresses, so the
+   * call instruction before each one is looked up.
+   */
+  const elf = async (appId: string, e: NativeError): Promise<Symbolication> => {
+    const lines = e.stack!.split("\n");
+    const dartBuildId = DART_BUILD_ID.exec(e.stack!)?.[1]?.toLowerCase() ?? null;
+    type Frame = { line: number; indent: string; label: string; where: string; address: bigint; buildId: string; dart: boolean };
+    const frames: Frame[] = [];
+    lines.forEach((text, line) => {
+      const native = ELF_FRAME.exec(text);
+      if (native) {
+        const offset = BigInt("0x" + native[3]!);
+        frames.push({
+          line,
+          indent: native[1]!,
+          label: native[2]!,
+          where: `${native[2]!} + 0x${offset.toString(16)}`,
+          address: offset,
+          buildId: native[4]!.toLowerCase(),
+          dart: false,
+        });
+        return;
+      }
+      const dart = dartBuildId ? DART_FRAME.exec(text) : null;
+      if (dart) {
+        const virt = BigInt("0x" + dart[3]!);
+        frames.push({
+          line,
+          indent: dart[1]!,
+          label: `#${dart[2]!}`,
+          where: `virt 0x${virt.toString(16)}`,
+          address: virt > 0n ? virt - 1n : virt,
+          buildId: dartBuildId!,
+          dart: true,
+        });
+      }
+    });
+    const byBuild = new Map<string, Frame[]>();
+    for (const f of frames) byBuild.set(f.buildId, [...(byBuild.get(f.buildId) ?? []), f]);
+    // atos reads only Mach-O files.
+    if (toolchain.symbolizer?.kind !== "llvm") {
+      const known = [...byBuild.keys()].some((id) => q.elf.get(appId, id));
+      return { kind: "elf", status: known ? "toolchain_unavailable" : "missing_debug_files", stack: null };
+    }
+    const missing: string[] = [];
+    const resolved = new Map<number, Resolved[]>();
+    let failed = false;
+    for (const [buildId, group] of byBuild) {
+      const row = q.elf.get(appId, buildId) as { sha256: string; payload: Uint8Array } | undefined;
+      if (!row) {
+        missing.push(`${group[0]!.dart ? "Dart" : group[0]!.label} ${buildId}`);
+        continue;
+      }
+      const path = await materialize(row.sha256, row.payload);
+      const addresses = group.map((f) => "0x" + f.address.toString(16));
+      const command = [
+        toolchain.symbolizer.command,
+        "--obj=" + path,
+        "--output-style=JSON",
+        "--inlining",
+        "--demangle",
+        ...addresses,
+      ];
+      try {
+        const parsed = parseLlvm(await limit(() => run(command, { timeoutMs })), addresses.length);
+        parsed.forEach((p, i) => {
+          if (p) resolved.set(group[i]!.line, p);
+        });
+      } catch {
+        failed = true;
+      }
+    }
+    if (resolved.size === 0) return { kind: "elf", status: failed ? "failed" : "missing_debug_files", stack: null, missing };
+    const byLine = new Map(frames.map((f) => [f.line, f]));
+    const out = lines.flatMap((text, i) => {
+      const r = resolved.get(i);
+      const f = byLine.get(i);
+      if (!r || !f) return [text];
+      return r.map((x, j) =>
+        f.dart
+          ? `${f.indent}${f.label} ${describe(x)}${j < r.length - 1 ? " (inlined)" : ""}`
+          : `${f.indent}at ${describe(x)} ${j < r.length - 1 ? "(inlined)" : `in ${f.where}`}`,
+      );
+    });
+    return {
+      kind: "elf",
+      status: missing.length || failed || resolved.size < frames.length ? "partial" : "symbolicated",
+      stack: out.join("\n"),
+      missing,
+      ...(failed ? { retry: true } : {}),
+    };
+  };
+
   /** Which native tool a stack needs, or null when it is not a native stack (JavaScript uses source maps). */
-  const kindOf = (e: NativeError): "r8" | "dsym" | null => {
+  const kindOf = (e: NativeError): "r8" | "dsym" | "elf" | null => {
     if (!e.stack) return null;
-    if (e.stack.split("\n").some((l) => APPLE_FRAME.test(l))) return "dsym";
+    const lines = e.stack.split("\n");
+    if (lines.some((l) => APPLE_FRAME.test(l))) return "dsym";
+    if (lines.some((l) => ELF_FRAME.test(l)) || (DART_BUILD_ID.test(e.stack) && lines.some((l) => DART_FRAME.test(l))))
+      return "elf";
     if (e.platform?.toLowerCase() === "android" && JVM_FRAME.test(e.stack)) return "r8";
     return null;
   };
@@ -508,7 +707,7 @@ export const createSymbolicator = (
     if (!kind) return null;
     const hit = q.cached.get(appId, e.id) as { result: string } | undefined;
     if (hit) return parse<Symbolication>(hit.result);
-    const result = kind === "r8" ? await retrace(appId, e) : await apple(appId, e);
+    const result = kind === "r8" ? await retrace(appId, e) : kind === "dsym" ? await apple(appId, e) : await elf(appId, e);
     // Toolchain and timeout failures may be transient, so only lasting answers are cached.
     const { retry, ...answer } = result;
     if (!retry && result.status !== "failed" && result.status !== "toolchain_unavailable")

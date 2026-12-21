@@ -46,7 +46,7 @@ import {
   type AttributionModel,
   type CampaignField,
 } from "./attribution.ts";
-import { createSymbolicator, isDsym, parseMachO, parseR8, type Toolchain } from "./native.ts";
+import { createSymbolicator, isDsym, parseElf, parseMachO, parseR8, type Toolchain } from "./native.ts";
 import { createPrivacy, privacySchema } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import {
@@ -907,6 +907,29 @@ export const createApp = (db: DB, config: Config) => {
         }));
         c.audit.details = { kind: "dsym", name, uuids: files.map((f) => f.uuid) };
         return json({ files });
+      }),
+    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/debug-files/elf",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const bytes = yield* c.bytes;
+        const file = parseElf(bytes);
+        if (!file)
+          return json(
+            { error: "An ELF file with a GNU build ID is required: an unstripped .so library or a Flutter .symbols file" },
+            400,
+          );
+        const name = debugName.safeParse(c.query("name")).data ?? "library.so";
+        const id = symbols.save(a.id, { kind: "elf", name, uuid: file.buildId, arch: file.arch, payload: bytes });
+        c.audit.details = { kind: "elf", name, buildId: file.buildId };
+        c.audit.target = id;
+        return json({ files: [{ id, kind: "elf", buildId: file.buildId, arch: file.arch, debugInfo: file.debugInfo }] });
       }),
     { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
   );

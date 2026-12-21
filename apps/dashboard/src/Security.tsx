@@ -795,7 +795,9 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
               `the R8 mapping of ${str(d.release) ?? "?"} (${str(d.build) ?? "?"})`,
               `el mapping de R8 de ${str(d.release) ?? "?"} (${str(d.build) ?? "?"})`,
             )
-          : tr(`the dSYM ${quote(str(d.name) ?? "?")}`, `el dSYM ${quote(str(d.name) ?? "?")}`);
+          : d.kind === "elf"
+            ? tr(`the ELF symbols ${quote(str(d.name) ?? "?")}`, `los símbolos ELF ${quote(str(d.name) ?? "?")}`)
+            : tr(`the dSYM ${quote(str(d.name) ?? "?")}`, `el dSYM ${quote(str(d.name) ?? "?")}`);
       return removed ? tr(`Deleted ${what}`, `Eliminó ${what}`) : tr(`Uploaded ${what}`, `Subió ${what}`);
     }
     case "user.export":

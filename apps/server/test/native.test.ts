@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { nowMillis } from "../src/util.ts";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
-import { isDsym, parseAtos, parseLlvm, parseMachO, parseR8, resolveToolchain, type Toolchain } from "../src/native.ts";
+import { isDsym, parseAtos, parseElf, parseLlvm, parseMachO, parseR8, resolveToolchain, type Toolchain } from "../src/native.ts";
 
 // Fixtures come from the real toolchains; fixtures/native/generate.sh rebuilds them.
 const fixture = (path: string) => Bun.file(new URL(`./fixtures/native/${path}`, import.meta.url));
 const mapping = await fixture("r8/mapping.txt").text();
 const obfuscated = await fixture("r8/trace.txt").text();
 const dwarf = await fixture("apple/Checkout.dwarf").bytes();
+const library = await fixture("elf/libcheckout.so").bytes();
+const strippedLibrary = await fixture("elf/libcheckout-stripped.so").bytes();
 
 const ARM64 = "7240C87C-8BC8-3118-B7EA-C4EDE7C9382A";
 const X86_64 = "0ABCAD89-C1F5-3DA6-BA91-4C61921D5D4F";
@@ -23,7 +25,34 @@ const appleStack = [
   `  at libdyld.dylib + 0x1a2c {${SYSTEM}}`,
 ].join("\n");
 
+// The fixture library's GNU build ID, and addresses of its frames: the faulting load in charge(), then the
+// call instructions in pay() and checkout(), as an Android tombstone reports them (llvm-objdump -d).
+const BUILD_ID = "dbfdf43ad8cb33430e9a822e9146121d2cce4a4f";
+const LIBC = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+const tombstoneStack = [
+  "AndroidNativeCrash: SIGSEGV (SEGV_MAPERR)",
+  `  at libcheckout.so + 0x604 {${BUILD_ID}}`,
+  `  at libcheckout.so + 0x628 {${BUILD_ID}}`,
+  `  at libcheckout.so + 0x664 {${BUILD_ID}} (checkout+40)`,
+  `  at libc.so + 0x5a2c8 {${LIBC}} (__libc_init+92)`,
+].join("\n");
+// A Dart stack from a Flutter build with --split-debug-info, with the fixture library standing in for the
+// .symbols file: Dart frames carry return addresses, so each points just after its call.
+const dartStack = [
+  "*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***",
+  "pid: 4021, tid: 4057, name 1.ui",
+  "os: android arch: arm64 comp: yes sim: no",
+  `build_id: '${BUILD_ID}'`,
+  "isolate_dso_base: 7a0f200000, vm_dso_base: 7a0f200000",
+  "isolate_instructions: 7a0f2b4000, vm_instructions: 7a0f2a0000",
+  "    #00 abs 0000007a0f200605 virt 0000000000000605 _kDartIsolateSnapshotInstructions+0x605",
+  "    #01 abs 0000007a0f20062c virt 000000000000062c _kDartIsolateSnapshotInstructions+0x62c",
+  "    #02 abs 0000007a0f200668 virt 0000000000000668 _kDartIsolateSnapshotInstructions+0x668",
+].join("\n");
+
 const toolchain = resolveToolchain(process.env);
+// atos reads only Mach-O files, so ELF and Dart symbolication needs llvm-symbolizer.
+const llvm = toolchain.symbolizer?.kind === "llvm";
 // These tests start the real toolchains (a JVM for retrace, llvm-symbolizer). A cold CI runner can take
 // longer than bun's 5 s default for the first call; the server gives each tool 20 s.
 const TOOLCHAIN_TEST_TIMEOUT_MS = 30_000;
@@ -80,6 +109,11 @@ const uploadMapping = (release: string, build: string, body: string = mapping, t
     body,
     ...(token ? { token } : {}),
   });
+const uploadElf = (body: Uint8Array = library, name = "libcheckout.so") =>
+  call(`/api/apps/${created.id}/debug-files/elf?name=${name}`, {
+    method: "PUT",
+    body: new Blob([body as Uint8Array<ArrayBuffer>]),
+  });
 const uploadDsym = (body: Uint8Array = dwarf) =>
   call(`/api/apps/${created.id}/debug-files/dsym?name=Checkout`, {
     method: "PUT",
@@ -102,6 +136,18 @@ describe("debug file parsing", () => {
     expect(parseMachO(new Uint8Array([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x3d, 0, 0, 0, 0]))).toEqual([]);
     expect(parseMachO(new TextEncoder().encode("not a binary"))).toEqual([]);
     expect(parseMachO(dwarf.subarray(0, 40))).toEqual([]);
+  });
+
+  it("reads the build ID, architecture and debug info of ELF files", () => {
+    expect(parseElf(library)).toEqual({ buildId: BUILD_ID, arch: "arm64", debugInfo: true });
+    expect(parseElf(strippedLibrary)).toEqual({ buildId: BUILD_ID, arch: "arm64", debugInfo: false });
+    expect(parseElf(dwarf)).toBeNull();
+    expect(parseElf(new TextEncoder().encode("\x7fELF but not really"))).toBeNull();
+    // Without a GNU build ID nothing could match the file to a crash.
+    const noBuildId = library.slice();
+    const at = Buffer.from(noBuildId).indexOf(Buffer.from(BUILD_ID, "hex"));
+    noBuildId.fill(0, at - 16, at);
+    expect(parseElf(noBuildId)).toBeNull();
   });
 
   it("recognizes R8 mappings and their map ID", () => {
@@ -173,6 +219,20 @@ describe("debug file uploads", () => {
     expect(actions).toContain("debugfile.delete");
   });
 
+  it("accepts only ELF files with a build ID and stores one per build ID", async () => {
+    expect((await uploadElf(dwarf)).status).toBe(400);
+    const first = await uploadElf();
+    expect(first.status).toBe(200);
+    expect(first.body.files).toEqual([
+      { id: expect.any(String), kind: "elf", buildId: BUILD_ID, arch: "arm64", debugInfo: true },
+    ]);
+    // The same build ID replaces the stored file, even when it arrives without debug info.
+    const again = await uploadElf(strippedLibrary);
+    expect(again.body.files[0]).toMatchObject({ id: first.body.files[0].id, debugInfo: false });
+    const files = (await call(`/api/apps/${created.id}/debug-files`)).body.files;
+    expect(files).toEqual([expect.objectContaining({ kind: "elf", uuid: BUILD_ID, arch: "arm64", name: "libcheckout.so" })]);
+  });
+
   it("requires the sourcemaps scope and access to the app", async () => {
     const make = async (scopes: string[], apps?: string[]) =>
       (
@@ -211,6 +271,10 @@ describe("native symbolication", () => {
     expect(again.rawStack).toBe(obfuscated);
     const apple = await crash(appleStack, { platform: "ios", appVersion: "1.4.0" }, "MetricKitCrash");
     expect(apple.symbolication).toMatchObject({ kind: "dsym", status: "missing_debug_files" });
+    const native = await crash(tombstoneStack, { platform: "android", appVersion: "1.4.0" }, "AndroidNativeCrash");
+    expect(native.symbolication).toMatchObject({ kind: "elf", status: "missing_debug_files" });
+    const dart = await crash(dartStack, { platform: "android", appVersion: "1.4.0" }, "StateError");
+    expect(dart.symbolication).toMatchObject({ kind: "elf", status: "missing_debug_files" });
     // JavaScript stacks keep using source maps.
     const js = await crash("TypeError: x\n    at pay (index.bundle:1:2)", { platform: "ios", appVersion: "1.4.0" }, "TypeError");
     expect(js.symbolication).toBeNull();
@@ -267,6 +331,95 @@ describe("native symbolication", () => {
   );
 });
 
+describe("ELF and Dart symbolication", () => {
+  it.skipIf(!llvm)(
+    "symbolicates tombstone frames by build ID and keeps system libraries as the device named them",
+    async () => {
+      await setup(toolchain);
+      const before = await crash(tombstoneStack, { platform: "android", appVersion: "1.4.0" }, "AndroidNativeCrash");
+      expect(before.symbolication).toMatchObject({ kind: "elf", status: "missing_debug_files" });
+      expect(before.symbolication.missing).toEqual([`libcheckout.so ${BUILD_ID}`, `libc.so ${LIBC}`]);
+      await uploadElf();
+      const latest = (await call(`/api/apps/${created.id}/issues/${before.issue_id}`)).body.latest;
+      expect(latest.symbolication).toMatchObject({ kind: "elf", status: "partial", missing: [`libc.so ${LIBC}`] });
+      expect(latest.stack.split("\n")).toEqual([
+        "AndroidNativeCrash: SIGSEGV (SEGV_MAPERR)",
+        "  at charge (checkout.c:3) in libcheckout.so + 0x604",
+        // Tombstone addresses of callers already point at the call, so they are not adjusted again.
+        "  at pay (checkout.c:5) in libcheckout.so + 0x628",
+        "  at checkout (checkout.c:9) in libcheckout.so + 0x664",
+        `  at libc.so + 0x5a2c8 {${LIBC}} (__libc_init+92)`,
+      ]);
+      expect(latest.rawStack).toBe(tombstoneStack);
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
+
+  it.skipIf(!llvm)(
+    "symbolicates Dart stacks from the build ID of the trace and the call before each return address",
+    async () => {
+      await setup(toolchain);
+      await uploadElf(library, "app.android-arm64.symbols");
+      const latest = await crash(dartStack, { platform: "android", appVersion: "1.4.0" }, "StateError");
+      expect(latest.symbolication).toMatchObject({ kind: "elf", status: "symbolicated", missing: [] });
+      const lines = latest.stack.split("\n");
+      expect(lines.slice(0, 6)).toEqual(dartStack.split("\n").slice(0, 6));
+      expect(lines.slice(6)).toEqual([
+        "    #00 charge (checkout.c:3)",
+        "    #01 pay (checkout.c:5)",
+        "    #02 checkout (checkout.c:9)",
+      ]);
+      // A trace from another build is not resolved with this file.
+      const other = await crash(dartStack.replaceAll(BUILD_ID, "ab".repeat(20)), { platform: "android" }, "RangeError");
+      expect(other.symbolication).toMatchObject({
+        kind: "elf",
+        status: "missing_debug_files",
+        missing: [`Dart ${"ab".repeat(20)}`],
+      });
+      expect(other.stack).toBe(dartStack.replaceAll(BUILD_ID, "ab".repeat(20)));
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
+
+  it("keeps debug files when it widens an older database for ELF files", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const dir = `${(await import("node:os")).tmpdir()}/pulso-elf-${nowMillis()}`;
+    await Bun.$`mkdir -p ${dir}`.quiet();
+    try {
+      const old = new DatabaseSync(`${dir}/pulso.db`);
+      old.exec(`CREATE TABLE apps (id TEXT PRIMARY KEY);
+        INSERT INTO apps VALUES ('a');
+        CREATE TABLE debug_files (
+          id TEXT PRIMARY KEY,
+          app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL CHECK (kind IN ('r8', 'dsym')),
+          key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          release TEXT, build TEXT, uuid TEXT, arch TEXT, text_vmaddr TEXT, map_id TEXT,
+          size INTEGER NOT NULL, sha256 TEXT NOT NULL, uploaded_at INTEGER NOT NULL,
+          payload BLOB NOT NULL,
+          UNIQUE (app_id, kind, key)
+        );
+        INSERT INTO debug_files VALUES ('f1', 'a', 'r8', '1.0\n1', 'mapping.txt', '1.0', '1', NULL, NULL, NULL, 'm', 3, 'sha', 1, x'616263');`);
+      old.close();
+      const db = openDb(`${dir}/pulso.db`);
+      expect(db.prepare("SELECT id, kind, payload FROM debug_files").all()).toEqual([
+        { id: "f1", kind: "r8", payload: new Uint8Array([97, 98, 99]) },
+      ]);
+      db.prepare(
+        "INSERT INTO debug_files (id, app_id, kind, key, name, size, sha256, uploaded_at, payload) VALUES ('f2', 'a', 'elf', 'b', 'x.so', 1, 's', 1, x'00')",
+      ).run();
+      const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'debug_files'").all();
+      expect(indexes.map((i: any) => i.name)).toEqual(expect.arrayContaining(["debug_files_uuid", "debug_files_build"]));
+      db.close();
+      // A second start leaves the widened table alone.
+      openDb(`${dir}/pulso.db`).close();
+    } finally {
+      await Bun.$`rm -rf ${dir}`.quiet();
+    }
+  });
+});
+
 describe("native grouping", () => {
   it("groups Apple crashes by the first app frame, ignoring system images and the UUID", async () => {
     const { topFrame } = await import("../src/fingerprint.ts");
@@ -279,9 +432,86 @@ describe("native grouping", () => {
     expect(topFrame(stack)).toBe("at Checkout + 0x4b4");
     expect(topFrame(`  at libsystem_kernel.dylib + 0x7a1c {${SYSTEM}}`)).toBe("at libsystem_kernel.dylib + 0x7a1c");
   });
+
+  it("groups ELF crashes by the first app library frame, ignoring system libraries and the build ID", async () => {
+    const { topFrame } = await import("../src/fingerprint.ts");
+    const stack = [
+      "AndroidNativeCrash: SIGABRT",
+      `  at libc.so + 0x8e1c {${LIBC}} (abort+164)`,
+      `  at libc++_shared.so + 0x1234 {${LIBC}}`,
+      `  at libcheckout.so + 0x6A0 {${BUILD_ID}} (pay+20)`,
+    ].join("\n");
+    expect(topFrame(stack)).toBe("at libcheckout.so + 0x6a0");
+    expect(topFrame(`  at libc.so + 0x8e1c {${LIBC}} (abort+164)`)).toBe("at libc.so + 0x8e1c");
+  });
 });
 
+/** Serves the app on a local port for the CLI, and runs the CLI against it. */
+const withCli = async (
+  run: (cli: (args: string[]) => Promise<{ code: number; text: string }>, endpoint: string) => Promise<void>,
+) => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      const url = new URL(req.url);
+      return app.request(url.pathname + url.search, { method: req.method, headers: req.headers, body: await req.arrayBuffer() });
+    },
+  });
+  // Asynchronous, so this process keeps serving the CLI's requests.
+  const cli = async (args: string[]) => {
+    const proc = Bun.spawn(["bun", new URL("../../../packages/cli/index.js", import.meta.url).pathname, ...args], {
+      env: { ...process.env, PULSO_API_TOKEN: ADMIN },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    return { code, text: out + err };
+  };
+  try {
+    await run(cli, `http://127.0.0.1:${server.port}`);
+  } finally {
+    void server.stop(true);
+  }
+};
+
 describe("CLI uploads", () => {
+  it(
+    "uploads every ELF file of a folder and skips other files",
+    async () => {
+      await setup();
+      const dir = `${(await import("node:os")).tmpdir()}/pulso-cli-elf-${nowMillis()}`;
+      await Bun.write(`${dir}/symbols/app.android-arm64.symbols`, library, { createPath: true });
+      await Bun.write(`${dir}/lib/arm64-v8a/libcheckout.so`, strippedLibrary, { createPath: true });
+      await Bun.write(`${dir}/lib/arm64-v8a/README.txt`, "not a library");
+      try {
+        await withCli(async (cli, endpoint) => {
+          const empty = await cli([
+            "upload-symbols",
+            "--endpoint",
+            endpoint,
+            "--app",
+            created.id,
+            "--file",
+            `${dir}/lib/arm64-v8a/README.txt`,
+          ]);
+          expect(empty.code).toBe(1);
+          expect(empty.text).toContain("No ELF symbol file found");
+          const out = await cli(["upload-symbols", "--endpoint", endpoint, "--app", created.id, "--file", dir]);
+          expect(out.code).toBe(0);
+          // Both files carry the same build ID, so the second upload replaces the first.
+          expect(out.text).toContain(`Symbols saved: libcheckout.so (arm64 ${BUILD_ID}, no debug info)`);
+          expect(out.text).toContain(`Symbols saved: app.android-arm64.symbols (arm64 ${BUILD_ID})`);
+          const files = (await call(`/api/apps/${created.id}/debug-files`)).body.files as { kind: string; name: string }[];
+          expect(files).toEqual([expect.objectContaining({ kind: "elf", name: "app.android-arm64.symbols" })]);
+        });
+      } finally {
+        await Bun.$`rm -rf ${dir}`.quiet();
+      }
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
+
   it("uploads an R8 mapping and every DWARF file of a .dSYM bundle", async () => {
     await setup();
     const server = Bun.serve({

@@ -16,9 +16,17 @@ Error events keep `stack` as free text, so existing clients stay valid. Native S
 
 - **Apple** (MetricKit crashes and hangs): one frame per line, innermost first, as `at <image> + 0x<offset> {<UUID>}`. `<image>` is the binary name, `<offset>` the hexadecimal distance from the start of the image's `__TEXT` segment (MetricKit's `offsetIntoBinaryTextSegment`) and `<UUID>` the image's Mach-O UUID in its usual 8-4-4-4-12 form. Every frame after the first of a block is read as a return address. Other lines, such as a heading, pass through unchanged.
 - **Android** (JVM crashes and ANR traces): Java stack trace text, `at <class>.<method>(<file>:<line>)`. Send `ctx.appVersion` and `ctx.buildNumber`; R8 mappings are matched by both.
+- **Android native libraries** (NDK): one frame per line, innermost first, as `at <library> + 0x<offset> {<build ID>}`, optionally followed by ` (<function>+<offset>)`. `<library>` is the file name without its path, `<offset>` the hexadecimal program counter relative to the library's load address (a tombstone's `rel_pc`, already adjusted for return addresses, so it is looked up as sent) and `<build ID>` the library's GNU build ID in lowercase hexadecimal.
+- **Flutter** (Dart): the `StackTrace` text as Dart prints it. Builds with `--split-debug-info` print a non-symbolic trace with a `build_id: '<build ID>'` line and frames as `#NN abs <address> virt <address> …`; the `virt` address is matched with the `.symbols` file of that build ID and read as a return address.
 
 ```text
 MetricKitCrash: EXC_BAD_ACCESS (SIGSEGV)
   at MyApp + 0x4b4 {7240C87C-8BC8-3118-B7EA-C4EDE7C9382A}
   at libdyld.dylib + 0x1a2c {0B1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9}
+```
+
+```text
+NativeCrash: SIGSEGV (SEGV_MAPERR)
+  at libcheckout.so + 0x604 {dbfdf43ad8cb33430e9a822e9146121d2cce4a4f} (charge+12)
+  at libc.so + 0x5c1e4 {a3c1f2e0d4b5968778695a4b3c2d1e0f}
 ```
