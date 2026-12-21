@@ -513,6 +513,7 @@ const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: s
             label={(d) => String(d.value)}
             value={(d) => d.count}
             format={(v) => `${int(v)}${share(v, q.answered)}`}
+            hideZeroBars
           />
         </>
       )}
@@ -530,7 +531,13 @@ const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: s
               value={`${int(q.detractors)}${share(q.detractors, q.answered)}`}
             />
           </div>
-          <BarList rows={q.distribution} label={(d) => String(d.value)} value={(d) => d.count} format={(v) => int(v)} />
+          <BarList
+            rows={q.distribution}
+            label={(d) => String(d.value)}
+            value={(d) => d.count}
+            format={(v) => `${int(v)}${share(v, q.answered)}`}
+            hideZeroBars
+          />
         </>
       )}
       {(q.type === "single" || q.type === "multiple") && (
@@ -539,6 +546,7 @@ const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: s
           label={(c) => c.choice}
           value={(c) => c.count}
           format={(v) => `${int(v)}${share(v, q.answered)}`}
+          hideZeroBars
         />
       )}
       {q.type === "text" && <TextAnswers appId={appId} surveyId={surveyId} questionId={q.id} first={q.answers} />}
@@ -623,8 +631,8 @@ const SurveyDetail = ({ appId, survey }: { appId: string; survey: Survey }) => {
             <li key={q.id}>
               {q.prompt}{" "}
               <span className="muted small">
-                ({TYPE_LABEL[q.type]}
-                {q.required ? `, ${tr("required", "obligatoria")}` : ""})
+                · {TYPE_LABEL[q.type]}
+                {q.required ? ` · ${tr("required", "obligatoria")}` : ""}
               </span>
             </li>
           ))}
@@ -715,24 +723,23 @@ const SurveyPage = ({ appId, id, editing }: { appId: string; id: string; editing
 const SurveyList = ({ appId }: { appId: string }) => {
   const canWrite = useAccess().can("write");
   const { data, error, reload } = useApi<{ surveys: SurveySummary[] }>(base(appId));
-  const titleId = useId();
   const list = data?.surveys;
+  // The tab header above already says "Surveys", so the list repeats no heading of its own.
   return (
-    <section className="card stack" aria-labelledby={titleId}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id={titleId}>{tr("Surveys", "Encuestas")}</h2>
+    <section className="card stack" aria-label={tr("Survey list", "Lista de encuestas")}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+        <p className="muted small" style={{ margin: 0 }}>
+          {tr(
+            "Ask short questions inside your app. The SDK delivers each survey to the right people and your app shows it with its own design.",
+            "Haz preguntas breves dentro de tu app. El SDK entrega cada encuesta a las personas adecuadas y tu app la muestra con su propio diseño.",
+          )}
+        </p>
         {canWrite && (
           <button type="button" className="primary" onClick={() => go(`/apps/${appId}/surveys/new`)}>
             {tr("New survey", "Nueva encuesta")}
           </button>
         )}
       </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "Ask short questions inside your app. The SDK delivers each survey to the right people and your app shows it with its own design.",
-          "Haz preguntas breves dentro de tu app. El SDK entrega cada encuesta a las personas adecuadas y tu app la muestra con su propio diseño.",
-        )}
-      </p>
       {error && (
         <div className="error-box" role="alert">
           {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>

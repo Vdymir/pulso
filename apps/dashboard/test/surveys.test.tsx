@@ -12,6 +12,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   window.location.hash = "";
+  // The language test below reloads the modules in Spanish; later files must get English ones again.
+  vi.resetModules();
 });
 
 const principal = (role: "editor" | "viewer", permissions: Principal["permissions"]): Principal => ({
@@ -322,3 +324,43 @@ it("keeps viewers out of the editor and hides the controls", async () => {
   expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 });
+
+it.each([
+  ["en", "Surveys", "· Rating (1–5) · required", "· NPS (0–10)", "3 (30.0%)", "0 (0.0%)"],
+  ["es", "Encuestas", "· Valoración (1–5) · obligatoria", "· NPS (0–10)", "3 (30,0 %)", "0 (0,0 %)"],
+] as const)(
+  "shows one title, flat question labels and NPS shares without zero bars (%s)",
+  async (lang, title, rating, nps, three, zero) => {
+    localStorage.setItem("pulso:language", lang);
+    vi.resetModules();
+    const { AppView: View } = await import("../src/AppView.tsx");
+    const { AccessProvider: Access } = await import("../src/session.tsx");
+    const summary: SurveySummary = { ...survey, counts: { shown: 0, dismissed: 0, completed: 0 } };
+    serve({
+      "GET /api/apps/app_1": () => Response.json(app),
+      "GET /api/apps/app_1/surveys": () => Response.json({ surveys: [summary] }),
+      "GET /api/apps/app_1/surveys/s1": () => Response.json(survey),
+      "GET /api/apps/app_1/surveys/s1/results": () => Response.json(results(survey)),
+    });
+    const view = (sub: string[]) => (
+      <Access principal={editor}>
+        <View appId="app_1" tab="surveys" sub={sub} />
+      </Access>
+    );
+
+    const { rerender } = render(view([]));
+    await screen.findByRole("link", { name: "Checkout feedback" });
+    expect(screen.getAllByRole("heading", { name: title })).toHaveLength(1);
+
+    rerender(view(["s1"]));
+    const card = await screen.findByTestId("question-nps");
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(items).toContain(`How was checkout? ${rating}`);
+    expect(items).toContain(`Would you recommend us? ${nps}`);
+    expect(items.some((text) => text.includes("(("))).toBe(false);
+    // Values 9 and 10 got 3 answers each out of 10; the other nine values got none and draw no bar.
+    expect(within(card).getAllByText(three)).toHaveLength(2);
+    expect(within(card).getAllByText(zero)).toHaveLength(9);
+    expect(card.querySelectorAll(".bar")).toHaveLength(2);
+  },
+);
