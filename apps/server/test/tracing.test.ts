@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from "bun:test";
 import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../src/app.ts";
 import { type DB, openDb } from "../src/db.ts";
-import { nowMillis } from "../src/util.ts";
+import { nowMillis, shortId } from "../src/util.ts";
 
 const ADMIN = "adm_test";
 const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -123,7 +123,8 @@ it("groups startup by type and screen loads by screen", async () => {
 });
 
 it("adds the span columns to databases created before tracing", () => {
-  const path = `${process.env.TMPDIR ?? "/tmp"}/pulso-trace-${nowMillis()}-${seq}.db`;
+  // A random name, not one from the clock: test runs that share the temporary folder can start in the same millisecond.
+  const path = `${process.env.TMPDIR ?? "/tmp"}/pulso-trace-${shortId()}.db`;
   const old = new DatabaseSync(path);
   old.exec(`CREATE TABLE apps (id TEXT PRIMARY KEY);
     CREATE TABLE perf (id TEXT PRIMARY KEY, app_id TEXT NOT NULL, ts INTEGER NOT NULL, name TEXT NOT NULL, value REAL NOT NULL,
