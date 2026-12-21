@@ -22,15 +22,33 @@ const OPTIONS = {
   platform: { type: "string" },
   map: { type: "string" },
 };
+// App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
+// value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
+const isFlag = (arg) =>
+  arg === "--" || arg === "-h" || (arg.startsWith("--") && Object.hasOwn(OPTIONS, arg.slice(2).split("=")[0]));
+const args = [];
+for (let i = 2; i < process.argv.length; i++) {
+  const arg = process.argv[i];
+  const next = process.argv[i + 1];
+  if (arg === "--") {
+    args.push(...process.argv.slice(i));
+    break;
+  }
+  const name = arg.startsWith("--") ? arg.slice(2) : "";
+  if (Object.hasOwn(OPTIONS, name) && OPTIONS[name].type === "string" && next?.startsWith("-") && !isFlag(next)) {
+    args.push(`${arg}=${next}`);
+    i++;
+  } else args.push(arg);
+}
 let parsed;
 let parseError;
 try {
-  parsed = parseArgs({ allowPositionals: true, options: OPTIONS });
+  parsed = parseArgs({ args, allowPositionals: true, options: OPTIONS });
 } catch (error) {
   if (!error?.code?.startsWith("ERR_PARSE_ARGS_")) throw error;
   parseError = error;
   // Read the command and --lang leniently so the error can be reported in the right language.
-  parsed = parseArgs({ allowPositionals: true, strict: false, options: OPTIONS });
+  parsed = parseArgs({ args, allowPositionals: true, strict: false, options: OPTIONS });
 }
 const { positionals, values } = parsed;
 const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
