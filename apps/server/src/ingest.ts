@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type DB, json, parse, tx } from "./db.ts";
 import { CAMPAIGN_EVENT, sanitizeCampaign } from "./attribution.ts";
+import { isAutocaptureEvent, sanitizeAutocapture } from "./autocapture.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import { nowMillis, DAY, shortId } from "./util.ts";
 
@@ -123,6 +124,13 @@ export interface IssueEvent {
 }
 const keep: Scrubber = (value) => value;
 
+/**
+ * Reserved autocapture events keep only their listed props (see autocapture.ts). This runs before scrubbing, so a
+ * value with an email is dropped instead of being stored masked.
+ */
+const withAutocaptureProps = (e: IngestEvent): IngestEvent =>
+  e.kind === "track" && isAutocaptureEvent(e.name) ? { ...e, props: sanitizeAutocapture(e.name, e.props) } : e;
+
 export const createIngest = (
   db: DB,
   opts: {
@@ -233,7 +241,7 @@ export const createIngest = (
     const clean = opts.scrubberFor?.(appId) ?? keep;
     for (const item of raw) {
       const parsed = eventSchema.safeParse(item);
-      if (parsed.success) events.push(clean(parsed.data));
+      if (parsed.success) events.push(clean(withAutocaptureProps(parsed.data)));
       else rejected++;
     }
     const deviceInfo = device && clean(device);

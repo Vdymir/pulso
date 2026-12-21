@@ -5,7 +5,7 @@ import { createFlagStore, type FlagContext, readEnabled, readFlag } from "./flag
 import { installGlobalHandlers } from "./handlers.js";
 
 import { PersistentQueue } from "./queue.js";
-import { clip, clipOptional, LIMITS, safeAttrs, safeRecord } from "./sanitize.js";
+import { clip, clipOptional, LIMITS, reservedProps, safeAttrs, safeRecord } from "./sanitize.js";
 import { redact } from "./privacy.js";
 import { createSessions } from "./session.js";
 import { createWriter, defaultStorage, readJson } from "./storage.js";
@@ -13,6 +13,7 @@ import { classify, createTransport, PulsoClosedError, PulsoDisabledError } from 
 import type {
   FetchLike,
   Attrs,
+  AutocaptureOptions,
   CaptureOptions,
   EventContext,
   FeedbackKind,
@@ -31,7 +32,7 @@ import type {
 } from "./types.js";
 import { allowsPropagation, formatTraceparent, hexId, parseTraceparent, type TraceContext } from "./trace.js";
 import { normalizeUrl } from "./url.js";
-import { detectPlatform, monotonic, noop, randomId, runtimeGlobals, unref, within } from "./util.js";
+import { detectPlatform, isRecord, monotonic, noop, randomId, runtimeGlobals, unref, within } from "./util.js";
 
 const MAX_QUEUE = 500;
 const BATCH_SIZE = 50;
@@ -166,6 +167,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     feedback: `${ns}:feedback`,
     session: `${ns}:session`,
     owner: `${ns}:owner`,
+    version: `${ns}:version`,
   };
 
   // ───────── Contexto ─────────
@@ -324,8 +326,54 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         throw error;
       }));
 
+  // ───────── Autocapture ─────────
+  const autocapture = options.autocapture;
+  const autocaptures = (key: keyof AutocaptureOptions) =>
+    autocapture === true || (typeof autocapture === "object" && autocapture?.[key] === true);
+  // An app lifecycle exists only where the app passes React Native's AppState: never on the web.
+  const lifecycle = autocaptures("lifecycle") && options.appState !== undefined;
+  /** Reserved autocapture events carry only their own props: never super properties or URLs. */
+  const trackAuto = (name: string, props: Props = {}) => {
+    const rate = options.eventSampleRates?.[name];
+    if (typeof rate === "number" && Math.random() >= rate) return;
+    if (!analytics || closed) return;
+    sessions.touch();
+    emit({ ...base(), kind: "track", name, ...(Object.keys(props).length > 0 ? { props } : {}) });
+    breadcrumbs.add("track", name);
+  };
+  let lifecycleStarted = false;
+  let opened = false;
+  let inBackground = false;
+  const appOpened = () => {
+    trackAuto("app_opened", { fromBackground: opened });
+    opened = true;
+  };
+  /** Compare the stored version and build with the current ones, then store the current ones. */
+  const detectInstall = (stored: unknown, hadState: boolean) => {
+    const version = ctx.appVersion;
+    if (!version) return;
+    const build = ctx.buildNumber ?? null;
+    if (isRecord(stored) && typeof stored.version === "string") {
+      const previousBuild = typeof stored.build === "string" ? stored.build : null;
+      if (stored.version !== version || previousBuild !== build) {
+        trackAuto("app_updated", reservedProps({ version, build, previousVersion: stored.version, previousBuild }));
+      }
+    } else if (!hadState) trackAuto("app_installed", reservedProps({ version, build }));
+    void writer.json(keys.version, () => ({ version, build }));
+  };
+  /** Once per launch, after the storage is read: install or update first, then the cold `app_opened`. */
+  const startLifecycle = (storedVersion: unknown, hadState: boolean | null) => {
+    if (!lifecycle || lifecycleStarted || closed) return;
+    lifecycleStarted = true;
+    if (hadState !== null) detectInstall(storedVersion, hadState);
+    if (options.appState?.currentState === "background") inBackground = true;
+    if (!inBackground) appOpened();
+  };
+
   // ───────── Arranque (sin red; diferido para no alargar la carga del módulo) ─────────
   const read = (key: string) => within(readJson(storage, key), STORAGE_TIMEOUT_MS, null);
+  /** Whether an anonymous ID was stored before this launch, or null when the storage could not be read. */
+  let anonymousIdStored: boolean | null = false;
   /** Si el storage falla al leer, el id de esta sesión no se guarda: así no pisa el bueno. */
   const loadAnonymousId = async (): Promise<string | null> => {
     if (!useAnonymousId) {
@@ -339,6 +387,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       STORAGE_TIMEOUT_MS,
       { ok: false, value: null as string | null },
     );
+    anonymousIdStored = stored.ok ? Boolean(stored.value) : null;
     if (stored.value) return stored.value;
     const created = randomId();
     if (stored.ok) void writer.raw(keys.anon, created);
@@ -347,12 +396,16 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
 
   const ready: Promise<void> = (async () => {
     await Promise.resolve();
-    const [cachedFlags, storedSession, anon, owner] = await Promise.all([
+    const [cachedFlags, storedSession, anon, owner, storedVersion] = await Promise.all([
       read(keys.flags),
       read(keys.session),
       loadAnonymousId(),
       read(keys.owner),
+      lifecycle ? read(keys.version) : null,
     ]);
+    // Earlier Pulso state on the device: without it, a launch with no stored version is a new install.
+    const hadState =
+      anonymousIdStored === null ? null : anonymousIdStored || cachedFlags !== null || storedSession !== null || owner !== null;
     const switched = typeof owner === "string" && owner !== userId;
     anonymousId = switched && useAnonymousId ? randomId() : anon;
     if (switched && anonymousId) void writer.raw(keys.anon, anonymousId);
@@ -366,6 +419,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       ...(anonymousId && !e.anonymousId ? { anonymousId } : {}),
     }));
     await queue.load();
+    startLifecycle(storedVersion, hadState);
     const pendingFeedback = await read(keys.feedback);
     if (!closed && Array.isArray(pendingFeedback) && pendingFeedback.length) {
       await within(
@@ -416,8 +470,19 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
   if (options.appState) {
     const sub = options.appState.addEventListener("change", (state) => {
-      if (state === "active") onForeground();
-      else if (state === "background") onBackground();
+      if (state === "active") {
+        onForeground();
+        if (lifecycle && inBackground) {
+          inBackground = false;
+          if (lifecycleStarted) appOpened();
+        }
+      } else if (state === "background") {
+        if (lifecycle && !inBackground) {
+          inBackground = true;
+          if (opened) trackAuto("app_backgrounded");
+        }
+        onBackground();
+      }
     });
     cleanups.push(() => sub?.remove());
   } else {
@@ -624,6 +689,21 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       return null;
     }
   };
+  let lastScreen: string | null = null;
+  const sendScreen = (route: string, props?: Props) => {
+    const name = clip(route, LIMITS.name);
+    lastScreen = name;
+    sessions.touch();
+    const safe = safeRecord({ ...superProps, ...props });
+    emit({ ...base(), kind: "screen", name, ...(safe ? { props: safe } : {}) });
+    breadcrumbs.add("navigation", route);
+  };
+  /** An automatic screen, skipped when it repeats the previous screen name. */
+  const autoScreen = (path: string) => {
+    if (!analytics || closed) return;
+    const route = routeOf(path);
+    if (route && clip(route, LIMITS.name) !== lastScreen) sendScreen(route);
+  };
   const consentListeners = new Set<(value: ReturnType<PulsoClient["getConsent"]>) => void>();
   const notifyConsent = () => {
     for (const listener of consentListeners) {
@@ -741,12 +821,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     screen: (name, props) => {
       if (!analytics || closed) return;
       const route = routeOf(name);
-      if (!route) return;
-      name = route;
-      sessions.touch();
-      const safe = safeRecord({ ...superProps, ...props });
-      emit({ ...base(), kind: "screen", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
-      breadcrumbs.add("navigation", name);
+      if (route) sendScreen(route, props);
     },
     setSuperProperties: (props) => {
       superProps = { ...superProps, ...props };
@@ -893,6 +968,23 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   };
 
   if (reporting) installHandlers();
+  const webScreens = autocaptures("screens");
+  const webClicks = autocaptures("clicks");
+  if ((webScreens || webClicks) && runtimeGlobals().document) {
+    void import("./autocapture.js")
+      .then(({ clickProps, normalizePath, watchClicks, watchLocation }) => {
+        if (closed) return;
+        if (webScreens) cleanups.push(watchLocation((path) => autoScreen(normalizePath(path))));
+        if (webClicks) {
+          const route = () => {
+            const path: unknown = runtimeGlobals().location?.pathname;
+            return typeof path === "string" ? routeOf(normalizePath(path)) : null;
+          };
+          cleanups.push(watchClicks((element) => trackAuto("element_clicked", clickProps(element, route()))));
+        }
+      })
+      .catch((e) => log("autocapture unavailable", e));
+  }
   for (const setup of options.integrations ?? []) {
     void ready
       .then(async () => {

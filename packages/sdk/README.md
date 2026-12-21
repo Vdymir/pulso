@@ -183,6 +183,24 @@ const campaign = campaignFromUrl(window.location.href); // keeps only the utm_* 
 if (campaign) pulso.trackCampaign(campaign);
 ```
 
+### Autocapture
+
+Off by default. `autocapture: true` turns on everything that applies to the platform; an object turns on only the switches set to `true`.
+
+```ts
+const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  autocapture: { screens: true, lifecycle: true, clicks: true },
+});
+```
+
+- `screens` (browsers): a screen view per `location.pathname` on load and on history changes, with IDs replaced by `:id`. Never the query or hash.
+- `lifecycle` (React Native with `appState`): `app_installed`, `app_updated`, `app_opened` and `app_backgrounded`.
+- `clicks` (browsers): `element_clicked` with only the tag, `data-pulso` name, element ID and route. Never text, links or input values. Add `data-pulso-ignore` to skip a part of the page.
+
+Autocaptured events follow analytics consent, sampling and `beforeSend`. See [Autocapture](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md#autocapture).
+
 ### Typed events and environments
 
 ```ts

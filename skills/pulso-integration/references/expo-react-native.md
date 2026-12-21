@@ -66,7 +66,10 @@ export default function Layout() {
 `expo-updates` IDs and NetInfo. `PulsoProvider` from `@vdymirlabs/pulso-expo` tracks screens from route
 templates (`/users/[id]`), `screen.duration`, and `app.start` on mount. Automatic events:
 `first_open`, `app_open`, `connectivity_changed`. Do not also call `pulso.screen()` for the same
-routes (double counting). Set `autoTrack.startup: false` and call `pulso.markAppReady()` later if the
+routes (double counting). For the reserved lifecycle events of the other SDKs (`app_installed`,
+`app_updated`, `app_opened`, `app_backgrounded`), pass `autocapture: { lifecycle: true }` and set
+`autoTrack: { opens: false, install: false }` so opens are not counted twice. React Native has no
+automatic screens from `autocapture`; the provider above keeps recording them. Set `autoTrack.startup: false` and call `pulso.markAppReady()` later if the
 first useful screen appears after data loads.
 
 Inside components use hooks from `@vdymirlabs/pulso/react`:
@@ -116,6 +119,11 @@ export const pulso = createPulso({
   device: { model: Device.modelName, os: Platform.Version },
 });
 ```
+
+Opt-in lifecycle events: add `autocapture: { lifecycle: true }` (only if the user wants it). With
+`appState` it sends `app_installed`/`app_updated` (needs `app.version`), `app_opened` with
+`fromBackground` and `app_backgrounded`, under analytics consent. It records no screens in React
+Native: keep the navigation listener below.
 
 In bare React Native without Expo modules, drop the `expo-*` imports and pass `app.version` from
 your own build config. Wrap the tree in `PulsoProvider` from `@vdymirlabs/pulso/react`.

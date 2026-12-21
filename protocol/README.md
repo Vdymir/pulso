@@ -10,6 +10,29 @@ Flags use a string context and optional etag in the body. Keep cached values sco
 
 Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
 
+## Autocapture
+
+SDKs can record screens, app lifecycle and web clicks without manual calls. Autocapture is opt-in and off by default; without it, clients send exactly what they sent before. Every autocaptured event is analytics: it needs analytics consent and follows sampling, `beforeSend` and session rules like a manual `track` or `screen`. The wire format does not change.
+
+- **Screens** are ordinary `screen` events, named like manual ones, with no extra props. The client's screen exclusions and normalization apply, and a screen with the same name as the previous one is skipped.
+  - In browsers the name is `location.pathname`, recorded on load, `history.pushState`, `history.replaceState` and `popstate` when the path changes. Query and hash are never sent. Before the app's own normalization, a path segment becomes `:id` when it is numeric, a UUID, hexadecimal of 16 or more characters, or contains `@`.
+  - On iOS the name is the class of the view controller that appeared, without module or generic arguments. Container controllers (navigation, tab bar, page, split), `UIHostingController` and other UIKit or private classes are skipped, so SwiftUI apps keep manual screens.
+  - On Android it is the `simpleName` of the resumed activity. Flutter keeps recording screens with its navigator observer. React Native has no automatic screens.
+- **Lifecycle** events are reserved `track` events, sent only where an app lifecycle exists (native SDKs, Flutter, Kotlin Multiplatform and React Native), never on the web:
+
+  | Name               | Props                                                  |
+  | ------------------ | ------------------------------------------------------ |
+  | `app_installed`    | `version`, `build`                                     |
+  | `app_updated`      | `version`, `build`, `previousVersion`, `previousBuild` |
+  | `app_opened`       | `fromBackground` (boolean)                             |
+  | `app_backgrounded` | none                                                   |
+
+  `app_opened` has `fromBackground: false` on a cold start and `true` on each return to the foreground. With lifecycle autocapture on, the SDK also runs its own background handling. Once per launch the client compares the stored version and build with the current ones: with no stored value and no earlier Pulso state on the device (such as an anonymous ID) it sends `app_installed`; with no stored value but earlier state it sends nothing, so turning autocapture on or upgrading the SDK never reports false installs; with a different value it sends `app_updated`. It then stores the current value. Detection is skipped when the app version is unknown, and an install or update is sent before the first `app_opened`.
+
+- **Clicks** are reserved `track` events named `element_clicked`, sent only by the JavaScript SDK in browsers. One capturing `click` listener on the document reports the closest `a`, `button`, `input[type=button|submit|reset]`, `[role=button]` or `[data-pulso]` ancestor of the target, and skips anything inside `[data-pulso-ignore]`. Props are only `tag` (lowercase tag name), `name` (the `data-pulso` value), `id` (the element ID) and `route` (the current screen name, normalized like automatic screens). Never send text content, `href`, input values, classes or other attributes.
+
+String props of these reserved events are trimmed and cut to 100 characters, and a value that contains `@` or `://` is dropped. `fromBackground` is a boolean. Never send other props, super properties or URLs with them. The server applies the same rules, keeps only the listed props with the listed types and stores nothing else from these events. Older servers store them as ordinary events.
+
 ## Native stack frames
 
 Error events keep `stack` as free text, so existing clients stay valid. Native SDKs format frames so the server can symbolicate them with the debug files of the exact build ([docs/symbolication.md](../docs/symbolication.md)):

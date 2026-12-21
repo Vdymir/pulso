@@ -2,6 +2,8 @@
 
 ## 1.2.0
 
+Added opt-in autocapture ([README](README.md#autocapture)). Automatic screens are ordinary `screen` events. Lifecycle and web clicks use the reserved `track` events `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked`, whose props are limited to the listed fields: strings trimmed and cut to 100 characters, without `@` or `://`. The server keeps only those props. No schema change: these are ordinary `track` and `screen` events, and older servers store them as sent.
+
 Documented two more native stack formats that the server symbolicates with uploaded ELF files: Android native library frames as `at <library> + 0x<offset> {<GNU build ID>}`, and Flutter's non-symbolic Dart traces (`build_id` line and `#NN abs … virt …` frames) from `--split-debug-info` builds. No schema change: `stack` stays free text.
 
 Android SDKs now fill `stack` and `message` of `AndroidNativeCrash` errors from the tombstone of the crash (Android 12+): the crashing thread's frames in that format, and the signal, cause and abort message. Older SDKs keep sending these errors without a stack.

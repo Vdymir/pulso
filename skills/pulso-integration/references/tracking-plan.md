@@ -14,7 +14,9 @@ Do not register events the SDKs already emit automatically: `session_start`/`ses
 `app_open`, `first_open`, `connectivity_changed` (Expo), `experiment_exposure`,
 `subscription_status`, `subscription_changed`, `paywall_viewed`, `paywall_closed`,
 `purchase_*`/`restore_*` (commerce wrappers), `campaign_open` (`trackCampaign`, see
-[docs/attribution.md](../../../docs/attribution.md)), screen views and performance metrics.
+[docs/attribution.md](../../../docs/attribution.md)), the autocapture events `app_installed`,
+`app_updated`, `app_opened`, `app_backgrounded` and `element_clicked` (see
+[docs/sdk.md](../../../docs/sdk.md#autocapture)), screen views and performance metrics.
 
 ## 2. Write the registry
 

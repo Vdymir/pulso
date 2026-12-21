@@ -81,6 +81,50 @@ pulso.close();
 
 Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavior. Provide synchronous disk storage to preserve fatal errors across restarts.
 
+## Autocapture
+
+Autocapture records screens, app lifecycle and clicks without manual calls. It is off by default: without the `autocapture` option the SDK sends exactly what it sent before.
+
+```ts
+const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  autocapture: true, // or { screens: true, lifecycle: true, clicks: true }
+});
+```
+
+`true` turns on every switch that applies to the platform. An object turns on only the switches set to `true`.
+
+| Switch      | Where                                  | What it records                                                                                                                                                                           |
+| ----------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens`   | Browsers                               | A `screen` event named after `location.pathname`, on load and when `pushState`, `replaceState` or `popstate` changes the path. A screen with the same name as the previous one is skipped |
+| `lifecycle` | React Native and Expo, with `appState` | `app_installed` and `app_updated` (`version`, `build`, `previousVersion`, `previousBuild`), `app_opened` (`fromBackground`) and `app_backgrounded`. Never on the web                      |
+| `clicks`    | Browsers                               | `element_clicked` for links, buttons, `input[type=button\|submit\|reset]`, `[role=button]` and `[data-pulso]` elements, with only `tag`, `name`, `id` and `route`                         |
+
+**Screens.** Path segments that are numeric, UUIDs, hexadecimal of 16 or more characters, or contain `@` become `:id`, so `/users/42/orders` is recorded as `/users/:id/orders`. `excludeScreens` and `normalizeScreen` then apply to that name, as they do to `screen()`. Query strings and hashes are never sent. React Native has no automatic screens: keep calling `pulso.screen()` from your navigation listener, `useScreen`, or the [Expo Router integration](integrations.md#expo-router).
+
+**Lifecycle.** `app_opened` has `fromBackground: false` on a cold start and `true` on every return to the foreground. The SDK keeps running its own background handling, so sessions and keepalive flushes work as before. Once per launch it compares `app.version` and `app.buildNumber` with the values it stored last time:
+
+- No stored value and no earlier Pulso data on the device: `app_installed`.
+- No stored value, but the app already used Pulso before you turned autocapture on: nothing, so upgrading never reports false installs.
+- A different value: `app_updated`.
+
+It then stores the current value. Without `app.version` there is no install or update detection. With [Expo](integrations.md#expo-router), `createExpoPulso` already passes `appState`; turn off its `opens` and `install` switches if you use lifecycle autocapture, so opens are not counted twice.
+
+**Clicks.** Add `data-pulso="checkout"` to name an element: the value is sent as `name`. A click inside `data-pulso-ignore` is never recorded:
+
+```html
+<button data-pulso="checkout">Pay</button>
+<div data-pulso-ignore><button>Delete my account</button></div>
+```
+
+**Privacy.** Autocaptured events are analytics: they need analytics consent and follow `eventSampleRates`, `beforeSend` and sessions like manual events.
+
+- Screens send the normalized path only, never the query string, hash or full URL.
+- Lifecycle events send only the props listed above. Click events send only the lowercase tag name, the `data-pulso` value, the element ID and the current screen name.
+- Text content, `href`, input values, classes, other attributes and super properties are never sent with lifecycle and click events.
+- Each value is trimmed and cut to 100 characters, and a value that contains `@` or `://` is dropped. The server applies the same rules.
+
 ## Client API
 
 | Method                                                                            | Purpose                                                                  |
