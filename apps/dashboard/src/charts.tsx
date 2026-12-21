@@ -562,6 +562,7 @@ export function BarList<T>({
   detail,
   onClick,
   max,
+  hideZeroBars = false,
 }: {
   rows: T[];
   label: (row: T) => string;
@@ -570,6 +571,8 @@ export function BarList<T>({
   detail?: (row: T) => string;
   onClick?: (row: T) => void;
   max?: number;
+  /** Draws no bar for a zero value instead of the thin stub that keeps tiny values visible. */
+  hideZeroBars?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
@@ -596,7 +599,9 @@ export function BarList<T>({
               {label(row)}
             </span>
             <span className="bar-track">
-              <span className={`bar${v < 0 ? " neg" : ""}`} style={{ width: `${Math.max((Math.abs(v) / top) * 82, 0.5)}%` }} />
+              {!(hideZeroBars && v === 0) && (
+                <span className={`bar${v < 0 ? " neg" : ""}`} style={{ width: `${Math.max((Math.abs(v) / top) * 82, 0.5)}%` }} />
+              )}
               <span className="bar-value">{format(v)}</span>
             </span>
             {hover === i && detail && (
