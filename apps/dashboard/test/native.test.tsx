@@ -22,6 +22,7 @@ const principal = (permissions: Principal["permissions"]): Principal => ({
 });
 const app = { id: "demo", name: "Demo", publicKey: "pk_demo", revenueCat: {} };
 const UUID = "7240C87C-8BC8-3118-B7EA-C4EDE7C9382A";
+const BUILD_ID = "dbfdf43ad8cb33430e9a822e9146121d2cce4a4f";
 
 const files: DebugFiles = {
   files: [
@@ -47,6 +48,18 @@ const files: DebugFiles = {
       arch: "arm64",
       mapId: null,
       size: 9952,
+      uploadedAt: 0,
+    },
+    {
+      id: "f3",
+      kind: "elf",
+      name: "app.android-arm64.symbols",
+      release: null,
+      build: null,
+      uuid: BUILD_ID,
+      arch: "arm64",
+      mapId: null,
+      size: 4_200_000,
       uploadedAt: 0,
     },
   ],
@@ -80,6 +93,9 @@ it("lists debug files per exact build, shows missing tools and lets uploaders de
   expect(section.textContent).toContain("R8 retrace");
   expect(section.textContent).toContain("llvm-symbolizer not installed");
   expect(section.textContent).toContain("upload-mapping");
+  expect(section.textContent).toContain("ELF symbols");
+  expect(section.textContent).toContain(`arm64 ${BUILD_ID}`);
+  expect(section.textContent).toContain("upload-symbols");
   await act(async () => {
     fireEvent.click(within(section).getAllByRole("button", { name: "Delete" })[0]!);
   });
@@ -166,4 +182,21 @@ it("tells which Android build needs a mapping", async () => {
   render(<AppView appId="demo" tab="errors" sub={["i1"]} />);
   await screen.findByText("R8 mapping · No debug file for this build");
   expect(screen.getByText("Upload the R8 mapping for 1.4.0 (42).")).toBeTruthy();
+});
+
+it("lists the native libraries and Dart builds without symbols", async () => {
+  serve({
+    "GET /api/apps/demo/issues/i1": () =>
+      Response.json(
+        detail({
+          stack: "#00 checkout (/src/checkout.c:9)",
+          rawStack: `build_id: '${BUILD_ID}'\n#00 abs 0000007a1c2e8668 virt 0000000000000668 _kDartIsolateSnapshotInstructions+0x668`,
+          symbolication: { kind: "elf", status: "partial", missing: [`libapp.so ${BUILD_ID}`] },
+        }),
+      ),
+  });
+  render(<AppView appId="demo" tab="errors" sub={["i1"]} />);
+  await screen.findByText("ELF symbols · Partly symbolicated");
+  expect(screen.getByText("1 libraries without symbols")).toBeTruthy();
+  expect(document.body.textContent).toContain("#00 checkout (/src/checkout.c:9)");
 });

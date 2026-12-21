@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-cli
 
-Command-line tool for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI so the server can symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`) and Apple dSYMs (`upload-dsym`).
+Command-line tool for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI so the server can symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`), Apple dSYMs (`upload-dsym`) and ELF symbols for Android NDK libraries and Flutter (`upload-symbols`).
 
 ## Prerequisites
 
@@ -8,10 +8,10 @@ Command-line tool for [Pulso](https://github.com/Vdymir/pulso), the self-hosted,
 - **A running Pulso server** reachable over HTTPS, or over plain HTTP on `localhost`, `127.0.0.1` or `[::1]`. See [Run locally](https://github.com/Vdymir/pulso/blob/main/README.md#run-locally) or [Deploy](https://github.com/Vdymir/pulso/blob/main/README.md#deploy).
 - **Credentials**, depending on the command:
 
-  | Command                                       | Credential                                                                                                    |
-  | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-  | `init`                                        | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
-  | `upload-map`, `upload-mapping`, `upload-dsym` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
+  | Command                                                         | Credential                                                                                                    |
+  | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
+  | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
 
   No command needs the server's admin token.
 
@@ -71,6 +71,10 @@ pulso init
    # iOS / macOS: a .dSYM, a folder of them or one DWARF file
    npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.com \
      --app APP_ID --file build/MyApp.xcarchive/dSYMs
+
+   # Flutter (--split-debug-info) and Android NDK libraries: one ELF file or a folder
+   npx @vdymirlabs/pulso-cli upload-symbols --endpoint https://pulso.example.com \
+     --app APP_ID --file build/symbols
    ```
 
 ## Commands
@@ -143,6 +147,17 @@ Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS a
 
 The CLI uploads every file under each bundle's `Contents/Resources/DWARF`, one request per file, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. The server splits universal files by architecture, and re-uploading the same UUID replaces that slice. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. With `--dry-run` it prints `Would upload <path>` per DWARF file without sending anything.
 
+### `pulso upload-symbols`
+
+Uploads ELF symbol files to `PUT /api/apps/:appId/debug-files/elf`: the `.symbols` files of a Flutter build made with `--split-debug-info`, and unstripped Android NDK libraries (`.so`). Dart frames (`#NN abs … virt …` under a `build_id` line) and native frames (`at <library> + 0x<offset> {<build ID>}`) are resolved with `llvm-symbolizer`. Files are matched by their GNU build ID, so no release flag is needed.
+
+| Flag          | Required | Description                                                                                        |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `--app ID`    | Yes      | App ID from the dashboard.                                                                         |
+| `--file PATH` | Yes      | One ELF file, or a folder searched recursively, such as the `--split-debug-info` output directory. |
+
+The CLI recognizes files by the ELF magic number, so other files in the folder are skipped, and sends one request per file, up to 500 MB each. It fails with `No ELF symbol file found in <path>` when there is none. The server rejects ELF files without a GNU build ID, and re-uploading the same build ID replaces the file. On success it prints `Symbols saved: <name> (<arch> <build ID>)` per file, with `, no debug info` when the file is stripped and cannot resolve lines. With `--dry-run` it prints `Would upload <path>` per file without sending anything.
+
 Stored files are listed under **Settings → Native debug files** in the dashboard, where members with the `sourcemaps` permission can delete them.
 
 ### Environment variables
@@ -158,13 +173,13 @@ Both are read only by the upload commands.
 
 The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
-| Status | Meaning                                                                                                  |
-| ------ | -------------------------------------------------------------------------------------------------------- |
-| 400    | The server's reason, for example a file that is not a flat v3 source map, an R8 mapping or a DWARF file. |
-| 401    | The token is wrong, expired or revoked.                                                                  |
-| 403    | The token lacks the `sourcemaps` scope.                                                                  |
-| 404    | Unknown app ID, or the token is limited to other apps.                                                   |
-| 413    | The file is too large.                                                                                   |
+| Status | Meaning                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | The server's reason, for example a file that is not a flat v3 source map, an R8 mapping, a DWARF file or an ELF file with a build ID. |
+| 401    | The token is wrong, expired or revoked.                                                                                               |
+| 403    | The token lacks the `sourcemaps` scope.                                                                                               |
+| 404    | Unknown app ID, or the token is limited to other apps.                                                                                |
+| 413    | The file is too large.                                                                                                                |
 
 ## Security
 
@@ -192,7 +207,7 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 
 - [Pulso repository and quick start](https://github.com/Vdymir/pulso#readme)
 - [JavaScript integrations, Expo and source maps](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)
-- [Native symbolication (R8 mappings and dSYMs)](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.md)
+- [Native symbolication (R8 mappings, dSYMs and ELF symbols)](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.md)
 - [ANRs, hangs and native stacks](https://github.com/Vdymir/pulso/blob/main/docs/native-diagnostics.md)
 - [JavaScript SDK reference](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md)
 - [Team access and API tokens](https://github.com/Vdymir/pulso/blob/main/apps/website/src/content/docs/docs/deploy.md#team-access)

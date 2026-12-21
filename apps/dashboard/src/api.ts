@@ -595,7 +595,7 @@ export interface Issue {
   fatal: number;
 }
 export interface Symbolication {
-  kind: "r8" | "dsym";
+  kind: "r8" | "dsym" | "elf";
   status: "symbolicated" | "partial" | "missing_debug_files" | "missing_build" | "toolchain_unavailable" | "failed";
   missing?: string[];
   release?: string | null;
@@ -605,7 +605,7 @@ export interface Symbolication {
 export interface DebugFiles {
   files: {
     id: string;
-    kind: "r8" | "dsym";
+    kind: "r8" | "dsym" | "elf";
     name: string;
     release: string | null;
     build: string | null;

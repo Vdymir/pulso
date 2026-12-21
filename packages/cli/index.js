@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
@@ -35,7 +35,7 @@ try {
 const { positionals, values } = parsed;
 const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const tr = (en, es) => (values.lang === "es" ? es : en);
-const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym"];
+const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym", "upload-symbols"];
 const USAGE = {
   init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
   "upload-map": tr(
@@ -45,6 +45,7 @@ const USAGE = {
   "upload-mapping":
     "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt",
   "upload-dsym": "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM",
+  "upload-symbols": "pulso upload-symbols --endpoint URL --app ID --file build/symbols",
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -177,6 +178,48 @@ try {
           : tr(`R8 mapping saved for ${release} (${build})`, `Mapping de R8 guardado para ${release} (${build})`) +
               (result?.files?.[0]?.mapId ? ` · pg_map_id ${result.files[0].mapId.slice(0, 12)}` : ""),
       );
+    } else if (positionals[0] === "upload-symbols") {
+      if (!app || !file || !token)
+        throw Error(
+          tr("upload-symbols needs --app, --file and PULSO_API_TOKEN", "upload-symbols necesita --app, --file y PULSO_API_TOKEN"),
+        );
+      // Accepts one ELF file or a folder searched recursively: unstripped NDK libraries (.so) and the .symbols
+      // files of a Flutter build with --split-debug-info. Files are recognized by their ELF magic number.
+      const isElf = (path) => {
+        const fd = openSync(path, "r");
+        try {
+          const magic = Buffer.alloc(4);
+          return readSync(fd, magic, 0, 4, 0) === 4 && magic.equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]));
+        } finally {
+          closeSync(fd);
+        }
+      };
+      const elfFiles = (path) => {
+        const stat = statSync(path);
+        if (stat.isFile()) return isElf(path) ? [path] : [];
+        if (!stat.isDirectory()) return [];
+        return readdirSync(path)
+          .sort()
+          .flatMap((name) => elfFiles(join(path, name)));
+      };
+      const found = elfFiles(file);
+      if (found.length === 0)
+        throw Error(tr("No ELF symbol file found in ", "No se encontró ningún archivo de símbolos ELF en ") + file);
+      for (const elf of found) {
+        const result = await upload(
+          "/debug-files/elf?" + new URLSearchParams({ name: basename(elf) }),
+          readFileSync(elf),
+          "application/octet-stream",
+          tr(`${basename(elf)} rejected: `, `${basename(elf)} rechazado: `),
+        );
+        const saved = result?.files?.[0];
+        const stripped = saved && !saved.debugInfo ? tr(", no debug info", ", sin información de depuración") : "";
+        console.log(
+          values["dry-run"]
+            ? tr(`Would upload ${elf}`, `Se subiría ${elf}`)
+            : tr("Symbols saved: ", "Símbolos guardados: ") + `${basename(elf)} (${saved?.arch} ${saved?.buildId}${stripped})`,
+        );
+      }
     } else {
       if (!app || !file || !token)
         throw Error(

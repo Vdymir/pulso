@@ -131,7 +131,7 @@ Read-only data tools, registered only when a token is set. They issue `GET` requ
 | `pulso_sdk_health`   | `appId`                                                                   | Accepted and rejected events, latency and updates by SDK and platform. |
 | `pulso_list_flags`   | `appId`                                                                   | Feature flag definitions with defaults, rules and rollouts.            |
 
-`pulso_list_issues` returns issue summaries (message, culprit, counts, releases) as the SDKs sent them, without stacks. Source maps, R8 mappings and dSYMs are applied only when an issue is opened in the dashboard.
+`pulso_list_issues` returns issue summaries (message, culprit, counts, releases) as the SDKs sent them, without stacks. Source maps, R8 mappings, dSYMs and ELF symbols are applied only when an issue is opened in the dashboard.
 
 HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope, and 404 an unknown app or one outside the token's apps.
 

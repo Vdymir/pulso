@@ -13,7 +13,10 @@ const size = (bytes: number) =>
       ? `${Math.round(bytes / 1000)} KB`
       : `${int(bytes)} B`;
 
-/** R8 mappings and dSYMs uploaded from CI, and whether this server can run the tools that use them. */
+/** The name of each kind of debug file, as people know it. */
+const KIND: Record<DebugFileList["files"][number]["kind"], string> = { r8: "R8 mapping", dsym: "dSYM", elf: "ELF symbols" };
+
+/** R8 mappings, dSYMs and ELF symbols uploaded from CI, and whether this server can run the tools that use them. */
 export const DebugFiles = ({ appId }: { appId: string }) => {
   const response = useApi<DebugFileList>(`/api/apps/${appId}/debug-files`);
   const { error, reload } = response;
@@ -52,8 +55,8 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
       <h2>{tr("Native debug files", "Archivos de depuración nativos")}</h2>
       <p className="muted small" style={{ margin: 0 }}>
         {tr(
-          "Upload the R8 mapping of each Android build and the dSYMs of each Apple build from CI. Pulso keeps the original stack and resolves it with the file of the exact build: the version and build number on Android, the Mach-O UUID on Apple.",
-          "Sube desde CI el mapping de R8 de cada build de Android y los dSYM de cada build de Apple. Pulso conserva el stack original y lo resuelve con el archivo de la build exacta: versión y número de build en Android, UUID Mach-O en Apple.",
+          "Upload the R8 mapping of each Android build, the dSYMs of each Apple build, and the unstripped native libraries or Flutter symbols of each build from CI. Pulso keeps the original stack and resolves it with the file of the exact build: the version and build number for R8, the Mach-O UUID on Apple, the GNU build ID for native libraries and Dart.",
+          "Sube desde CI el mapping de R8 de cada build de Android, los dSYM de cada build de Apple y las bibliotecas nativas sin strip o los símbolos de Flutter de cada build. Pulso conserva el stack original y lo resuelve con el archivo de la build exacta: versión y número de build para R8, UUID Mach-O en Apple, build ID GNU para bibliotecas nativas y Dart.",
         )}
       </p>
       {data && (
@@ -76,7 +79,7 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
         <DataTable
           rows={data.files}
           columns={[
-            { key: "k", label: tr("Type", "Tipo"), render: (f) => (f.kind === "r8" ? "R8 mapping" : "dSYM") },
+            { key: "k", label: tr("Type", "Tipo"), render: (f) => KIND[f.kind] },
             { key: "n", label: tr("File", "Archivo"), render: (f) => f.name },
             {
               key: "b",
@@ -111,7 +114,9 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
       <pre className="small">{`PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-mapping --endpoint ${window.location.origin} --app ${appId} \\
   --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt
 PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-dsym --endpoint ${window.location.origin} --app ${appId} \\
-  --file MyApp.xcarchive/dSYMs`}</pre>
+  --file MyApp.xcarchive/dSYMs
+PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-symbols --endpoint ${window.location.origin} --app ${appId} \\
+  --file build/symbols`}</pre>
     </section>
   );
 };
@@ -128,7 +133,7 @@ const STATUS: Record<Symbolication["status"], () => string> = {
 /** One line under the stack trace: how a native stack was resolved, or why it was not. */
 export const SymbolicationNote = ({ value }: { value: Symbolication }) => {
   const good = value.status === "symbolicated";
-  const tool = value.kind === "r8" ? "R8 mapping" : "dSYM";
+  const tool = KIND[value.kind];
   const hint =
     value.status === "missing_debug_files" && value.kind === "r8"
       ? tr(
@@ -152,13 +157,20 @@ export const SymbolicationNote = ({ value }: { value: Symbolication }) => {
       {value.missing && value.missing.length > 0 && (
         <details>
           <summary className="small">
-            {tr(`${value.missing.length} images without a dSYM`, `${value.missing.length} imágenes sin dSYM`)}
+            {value.kind === "elf"
+              ? tr(`${value.missing.length} libraries without symbols`, `${value.missing.length} bibliotecas sin símbolos`)
+              : tr(`${value.missing.length} images without a dSYM`, `${value.missing.length} imágenes sin dSYM`)}
           </summary>
           <p className="muted small" style={{ margin: "4px 0" }}>
-            {tr(
-              "System libraries never have a dSYM; upload the ones from your app and its frameworks.",
-              "Las bibliotecas del sistema nunca tienen dSYM; sube los de tu app y sus frameworks.",
-            )}
+            {value.kind === "elf"
+              ? tr(
+                  "System libraries never have symbols; upload your unstripped .so files and the Flutter .symbols folder of this build.",
+                  "Las bibliotecas del sistema nunca tienen símbolos; sube tus .so sin strip y la carpeta .symbols de Flutter de esta build.",
+                )
+              : tr(
+                  "System libraries never have a dSYM; upload the ones from your app and its frameworks.",
+                  "Las bibliotecas del sistema nunca tienen dSYM; sube los de tu app y sus frameworks.",
+                )}
           </p>
           <pre className="small">{value.missing.join("\n")}</pre>
         </details>

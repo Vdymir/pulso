@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS source_maps (
 CREATE TABLE IF NOT EXISTS debug_files (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('r8', 'dsym')),
+  kind TEXT NOT NULL CHECK (kind IN ('r8', 'dsym', 'elf')),
   key TEXT NOT NULL,
   name TEXT NOT NULL,
   release TEXT, build TEXT, uuid TEXT, arch TEXT, text_vmaddr TEXT, map_id TEXT,
@@ -442,9 +442,30 @@ const INDEXES_ON_ADDED_COLUMNS = `
 CREATE INDEX IF NOT EXISTS perf_app_trace ON perf(app_id, trace_id) WHERE trace_id IS NOT NULL;
 `;
 
+/**
+ * Widens the debug_files kind check for ELF files. SQLite cannot change a CHECK constraint, so a database
+ * created before them gets the table rebuilt once, with its rows and indexes.
+ */
+const allowElfDebugFiles = (db: DB) => {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'debug_files'").get() as
+    { sql: string } | undefined;
+  if (!table || table.sql.includes("'elf'")) return;
+  const columns =
+    "id, app_id, kind, key, name, release, build, uuid, arch, text_vmaddr, map_id, size, sha256, uploaded_at, payload";
+  tx(db, () => {
+    db.exec(table.sql.replace("debug_files", "debug_files_elf").replace("IN ('r8', 'dsym')", "IN ('r8', 'dsym', 'elf')"));
+    db.exec(`INSERT INTO debug_files_elf (${columns}) SELECT ${columns} FROM debug_files`);
+    db.exec("DROP TABLE debug_files");
+    db.exec("ALTER TABLE debug_files_elf RENAME TO debug_files");
+    db.exec(`CREATE INDEX IF NOT EXISTS debug_files_uuid ON debug_files(app_id, kind, uuid);
+CREATE INDEX IF NOT EXISTS debug_files_build ON debug_files(app_id, kind, release, build);`);
+  });
+};
+
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  allowElfDebugFiles(db);
   for (const [table, column, type] of ADDED_COLUMNS) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
