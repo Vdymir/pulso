@@ -62,7 +62,7 @@ Event and prop names start with a lowercase ASCII letter and contain only lowerc
 - Lists are capped: at most `limits.unexpectedEvents` (50) unexpected events and `limits.extraProps` (20) unplanned props per event. Names longer than 120 characters or containing `@` or `://` are never listed, because they may carry personal data. `omitted` counts the names left out for either reason, and `summary.unexpectedEvents` includes them.
 - Only `track` events count. Screens, sessions, errors, performance events and other apps are left out.
 
-Stored props are those the server kept: [privacy settings](privacy.md) may mask values before storage, which keeps their type, and reserved autocapture events keep only their listed props. Some props of reserved events use camelCase names such as `fromBackground`, which plan names cannot express, so they appear as unplanned props when you list those events.
+Stored props are those the server kept: [privacy settings](privacy.md) may mask values before storage, which keeps their type, and reserved autocapture events keep only their listed props. When a plan lists a reserved event, its listed props are never unplanned: the SDKs send them, and some use camelCase names such as `fromBackground` or `previousVersion` that plan names cannot express. Planned props of a reserved event are still checked for missing values and types.
 
 | Status | Meaning                                                                |
 | ------ | ---------------------------------------------------------------------- |

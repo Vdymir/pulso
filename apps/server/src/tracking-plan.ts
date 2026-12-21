@@ -7,7 +7,7 @@
 // MAX_PLAN_PROPS props each, at most MAX_DAYS days, one indexed count and the SAMPLE_SIZE most recent events per
 // planned event, and short lists in the answer, whose limits are reported with it.
 import { z } from "zod";
-import { CAMPAIGN_EVENT } from "./attribution.ts";
+import { CAMPAIGN_EVENT, CAMPAIGN_FIELDS } from "./attribution.ts";
 import { AUTOCAPTURE_EVENTS } from "./autocapture.ts";
 import type { DB } from "./db.ts";
 import { rangeOf } from "./metrics.ts";
@@ -26,10 +26,16 @@ export const MAX_EXTRA_PROPS = 20;
 export const PLAN_CHECK_LIMIT = 256_000;
 
 /**
- * Reserved `track` events that SDKs send on their own (campaign attribution and autocapture). They are never
- * reported as unexpected, but a plan may still list them to check their props.
+ * Reserved `track` events that SDKs send on their own (campaign attribution and autocapture), with the props ingest
+ * keeps for each. They are never reported as unexpected, but a plan may still list them to check their props. Their
+ * catalog props are never reported as unplanned: the SDKs send them, not the app, and some use camelCase names such
+ * as `fromBackground` that a plan cannot declare.
  */
-export const RESERVED_TRACK_EVENTS: ReadonlySet<string> = new Set([CAMPAIGN_EVENT, ...Object.keys(AUTOCAPTURE_EVENTS)]);
+export const RESERVED_TRACK_PROPS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [CAMPAIGN_EVENT, new Set<string>(CAMPAIGN_FIELDS)],
+  ...Object.entries(AUTOCAPTURE_EVENTS).map(([name, props]) => [name, new Set(Object.keys(props))] as const),
+]);
+export const RESERVED_TRACK_EVENTS: ReadonlySet<string> = new Set(RESERVED_TRACK_PROPS.keys());
 
 export const PROP_TYPES = ["string", "number", "boolean"] as const;
 export type PropType = (typeof PROP_TYPES)[number];
@@ -158,8 +164,9 @@ export const createTrackingPlan = (db: DB, config: { now?: () => number } = {}) 
     }
     const extra: { prop: string; events: number }[] = [];
     let omitted = 0;
+    const reserved = RESERVED_TRACK_PROPS.get(name);
     for (const [prop, types] of found) {
-      if (Object.hasOwn(props, prop)) continue;
+      if (Object.hasOwn(props, prop) || reserved?.has(prop)) continue;
       if (listable(prop)) extra.push({ prop, events: [...types.values()].reduce((a, b) => a + b, 0) });
       else omitted++;
     }

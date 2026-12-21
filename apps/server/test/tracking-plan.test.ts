@@ -292,12 +292,15 @@ describe("POST /api/apps/:appId/plan-check", () => {
       id: string;
     };
     const live = (db.prepare("SELECT id FROM apps WHERE public_key = ?").get(publicKey) as { id: string }).id;
+    const updated = { version: "2.0", build: "20", previousVersion: "1.9", previousBuild: "19" };
     const ingest = await app.request(`/v1/ingest?key=${publicKey}`, {
       method: "POST",
       body: JSON.stringify({
         events: [
           { id: "a1", ts: now, kind: "track", name: "app_opened", props: { fromBackground: true, url: "https://x.invalid" } },
           { id: "a2", ts: now, kind: "track", name: "app_opened", props: { fromBackground: "yes" } },
+          { id: "a3", ts: now, kind: "track", name: "app_updated", props: updated },
+          { id: "a4", ts: now, kind: "track", name: "app_updated", props: { ...updated, build: 21 } },
         ],
       }),
     });
@@ -305,12 +308,34 @@ describe("POST /api/apps/:appId/plan-check", () => {
     const res = await check({ plan: { app_opened: { fromBackground: "boolean" } } }, { app: live });
     // fromBackground is not a valid plan identifier.
     expect(res.status).toBe(400);
-    const ok = await check({ plan: { app_opened: {} } }, { app: live });
-    expect(ok.body.events[0]).toMatchObject({
-      status: "drift",
-      count: 2,
-      extraProps: { props: [{ prop: "fromBackground", events: 1 }], omitted: 0 },
-    });
+    // Catalog props of reserved events, camelCase ones included, are never unplanned; planned ones are still checked.
+    const ok = await check({ plan: { app_opened: {}, app_updated: { version: "string", build: "string" } } }, { app: live });
+    expect(ok.status).toBe(200);
+    expect(ok.body.events).toEqual([
+      expect.objectContaining({ name: "app_opened", status: "ok", count: 2, extraProps: { props: [], omitted: 0 } }),
+      expect.objectContaining({
+        name: "app_updated",
+        status: "drift",
+        count: 2,
+        // Ingest dropped the number build, so one event lacks it.
+        missingProps: [{ prop: "build", events: 1 }],
+        typeMismatches: [],
+        extraProps: { props: [], omitted: 0 },
+      }),
+    ]);
+    expect(ok.body.summary).toMatchObject({ driftEvents: 1, unexpectedEvents: 0 });
+    const clean = await check({ plan: { app_opened: {}, app_updated: { version: "string" } } }, { app: live });
+    expect(clean.body.summary).toMatchObject({ seenEvents: 2, driftEvents: 0 });
     expect(ok.body.unexpected).toEqual({ events: [], omitted: 0 });
+  });
+
+  it("still reports unplanned props of reserved events that are outside their catalog", async () => {
+    // Ingest never stores these, but a row written before a catalog change could hold them.
+    event({ name: "campaign_open", props: { source: "ads", gclid: "x" } });
+    const res = await check({ plan: { campaign_open: { source: "string" } } });
+    expect(res.body.events[0]).toMatchObject({
+      status: "drift",
+      extraProps: { props: [{ prop: "gclid", events: 1 }], omitted: 0 },
+    });
   });
 });
