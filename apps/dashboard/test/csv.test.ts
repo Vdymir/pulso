@@ -37,6 +37,13 @@ describe("toCsv", () => {
     expect(lines(toCsv([{ label: "=name", value: () => 1 }], []))[0]).toBe("'=name");
   });
 
+  it("escapes a formula that Excel would find when it splits the file on semicolons", () => {
+    expect(one("promo;=1+1")).toBe("promo;'=1+1");
+    expect(one("a; @SUM(A1);b;c")).toBe("a; '@SUM(A1);b;c");
+    expect(one("a\n=1")).toBe(`"a\n'=1"`);
+    expect(one("a=b;c-d")).toBe("a=b;c-d");
+  });
+
   it("writes real numbers untouched, with a dot and no grouping", () => {
     expect(one(-12.5)).toBe("-12.5");
     expect(one(1234567.891)).toBe("1234567.891");

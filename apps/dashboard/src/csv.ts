@@ -16,13 +16,19 @@ export interface CsvField<T> {
  * one of these as a formula, so it gets a leading quote.
  */
 const FORMULA = /^[=+\-@\t\r]/;
+/**
+ * The same inside a cell. Excel set to a language with decimal commas splits an opened file on semicolons and
+ * ignores the quotes there, so what follows one starts a new cell.
+ */
+const SPLIT_FORMULA = /([;\t\r\n]\s*)(?=[=+\-@])/g;
 
 const cell = (value: CsvValue) => {
   if (value === null || value === undefined) return "";
   // Numbers are ours, not client text: a negative one must stay a number.
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   if (typeof value === "boolean") return String(value);
-  const text = FORMULA.test(value) ? `'${value}` : value;
+  const inner = value.replace(SPLIT_FORMULA, "$1'");
+  const text = FORMULA.test(value) ? `'${inner}` : inner;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
