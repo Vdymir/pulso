@@ -8,6 +8,11 @@ import { generateHelpers, languages, validatePlan, type Language } from "./plan.
 
 export const VERSION = "0.4.0";
 export const DEFAULT_URL = "http://localhost:4318";
+/** Size limits of POST /api/apps/:appId/plan-check, checked before the request. */
+const MAX_CHECK_EVENTS = 200;
+const MAX_CHECK_PROPS = 50;
+/** The route's body limit in bytes (PLAN_CHECK_LIMIT in apps/server/src/tracking-plan.ts). */
+const MAX_CHECK_BYTES = 256_000;
 
 export interface ServerOptions {
   /** Pulso server base URL. https, or http for localhost only. Defaults to http://localhost:4318. */
@@ -98,7 +103,10 @@ export function createServer(options: ServerOptions = {}): McpServer {
         "Pulso is self-hosted app analytics. To instrument an app: pulso_integration_guide for the platform, " +
         "pulso_validate_tracking_plan and pulso_generate_typed_events for typed events, then pulso_send_test_event " +
         "with the app's public key (pk_…). Apps only ever receive the public key, never an API token or the admin token." +
-        (token ? " Read-only data tools (pulso_list_apps and friends) inspect live data." : "") +
+        (token
+          ? " Read-only data tools (pulso_list_apps and friends) inspect live data; pulso_check_tracking_plan compares a " +
+            "plan with the events the app really sends."
+          : "") +
         (writes
           ? " Write tools (pulso_create_draft_survey, pulso_stop_survey) change the app: call them only when the user " +
             "explicitly asked for that change, and pass confirm: true."
@@ -225,16 +233,25 @@ export function createServer(options: ServerOptions = {}): McpServer {
 
   if (!token) return server;
 
-  // Dashboard API. Read tools issue GET to a fixed allowlist of routes. Write tools exist only with an explicit opt-in
-  // (allowWrites + an API token) and reach exactly two routes: create a draft survey and stop a survey.
+  // Dashboard API. Read tools issue GET to a fixed allowlist of routes, plus one read-only POST: the tracking plan
+  // check, whose plan travels in the body. Write tools exist only with an explicit opt-in (allowWrites + an API token)
+  // and reach exactly two routes: create a draft survey and stop a survey.
   const hints: Record<number, string> = {
     401: ` (check ${tokenEnv}: the token is wrong, expired or revoked)`,
     404: " (unknown app or ID, or the token is limited to other apps)",
+    413: " (the request body is too large)",
   };
-  const scopeHint = (method: string) =>
-    method === "GET" ? " (the token lacks the read scope)" : " (the token lacks the write scope)";
+  /** The scope a route needs, which is not the method: the plan check is a POST that only reads. */
+  type Scope = "read" | "write";
   type Query = Record<string, string | number | undefined>;
-  const call = async (method: "GET" | "POST", path: string, query: Query = {}, body?: unknown, map = (data: unknown) => data) => {
+  const call = async (
+    scope: Scope,
+    method: "GET" | "POST",
+    path: string,
+    query: Query = {},
+    body?: unknown,
+    map = (data: unknown) => data,
+  ) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
     const qs = params.size ? `?${params}` : "";
@@ -254,7 +271,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         // Validation and conflict messages (400, 409, 422) say what to fix; they never contain the token.
         const detail = (await res.json().catch(() => null)) as { error?: unknown; detail?: unknown } | null;
         const reason = [detail?.error, detail?.detail].filter((x) => typeof x === "string" && x).join(": ");
-        const hint = res.status === 403 ? scopeHint(method) : (hints[res.status] ?? "");
+        const hint = res.status === 403 ? ` (the token lacks the ${scope} scope)` : (hints[res.status] ?? "");
         return text(
           redact(`Pulso returned HTTP ${res.status} for ${method} /api${path}${hint}${reason ? `: ${reason}` : ""}`),
           true,
@@ -262,10 +279,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
       }
       return text(redact(JSON.stringify(map(await res.json()), null, 2)));
     } catch (error) {
-      return text(redact(`Could not ${method === "GET" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`), true);
+      return text(redact(`Could not ${scope === "read" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`), true);
     }
   };
-  const get = (path: string, query: Query = {}, map?: (data: unknown) => unknown) => call("GET", path, query, undefined, map);
+  const get = (path: string, query: Query = {}, map?: (data: unknown) => unknown) =>
+    call("read", "GET", path, query, undefined, map);
   const app = (appId: string) => `/apps/${encodeURIComponent(appId)}`;
   const appId = z.string().min(1).max(100).describe("App ID from pulso_list_apps");
   const days = z.number().int().min(1).max(365).optional().describe("UTC days to include, default 30");
@@ -466,6 +484,45 @@ export function createServer(options: ServerOptions = {}): McpServer {
     ({ appId: a, days: d, model: m, goal: g, windowDays: w }) =>
       get(`${app(a)}/attribution/conversion`, { days: d, model: m, goal: g, windowDays: w }),
   );
+  server.registerTool(
+    "pulso_check_tracking_plan",
+    {
+      title: "Check a tracking plan against live events",
+      description:
+        "Compares a tracking plan with the track events the app stored in the last days: planned events that never arrived " +
+        "(missing), props that are missing, unplanned or of another type (drift), and stored events outside the plan " +
+        "(unexpected). Reads only and stores nothing. The plan is validated like pulso_validate_tracking_plan first and " +
+        `may list at most ${MAX_CHECK_EVENTS} events of ${MAX_CHECK_PROPS} props each, in at most ${MAX_CHECK_BYTES} bytes of JSON.`,
+      inputSchema: {
+        appId,
+        plan: planSchema,
+        days: z.number().int().min(1).max(90).optional().describe("UTC days to compare, today included, 1-90, default 30"),
+      },
+      annotations: readOnly,
+    },
+    ({ appId: a, plan, days: d }) => {
+      const result = validatePlan(plan);
+      if (!result.valid) return { ...json(result), isError: true };
+      const events = Object.values(result.registry);
+      const problem = !events.length
+        ? "List at least one event"
+        : events.length > MAX_CHECK_EVENTS
+          ? `Use at most ${MAX_CHECK_EVENTS} events`
+          : events.some((props) => Object.keys(props as object).length > MAX_CHECK_PROPS)
+            ? `Use at most ${MAX_CHECK_PROPS} props per event`
+            : undefined;
+      if (problem) return { ...json({ valid: false, errors: [problem] }), isError: true };
+      const body = { plan: result.registry, ...(d === undefined ? {} : { days: d }) };
+      // Long names can push a plan within the count limits past the body limit, which the server answers with 413.
+      const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+      if (bytes > MAX_CHECK_BYTES) {
+        const error = `The request would be ${bytes.toLocaleString("en-US")} bytes, over the server's ${MAX_CHECK_BYTES.toLocaleString("en-US")}-byte limit: check fewer events or use shorter names`;
+        return { ...json({ valid: false, errors: [error] }), isError: true };
+      }
+      // POST only because the plan travels in the body: the route needs the read scope and changes nothing.
+      return call("read", "POST", `${app(a)}/plan-check`, {}, body);
+    },
+  );
 
   if (!writes) return server;
 
@@ -534,7 +591,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       annotations: { ...write, destructiveHint: false },
     },
     ({ appId: a, name, questions: q, targeting: t }) =>
-      call("POST", `${app(a)}/surveys`, {}, { name, questions: q, ...(t ? { targeting: t } : {}) }),
+      call("write", "POST", `${app(a)}/surveys`, {}, { name, questions: q, ...(t ? { targeting: t } : {}) }),
   );
   server.registerTool(
     "pulso_stop_survey",
@@ -546,7 +603,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       inputSchema: { appId, surveyId, confirm },
       annotations: { ...write, destructiveHint: true },
     },
-    ({ appId: a, surveyId: s }) => call("POST", `${app(a)}/surveys/${encodeURIComponent(s)}/stop`),
+    ({ appId: a, surveyId: s }) => call("write", "POST", `${app(a)}/surveys/${encodeURIComponent(s)}/stop`),
   );
   return server;
 }
