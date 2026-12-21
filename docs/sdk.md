@@ -83,7 +83,7 @@ Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavi
 
 ## Autocapture
 
-Autocapture records screens, app lifecycle and clicks without manual calls. It is off by default: without the `autocapture` option the SDK sends exactly what it sent before.
+Autocapture records screens, app lifecycle and clicks without manual calls. It is off by default: without the `autocapture` option the SDK sends exactly what it sent before. The Swift, Android, Flutter and Kotlin Multiplatform equivalents are in [platforms](platforms.md#autocapture).
 
 ```ts
 const pulso = createPulso({
