@@ -42,7 +42,7 @@ Todos los SDK aplican las mismas reglas antes de enviar:
 - Los valores se recortan y se cortan a 100 caracteres. Se descartan los que contienen `://`, `@`, `?`, `&` o `=`, para que no se cuele una URL, una consulta o un correo.
 - No se envía nada si faltan fuente, medio y campaña a la vez, ni sin consentimiento de analítica.
 
-El servidor vuelve a aplicar las mismas reglas y no guarda ninguna otra propiedad de `campaign_open`, así que también se limpian los eventos de SDK antiguos o de clientes HTTP directos.
+El servidor vuelve a aplicar las mismas reglas y no guarda ninguna otra propiedad de `campaign_open`, así que también se limpian los eventos de SDK antiguos o de clientes HTTP directos. Los informes leen igual los eventos guardados antes de esas reglas: un `campaign_open` solo cuenta si fuente, medio o campaña tiene un valor que las reglas conservan (un número guardado por un cliente antiguo se lee como texto), y los booleanos, objetos y valores vacíos cuentan como ausentes. Un `campaign_open` sin ningún valor así se ignora: cuenta el siguiente válido de la sesión o, si no hay ninguno, la sesión es directa.
 
 ## Modelos
 
@@ -51,7 +51,7 @@ El servidor vuelve a aplicar las mismas reglas y no guarda ninguna otra propieda
 | Primer contacto del usuario | Usuarios cuya primera sesión empezó en el periodo | La primera campaña de esa primera sesión. Un usuario cuya primera sesión no tuvo campaña queda sin atribuir, aunque una sesión posterior llegue desde una campaña. |
 | Sesión                      | Sesiones que empezaron en el periodo              | La primera campaña registrada en la sesión.                                                                                                                        |
 
-La actividad anónima sigue al usuario tras `identify`, así que una campaña vista antes de iniciar sesión cuenta para el usuario identificado. Con un evento de conversión, una sesión convierte cuando el evento ocurre en ella, y un usuario nuevo convierte cuando el evento ocurre durante o después de su primera sesión.
+La actividad anónima sigue al usuario tras `identify`, así que una campaña vista antes de iniciar sesión cuenta para el usuario identificado. Con un evento de conversión, una entrada convierte cuando el evento ocurre desde su campaña y dentro de su ventana, las mismas [ventanas](#ventanas) que usa la tabla de conversión: por defecto, en la misma sesión en el modelo de sesión y en 30 días en el de primer contacto. Un objetivo anterior a la campaña nunca cuenta, ni siquiera en la misma sesión. Con el mismo objetivo y la misma ventana, las dos tablas cuentan las mismas conversiones.
 
 Los valores desconocidos nunca se descartan. Una campaña sin el campo agrupado aparece como **Fuente desconocida** (o medio, etc.), cada fuente se muestra tal como llegó y las sesiones sin campaña aparecen como **Directo o sin atribuir**.
 
@@ -64,12 +64,13 @@ curl -H "Authorization: Bearer $PULSO_TOKEN" \
   "https://pulso.example.invalid/api/apps/$APP_ID/attribution?days=30&model=first_user&by=source&goal=purchase_completed"
 ```
 
-| Parámetro | Valores                                                    | Por defecto  |
-| --------- | ---------------------------------------------------------- | ------------ |
-| `model`   | `first_user`, `session`                                    | `first_user` |
-| `by`      | `source`, `medium`, `campaign`, `term`, `content`          | `source`     |
-| `goal`    | Nombre opcional de un evento `track`, hasta 120 caracteres | Ninguno      |
-| `days`    | De 1 a 365                                                 | 30           |
+| Parámetro    | Valores                                                    | Por defecto                                          |
+| ------------ | ---------------------------------------------------------- | ---------------------------------------------------- |
+| `model`      | `first_user`, `session`                                    | `first_user`                                         |
+| `by`         | `source`, `medium`, `campaign`, `term`, `content`          | `source`                                             |
+| `goal`       | Nombre opcional de un evento `track`, hasta 120 caracteres | Ninguno                                              |
+| `windowDays` | Días enteros de 1 a 365                                    | 30 para `first_user`, la misma sesión para `session` |
+| `days`       | De 1 a 365                                                 | 30                                                   |
 
 La respuesta tiene la misma forma que en la [versión en inglés](attribution.md#api). `value: null` es una campaña sin el campo agrupado. `converted` y `rate` son `null` sin objetivo. Se devuelven como mucho 100 filas, de más a menos frecuente; `otherRows` indica cuántas quedaron fuera.
 

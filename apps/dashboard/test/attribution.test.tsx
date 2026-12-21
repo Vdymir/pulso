@@ -201,11 +201,13 @@ it("switches the conversion report to sessions and a window, and says when reven
   await screen.findByRole("region", { name: "Conversion and revenue by campaign" });
   fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value: "session" } });
   const table = screen.getByRole("region", { name: "Conversion and revenue by campaign" });
-  expect(within(table).getByRole("combobox", { name: "Window" })).toHaveProperty("value", "");
-  fireEvent.change(within(table).getByRole("combobox", { name: "Window" }), { target: { value: "7" } });
+  // The window sits above both tables and applies to both, so they count the same conversions.
+  expect(screen.getByRole("combobox", { name: "Window" })).toHaveProperty("value", "");
+  fireEvent.change(screen.getByRole("combobox", { name: "Window" }), { target: { value: "7" } });
   await waitFor(() =>
     expect(paths.some((p) => p.endsWith("/attribution/conversion?days=30&model=session&windowDays=7"))).toBe(true),
   );
+  expect(paths.some((p) => p.endsWith("/attribution?days=30&model=session&by=source&windowDays=7"))).toBe(true);
   await within(table).findByRole("columnheader", { name: "Sessions" });
   const row = within(table).getByText("ads / cpc / brand").closest("tr");
   expect(row?.textContent).toContain("5 / 50");

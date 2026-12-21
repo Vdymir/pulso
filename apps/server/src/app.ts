@@ -42,6 +42,7 @@ import {
   attribution,
   campaignConversion,
   conversionQuery,
+  windowDaysParam,
   type AttributionModel,
   type CampaignField,
 } from "./attribution.ts";
@@ -965,7 +966,16 @@ export const createApp = (db: DB, config: Config) => {
     if (!(CAMPAIGN_FIELDS as readonly string[]).includes(by))
       return json({ error: "Group by source, medium, campaign, term or content" }, 400);
     if (goal !== undefined && goal.length > 120) return json({ error: "The goal event name is too long" }, 400);
-    return json(attribution(db, a.id, rangeOf(days(c)), { model: model as AttributionModel, by: by as CampaignField, goal }));
+    const windowDays = windowDaysParam.safeParse(c.query("windowDays"));
+    if (!windowDays.success) return json({ error: windowDays.error.issues[0]?.message ?? "Invalid window" }, 400);
+    return json(
+      attribution(db, a.id, rangeOf(days(c)), {
+        model: model as AttributionModel,
+        by: by as CampaignField,
+        goal,
+        windowDays: windowDays.data,
+      }),
+    );
   });
   scoped("attribution/conversion", (c, a) => {
     const query = conversionQuery.safeParse({

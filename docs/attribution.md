@@ -42,7 +42,7 @@ Every SDK applies the same rules before sending:
 - Values are trimmed and cut to 100 characters. Values that contain `://`, `@`, `?`, `&` or `=` are dropped, so a URL, query string or email cannot slip in.
 - Nothing is sent when source, medium and campaign are all missing, or without analytics consent.
 
-The server applies the same rules again and stores no other prop from `campaign_open`, so events sent by older SDKs or direct HTTP clients are cleaned too.
+The server applies the same rules again and stores no other prop from `campaign_open`, so events sent by older SDKs or direct HTTP clients are cleaned too. Reports read events stored before those rules the same way: a `campaign_open` counts only when source, medium or campaign has a value the rules keep (a number stored by an older client reads as text), and booleans, objects and empty values count as missing. An open without any such value is skipped, so the session's next valid open counts, or the session is direct.
 
 ## Models
 
@@ -51,7 +51,7 @@ The server applies the same rules again and stores no other prop from `campaign_
 | First user touch | Users whose first session started in the period | The first campaign of that first session. A user whose first session had no campaign stays unattributed, even if a later session came from a campaign. |
 | Session          | Sessions that started in the period             | The first campaign reported in the session.                                                                                                            |
 
-Anonymous activity follows the user after `identify`, so a campaign seen before sign-in counts for the signed-in user. With a conversion event, a session converts when the event happens in that session, and a new user converts when the event happens at or after their first session.
+Anonymous activity follows the user after `identify`, so a campaign seen before sign-in counts for the signed-in user. With a conversion event, an entry converts when the event happens from its campaign on and inside its window, the same [windows](#windows) the conversion table below uses: by default, within the same session in the session model and within 30 days in the first-user model. A goal before the campaign never counts, even in the same session. With the same goal and window, both tables count the same conversions.
 
 Unknown values are never dropped. A campaign without the grouped field appears as **Unknown source** (or medium, and so on), every source is shown exactly as sent, and sessions without a campaign appear as **Direct or unattributed**.
 
@@ -64,12 +64,13 @@ curl -H "Authorization: Bearer $PULSO_TOKEN" \
   "https://pulso.example.invalid/api/apps/$APP_ID/attribution?days=30&model=first_user&by=source&goal=purchase_completed"
 ```
 
-| Parameter | Values                                            | Default      |
-| --------- | ------------------------------------------------- | ------------ |
-| `model`   | `first_user`, `session`                           | `first_user` |
-| `by`      | `source`, `medium`, `campaign`, `term`, `content` | `source`     |
-| `goal`    | Optional `track` event name, up to 120 characters | None         |
-| `days`    | 1 to 365                                          | 30           |
+| Parameter    | Values                                            | Default                                             |
+| ------------ | ------------------------------------------------- | --------------------------------------------------- |
+| `model`      | `first_user`, `session`                           | `first_user`                                        |
+| `by`         | `source`, `medium`, `campaign`, `term`, `content` | `source`                                            |
+| `goal`       | Optional `track` event name, up to 120 characters | None                                                |
+| `windowDays` | Whole days from 1 to 365                          | 30 for `first_user`, the same session for `session` |
+| `days`       | 1 to 365                                          | 30                                                  |
 
 ```json
 {

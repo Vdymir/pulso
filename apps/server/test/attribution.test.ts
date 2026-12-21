@@ -15,6 +15,7 @@ const api = async (path: string, bearer = ADMIN) => {
   return { status: res.status, body: (await res.json()) as any };
 };
 const report = (query: string) => api(`/api/apps/${created.id}/attribution?${query}`);
+const conversion = (query: string, appId = created.id) => api(`/api/apps/${appId}/attribution/conversion?${query}`);
 const ingest = async (events: Record<string, unknown>[]) => {
   const res = await app.request(`/v1/ingest?key=${created.publicKey}`, {
     method: "POST",
@@ -141,6 +142,65 @@ describe("GET /api/apps/:appId/attribution", () => {
     expect(byCampaign.unattributed).toEqual({ count: 2, converted: null, rate: null });
   });
 
+  it("counts a goal only from the campaign on and within the conversion window", async () => {
+    const t = nowMillis() - 5 * DAY;
+    await ingest([
+      // s1: the purchase happens before the campaign opens the session, so the campaign does not get it.
+      visit("s1", "a1", t),
+      { kind: "track", name: "purchase", anonymousId: "a1", sessionId: "s1", ts: t + 1000 },
+      open("s1", "a1", { source: "ads" }, t + 2000),
+      // s2: the purchase follows the campaign in the same session.
+      open("s2", "a2", { source: "ads" }, t),
+      { kind: "track", name: "purchase", anonymousId: "a2", sessionId: "s2", ts: t + 1000 },
+      // s3: the purchase comes two days later, in another session.
+      open("s3", "a3", { source: "newsletter" }, t),
+      { kind: "track", name: "purchase", anonymousId: "a3", sessionId: "s4", ts: t + 2 * DAY },
+    ]);
+    const rows = async (query: string) =>
+      Object.fromEntries(
+        ((await report(`by=source&goal=purchase&${query}`)).body.rows as any[]).map((r) => [r.value, r.converted]),
+      );
+    // First users: 30 days from the campaign by default, or the window asked for.
+    expect(await rows("model=first_user")).toEqual({ ads: 1, newsletter: 1 });
+    expect(await rows("model=first_user&windowDays=1")).toEqual({ ads: 1, newsletter: 0 });
+    // Sessions: the same session by default, or a window across the user's later sessions.
+    expect(await rows("model=session")).toEqual({ ads: 1, newsletter: 0 });
+    expect(await rows("model=session&windowDays=7")).toEqual({ ads: 1, newsletter: 1 });
+  });
+
+  it("reads values stored before ingest cleaned them like ingest would", async () => {
+    const t = nowMillis() - DAY;
+    await ingest([visit("s1", "l1", t), visit("s2", "l2", t), visit("s3", "l3", t), visit("s4", "l4", t)]);
+    const legacy = (session: string, user: string, ts: number, props: Record<string, unknown>) =>
+      db
+        .prepare(
+          "INSERT INTO events (id, app_id, kind, name, ts, received_at, session_id, user_key, props) VALUES (?,?,?,?,?,?,?,?,?)",
+        )
+        .run(shortId(), created.id, "track", "campaign_open", ts, ts, session, `anon:${user}`, JSON.stringify(props));
+    legacy("s1", "l1", t, { source: true, medium: "email" }); // a boolean is no source
+    legacy("s2", "l2", t, { source: { id: 1 }, campaign: "spring" }); // nor is an object
+    legacy("s3", "l3", t, { source: "", medium: "  " }); // nothing ingest would keep: not a campaign
+    legacy("s4", "l4", t, { source: "" });
+    legacy("s4", "l4", t + 1000, { source: " ads " }); // the first open with a value counts, trimmed
+    for (const model of ["first_user", "session"]) {
+      const body = (await report(`model=${model}&by=source`)).body;
+      expect(body.rows).toEqual([
+        { value: null, count: 2, converted: null, rate: null },
+        { value: "ads", count: 1, converted: null, rate: null },
+      ]);
+      expect(body.unattributed.count).toBe(1);
+      const rows = (await conversion(`model=${model}`)).body.rows;
+      expect(rows.map((r: any) => [r.source, r.medium, r.campaign])).toEqual(
+        expect.arrayContaining([
+          [null, "email", null],
+          [null, null, "spring"],
+          ["ads", null, null],
+        ]),
+      );
+      expect(rows).toHaveLength(3);
+    }
+  });
+
   it("follows identity merges, erasure and retention", async () => {
     // Ingest clamps timestamps to at most 30 days old, so keep both ages well inside that window. A 30-day
     // retention would put the clamped event exactly on the cutoff and make the test depend on the clock.
@@ -182,6 +242,9 @@ describe("GET /api/apps/:appId/attribution", () => {
     expect((await report("model=last_click")).status).toBe(400);
     expect((await report("by=url")).status).toBe(400);
     expect((await report(`goal=${"x".repeat(121)}`)).status).toBe(400);
+    expect((await report("windowDays=0")).status).toBe(400);
+    expect((await report("windowDays=1.5")).status).toBe(400);
+    expect((await report("windowDays=")).status).toBe(200);
 
     const token = async (scopes: string[], appIds: string[] | null) => {
       const res = await app.request("/api/access/tokens", {
@@ -208,7 +271,6 @@ describe("GET /api/apps/:appId/attribution", () => {
 });
 
 describe("GET /api/apps/:appId/attribution/conversion", () => {
-  const conversion = (query: string, appId = created.id) => api(`/api/apps/${appId}/attribution/conversion?${query}`);
   const purchase = (session: string, anonymousId: string, ts: number) => ({
     kind: "track",
     name: "purchase",
