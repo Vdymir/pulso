@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { decimal, tr } from "./locale.ts";
 import { periodText } from "./period.ts";
 
@@ -30,6 +31,18 @@ export const PageHead = ({ title, children }: { title: string; children?: ReactN
       {children}
     </div>
   );
+};
+
+/**
+ * The main button of a page inside an app, such as "New report". The shell draws the head of those pages, so this puts
+ * the button at the end of it. Without a shell it stays where it is written.
+ */
+export const PageAction = ({ children }: { children: ReactNode }) => {
+  const inShell = useContext(PageContext) !== null;
+  const [head, setHead] = useState<Element | null>(null);
+  useLayoutEffect(() => setHead(document.querySelector(".page-head")), []);
+  if (!inShell) return children;
+  return head && createPortal(children, head);
 };
 
 /** "Nov 22 to Dec 21": what the figures on the page cover, and what they are compared with after `useCompared(true)`. */
