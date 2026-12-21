@@ -21,8 +21,8 @@ const totals = () =>
     count(`SELECT COUNT(*) n FROM ${table}`),
   );
 
-// The demo fills its 60 days up to the moment it runs, so what it draws depends on the time of day. At this scale an
-// NPS survey only gets a handful of answers, so the tests seed at a fixed time to check the same data on every run.
+// The demo fills its 60 days up to the moment it runs. At this scale an NPS survey only gets a handful of answers, so
+// the tests seed at a fixed time to check the same data on every run.
 const SEEDED_AT = Date.UTC(2026, 0, 15, 12);
 
 // Seeding all three apps can exceed Bun’s five-second default on shared CI runners.
@@ -55,6 +55,27 @@ describe("demo seed", () => {
     expect(again.every((r) => r.skipped)).toBe(true);
     expect(totals()).toEqual(before);
   });
+
+  it("draws the same demo at any hour, up to the current time", () => {
+    // What the first 59 days hold must not depend on when the demo was seeded.
+    const past = (hour: number) => {
+      const other = openDb(":memory:");
+      const now = Date.UTC(2026, 0, 15, hour);
+      setSystemTime(now);
+      try {
+        seedDemo(other, { scale: 0.05 });
+        return other
+          .prepare("SELECT kind, name, ts, platform, app_version FROM events WHERE ts < ? ORDER BY ts, kind, name, platform")
+          .all(Date.UTC(2026, 0, 14));
+      } finally {
+        setSystemTime();
+        other.close();
+      }
+    };
+    const early = past(1);
+    expect(early.length).toBeGreaterThan(1000);
+    expect(past(22)).toEqual(early);
+  }, 30_000);
 
   it("seeds draft, active and stopped surveys with varied outcomes", () => {
     const surveys = createSurveys(db);

@@ -24,7 +24,7 @@ const generator = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-const rand = generator(42);
+let rand = generator(42);
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
 const chance = (p: number) => rand() < p;
 const between = (a: number, b: number) => a + rand() * (b - a);
@@ -60,7 +60,7 @@ interface AppSpec {
 }
 
 // Campaigns draw from their own generator, so adding them leaves the rest of the demo unchanged.
-const campaignRand = generator(7);
+let campaignRand = generator(7);
 let campaignOpens = 0;
 /**
  * The `campaign_open` event of a session, if it came from a campaign: most users of the day-35 spike came from a
@@ -78,8 +78,18 @@ function campaignOpen(firstDay: number, firstSession: boolean): Record<string, s
 }
 
 // Autocapture and surveys draw from their own generators too, so they leave the rest of the demo unchanged.
-const autoRand = generator(11);
+let autoRand = generator(11);
 const surveyRand = generator(13);
+/**
+ * Starts new sequences for one user. The demo leaves out what falls after the current time, so with a single sequence
+ * for everyone each hour of the day would draw different people.
+ */
+const reseed = (app: number, user: number) => {
+  const seed = Math.imul(app + 1, 0x9e3779b1) ^ Math.imul(user + 1, 0x85ebca6b);
+  rand = generator(seed);
+  campaignRand = generator(seed ^ 7);
+  autoRand = generator(seed ^ 11);
+};
 const autoChance = (p: number) => autoRand() < p;
 const surveyPick = <T>(xs: readonly T[]): T => xs[Math.floor(surveyRand() * xs.length)] as T;
 /** Picks a value with the given weights, e.g. weighted([[5, 0.4], [4, 0.6]]). */
@@ -586,7 +596,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
       null,
     );
 
-  for (const spec of APPS) {
+  for (const [app, spec] of APPS.entries()) {
     const previousName = spec.name === "Recipes+" ? "Recetas+" : spec.name === "Notes Pro" ? "Notas Pro" : spec.name;
     if (db.prepare("SELECT 1 FROM apps WHERE name IN (?, ?)").get(spec.name, previousName)) {
       log(`· ${spec.name} already exists, skipping`);
@@ -633,6 +643,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
 
     const users = Math.max(1, Math.round(spec.users * scale));
     for (let u = 0; u < users; u++) {
+      reseed(app, u);
       const userId = `${slug}_u${u}`;
       const anonymousId = uid();
       const platform = (() => {
@@ -831,7 +842,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
                 props: { experiment: "new-paywall", variant },
               });
               events.push({ ...base(), kind: "track", name: "paywall_viewed", props: { variant } });
-              if (chance(spec.trialRate * (variant === "v2" ? 1.25 : 1))) {
+              if (chance(spec.trialRate * (variant === "v2" ? 1.5 : 1))) {
                 subscribed = true;
                 const product = (() => {
                   let r = rand();
@@ -866,6 +877,8 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
                   event_timestamp_ms: t,
                 });
                 let periodStart = t + product.trialDays * DAY;
+                // Renewals happen up to the current time, so they must not decide what the user does next.
+                const next = Math.floor(rand() * 2 ** 32);
                 if (chance(0.45)) {
                   planChanges.push({ at: periodStart, plan: "free" });
                   if (periodStart < NOW)
@@ -948,6 +961,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
                     renewal++;
                   }
                 }
+                rand = generator(next);
               }
             }
           }
