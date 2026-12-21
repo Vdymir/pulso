@@ -15,7 +15,7 @@ Set **Breakdown** to App version and calculate again to see whether one release 
 
 In Experiments, open the saved experiment **New paywall**. It compares the `control` and `v2` values of the `new-paywall` flag on `trial_started`, and its planned run has ended, so it shows a verdict.
 
-Read **Expected vs. observed split** first. If exposed users do not split close to the 50/50 weights, the check reports a sample ratio mismatch and the conversion numbers are not reliable until you fix the assignment. Then compare the conversion of each variant and its difference with the control. In the demo, the 95% interval of the difference includes zero, so the verdict is **No clear difference**: the observed lift alone does not establish a winner.
+Read **Expected vs. observed split** first. If exposed users do not split close to the 50/50 weights, the check reports a sample ratio mismatch and the conversion numbers are not reliable until you fix the assignment. Then compare the conversion of each variant and its difference with the control. In the demo, the 95% interval of the difference is entirely above zero, so the verdict is **A variant converts better**. The interval of revenue per user still includes zero: `v2` starts more trials, but the data does not show yet that it earns more.
 
 Under **Guardrails**, check that `v2` does not make crashes, non-fatal errors, startup or screen-load latency, or refunds worse. A flagged guardrail is a reason to investigate even when the goal improves. To try another flag or goal without saving an experiment, use **Quick comparison** below the list. See [Experiments](https://github.com/Vdymir/pulso/blob/main/docs/experiments.md) for the verdict rules and the SDK calls that record exposures.
 
