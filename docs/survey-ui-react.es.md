@@ -162,7 +162,7 @@ function SurveySheet() {
 
 ## Otras plataformas
 
-Los SDK de Swift, Kotlin, Kotlin Multiplatform y Flutter, y React Native, siguen siendo headless: dibuja las encuestas con tus propios componentes y registra los resultados con `surveyShown`, `dismissSurvey` y `completeSurvey`, como se muestra en [Encuestas](surveys.es.md#sdk).
+Todos los SDK, incluido React Native, tienen las mismas llamadas headless: dibuja las encuestas con tus propios componentes y registra los resultados con `surveyShown`, `dismissSurvey` y `completeSurvey`, como se muestra en [Encuestas](surveys.es.md#sdk). Cuando una plataforma también tiene una interfaz de encuestas lista para usar, como esta tarjeta, es opcional y usa esas mismas llamadas.
 
 ## Ejemplo
 
