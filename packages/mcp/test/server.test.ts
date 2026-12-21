@@ -149,6 +149,32 @@ describe("tracking plans", () => {
     expect(JSON.parse((await call("pulso_validate_tracking_plan", { plan: "[]" })).text).errors).toEqual(["Expected an object"]);
   });
 
+  it("warns about reserved events without rejecting the plan", async () => {
+    const { call } = await connect();
+    const plan = { campaign_open: { source: "string", landing_url: "string" }, element_clicked: { tag: "number" }, buy: {} };
+    const { text, result } = await call("pulso_validate_tracking_plan", { plan });
+    expect(result.isError).toBeFalsy();
+    const body = JSON.parse(text);
+    expect(body.valid).toBe(true);
+    expect(body.events).toEqual(["campaign_open", "element_clicked", "buy"]);
+    expect(body.warnings.map((w: string) => w.split(":")[0])).toEqual([
+      "campaign_open",
+      "campaign_open.landing_url",
+      "element_clicked",
+      "element_clicked.tag",
+    ]);
+    expect(body.warnings[3]).toContain("Declare it as string");
+
+    const invalid = JSON.parse((await call("pulso_validate_tracking_plan", { plan: { app_opened: {}, "Bad-Name": {} } })).text);
+    expect(invalid.valid).toBe(false);
+    expect(invalid.warnings).toHaveLength(1);
+
+    const { texts } = await call("pulso_generate_typed_events", { plan, language: "typescript" });
+    expect(texts).toHaveLength(3);
+    expect(texts[1]).toContain('client.track("campaign_open", {"source": p_source, "landing_url": p_landing_url});');
+    expect(texts[2]).toStartWith("Warnings:\n- campaign_open: reserved for campaign attribution");
+  });
+
   it("generates the same files as node protocol/events.mjs", async () => {
     const { call } = await connect();
     const plan = repo("protocol/events.json");
@@ -163,6 +189,7 @@ describe("tracking plans", () => {
       const { texts } = await call("pulso_generate_typed_events", { plan, language });
       expect(texts[0]).toContain(file);
       expect(texts[1]).toBe(repo(`examples/generated/${file}`));
+      expect(texts).toHaveLength(2);
     }
     expect((await call("pulso_generate_typed_events", { plan: { "1x": {} }, language: "swift" })).result.isError).toBe(true);
   });

@@ -81,3 +81,8 @@ visible) and confirm each event name and its properties. **Events** shows per-ev
 
 If the Pulso MCP tools are available, `pulso_validate_tracking_plan` validates the registry and
 `pulso_generate_typed_events` produces the helpers without a local Pulso checkout.
+
+Don't reuse reserved names for custom events: `campaign_open` and the autocapture events
+`app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked`. Ingest keeps
+only their listed props. Both the generator and the MCP tools print a warning for them; pass
+`--strict` to the generator to fail instead.

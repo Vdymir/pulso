@@ -20,4 +20,6 @@ bun protocol/events.mjs
 bun protocol/events.mjs --check
 ```
 
+El generador avisa de nombres reservados como `campaign_open` o `app_opened`, de las propiedades que la ingesta descarta en ellos y de los tipos incompatibles, sin cambiar los archivos generados. Añade `--strict` para que esos avisos hagan fallar el comando.
+
 [Protocol v1](https://github.com/Vdymir/pulso/tree/main/protocol) · [OpenAPI](https://github.com/Vdymir/pulso/blob/main/protocol/openapi.yaml)

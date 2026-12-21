@@ -33,6 +33,8 @@ SDKs can record screens, app lifecycle and web clicks without manual calls. Auto
 
 String props of these reserved events are trimmed and cut to 100 characters, and a value that contains `@` or `://` is dropped. `fromBackground` is a boolean. Never send other props, super properties or URLs with them. The server applies the same rules, keeps only the listed props with the listed types and stores nothing else from these events. Older servers store them as ordinary events.
 
+[reserved.mjs](reserved.mjs) lists every reserved `track` event (`campaign_open` and the autocapture events above) with the props and types ingest keeps, and exports `isReservedEvent(name)`. `bun protocol/events.mjs` and the MCP plan tools use it to warn when a tracking plan declares a reserved event, a prop ingest drops or an incompatible type; `--strict` makes the generator fail on those warnings.
+
 ## Native stack frames
 
 Error events keep `stack` as free text, so existing clients stay valid. Native SDKs format frames so the server can symbolicate them with the debug files of the exact build ([docs/symbolication.md](../docs/symbolication.md)):

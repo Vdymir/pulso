@@ -70,9 +70,11 @@ Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, c
 | Herramienta                    | Argumentos                                                                            | Resultado                                                                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` o `kmp`      | Markdown con los pasos de instalación, inicialización, seguimiento, consentimiento, errores y fallos, y envío y ciclo de vida, con código |
-| `pulso_validate_tracking_plan` | `plan`: cadena JSON u objeto con el formato de [events.json](../protocol/events.json) | `{ valid, events }` o `{ valid: false, errors }` con cada evento no válido                                                                |
+| `pulso_validate_tracking_plan` | `plan`: cadena JSON u objeto con el formato de [events.json](../protocol/events.json) | `{ valid, events, warnings? }` o `{ valid: false, errors, warnings? }` con cada evento no válido                                          |
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` o `dart`                   | Nombre de archivo y ejemplo de uso, y después el código exacto que escribe `bun protocol/generate-events.mjs`                             |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (por defecto `pulso_test`)                               | `{ accepted, status, counts, event }`. Envía un evento `track` del protocolo v1 a `POST /v1/ingest` como SDK `pulso-mcp`                  |
+
+Las dos herramientas de planes añaden `warnings` no bloqueantes, solo cuando hay alguno, para eventos reservados (`campaign_open` y los eventos de autocapture), propiedades que la ingesta descarta en ellos y tipos incompatibles, con el mismo texto que `bun protocol/events.mjs`. `pulso_generate_typed_events` los devuelve como un tercer bloque de texto después del código.
 
 Herramientas de datos, registradas solo con un token:
 

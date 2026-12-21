@@ -70,9 +70,11 @@ When a data tool fails, HTTP 401 means the token is wrong, expired or revoked, H
 | Tool                           | Arguments                                                                          | Result                                                                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` or `kmp`  | Markdown with install, initialize, track, consent, errors and crashes, and flush and lifecycle steps with code     |
-| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the [events.json](../protocol/events.json) format | `{ valid, events }` or `{ valid: false, errors }` listing every invalid event                                      |
+| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the [events.json](../protocol/events.json) format | `{ valid, events, warnings? }` or `{ valid: false, errors, warnings? }` listing every invalid event                |
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`               | File name and usage, then the exact source `bun protocol/generate-events.mjs` writes                               |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                                | `{ accepted, status, counts, event }`. Sends one protocol v1 `track` event to `POST /v1/ingest` as SDK `pulso-mcp` |
+
+Both plan tools add non-blocking `warnings`, only when there are any, for reserved events (`campaign_open` and the autocapture events), props that ingest drops from them and incompatible types, with the same text as `bun protocol/events.mjs`. `pulso_generate_typed_events` returns them as a third text block after the source.
 
 Data tools, registered only with a token:
 

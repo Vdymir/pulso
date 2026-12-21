@@ -20,4 +20,6 @@ bun protocol/events.mjs
 bun protocol/events.mjs --check
 ```
 
+The generator warns about reserved names such as `campaign_open` or `app_opened`, about props that ingest drops from them and about incompatible types, without changing the generated files. Add `--strict` to turn those warnings into a failure.
+
 [Protocol v1](https://github.com/Vdymir/pulso/tree/main/protocol) · [OpenAPI](https://github.com/Vdymir/pulso/blob/main/protocol/openapi.yaml)
