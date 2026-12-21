@@ -149,6 +149,7 @@ jobs:
       - run: |
           bun run --filter @vdymirlabs/pulso build
           bun run --filter @vdymirlabs/pulso test
+          bun run --filter @vdymirlabs/pulso-example-react-web build
           bun protocol/conformance/parity.mjs
           bun test ./.github/ci/release.test.mjs
           bun .github/ci/release.mjs pack "$RUNNER_TEMP/packages"

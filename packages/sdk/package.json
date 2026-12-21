@@ -41,6 +41,10 @@
       "types": "./dist/experiments.d.ts",
       "default": "./dist/experiments.js"
     },
+    "./survey-ui": {
+      "types": "./dist/survey-ui.d.ts",
+      "default": "./dist/survey-ui.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

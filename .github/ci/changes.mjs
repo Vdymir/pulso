@@ -34,7 +34,7 @@ export function select(paths, full = false) {
     else if (path.startsWith("apps/server/") && path !== "apps/server/src/protocol.ts") {
       jobs.add("server");
       jobs.add("protocol");
-    } else if (/^(packages\/|examples\/expo\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");
+    } else if (/^(packages\/|examples\/(expo|react-web)\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");
     else return new Set(all);
   }
   if (["dashboard", "server", "website", "sdk", "mcp"].some((key) => jobs.has(key))) jobs.add("quality");

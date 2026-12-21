@@ -18,6 +18,7 @@ test.each([
   ["examples/generated/SharedEvents.kt", ["kmp"]],
   ["examples/generated/Events.swift", ["swift"]],
   ["examples/flutter/lib/main.dart", ["flutter"]],
+  ["examples/react-web/src/main.tsx", ["sdk", "quality"]],
 ])("%s selects only related jobs", (path, expected) => expect([...select([path])]).toEqual(expected));
 test("changes across components accumulate", () =>
   expect(select(["sdks/swift/A.swift", "sdks/flutter/a.dart"])).toEqual(new Set(["swift", "flutter"])));

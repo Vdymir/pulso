@@ -152,6 +152,21 @@ function SurveySheet() {
 
 `complete` resolves with `"sent"`, `"queued"`, `"dropped"` or `"ignored"`. Answers are keyed by question ID: a whole number for `rating` and `nps`, a string for `single` and `text`, and a list of choices for `multiple`.
 
+### Ready-to-use survey UI (web)
+
+On the web, the optional `@vdymirlabs/pulso-react/surveys` subpath draws surveys for you: all five question types, required checks, keyboard and screen reader support, and English or Spanish texts. It records `surveyShown`, `dismissSurvey` and `completeSurvey` through the client and follows analytics consent. The main entry point doesn't load it, so React Native apps are unaffected.
+
+```tsx
+import { PulsoSurvey } from "@vdymirlabs/pulso-react/surveys";
+
+<PulsoProvider client={pulso}>
+  <App />
+  <PulsoSurvey locale="es" />
+</PulsoProvider>;
+```
+
+See the [survey UI guide](https://github.com/Vdymir/pulso/blob/main/docs/survey-ui-react.md) for options, styling and labels.
+
 ### Error boundary
 
 ```tsx
@@ -205,6 +220,7 @@ Hooks follow the client's consent: analytics, crashes and performance are separa
 
 - [SDK reference: React on the web](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md#react-on-the-web)
 - [Installation and integrations](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)
+- [Surveys](https://github.com/Vdymir/pulso/blob/main/docs/surveys.md) and the [survey UI for the web](https://github.com/Vdymir/pulso/blob/main/docs/survey-ui-react.md)
 - [Performance and tracing](https://github.com/Vdymir/pulso/blob/main/docs/performance.md)
 - [Privacy and data protection](https://github.com/Vdymir/pulso/blob/main/docs/privacy.md)
 - [Core SDK on npm](https://www.npmjs.com/package/@vdymirlabs/pulso)

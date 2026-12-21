@@ -1,6 +1,6 @@
 {
   "name": "@vdymirlabs/pulso-react",
-  "description": "React hooks, provider and error boundary for Pulso.",
+  "description": "React hooks, provider, error boundary and optional web survey UI for Pulso.",
   "version": "0.4.0",
   "license": "MIT",
   "repository": {
@@ -15,9 +15,22 @@
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./surveys": {
+      "types": "./surveys.d.ts",
+      "default": "./surveys.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "index.js",
     "index.d.ts",
+    "surveys.js",
+    "surveys.d.ts",
     "README.md",
     "LICENSE"
   ],
