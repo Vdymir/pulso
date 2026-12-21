@@ -58,7 +58,7 @@ for (const [route, key, operationId = route] of [
 }
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.2.0" },
+  info: { title: "Pulso client protocol", version: "1.3.0" },
   paths,
   components: {
     securitySchemes: {

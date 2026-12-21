@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-dashboard",
   "description": "Pulso dashboard for product analytics, app health and subscription revenue.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "license": "MIT",
   "type": "module",
