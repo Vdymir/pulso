@@ -124,13 +124,6 @@ export interface IssueEvent {
 }
 const keep: Scrubber = (value) => value;
 
-/**
- * Reserved autocapture events keep only their listed props (see autocapture.ts). This runs before scrubbing, so a
- * value with an email is dropped instead of being stored masked.
- */
-const withAutocaptureProps = (e: IngestEvent): IngestEvent =>
-  e.kind === "track" && isAutocaptureEvent(e.name) ? { ...e, props: sanitizeAutocapture(e.name, e.props) } : e;
-
 export const createIngest = (
   db: DB,
   opts: {
@@ -234,6 +227,7 @@ export const createIngest = (
 
   const ingestEvents = (appId: string, device: Record<string, unknown> | undefined, raw: unknown[]) => {
     const now = nowMillis();
+    let droppedProps = 0;
     let accepted = 0;
     let rejected = 0;
     const events: IngestEvent[] = [];
@@ -241,8 +235,19 @@ export const createIngest = (
     const clean = opts.scrubberFor?.(appId) ?? keep;
     for (const item of raw) {
       const parsed = eventSchema.safeParse(item);
-      if (parsed.success) events.push(clean(withAutocaptureProps(parsed.data)));
-      else rejected++;
+      if (!parsed.success) {
+        rejected++;
+        continue;
+      }
+      const event = parsed.data;
+      if (event.kind === "track" && isAutocaptureEvent(event.name)) {
+        // Filter before scrubbing so an email is dropped rather than stored masked.
+        const props = sanitizeAutocapture(event.name, event.props);
+        droppedProps += Object.keys(event.props ?? {}).length - Object.keys(props).length;
+        events.push(clean({ ...event, props }));
+        continue;
+      }
+      events.push(clean(event));
     }
     const deviceInfo = device && clean(device);
     // Primero las identidades: así los eventos del mismo lote ya cuentan para el usuario.
@@ -261,6 +266,11 @@ export const createIngest = (
         switch (e.kind) {
           case "track":
           case "screen": {
+            let props = e.props;
+            if (e.kind === "track" && e.name === CAMPAIGN_EVENT) {
+              props = sanitizeCampaign(e.props) ?? {};
+              droppedProps += Object.keys(e.props ?? {}).length - Object.keys(props).length;
+            }
             const inserted = q.insertEvent.run(
               e.id,
               appId,
@@ -274,8 +284,7 @@ export const createIngest = (
               e.anonymousId ?? null,
               platform,
               version,
-              // Campaign opens keep only the allowed campaign fields: never a URL, referrer or other prop.
-              json(e.kind === "track" && e.name === CAMPAIGN_EVENT ? (sanitizeCampaign(e.props) ?? {}) : e.props),
+              json(props),
             );
             if (inserted.changes > 0 && e.sessionId) q.countSessionEvent.run(appId, e.sessionId);
             break;
@@ -362,7 +371,7 @@ export const createIngest = (
         accepted++;
       }
     });
-    return { accepted, rejected };
+    return { accepted, rejected, droppedProps };
   };
 
   const ingestFeedback = (appId: string, f: z.infer<typeof feedbackSchema>) => {

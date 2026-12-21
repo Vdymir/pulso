@@ -6,12 +6,22 @@ const versions: Record<string, string> = Object.fromEntries(
   ["js", "swift", "kotlin", "flutter", "kmp"].map((id) => ["pulso-" + id, "0.4.0"]),
 );
 export function sdkHealth(db: DB) {
-  const save = db.prepare(`INSERT INTO sdk_health VALUES(?,?,?,?,?,?,?,?,?,1,?)
+  const save = db.prepare(`INSERT INTO sdk_health
+ (app_id,name,version,language,platform,compatibility,last_seen,accepted,rejected,batches,total_ms,dropped_props)
+ VALUES(?,?,?,?,?,?,?,?,?,1,?,?)
  ON CONFLICT(app_id,name,version,platform) DO UPDATE SET
  last_seen=excluded.last_seen,accepted=accepted+excluded.accepted,rejected=rejected+excluded.rejected,
- batches=batches+1,total_ms=total_ms+excluded.total_ms,compatibility=excluded.compatibility`);
+ dropped_props=dropped_props+excluded.dropped_props,batches=batches+1,total_ms=total_ms+excluded.total_ms,compatibility=excluded.compatibility`);
   return {
-    record(app: string, body: unknown, events: unknown[], accepted: number, rejected: number, start: number) {
+    record(
+      app: string,
+      body: unknown,
+      events: unknown[],
+      accepted: number,
+      rejected: number,
+      start: number,
+      droppedProps: number,
+    ) {
       const raw = (body as { sdk?: unknown })?.sdk;
       const sdk = sdkSchema.safeParse(raw);
       const status = sdk.success ? "v1" : raw === undefined ? "legacy" : "invalid";
@@ -28,6 +38,7 @@ export function sdkHealth(db: DB) {
         accepted,
         rejected,
         performance.now() - start,
+        droppedProps,
       );
     },
     list(app: string) {

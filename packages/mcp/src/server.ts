@@ -360,7 +360,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
     "pulso_sdk_health",
     {
       title: "SDK health",
-      description: "Delivery by SDK name, version and platform: accepted and rejected events, latency and available updates.",
+      description:
+        "Delivery by SDK name, version and platform: accepted and rejected events, dropped reserved properties, latency and available updates.",
       inputSchema: { appId },
       annotations: readOnly,
     },

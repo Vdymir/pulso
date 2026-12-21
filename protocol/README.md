@@ -10,6 +10,10 @@ Flags use a string context and optional etag in the body. Keep cached values sco
 
 Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
 
+## Reserved property diagnostics
+
+The dashboard endpoint `GET /api/apps/:appId/sdk-health` includes `dropped_props` per SDK version and platform. It counts top-level properties removed by the autocapture and campaign filters on valid track events, including retries. A trimmed or shortened value still counts as retained. The counter starts at zero on upgrade and stores neither keys nor values. The client ingest response remains unchanged.
+
 ## Autocapture
 
 **Reserved names.** Pulso filters properties on `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked` even when autocapture is off. This applies to manual `track` calls too. Only the documented fields survive. If you use these names for custom events, rename them before upgrading and update any funnels and survey triggers that use them. A screen with the same name is unaffected.

@@ -94,3 +94,26 @@ describe("ingest", () => {
     expect(stored("button_clicked")).toEqual({ text: "Pay now", tag: "button" });
   });
 });
+
+it("counts only properties discarded by reserved filters, including retries, without saving their contents", async () => {
+  const events = [
+    { id: "open1", kind: "track", name: "app_opened", props: { fromBackground: false, privateField: "secret-value" } },
+    {
+      id: "click1",
+      kind: "track",
+      name: "element_clicked",
+      props: { tag: "a", route: "https://example.invalid", name: "x".repeat(110) },
+    },
+    { id: "campaign1", kind: "track", name: "campaign_open", props: { source: "store", extra: 1 } },
+    { id: "campaign2", kind: "track", name: "campaign_open", props: { term: "no source" } },
+    { id: "screen1", kind: "screen", name: "app_opened", props: { extra: 1 } },
+    { id: "manual1", kind: "track", name: "manual", props: { extra: 1 } },
+    { id: "invalid1", kind: "invalid", name: "app_opened", props: { extra: 1 } },
+  ];
+  for (let i = 0; i < 2; i++) expect(await ingest(events)).toEqual({ accepted: 6, rejected: 1 });
+  const res = await app.request(`/api/apps/${created.id}/sdk-health`, { headers: { authorization: `Bearer ${ADMIN}` } });
+  const rows = await res.json();
+  expect(rows).toMatchObject([{ accepted: 12, rejected: 2, dropped_props: 8 }]);
+  expect(JSON.stringify(rows)).not.toMatch(/privateField|secret-value/);
+  expect(stored("app_opened")).toEqual({ fromBackground: false });
+});
