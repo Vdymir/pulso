@@ -53,6 +53,9 @@ export const ago = (ts: number | null | undefined, now = Date.now()) => {
   return tr(`${Math.round(s / 86400)} d ago`, `hace ${Math.round(s / 86400)} d`);
 };
 
+/** Net revenue of a day: its sales plus its refunds, which come as negative amounts. */
+export const netOf = (day: { revenue: number | null; refunds?: number | null }) => (day.revenue ?? 0) + (day.refunds ?? 0);
+
 /** "1 open issue", "3 open issues": the count and the word that agrees with it. */
 export const counted = (n: number | null | undefined, one: string, many: string) => `${int(n)} ${n === 1 ? one : many}`;
 

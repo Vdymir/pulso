@@ -43,7 +43,8 @@ const demo = {
   from,
   users: daily.map((d) => d.users),
   crashed: daily.map((d) => d.crashed),
-  revenue: daily.map((d) => d.revenue),
+  // Net, as the chart says: refunds come as negative amounts.
+  revenue: daily.map((d) => Math.round((d.revenue + d.refunds) * 100) / 100),
   releases: Object.entries(firstSeen)
     .map(([label, ts]) => ({ label, day: day(ts) }))
     .filter((release) => release.day > from)

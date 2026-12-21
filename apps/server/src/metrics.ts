@@ -828,7 +828,9 @@ export const createMetrics = (db: DB) => {
         return {
           ...d,
           errors: Number(errByDay.get(dayNumber)?.errors ?? 0),
+          // Sales. Refunds are negative, so both add up to the net revenue of the day.
           revenue: revByDay.get(d.day)?.revenue ?? 0,
+          refunds: revByDay.get(d.day)?.refunds ?? 0,
         };
       }),
       coverage: {
@@ -870,7 +872,12 @@ export const createMetrics = (db: DB) => {
           get("SELECT COUNT(*) n FROM issues WHERE app_id = ? AND status IN ('open', 'regressed')", a.id).n ?? 0,
         ),
         newFeedback: Number(get("SELECT COUNT(*) n FROM feedback WHERE app_id = ? AND status = 'new'", a.id).n ?? 0),
-        daily: u.daily.map((d, i) => ({ day: d.day, users: d.users, revenue: rev.daily[i]?.revenue ?? 0 })),
+        daily: u.daily.map((d, i) => ({
+          day: d.day,
+          users: d.users,
+          revenue: rev.daily[i]?.revenue ?? 0,
+          refunds: rev.daily[i]?.refunds ?? 0,
+        })),
       };
     });
     const sum = (k: "netRevenue" | "mrr" | "activeUsers" | "activeSubscriptions") =>

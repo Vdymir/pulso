@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Overview, type ReportMetric, type ReportRun, UnauthorizedError } from "./api.ts";
 import { isoDay } from "./csv.ts";
+import { netOf } from "./format.ts";
 import { completeDays, daysToCompare, type Split, splitDaily } from "./period.ts";
 import type { ReleaseHealth } from "./tabs/Releases.tsx";
 
@@ -109,7 +110,7 @@ export function usePrevious(appId: string, days: number | null): Previous | null
     const split: Split<Day> | null = splitDaily(
       daily.daily,
       days,
-      (d) => d.users > 0 || d.sessions > 0 || d.errors > 0 || d.revenue !== 0,
+      (d) => d.users > 0 || d.sessions > 0 || d.errors > 0 || d.revenue !== 0 || !!d.refunds,
     );
     if (!split) return null;
     const change: Previous["change"] = {};
@@ -117,7 +118,7 @@ export function usePrevious(appId: string, days: number | null): Previous | null
       for (const widget of kpis?.widgets ?? [])
         if (widget.type === "kpi" && "value" in widget)
           change[widget.id as ComparedMetric] = { now: widget.value, before: widget.previous };
-      change.net_revenue = { now: sum(split.recent, (d) => d.revenue), before: sum(split.earlier, (d) => d.revenue) };
+      change.net_revenue = { now: sum(split.recent, netOf), before: sum(split.earlier, netOf) };
     }
     return { before: split.before, change };
   }, [days, daily, kpis]);

@@ -8,7 +8,7 @@ import { BarList, type Column, DataTable, useCopy } from "../charts.tsx";
 import { CsvButton, CsvMenu, ratioHeader, usdHeader } from "../CsvButton.tsx";
 import { spanOf } from "../csv.ts";
 import { Coverage, CoverageLine, DefinitionList } from "../definitions.tsx";
-import { compact, counted, int, money, moneyCompact, pct, platformName, seconds } from "../format.ts";
+import { compact, counted, int, money, moneyCompact, netOf, pct, platformName, seconds } from "../format.ts";
 import { useApi, useExtra, usePrevious, useReleases } from "../hooks.ts";
 import { LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
@@ -30,7 +30,7 @@ const isEmpty = (o: Overview) =>
   !o.kpis.activeSubscriptions &&
   o.topEvents.length === 0 &&
   o.topScreens.length === 0 &&
-  o.daily.every((d) => !d.users && !d.sessions && !d.errors && !d.revenue);
+  o.daily.every((d) => !d.users && !d.sessions && !d.errors && !d.revenue && !d.refunds);
 
 // ───────── Columns ─────────
 
@@ -141,7 +141,8 @@ const Loaded = ({ app, data, loading }: { app: TabProps["app"]; data: Overview; 
   const before = <T,>(pick: (day: Day) => T) => previous?.before.map((day) => (day ? pick(day) : null));
   const crashFree = (d: Day) => (d.sessions > 0 ? 1 - d.crashed / d.sessions : null);
   const change = previous?.change;
-  const hasRevenue = !!k.netRevenue || !!k.mrr || !!k.activeSubscriptions || data.daily.some((d) => d.revenue !== 0);
+  const hasRevenue =
+    !!k.netRevenue || !!k.mrr || !!k.activeSubscriptions || data.daily.some((d) => d.revenue !== 0 || !!d.refunds);
   const link = (section: string) => `#/apps/${app.id}/${section}`;
 
   const channels: Channel[] = [
@@ -199,8 +200,8 @@ const Loaded = ({ app, data, loading }: { app: TabProps["app"]; data: Overview; 
             name: tr("Net revenue", "Ingresos netos"),
             href: link("revenue"),
             kind: "bars" as const,
-            values: data.daily.map((d) => d.revenue),
-            before: before((d) => d.revenue),
+            values: data.daily.map(netOf),
+            before: before(netOf),
             format: money,
             reading: moneyCompact(k.netRevenue),
             change: <Change {...pair(change?.net_revenue)} days={days} />,
