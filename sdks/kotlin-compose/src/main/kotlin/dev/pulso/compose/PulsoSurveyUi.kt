@@ -1,7 +1,10 @@
 package dev.pulso.compose
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -57,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import dev.pulso.Pulso
 import dev.pulso.PulsoSurvey
 import dev.pulso.PulsoSurveyQuestion
@@ -136,6 +141,11 @@ fun PulsoSurveyDialog(
         onDismissRequest = { if (recorder.dismiss()) onClose() },
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.let(::drawBehindSystemBars)
+            onDispose {}
+        }
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
             Surface(
                 Modifier.widthIn(max = 560.dp).semantics { paneTitle = labels.title },
@@ -146,6 +156,27 @@ fun PulsoSurveyDialog(
             }
         }
     }
+}
+
+/**
+ * Lays the dialog window over the whole screen, under the system bars and cutouts, like Compose UI
+ * 1.8 and later do for `decorFitsSystemWindows = false`. Older Compose (1.7, which material3 1.3 uses)
+ * leaves the window inside the system bars but measures the content at `screenHeightDp`, which on
+ * Android 15 includes the bars: the content then ran past the window over the navigation bar, and
+ * `safeDrawingPadding` saw no insets to keep it out. Covering the screen makes both sizes match and
+ * gives the content the real system bar, cutout and keyboard insets.
+ */
+internal fun drawBehindSystemBars(window: Window) {
+    window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR)
+    val attributes = window.attributes
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        attributes.fitInsetsTypes = 0
+        attributes.fitInsetsSides = 0
+    }
+    window.attributes = attributes
 }
 
 /**
