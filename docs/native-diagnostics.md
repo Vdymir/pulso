@@ -60,7 +60,7 @@ await client.collectNativeCrashes();           // iOS crashes and hangs, Android
 // Kotlin Multiplatform
 val pulso = Pulso("https://example.invalid", "pk_demo", "android", restored, persist,
     appVersion = "1.4.0", buildNumber = "42", post = post)
-pulso.collectNativeCrashes(context)            // androidMain; collectNativeCrashes() on iOS
+pulso.collectNativeCrashes(context)            // androidMain; collectNativeCrashes(worker) on iOS
 val stop = pulso.monitorMainThreadHangs(worker = { block -> executor.execute(block) })
 ```
 
@@ -78,7 +78,7 @@ Apple apps rely on MetricKit for hangs: it captures them with lower overhead tha
 ## Limitations
 
 - MetricKit hands a crash report to the app a few seconds after its next launch, dated at the time of the crash. If the app is reopened within a second or two of crashing, the report waits for the launch after that. Hang reports can take longer, up to MetricKit's daily delivery, and are dated at the end of its reporting interval. Only the crashed or hung thread is sent.
-- The Swift SDK forwards reports as MetricKit delivers them, so `collectNativeCrashes()` returns only the reports that were already waiting when it ran. Flutter, KMP and React Native read the reports MetricKit has delivered each time `collectNativeCrashes()` or `nativeCrashes()` runs, usually at startup, so a crash report delivered after that call is sent on the following launch.
+- Every SDK forwards a report as soon as MetricKit delivers it, and `collectNativeCrashes()` returns only the reports that were already waiting when it ran. In Kotlin Multiplatform, pass the client's worker, `collectNativeCrashes(worker)`, because MetricKit delivers on a thread of its own; without it, reports delivered after the call wait for the next launch.
 - MetricKit crash and hang diagnostics exist since iOS 14, but the Swift package, the Flutter plugin and the Expo module (`@vdymirlabs/pulso-native`) require iOS 15.
 - Android records exits only for the main process. ANR traces are truncated to the main thread and 10,000 characters. Java crash exits carry no stack; use `installCrashHandler()` for JVM crashes. Native crash exits carry no stack on Android 11.
 - The in-app watchdog reports the stack at the moment the threshold passes, which may be after the slow work started. It is not available in Swift, Flutter (Dart isolate) or React Native JavaScript; those rely on the operating system reports.

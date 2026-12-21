@@ -24,7 +24,7 @@ Surveys are headless: the app draws them. They need analytics consent. `surveys(
 
 Call `installCrashHandler()` early to record unhandled Kotlin exceptions on JVM and iOS. The report is written through `persist` before the previous handler runs, so `persist` must write synchronously. It is sent on the next launch.
 
-Call `collectNativeCrashes()` on iOS to forward MetricKit crash diagnostics, or `collectNativeCrashes(context)` on Android 11+ to forward ApplicationExitInfo crash exits. Reports are forwarded once, need crash consent and stay outside the current session. On Android, Java exits are skipped while the crash handler is active because it already kept the stack trace. ANRs and MetricKit hangs are forwarded too, and `monitorMainThreadHangs(worker)` reports a blocked Android main thread while the app runs. Pass `appVersion` and `buildNumber` so reports match the exact build. See [ANRs, hangs and native stacks](../../docs/native-diagnostics.md).
+Call `collectNativeCrashes(worker)` on iOS to forward MetricKit crash diagnostics as MetricKit delivers them, on the client's worker (`collectNativeCrashes()` without a worker forwards only what was already delivered), or `collectNativeCrashes(context)` on Android 11+ to forward ApplicationExitInfo crash exits. Reports are forwarded once, need crash consent and stay outside the current session. On Android, Java exits are skipped while the crash handler is active because it already kept the stack trace. ANRs and MetricKit hangs are forwarded too, and `monitorMainThreadHangs(worker)` reports a blocked Android main thread while the app runs. Pass `appVersion` and `buildNumber` so reports match the exact build. See [ANRs, hangs and native stacks](../../docs/native-diagnostics.md).
 
 ## Autocapture
 

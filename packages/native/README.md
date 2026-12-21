@@ -57,7 +57,7 @@ With EAS, create a new development or production build instead (`eas build`). An
      --release 1.4.0 --build 42 --file android/app/build/outputs/mapping/release/mapping.txt
    ```
 
-5. Test on an Android 11+ device or emulator, or a physical iOS device: crash or freeze the app, relaunch it, and open **Errors** in the dashboard. On iOS, MetricKit delivers a crash report a few seconds after the next launch and the module forwards it on the launch after that, so relaunch twice; hang reports can take up to a day.
+5. Test on an Android 11+ device or emulator, or a physical iOS device: crash or freeze the app, relaunch it, and open **Errors** in the dashboard. On iOS, MetricKit delivers a crash report a few seconds after the next launch and the module forwards it then; hang reports can take up to a day.
 
 ## Usage
 
@@ -98,7 +98,7 @@ export const pulso = createPulso({
 
 ### Limitations
 
-- MetricKit delivers a crash report a few seconds after the next launch, dated at the time of the crash. Because the module reads reports once at client start, that report is forwarded on the following launch. Hang reports can take up to a day and are dated at the end of MetricKit's reporting interval. It reports only the crashed or hung thread.
+- MetricKit delivers a crash report a few seconds after the next launch, dated at the time of the crash. The module emits an event when MetricKit delivers it and `nativeCrashes()` forwards it in the same run. On Expo SDKs older than 52, whose modules cannot add listeners, it is forwarded on the following launch. Hang reports can take up to a day and are dated at the end of MetricKit's reporting interval. It reports only the crashed or hung thread.
 - Java crash exits carry no stack, and native crash exits carry none on Android 11. Android records exits only for the main process.
 - On Android, the build is stored in the exit record when `nativeCrashes()` runs. Exits of a run where it did not run (no crash consent, or an older version of this package) carry no build and are not symbolicated.
 - There is no in-app hang watchdog for React Native; hangs come from MetricKit on iOS and ANRs from Android.
@@ -107,7 +107,7 @@ export const pulso = createPulso({
 
 ## Privacy and consent
 
-Crash, ANR and hang reports follow the `crashes` consent switch, which is separate from analytics and performance. The module reads reports only once, at client start, and only when crash consent is granted then; if it is not, the reports stay on the device and are read on a later launch with consent. Reports contain the type, timestamp, app version and build, a message and a stack, with no user or session identifiers.
+Crash, ANR and hang reports follow the `crashes` consent switch, which is separate from analytics and performance. The module reads reports at client start and whenever MetricKit delivers new ones, only while crash consent is granted; otherwise the reports stay on the device and are read later with consent. Reports contain the type, timestamp, app version and build, a message and a stack, with no user or session identifiers.
 
 ```ts
 pulso.setConsent({ crashes: false }); // stop reporting errors, including native reports

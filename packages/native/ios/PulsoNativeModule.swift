@@ -1,16 +1,21 @@
 import ExpoModulesCore
 import MetricKit
 
-/// Reads MetricKit crash and hang diagnostics delivered since the last call. Frames use the protocol's
+/// Reads MetricKit crash and hang diagnostics delivered since the last call, and emits
+/// `onCrashesDelivered` when MetricKit delivers new ones while the app runs. Frames use the protocol's
 /// `at <image> + 0x<offset> {<UUID>}` format so uploaded dSYMs can resolve them.
 public class PulsoNativeModule: Module {
   private let subscriber = DiagnosticSubscriber()
 
   public func definition() -> ModuleDefinition {
     Name("PulsoNative")
+    Events(DiagnosticSubscriber.deliveredEvent)
     // MetricKit delivers diagnostics only to registered subscribers, so register as soon as the module
     // exists, before JavaScript asks for reports.
-    OnCreate { [subscriber] in MXMetricManager.shared.add(subscriber) }
+    OnCreate { [weak self, subscriber] in
+      subscriber.module = self
+      MXMetricManager.shared.add(subscriber)
+    }
     OnDestroy { [subscriber] in MXMetricManager.shared.remove(subscriber) }
     AsyncFunction("readCrashes") { () -> [[String: Any]] in
       DiagnosticStore.read(past: MXMetricManager.shared.pastDiagnosticPayloads)
@@ -112,11 +117,18 @@ struct PayloadReports: Codable {
   }
 }
 
-/// Receives the payloads MetricKit delivers while the app runs: crashes shortly after the next launch, hangs
-/// up to a day later.
+/// Receives the payloads MetricKit delivers while the app runs: crashes a few seconds after the launch
+/// that follows them, hangs up to a day later. It stores them, then emits `onCrashesDelivered` through
+/// the module that owns it so JavaScript reads them in this run instead of at the next launch. Nobody may
+/// be listening yet (JavaScript has not started or has no crash consent); the store keeps the reports
+/// for the next `readCrashes` either way.
 final class DiagnosticSubscriber: NSObject, MXMetricManagerSubscriber {
+  static let deliveredEvent = "onCrashesDelivered"
+  /// Weak because the module owns this subscriber; set before the subscriber is registered.
+  weak var module: PulsoNativeModule?
+
   func didReceive(_ payloads: [MXDiagnosticPayload]) {
-    DiagnosticStore.keep(payloads)
+    if DiagnosticStore.keep(payloads) { module?.sendEvent(Self.deliveredEvent) }
   }
 }
 
@@ -130,13 +142,17 @@ enum DiagnosticStore {
   static let maxPending = 30
   private static let lock = NSLock()
 
-  static func keep(_ payloads: [MXDiagnosticPayload]) {
+  /// Stores delivered payloads and tells whether any of them holds a crash or hang report.
+  @discardableResult
+  static func keep(_ payloads: [MXDiagnosticPayload]) -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    let pending = load() + payloads.map(PayloadReports.init)
+    let delivered = payloads.map(PayloadReports.init)
+    let pending = load() + delivered
     if let data = try? JSONEncoder().encode(Array(pending.suffix(maxPending))) {
       UserDefaults.standard.set(data, forKey: pendingKey)
     }
+    return delivered.contains { !$0.reports.isEmpty }
   }
 
   /// Reports from delivered and past payloads newer than the cursor, each payload once, oldest first.

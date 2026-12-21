@@ -390,7 +390,7 @@ implementation("dev.pulso:pulso-multiplatform:0.5.0")`,
       },
       {
         title: "Errors and crashes",
-        text: "installCrashHandler() records unhandled Kotlin exceptions on JVM and iOS through persist and sends them on the next launch. collectNativeCrashes() forwards MetricKit on iOS; collectNativeCrashes(context) forwards ApplicationExitInfo crashes and ANRs on Android 11+.",
+        text: "installCrashHandler() records unhandled Kotlin exceptions on JVM and iOS through persist and sends them on the next launch. collectNativeCrashes(worker) forwards MetricKit on iOS as it delivers reports, on the client's worker; collectNativeCrashes(context) forwards ApplicationExitInfo crashes and ANRs on Android 11+.",
         code: `import dev.pulso.shared.installCrashHandler
 import dev.pulso.shared.collectNativeCrashes
 

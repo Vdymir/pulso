@@ -1,8 +1,11 @@
-@file:OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
+@file:OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class, ExperimentalAtomicApi::class)
 
 package dev.pulso.shared
 
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -16,11 +19,24 @@ import platform.MetricKit.MXMetricManager
 import platform.MetricKit.MXMetricManagerSubscriberProtocol
 import platform.darwin.NSObject
 
+/** Clients that passed a worker to [collectNativeCrashes], held weakly. */
+private val metricKitRoutes = NativeCrashRouter()
+
+// MetricKit calls this on a thread of its own, a few seconds after launch for the previous one.
 private class MetricKitSubscriber : NSObject(), MXMetricManagerSubscriberProtocol {
-    override fun didReceiveDiagnosticPayloads(payloads: List<*>) {}
+    override fun didReceiveDiagnosticPayloads(payloads: List<*>) {
+        metricKitRoutes.dispatch(metricKitCrashes(payloads))
+    }
 }
 
-private var subscriber: MetricKitSubscriber? = null
+private val subscriber = AtomicReference<MetricKitSubscriber?>(null)
+
+/** Subscribe once per process, even when several clients or workers call this at once. */
+private fun subscribe(manager: MXMetricManager) {
+    if (subscriber.load() != null) return
+    val created = MetricKitSubscriber()
+    if (subscriber.compareAndSet(null, created)) manager.addSubscriber(created)
+}
 
 private fun json(data: platform.Foundation.NSData) = NSString.create(data, NSUTF8StringEncoding)?.toString()
 
@@ -60,13 +76,32 @@ internal fun metricKitCrashes(payloads: List<*>): List<NativeCrash> =
     }
 
 /**
- * Subscribe to MetricKit and forward crash and hang diagnostics delivered since the previous launch.
- * Call on the worker that owns this client.
+ * Subscribe to MetricKit and forward the crash and hang diagnostics it already delivered. Reports
+ * MetricKit delivers later in this process, usually a few seconds after launch, are not forwarded
+ * until the next launch: pass a worker to forward them as they arrive. Call on the worker that owns
+ * this client. Requires crash consent. Returns the number of reports forwarded now.
  */
 fun Pulso.collectNativeCrashes(): Int {
     if (consent["crashes"] != true) return 0
     val manager = MXMetricManager.sharedManager
-    if (subscriber == null) subscriber = MetricKitSubscriber().also { manager.addSubscriber(it) }
+    subscribe(manager)
+    return captureNativeCrashes(metricKitCrashes(manager.pastDiagnosticPayloads))
+}
+
+/**
+ * Subscribe to MetricKit, forward the crash and hang diagnostics it already delivered, and forward
+ * later deliveries as they arrive. MetricKit delivers them on a thread of its own, so they are handed
+ * to [worker], which must run them on the client's worker, like `enableAutocapture`. Call on that
+ * worker. Requires crash consent, checked again for each delivery. Each report is forwarded once, even
+ * when MetricKit returns it again at a later launch. The client is held weakly and released on
+ * [Pulso.close]. Returns the number of reports already waiting, forwarded now.
+ */
+fun Pulso.collectNativeCrashes(worker: (() -> Unit) -> Unit): Int {
+    if (consent["crashes"] != true) return 0
+    val manager = MXMetricManager.sharedManager
+    val ref = WeakReference(this)
+    onClose("metrickit", metricKitRoutes.register(this, { ref.value }, worker))
+    subscribe(manager)
     return captureNativeCrashes(metricKitCrashes(manager.pastDiagnosticPayloads))
 }
 

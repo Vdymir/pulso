@@ -109,6 +109,8 @@ class Pulso(
     private val surveysTriggered = mutableSetOf<String>()
     private val surveyListeners = mutableSetOf<(PulsoSurvey) -> Unit>()
     private val waitingTriggers = mutableListOf<String>()
+    // Platform integrations that hold this client elsewhere, such as MetricKit routing, let go on close.
+    private val closeHooks = mutableMapOf<String, () -> Unit>()
     val pending
         get() = events.size
 
@@ -772,6 +774,14 @@ class Pulso(
         closed = true
         observers.clear()
         surveyListeners.clear()
+        val hooks = closeHooks.values.toList()
+        closeHooks.clear()
+        hooks.forEach { runCatching(it) }
+    }
+
+    /** Run [hook] on [close], replacing an earlier hook with the same [key]. Runs it now when already closed. */
+    internal fun onClose(key: String, hook: () -> Unit) {
+        if (closed) runCatching(hook) else closeHooks[key] = hook
     }
 
     /**
