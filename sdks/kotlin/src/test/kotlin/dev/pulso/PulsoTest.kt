@@ -309,6 +309,46 @@ class PulsoTest {
     }
 
     @Test
+    fun coroutineCrashDispatchDoesNotRequireAThreadDispatchFrame() {
+        fun frame(owner: String, method: String) = StackTraceElement(owner, method, null, -1)
+        val trace = listOf(
+            frame("java.lang.ThreadGroup", "uncaughtException"),
+            frame("kotlinx.coroutines.internal.CoroutineExceptionHandlerImplKt", "propagateExceptionFinalResort"),
+        )
+        assertEquals(true, trace.any(::isCrashDispatch))
+        assertEquals(false, isCrashDispatch(frame("dev.app.Worker", "uncaughtException")))
+        assertEquals(false, isCrashDispatch(frame("java.lang.ThreadGroup", "interrupt")))
+    }
+
+    @Test
+    fun crashHandlingIsNotAHang() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val sampled = java.util.concurrent.CountDownLatch(1)
+        val reports = java.util.concurrent.atomic.AtomicInteger()
+        val thread = Thread { error("test crash") }
+        thread.uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, _ ->
+            entered.countDown()
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        thread.start()
+        try {
+            check(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            val watchdog = HangWatchdog(100, thread, { sampled.countDown() }, { true }) { _, _ -> reports.incrementAndGet() }
+            try {
+                check(sampled.await(2, java.util.concurrent.TimeUnit.SECONDS))
+                Thread.sleep(300)
+                assertEquals(0, reports.get())
+            } finally {
+                watchdog.stop()
+            }
+        } finally {
+            release.countDown()
+            thread.join(2000)
+        }
+    }
+
+    @Test
     fun hangsReportTheBlockedThreadOnceAndRespectConsent() {
         val dir = Files.createTempDirectory("pulso").toFile()
         val sdk = Pulso("pk_hang", "https://example.invalid", dir, debug = true) { _, _ -> error("offline") }
