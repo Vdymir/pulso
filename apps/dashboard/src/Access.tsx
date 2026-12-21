@@ -1,4 +1,4 @@
-import { KeyRound, UserPlus } from "lucide-react";
+import "./styles/setup.css";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type ApiToken, type AppInfo, api, type Member, type Role, type TokenScope } from "./api.ts";
 import { CopyField, DataTable } from "./charts.tsx";
@@ -7,7 +7,8 @@ import { ago, date } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { inviteLink } from "./Invite.tsx";
 import { tr } from "./locale.ts";
-import { PageHead } from "./section.tsx";
+import { Level } from "./level.tsx";
+import { Loading, PageHead, Section } from "./section.tsx";
 import { roleLabel, useAccess } from "./session.tsx";
 
 const ROLES: { id: Role; description: string }[] = [
@@ -74,6 +75,10 @@ const EXPIRY: { value: string; label: string }[] = [
   { value: "365", label: tr("1 year", "1 año") },
   { value: "never", label: tr("Never", "Nunca") },
 ];
+
+/** The row that opened the dialog is gone, so focus goes to the title of its section. */
+const focusSection = (id: string) =>
+  requestAnimationFrame(() => document.getElementById(id)?.querySelector<HTMLElement>("h2")?.focus());
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -159,7 +164,7 @@ const ShownOnce = ({
           "Solo se muestra esta vez. Cópialo ahora: Pulso solo guarda un hash.",
         )}
       </div>
-      <div className="row">
+      <div className="set-acts">
         <button type="button" className="primary" onClick={onClose}>
           {tr("Done", "Listo")}
         </button>
@@ -186,7 +191,7 @@ const InviteShown = ({
     value={inviteLink(invite)}
     onClose={onClose}
   >
-    <p className="muted" style={{ margin: 0 }}>
+    <p className="muted">
       {tr(
         `Send this link to ${member.email}. It works once and expires in 7 days. Opening it lets them choose a password.`,
         `Envía este enlace a ${member.email}. Sirve una vez y caduca en 7 días. Al abrirlo podrá elegir su contraseña.`,
@@ -281,14 +286,12 @@ const MemberForm = ({
         ))}
       </fieldset>
       {role === "admin" ? (
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr("Admins can open every app.", "Los administradores pueden abrir todas las apps.")}
-        </p>
+        <p className="sub">{tr("Admins can open every app.", "Los administradores pueden abrir todas las apps.")}</p>
       ) : (
         <AppPicker apps={apps} value={appIds} onChange={setAppIds} />
       )}
       {member && (
-        <p className="muted small" style={{ margin: 0 }}>
+        <p className="sub">
           {tr(
             "Changing the role or apps signs them out on every device.",
             "Cambiar el rol o las apps cierra su sesión en todos sus dispositivos.",
@@ -300,11 +303,11 @@ const MemberForm = ({
           {error}
         </div>
       )}
-      <div className="row">
+      <div className="set-acts">
         <button className="primary" disabled={!valid || busy}>
           {member ? tr("Save", "Guardar") : tr("Create invitation", "Crear invitación")}
         </button>
-        <button type="button" onClick={onClose}>
+        <button type="button" className="quiet" onClick={onClose}>
           {tr("Cancel", "Cancelar")}
         </button>
       </div>
@@ -349,7 +352,7 @@ const Confirm = ({
           {error}
         </div>
       )}
-      <div className="row">
+      <div className="set-acts">
         <button type="button" className="danger" disabled={busy} onClick={() => void run()}>
           {action}
         </button>
@@ -389,7 +392,7 @@ const ResetAccess = ({
         onSaved();
       }}
     >
-      <p style={{ margin: 0 }}>
+      <p>
         {tr(
           "Their password stops working and they are signed out on every device. You get a new invitation link to send them so they can choose a new password.",
           "Su contraseña deja de funcionar y se cierra su sesión en todos sus dispositivos. Recibirás un enlace de invitación nuevo para que elija otra contraseña.",
@@ -402,55 +405,54 @@ const ResetAccess = ({
 type MemberDialog = { kind: "invite" } | { kind: "edit" | "reset" | "remove"; member: Member };
 
 const memberStatus = (m: Member) => {
-  if (m.status === "active") return <span className="badge">{tr("Active", "Activo")}</span>;
+  if (m.status === "active") return tr("Active", "Activo");
   if (m.inviteExpiresAt && m.inviteExpiresAt > Date.now())
     return (
-      <span>
-        <span className="badge">{tr("Invited", "Invitado")}</span>{" "}
-        <span className="muted small">
+      <>
+        {tr("Invited", "Invitado")}
+        <div className="sub">
           {tr("expires", "caduca")} {date(m.inviteExpiresAt)}
-        </span>
-      </span>
+        </div>
+      </>
     );
-  return <span className="badge">{tr("Invitation expired", "Invitación caducada")}</span>;
+  return <Level level="watch">{tr("Invitation expired", "Invitación caducada")}</Level>;
 };
 
 const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) => {
   const { data, error, loading, reload } = useApi<Member[]>("/api/access/members");
   const [dialog, setDialog] = useState<MemberDialog | null>(null);
   const titleId = useId();
-  const headingId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
   const close = () => setDialog(null);
 
   return (
-    <section className={`card${loading ? " loading" : ""}`} aria-labelledby={headingId}>
-      <div className="card-head">
-        <h2 id={headingId} ref={heading} tabIndex={-1}>
-          {tr("Members", "Miembros")}
-        </h2>
-        <span className="sub">
-          {tr("People who sign in with email and password", "Personas que entran con email y contraseña")}
-        </span>
-        <span className="spacer" />
-        <button type="button" className="primary with-icon" aria-haspopup="dialog" onClick={() => setDialog({ kind: "invite" })}>
-          <UserPlus size={16} aria-hidden="true" />
+    <Section
+      id="members"
+      label={tr("Members", "Miembros")}
+      className={loading ? "loading" : undefined}
+      title={tr("Members", "Miembros")}
+      note={tr("People who sign in with email and password", "Personas que entran con email y contraseña")}
+      tools={
+        <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setDialog({ kind: "invite" })}>
           {tr("Invite member", "Invitar miembro")}
         </button>
-      </div>
+      }
+    >
       {error && (
         <div className="error-box" role="alert">
           {error}
         </div>
       )}
       {!data ? (
-        !error && <div className="empty">{tr("Loading…", "Cargando…")}</div>
+        !error && <Loading height={56} />
       ) : data.length === 0 ? (
-        <div className="empty">
-          {tr(
-            "No members yet. Invite people so they sign in with their own password instead of the admin token.",
-            "Aún no hay miembros. Invita a personas para que entren con su propia contraseña en lugar del token de administrador.",
-          )}
+        <div className="set-empty">
+          <h3>{tr("No members yet", "Aún no hay miembros")}</h3>
+          <p>
+            {tr(
+              "Invite people so they sign in with their own password instead of the admin token.",
+              "Invita a personas para que entren con su propia contraseña en lugar del token de administrador.",
+            )}
+          </p>
         </div>
       ) : (
         <DataTable
@@ -461,12 +463,12 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
               label: tr("Name", "Nombre"),
               render: (m) => (
                 <>
-                  <strong>{m.name}</strong> {m.id === selfId && <span className="muted small">{tr("(you)", "(tú)")}</span>}
+                  <strong>{m.name}</strong> {m.id === selfId && <span className="muted">{tr("(you)", "(tú)")}</span>}
+                  <div className="sub">{m.email}</div>
                 </>
               ),
             },
-            { key: "email", label: "Email", render: (m) => <span className="nowrap">{m.email}</span> },
-            { key: "role", label: tr("Role", "Rol"), render: (m) => <span className="badge">{roleLabel(m.role)}</span> },
+            { key: "role", label: tr("Role", "Rol"), render: (m) => roleLabel(m.role) },
             { key: "apps", label: "Apps", render: (m) => appsText(m.role === "admin" ? null : m.appIds, apps) },
             { key: "status", label: tr("Status", "Estado"), render: memberStatus },
             {
@@ -477,12 +479,13 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
             },
             {
               key: "actions",
-              label: tr("Actions", "Acciones"),
+              label: "",
               render: (m) =>
                 m.id === selfId ? null : (
-                  <div className="row-actions">
+                  <div className="set-row-acts">
                     <button
                       type="button"
+                      className="quiet"
                       aria-haspopup="dialog"
                       aria-label={tr(`Edit ${m.name}`, `Editar a ${m.name}`)}
                       onClick={() => setDialog({ kind: "edit", member: m })}
@@ -491,6 +494,7 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
                     </button>
                     <button
                       type="button"
+                      className="quiet"
                       aria-haspopup="dialog"
                       aria-label={tr(`Reset access for ${m.name}`, `Restablecer acceso de ${m.name}`)}
                       onClick={() => setDialog({ kind: "reset", member: m })}
@@ -499,7 +503,7 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
                     </button>
                     <button
                       type="button"
-                      className="danger"
+                      className="quiet danger"
                       aria-haspopup="dialog"
                       aria-label={tr(`Remove ${m.name}`, `Quitar a ${m.name}`)}
                       onClick={() => setDialog({ kind: "remove", member: m })}
@@ -534,11 +538,10 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
                 await api(`/api/access/members/${encodeURIComponent(dialog.member.id)}`, { method: "DELETE" });
                 close();
                 reload();
-                // The row that opened the dialog is gone: keep focus in the section.
-                requestAnimationFrame(() => heading.current?.focus());
+                focusSection("members");
               }}
             >
-              <p style={{ margin: 0 }}>
+              <p>
                 {tr(
                   `${dialog.member.email} loses access right away and is signed out on every device.`,
                   `${dialog.member.email} pierde el acceso al momento y se cierra su sesión en todos sus dispositivos.`,
@@ -548,7 +551,7 @@ const Members = ({ apps, selfId }: { apps: AppInfo[]; selfId: string | null }) =
           )}
         </Dialog>
       )}
-    </section>
+    </Section>
   );
 };
 
@@ -581,7 +584,7 @@ const TokenForm = ({
         value={created.secret}
         onClose={onClose}
       >
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted">
           {tr("Send it as a bearer token:", "Envíalo como bearer token:")} <code>Authorization: Bearer pat_…</code>.{" "}
           {tr("It cannot sign in to the dashboard.", "No sirve para entrar al dashboard.")}
         </p>
@@ -611,7 +614,7 @@ const TokenForm = ({
   return (
     <form className="stack" onSubmit={submit}>
       <h2 id={titleId}>{tr("Create API token", "Crear token de API")}</h2>
-      <div className="row presets" role="group" aria-label={tr("Presets", "Ajustes rápidos")}>
+      <div className="set-acts presets" role="group" aria-label={tr("Presets", "Ajustes rápidos")}>
         {PRESETS.map((p) => (
           <button
             key={p.name}
@@ -673,11 +676,11 @@ const TokenForm = ({
           {error}
         </div>
       )}
-      <div className="row">
+      <div className="set-acts">
         <button className="primary" disabled={!valid || busy}>
           {tr("Create token", "Crear token")}
         </button>
-        <button type="button" onClick={onClose}>
+        <button type="button" className="quiet" onClick={onClose}>
           {tr("Cancel", "Cancelar")}
         </button>
       </div>
@@ -687,7 +690,7 @@ const TokenForm = ({
 
 const expires = (t: ApiToken) => {
   if (t.expiresAt === null) return tr("Never", "Nunca");
-  if (t.expiresAt <= Date.now()) return <span className="badge">{tr("Expired", "Caducado")}</span>;
+  if (t.expiresAt <= Date.now()) return <Level level="watch">{tr("Expired", "Caducado")}</Level>;
   return date(t.expiresAt);
 };
 
@@ -695,56 +698,54 @@ const Tokens = ({ apps }: { apps: AppInfo[] }) => {
   const { data, error, loading, reload } = useApi<ApiToken[]>("/api/access/tokens");
   const [dialog, setDialog] = useState<{ kind: "create" } | { kind: "revoke"; token: ApiToken } | null>(null);
   const titleId = useId();
-  const headingId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
   const close = () => setDialog(null);
   const scopeLabel = (s: TokenScope) => SCOPES.find((x) => x.id === s)?.label ?? s;
 
   return (
-    <section className={`card${loading ? " loading" : ""}`} aria-labelledby={headingId}>
-      <div className="card-head">
-        <h2 id={headingId} ref={heading} tabIndex={-1}>
-          {tr("API tokens", "Tokens de API")}
-        </h2>
-        <span className="sub">
-          {tr(
-            "For the MCP server, the CLI and CI. They cannot sign in to the dashboard.",
-            "Para el servidor MCP, la CLI y CI. No sirven para entrar al dashboard.",
-          )}
-        </span>
-        <span className="spacer" />
-        <button type="button" className="primary with-icon" aria-haspopup="dialog" onClick={() => setDialog({ kind: "create" })}>
-          <KeyRound size={16} aria-hidden="true" />
+    <Section
+      id="tokens"
+      label={tr("API tokens", "Tokens de API")}
+      className={loading ? "loading" : undefined}
+      title={tr("API tokens", "Tokens de API")}
+      note={tr(
+        "For the MCP server, the CLI and CI. They cannot sign in to the dashboard.",
+        "Para el servidor MCP, la CLI y CI. No sirven para entrar al dashboard.",
+      )}
+      tools={
+        <button type="button" aria-haspopup="dialog" onClick={() => setDialog({ kind: "create" })}>
           {tr("Create token", "Crear token")}
         </button>
-      </div>
+      }
+    >
       {error && (
         <div className="error-box" role="alert">
           {error}
         </div>
       )}
       {!data ? (
-        !error && <div className="empty">{tr("Loading…", "Cargando…")}</div>
+        !error && <Loading height={56} />
       ) : data.length === 0 ? (
-        <div className="empty">{tr("No API tokens yet.", "Aún no hay tokens de API.")}</div>
+        <p className="empty">{tr("No API tokens yet.", "Aún no hay tokens de API.")}</p>
       ) : (
         <DataTable
           rows={data}
           columns={[
-            { key: "name", label: tr("Name", "Nombre"), render: (t) => <strong>{t.name}</strong> },
-            { key: "prefix", label: "Token", render: (t) => <code className="nowrap">{t.prefix}…</code> },
+            {
+              key: "name",
+              label: tr("Name", "Nombre"),
+              render: (t) => (
+                <>
+                  <strong>{t.name}</strong>
+                  <div className="sub">
+                    <code>{t.prefix}…</code>
+                  </div>
+                </>
+              ),
+            },
             {
               key: "scopes",
               label: tr("Permissions", "Permisos"),
-              render: (t) => (
-                <span className="badges">
-                  {t.scopes.map((s) => (
-                    <span key={s} className="badge">
-                      {scopeLabel(s)}
-                    </span>
-                  ))}
-                </span>
-              ),
+              render: (t) => t.scopes.map(scopeLabel).join(", "),
             },
             { key: "apps", label: "Apps", render: (t) => appsText(t.appIds, apps) },
             { key: "expires", label: tr("Expires", "Caduca"), render: expires },
@@ -755,17 +756,19 @@ const Tokens = ({ apps }: { apps: AppInfo[] }) => {
             },
             {
               key: "actions",
-              label: tr("Actions", "Acciones"),
+              label: "",
               render: (t) => (
-                <button
-                  type="button"
-                  className="danger"
-                  aria-haspopup="dialog"
-                  aria-label={tr(`Revoke ${t.name}`, `Revocar ${t.name}`)}
-                  onClick={() => setDialog({ kind: "revoke", token: t })}
-                >
-                  {tr("Revoke", "Revocar")}
-                </button>
+                <div className="set-row-acts">
+                  <button
+                    type="button"
+                    className="quiet danger"
+                    aria-haspopup="dialog"
+                    aria-label={tr(`Revoke ${t.name}`, `Revocar ${t.name}`)}
+                    onClick={() => setDialog({ kind: "revoke", token: t })}
+                  >
+                    {tr("Revoke", "Revocar")}
+                  </button>
+                </div>
               ),
             },
           ]}
@@ -785,10 +788,10 @@ const Tokens = ({ apps }: { apps: AppInfo[] }) => {
                 await api(`/api/access/tokens/${encodeURIComponent(dialog.token.id)}`, { method: "DELETE" });
                 close();
                 reload();
-                requestAnimationFrame(() => heading.current?.focus());
+                focusSection("tokens");
               }}
             >
-              <p style={{ margin: 0 }}>
+              <p>
                 {tr(
                   "Anything that uses this token stops working right away. This cannot be undone.",
                   "Todo lo que use este token dejará de funcionar al momento. No se puede deshacer.",
@@ -798,7 +801,7 @@ const Tokens = ({ apps }: { apps: AppInfo[] }) => {
           )}
         </Dialog>
       )}
-    </section>
+    </Section>
   );
 };
 
@@ -809,7 +812,7 @@ export const AccessScreen = () => {
   const { data: apps } = useApi<AppInfo[]>(admin ? "/api/apps" : null);
   if (!admin)
     return (
-      <div className="card empty" role="alert">
+      <div className="error-box" role="alert">
         {tr("Only admins can manage access.", "Solo los administradores pueden gestionar el acceso.")}{" "}
         <a href="#/">{tr("Back to the portfolio", "Volver al portafolio")}</a>
       </div>
