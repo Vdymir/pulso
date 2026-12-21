@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-example-react-web",
   "description": "React web sample with Pulso's ready-to-use survey UI.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "license": "MIT",
   "type": "module",
