@@ -467,3 +467,119 @@ fieldset.set-question {
     background: GrayText;
   }
 }
+
+/* ───────── Feedback ───────── */
+
+.set-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: 8px;
+}
+.set-filters select {
+  width: auto;
+}
+.set-inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.set-messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-messages > li {
+  border-bottom: 1px solid var(--rule-soft);
+}
+.set-messages > li > button {
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.set-messages > li > button:hover {
+  background: var(--well);
+}
+.set-messages > li > button[aria-current] {
+  background: var(--accent-wash);
+}
+.set-messages .sub {
+  display: flex;
+  gap: 4px 8px;
+}
+.set-messages .new .set-excerpt {
+  font-weight: 600;
+}
+.set-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.set-message {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.set-message > .set-quote {
+  font-size: 16px;
+  line-height: 25px;
+}
+.set-message > .thumb {
+  width: 120px;
+  height: 160px;
+}
+.set-message h4 {
+  margin-bottom: 4px;
+}
+.set-status {
+  justify-self: start;
+}
+.set-messages .set-message {
+  padding: 0 12px 16px;
+}
+
+@media (min-width: 1100px) {
+  .set-inbox {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .set-inbox > .set-message {
+    position: sticky;
+    top: 24px;
+    padding-top: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .set-messages > li > button {
+    padding-inline: 0;
+  }
+  .set-messages .set-message {
+    padding-inline: 0;
+  }
+  .tools:has(> .set-filters) {
+    width: 100%;
+  }
+  .set-filters {
+    flex: 1;
+    margin-right: 0;
+  }
+  .set-filters select {
+    flex: 1 1 130px;
+  }
+}
+@media (forced-colors: active) {
+  .set-messages > li > button[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
