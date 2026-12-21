@@ -3,14 +3,23 @@ import Pulso
 @main struct Demo: App {
   let client = try! Pulso(publicKey: "pk_demo", endpoint: URL(string:"https://example.invalid")!)
   @Environment(\.scenePhase) var phase
+  @State var survey: PulsoSurvey?
   var body: some Scene {
     WindowGroup {
-      Button("Send demo event") {
-        Task {
-          await client.track("demo_tap")
-          await client.flush()
+      VStack(spacing: 12) {
+        Button("Send demo event") {
+          Task {
+            await client.track("demo_tap")
+            await client.flush()
+          }
         }
-      }.padding().onOpenURL { url in
+        // Opens the survey whose trigger is this event in a ready-made sheet.
+        Button("Complete checkout") { Task { await client.track("checkout_completed") } }
+        // Or show a survey without a trigger yourself.
+        Button("Give feedback") { Task { survey = await client.surveys().first { $0.trigger == nil } } }
+      }.padding().pulsoSurveys(client).sheet(item: $survey) { survey in
+        PulsoSurveyView(client: client, survey: survey) { _ in self.survey = nil }
+      }.onOpenURL { url in
         if let campaign = PulsoCampaign(url: url) {
           Task { await client.trackCampaign(campaign) }
         }

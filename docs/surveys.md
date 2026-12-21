@@ -200,6 +200,8 @@ await client.dismissSurvey(survey.id);
 final surveys = await client.surveys();
 ```
 
+On SwiftUI you can also use the optional ready-to-use form instead of drawing your own: see [Survey UI for SwiftUI](survey-ui-swift.md).
+
 How the SDKs behave:
 
 - **Consent.** Surveys follow analytics consent. Without it, or on a disabled or closed client, `surveys()` is empty, listeners never fire, outcomes are ignored and nothing is sent.
