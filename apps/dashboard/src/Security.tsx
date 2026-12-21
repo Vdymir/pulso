@@ -5,15 +5,12 @@ import {
   CircleCheck,
   FileCode,
   Flag,
-  Info,
   KeyRound,
   LogIn,
   type LucideIcon,
   MessageSquare,
-  OctagonExclamationPoint,
   RefreshCw,
   ShieldCheck,
-  TriangleExclamationPoint,
   UserCog,
   UserX,
 } from "lucide-react";
@@ -31,7 +28,9 @@ import {
 import { ago, date, int } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { locale, tr } from "./locale.ts";
+import { LevelBadge, levelOf } from "./level.tsx";
 import { useAccess } from "./session.tsx";
+import { SystemStatus } from "./System.tsx";
 
 const DEPLOY_DOCS = tr("https://pulso.vdymirlabs.com/docs/deploy/", "https://pulso.vdymirlabs.com/es/docs/deploy/");
 
@@ -52,26 +51,6 @@ const quote = (s: string) => tr(`“${s}”`, `«${s}»`);
 const fullDate = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" });
 
 // ───────── Recommendations ─────────
-
-const LEVELS: Record<CheckLevel, { label: string; icon: LucideIcon }> = {
-  risk: { label: tr("Risk", "Riesgo"), icon: OctagonExclamationPoint },
-  warn: { label: tr("Warning", "Aviso"), icon: TriangleExclamationPoint },
-  info: { label: tr("Note", "Nota"), icon: Info },
-  ok: { label: tr("Passed", "Correcto"), icon: CircleCheck },
-};
-
-/** A level a newer server invents is shown as a note. */
-const levelOf = (check: SecurityCheck): CheckLevel => (Object.hasOwn(LEVELS, check.level) ? check.level : "info");
-
-const LevelBadge = ({ level }: { level: CheckLevel }) => {
-  const { label, icon: Icon } = LEVELS[level];
-  return (
-    <span className={`level level-${level}`}>
-      <Icon size={14} aria-hidden="true" />
-      {label}
-    </span>
-  );
-};
 
 interface Advice {
   /** What is wrong, shown on the card. */
@@ -1111,10 +1090,10 @@ const ActivityLog = ({ initialCategory }: { initialCategory: string | undefined 
 
 // ───────── Screen ─────────
 
-/** Recommendations and the activity log. Only principals with the admin permission reach it; the server checks too. */
+/** Recommendations, the activity log and the system status. Only principals with the admin permission reach it; the server checks too. */
 export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: string[] }) => {
   const { can } = useAccess();
-  const tab = view === "activity" ? "activity" : "checks";
+  const tab = view === "activity" || view === "system" ? view : "checks";
   const first = useRef(true);
   useEffect(() => {
     // Moving between sections replaces the content below the tabs: put focus on its heading.
@@ -1147,8 +1126,17 @@ export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: s
         <a href="#/security/activity" aria-current={tab === "activity" ? "page" : undefined}>
           {tr("Activity log", "Registro de actividad")}
         </a>
+        <a href="#/security/system" aria-current={tab === "system" ? "page" : undefined}>
+          {tr("System", "Sistema")}
+        </a>
       </nav>
-      {tab === "activity" ? <ActivityLog key={sub[0] ?? ""} initialCategory={sub[0]} /> : <Recommendations />}
+      {tab === "activity" ? (
+        <ActivityLog key={sub[0] ?? ""} initialCategory={sub[0]} />
+      ) : tab === "system" ? (
+        <SystemStatus />
+      ) : (
+        <Recommendations />
+      )}
     </div>
   );
 };

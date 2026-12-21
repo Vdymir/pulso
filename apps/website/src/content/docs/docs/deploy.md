@@ -32,6 +32,12 @@ The file is mounted at `/run/secrets/admin_token` via `ADMIN_TOKEN_FILE`. Use bo
 
 Put HTTPS in front of port 4318. Sign in to the dashboard with the admin token, then invite your team as described below. Create an app and check that its webhook URL uses your public hostname. Only the public app key belongs in the SDK.
 
+## Health and system status
+
+`GET /health` needs no credential. It reads from the database and answers 200 `{"ok":true}`, or 503 `{"ok":false}` when that fails, so point your load balancer or uptime monitor at it. The image has a `HEALTHCHECK` that calls it every 30 seconds, and `docker compose ps` shows the result. Docker doesn't restart an unhealthy container by itself.
+
+Admins open **Security**, then **System**, to see the Pulso and Bun versions, the size of the database and its WAL, the reusable space inside it, the free space of its volume and the events each app received in the last 24 hours and 7 days. It warns when less than 20% of the volume is free or the WAL is larger than 1 GiB, and reports a risk below 5% or when the WAL no longer fits in the free space. Scripts call `GET /api/system` with `ADMIN_TOKEN`.
+
 ## Team access
 
 `ADMIN_TOKEN` is the owner credential. Use it to set Pulso up and as break-glass access, then give everyone else their own account so you can limit and revoke access per person.

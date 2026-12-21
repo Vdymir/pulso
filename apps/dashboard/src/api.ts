@@ -425,6 +425,23 @@ export interface SecurityReport {
   checks: SecurityCheck[];
 }
 
+/** What GET /api/system returns. A size is null when the server cannot read it. */
+export interface SystemReport {
+  checkedAt: number;
+  version: string;
+  bunVersion: string;
+  startedAt: number;
+  database: {
+    sizeBytes: number | null;
+    walBytes: number | null;
+    freeBytes: number | null;
+    diskFreeBytes: number | null;
+    diskTotalBytes: number | null;
+  };
+  apps: { id: string; name: string; events24h: number; events7d: number }[];
+  checks: SecurityCheck[];
+}
+
 export interface AuditActor {
   kind: "owner" | "member" | "token";
   id: string | null;

@@ -67,6 +67,7 @@ import {
   surveySchema,
   surveysRequestSchema,
 } from "./surveys.ts";
+import { createSystem } from "./system.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { createTrackingPlan, PLAN_CHECK_LIMIT, planCheckSchema } from "./tracking-plan.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -180,6 +181,7 @@ export const createApp = (db: DB, config: Config) => {
   const surveys = createSurveys(db, { now });
   const trackingPlan = createTrackingPlan(db, { now });
   const access = createAccess(db, config.adminToken, now);
+  const system = createSystem(db, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
@@ -1820,7 +1822,17 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "admin" },
   );
 
-  get("/health", () => json({ ok: true }));
+  get("/api/system", () => json(system()).pipe(HttpServerResponse.setHeaders(noStore)), { guard: "admin" });
+
+  // Public, for load balancers and the container HEALTHCHECK: says nothing but whether the database answers.
+  get("/health", () => {
+    try {
+      db.prepare("SELECT 1 FROM apps LIMIT 1").get();
+      return json({ ok: true });
+    } catch {
+      return json({ ok: false }, 503);
+    }
+  });
   add("*", "/api/*", () => json({ error: "not found" }, 404), { guard: "session" });
 
   /** Route layer, to be served with HttpRouter.serve. */

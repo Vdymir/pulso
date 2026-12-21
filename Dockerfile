@@ -18,6 +18,9 @@ RUN mkdir -p /data && chown bun:bun /data && chmod 700 /data
 USER bun
 VOLUME /data
 EXPOSE 4318
+# Inherited by the native and default stages. The slim image has no curl, so bun makes the request.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["bun", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["bun", "apps/server/src/index.ts"]
 
 # Optional image with the native symbolication toolchain: llvm-symbolizer for dSYMs and the official R8
