@@ -32,7 +32,7 @@ const Form = ({ appId, limit, onSaved }: { appId: string; limit: IngestLimit; on
   };
 
   return (
-    <form className="row" onSubmit={(e) => void save(e)}>
+    <form className="row" style={{ alignItems: "flex-end" }} onSubmit={(e) => void save(e)}>
       <label className="field">
         {tr("Limit", "Límite")}
         <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>

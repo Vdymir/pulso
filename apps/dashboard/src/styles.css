@@ -266,6 +266,11 @@ h3 {
   align-items: center;
   flex-wrap: wrap;
 }
+/* Buttons of a table row: the table scrolls sideways on narrow screens instead of stacking them. */
+.row.actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 .stack {
   display: flex;
   flex-direction: column;
