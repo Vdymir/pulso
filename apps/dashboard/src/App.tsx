@@ -1,15 +1,15 @@
 import { tr } from "./locale.ts";
-import { Activity, LogOut, ShieldCheck, ShieldHalf } from "lucide-react";
+import { Activity } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AccessScreen } from "./Access.tsx";
 import { api, onUnauthorized, type Principal, restoreSession } from "./api.ts";
 import { AppView } from "./AppView.tsx";
 import { replaceHash, useHash } from "./hooks.ts";
 import { AcceptInvite } from "./Invite.tsx";
-import { Language } from "./Language.tsx";
 import { Portfolio } from "./Portfolio.tsx";
 import { SecurityScreen } from "./Security.tsx";
-import { AccessProvider, roleLabel } from "./session.tsx";
+import { AccessProvider } from "./session.tsx";
+import { AccountContext, PortfolioShell } from "./shell.tsx";
 import { SignIn } from "./SignIn.tsx";
 
 export const App = () => {
@@ -85,68 +85,34 @@ export const App = () => {
     replaceHash("/");
   };
   const isAdmin = principal.permissions.includes("admin");
-  const who = principal.kind === "owner" ? tr("Admin token", "Token de administrador") : principal.name;
 
   return (
     <AccessProvider principal={principal}>
-      <a
-        className="skip-link"
-        href="#main"
-        onClick={(event) => {
-          event.preventDefault();
-          (document.getElementById("report") ?? document.getElementById("main"))?.focus();
-        }}
-      >
-        {tr("Skip to content", "Saltar al contenido")}
-      </a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <a className="brand" href="#/">
-            <Activity size={24} strokeWidth={2.5} aria-hidden="true" />
-            <span className="brand-name">Pulso</span>
-          </a>
-          <span className="spacer" />
-          {isAdmin && (
-            <a className="topbar-link" href="#/access" aria-current={parts[0] === "access" ? "page" : undefined}>
-              <ShieldCheck size={16} aria-hidden="true" />
-              {tr("Access", "Acceso")}
-            </a>
-          )}
-          {isAdmin && (
-            <a className="topbar-link" href="#/security" aria-current={parts[0] === "security" ? "page" : undefined}>
-              <ShieldHalf size={16} aria-hidden="true" />
-              {tr("Security", "Seguridad")}
-            </a>
-          )}
-          <span className="topbar-break" aria-hidden="true" />
-          <span className="who" title={principal.email ?? who}>
-            <span className="visually-hidden">{tr("Signed in as", "Sesión de")} </span>
-            <span className="who-name">{who}</span> <span className="badge">{roleLabel(principal.role)}</span>
-          </span>
-          <Language />
-          <button className="sign-out" type="button" onClick={() => void signOut()}>
-            <LogOut size={16} />
-            {tr("Sign out", "Salir")}
-          </button>
-        </div>
-      </header>
-      <main id="main" tabIndex={-1} className="layout">
+      <AccountContext value={{ principal, isAdmin, signOut: () => void signOut() }}>
+        <a
+          className="skip-link"
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("main")?.focus();
+          }}
+        >
+          {tr("Skip to content", "Saltar al contenido")}
+        </a>
         {parts[0] === "apps" && parts[1] ? (
           <AppView key={parts[1]} appId={parts[1]} tab={parts[2] ?? "overview"} sub={parts.slice(3)} />
         ) : parts[0] === "access" ? (
-          <div className="portfolio">
+          <PortfolioShell current="access">
             <AccessScreen />
-          </div>
+          </PortfolioShell>
         ) : parts[0] === "security" ? (
-          <div className="portfolio">
+          <PortfolioShell current={parts[1] === "activity" || parts[1] === "system" ? `security/${parts[1]}` : "security"}>
             <SecurityScreen view={parts[1]} sub={parts.slice(2)} />
-          </div>
+          </PortfolioShell>
         ) : (
-          <div className="portfolio">
-            <Portfolio />
-          </div>
+          <Portfolio />
         )}
-      </main>
+      </AccountContext>
     </AccessProvider>
   );
 };

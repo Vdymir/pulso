@@ -210,7 +210,7 @@ export const RevenueTab = ({ app, days }: TabProps) => {
             label={(r) => r.product}
             value={(r) => r.revenue ?? 0}
             format={money}
-            detail={(r) => `${money(r.revenue)} · ${int(r.transactions)}${tr(" transactions", " transacciones")}`}
+            detail={(r) => tr(`${int(r.transactions)} transactions`, `${int(r.transactions)} transacciones`)}
           />
         </ChartCard>
         <ChartCard

@@ -44,11 +44,19 @@ export const list = (joined: string | null | undefined) => {
   return items.length ? items.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).join(", ") : "—";
 };
 
-export const ago = (ts: number | null | undefined) => {
+export const ago = (ts: number | null | undefined, now = Date.now()) => {
   if (!ts) return "—";
-  const s = (Date.now() - ts) / 1000;
+  const s = (now - ts) / 1000;
   if (s < 60) return tr("just now", "hace un momento");
   if (s < 3600) return tr(`${Math.round(s / 60)} min ago`, `hace ${Math.round(s / 60)} min`);
   if (s < 86400) return tr(`${Math.round(s / 3600)} h ago`, `hace ${Math.round(s / 3600)} h`);
   return tr(`${Math.round(s / 86400)} d ago`, `hace ${Math.round(s / 86400)} d`);
 };
+
+/** "1 open issue", "3 open issues": the count and the word that agrees with it. */
+export const counted = (n: number | null | undefined, one: string, many: string) => `${int(n)} ${n === 1 ? one : many}`;
+
+const PLATFORMS: Record<string, string> = { ios: "iOS", android: "Android", web: "Web", macos: "macOS", node: "Node" };
+/** Platform identifiers as their makers write them. Unknown ones stay as the SDK sent them. */
+export const platformName = (id: string) =>
+  Object.hasOwn(PLATFORMS, id) ? (PLATFORMS[id] as string) : id === "unknown" ? tr("Unknown", "Desconocida") : id;

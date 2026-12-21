@@ -7,6 +7,7 @@ import { ago, date } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { inviteLink } from "./Invite.tsx";
 import { tr } from "./locale.ts";
+import { PageHead } from "./section.tsx";
 import { roleLabel, useAccess } from "./session.tsx";
 
 const ROLES: { id: Role; description: string }[] = [
@@ -815,10 +816,9 @@ export const AccessScreen = () => {
     );
   return (
     <div className="stack">
-      <div className="row">
-        <h1>{tr("Access", "Acceso")}</h1>
-        <span className="muted">{tr("Who can use this dashboard and the API", "Quién puede usar este dashboard y la API")}</span>
-      </div>
+      <PageHead title={tr("Access", "Acceso")}>
+        <span className="period">{tr("Who can use this dashboard and the API", "Quién puede usar este dashboard y la API")}</span>
+      </PageHead>
       <Members apps={apps ?? []} selfId={principal?.kind === "member" ? principal.id : null} />
       <Tokens apps={apps ?? []} />
     </div>

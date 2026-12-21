@@ -6,7 +6,7 @@ import { BarList, ChartCard, DataTable, LineChart } from "../charts.tsx";
 import { CsvButton } from "../CsvButton.tsx";
 import { isoTime, lastDays, spanOf } from "../csv.ts";
 import { reservedEvent } from "../definitions.tsx";
-import { ago, compact, int } from "../format.ts";
+import { ago, int } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 
 const Detail = ({ appId, name, days }: { appId: string; name: string; days: number }) => {
@@ -93,8 +93,8 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
             rows={data.values}
             label={(r) => String(r.value)}
             value={(r) => r.count}
-            format={compact}
-            detail={(r) => `${int(r.count)}${tr(" occurrences · ", " veces · ")}${int(r.users)}${tr(" users", " usuarios")}`}
+            format={int}
+            detail={(r) => tr(`${int(r.users)} users`, `${int(r.users)} usuarios`)}
           />
         ) : (
           <div className="empty">{tr("Select a property to see its values", "Elige una propiedad para ver sus valores")}</div>

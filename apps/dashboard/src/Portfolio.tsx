@@ -6,10 +6,12 @@ import { ChartCard, type Column, CopyField, DataTable, Health, Hero, LineChart, 
 import { CsvButton, CsvScope, ratioHeader, usdHeader } from "./CsvButton.tsx";
 import { spanOf } from "./csv.ts";
 import { compact, int, money, moneyCompact } from "./format.ts";
-import { go, useApi } from "./hooks.ts";
+import { go, useApi, useDays } from "./hooks.ts";
 import { Dialog } from "./Dialog.tsx";
 import { RangeFilter } from "./RangeFilter.tsx";
+import { Loading, PageHead, Period } from "./section.tsx";
 import { useAccess } from "./session.tsx";
+import { PortfolioShell } from "./shell.tsx";
 
 /** Form and result of one creation; it mounts with the dialog, so reopening starts clean. */
 const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreated: () => void; onClose: () => void }) => {
@@ -103,7 +105,7 @@ const NewApp = ({ onCreated }: { onCreated: () => void }) => {
 
 export const Portfolio = () => {
   const { canCreateApps } = useAccess();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useDays();
   const { data, error, loading, reload } = useApi<PortfolioData>(`/api/portfolio?days=${days}`);
   const apps = data?.apps ?? [];
   // Una fila por día con una columna por app (color = posición fija de la app, nunca su ranking).
@@ -154,15 +156,14 @@ export const Portfolio = () => {
   ];
 
   return (
-    <div className="stack">
-      <div className="row">
-        <h1>{tr("Portfolio", "Portafolio")}</h1>
-        <span className="muted">{tr("Revenue by app", "Lo que genera cada app")}</span>
-        <span className="spacer" />
+    <PortfolioShell current="portfolio" apps={data?.apps ?? null}>
+      <PageHead title={tr("Portfolio", "Portafolio")}>
+        <Period days={days} />
         <RangeFilter days={days} onChange={setDays} />
         {canCreateApps && <NewApp onCreated={reload} />}
-      </div>
+      </PageHead>
       {error && <div className="error-box">{error}</div>}
+      {!data && !error && <Loading rows={6} />}
       {data && apps.length === 0 && (
         <div className="card empty">
           {canCreateApps
@@ -254,6 +255,6 @@ export const Portfolio = () => {
           </CsvScope>
         </div>
       )}
-    </div>
+    </PortfolioShell>
   );
 };

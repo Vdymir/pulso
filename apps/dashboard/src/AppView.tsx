@@ -1,36 +1,11 @@
 import { tr } from "./locale.ts";
-import { useRef, useState } from "react";
-import {
-  Activity,
-  ArrowLeft,
-  ArrowRight,
-  BellRing,
-  ChartNoAxesCombined,
-  ChartSpline,
-  CircleAlert,
-  ClipboardList,
-  Flag,
-  FlaskConical,
-  Funnel,
-  Gauge,
-  LayoutDashboard,
-  LayoutPanelLeft,
-  MessagesSquare,
-  Megaphone,
-  Radio,
-  Rocket,
-  Search,
-  Settings,
-  ShieldCheck,
-  Users,
-  Wallet,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { useMemo } from "react";
 import type { AppInfo } from "./api.ts";
 import { CsvScope } from "./CsvButton.tsx";
-import { go, useApi, useStored } from "./hooks.ts";
+import { useApi, useDays } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
+import { Loading, Period } from "./section.tsx";
+import { type NavItem, Shell } from "./shell.tsx";
 import { AlertsTab } from "./tabs/Alerts.tsx";
 import { AttributionTab } from "./tabs/Attribution.tsx";
 import { ErrorsTab } from "./tabs/Errors.tsx";
@@ -72,182 +47,110 @@ const legacyTabs: Record<string, string> = {
   ajustes: "settings",
 };
 
-interface Section {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  ranged: boolean;
+interface AppSection extends Omit<NavItem, "href"> {
+  /** Shows the date range. */
+  ranged?: boolean;
+  /** Its figures show how they changed, so the period says what they are compared with. */
+  compared?: boolean;
   Component: (props: TabProps) => React.ReactNode;
 }
 
-const groups: { label: string; sections: Section[] }[] = [
+/** Grouped by the question each section answers. */
+const groups: { label: string | null; sections: AppSection[] }[] = [
   {
-    label: tr("Analytics", "Analítica"),
+    label: null,
     sections: [
-      { id: "overview", label: tr("Overview", "Resumen"), icon: LayoutDashboard, ranged: true, Component: OverviewTab },
-      { id: "reports", label: tr("Reports", "Informes"), icon: LayoutPanelLeft, ranged: false, Component: ReportsTab },
-      { id: "events", label: tr("Events", "Eventos"), icon: ChartNoAxesCombined, ranged: true, Component: EventsTab },
-      { id: "live", label: tr("Live", "En vivo"), icon: Radio, ranged: false, Component: LiveTab },
-      { id: "funnels", label: tr("Funnels", "Embudos"), icon: Funnel, ranged: true, Component: FunnelsTab },
-      {
-        id: "attribution",
-        label: tr("Attribution", "Atribución"),
-        icon: Megaphone,
-        ranged: true,
-        Component: AttributionTab,
-      },
-      { id: "retention", label: tr("Retention", "Retención"), icon: ChartSpline, ranged: false, Component: RetentionTab },
-      { id: "users", label: tr("Users", "Usuarios"), icon: Users, ranged: false, Component: UsersTab },
+      { id: "overview", en: "Overview", es: "Resumen", ranged: true, compared: true, Component: OverviewTab },
+      { id: "reports", en: "Reports", es: "Informes", Component: ReportsTab },
+      { id: "live", en: "Live", es: "En vivo", Component: LiveTab },
+    ],
+  },
+  {
+    label: tr("Behavior", "Comportamiento"),
+    sections: [
+      { id: "events", en: "Events", es: "Eventos", ranged: true, Component: EventsTab },
+      { id: "funnels", en: "Funnels", es: "Embudos", ranged: true, Component: FunnelsTab },
+      { id: "retention", en: "Retention", es: "Retención", Component: RetentionTab },
+      { id: "attribution", en: "Attribution", es: "Atribución", ranged: true, Component: AttributionTab },
+    ],
+  },
+  {
+    label: tr("People", "Personas"),
+    sections: [
+      { id: "users", en: "Users", es: "Usuarios", Component: UsersTab },
+      { id: "feedback", en: "Feedback", es: "Feedback", Component: FeedbackTab },
+      { id: "surveys", en: "Surveys", es: "Encuestas", Component: SurveysTab },
+    ],
+  },
+  {
+    label: tr("Stability", "Estabilidad"),
+    sections: [
+      { id: "errors", en: "Errors", es: "Errores", ranged: true, Component: ErrorsTab },
+      { id: "releases", en: "Releases", es: "Versiones", ranged: true, Component: ReleasesTab },
+      { id: "performance", en: "Performance", es: "Rendimiento", ranged: true, Component: PerformanceTab },
     ],
   },
   {
     label: tr("Business", "Negocio"),
     sections: [
-      { id: "revenue", label: tr("Revenue", "Ingresos"), icon: Wallet, ranged: true, Component: RevenueTab },
-      {
-        id: "experiments",
-        label: tr("Experiments", "Experimentos"),
-        icon: FlaskConical,
-        ranged: true,
-        Component: ExperimentsTab,
-      },
-      { id: "flags", label: "Flags", icon: Flag, ranged: false, Component: FlagsTab },
+      { id: "revenue", en: "Revenue", es: "Ingresos", ranged: true, Component: RevenueTab },
+      { id: "experiments", en: "Experiments", es: "Experimentos", ranged: true, Component: ExperimentsTab },
+      { id: "flags", en: "Flags", es: "Flags", Component: FlagsTab },
     ],
   },
   {
-    label: tr("Quality", "Calidad"),
+    label: tr("Setup", "Configuración"),
     sections: [
-      { id: "errors", label: tr("Errors", "Errores"), icon: CircleAlert, ranged: true, Component: ErrorsTab },
-      { id: "releases", label: tr("Releases", "Versiones"), icon: Rocket, ranged: true, Component: ReleasesTab },
-      { id: "performance", label: tr("Performance", "Rendimiento"), icon: Gauge, ranged: true, Component: PerformanceTab },
-      { id: "feedback", label: "Feedback", icon: MessagesSquare, ranged: false, Component: FeedbackTab },
-      { id: "surveys", label: tr("Surveys", "Encuestas"), icon: ClipboardList, ranged: false, Component: SurveysTab },
-    ],
-  },
-  {
-    label: tr("Configuration", "Configuración"),
-    sections: [
-      { id: "sdk-health", label: tr("SDK health", "Salud del SDK"), icon: Activity, ranged: false, Component: HealthTab },
-      { id: "alerts", label: tr("Alerts", "Alertas"), icon: BellRing, ranged: false, Component: AlertsTab },
-      { id: "privacy", label: tr("Privacy", "Privacidad"), icon: ShieldCheck, ranged: false, Component: PrivacyTab },
-      { id: "settings", label: tr("Settings", "Ajustes"), icon: Settings, ranged: false, Component: SettingsTab },
+      { id: "alerts", en: "Alerts", es: "Alertas", Component: AlertsTab },
+      { id: "sdk-health", en: "SDK health", es: "Salud del SDK", Component: HealthTab },
+      { id: "privacy", en: "Privacy", es: "Privacidad", Component: PrivacyTab },
+      { id: "settings", en: "Settings", es: "Ajustes", Component: SettingsTab },
     ],
   },
 ];
 const sections = groups.flatMap((group) => group.sections);
 
-function UserSearch({ appId }: { appId: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const label = tr("Find a user by ID", "Buscar usuario por ID");
-  return (
-    <div className="user-search">
-      <button
-        type="button"
-        className="search-toggle"
-        ref={toggle}
-        aria-label={label}
-        aria-expanded={expanded}
-        aria-controls="user-lookup"
-        onClick={() => {
-          setExpanded(!expanded);
-          if (!expanded) requestAnimationFrame(() => input.current?.focus());
-        }}
-      >
-        {expanded ? <X size={18} /> : <Search size={18} />}
-      </button>
-      <form
-        role="search"
-        id="user-lookup"
-        className={expanded ? "expanded" : undefined}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && expanded) {
-            setExpanded(false);
-            toggle.current?.focus();
-          }
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const key = input.current?.value.trim();
-          if (key) go(`/apps/${appId}/users/${encodeURIComponent(key)}`);
-        }}
-      >
-        <Search size={16} />
-        <input ref={input} required type="search" placeholder={label} aria-label={label} />
-        <button type="submit" aria-label={tr("View timeline", "Ver línea de tiempo")}>
-          <ArrowRight size={16} />
-        </button>
-      </form>
-    </div>
-  );
-}
-
 export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: string[] }) => {
-  const { data: app, error, reload } = useApi<AppInfo>(`/api/apps/${encodeURIComponent(appId)}`);
-  const [days, setDays] = useStored("pulso:days", 30);
+  const { data, error, reload } = useApi<AppInfo>(`/api/apps/${encodeURIComponent(appId)}`);
+  const [days, setDays] = useDays();
+  const app = data?.id === appId ? data : null;
   const current = sections.find((t) => t.id === (legacyTabs[tab] ?? tab)) ?? sections[0]!;
-
-  if (error)
-    return (
-      <div className="error-box" role="alert">
-        {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
-      </div>
-    );
-  if (!app || app.id !== appId) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+  const nav = useMemo(
+    () =>
+      groups.map(({ label, sections }) => ({
+        label,
+        items: sections.map(({ id, en, es }) => ({ id, en, es, href: `#/apps/${appId}/${id}` })),
+      })),
+    [appId],
+  );
   const Component = current.Component;
-  const title = tr("App sections", "Secciones de la app");
   return (
-    <div className="workspace">
-      <div className="app-nav">
-        <div className="app-context">
-          <a href="#/" className="back-link">
-            <ArrowLeft size={15} />
-            {tr("Portfolio", "Portafolio")}
-          </a>
-          <h1 title={app.name}>{app.name}</h1>
+    <Shell
+      app={{ id: appId, name: app?.name ?? "…" }}
+      nav={nav}
+      current={current.id}
+      title={tr(current.en, current.es)}
+      tools={
+        current.ranged && (
+          <>
+            <Period days={days} compared={current.compared} />
+            <RangeFilter days={days} onChange={setDays} />
+          </>
+        )
+      }
+    >
+      {error ? (
+        <div className="error-box" role="alert">
+          {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
         </div>
-        <nav className="tabs" aria-label={title}>
-          {groups.map(({ label, sections }) => (
-            <div key={label} className="nav-group">
-              <div className="nav-label">{label}</div>
-              {sections.map(({ id, label, icon: Icon }) => (
-                <a key={id} href={`#/apps/${app.id}/${id}`} aria-current={id === current.id ? "page" : undefined}>
-                  <Icon size={17} strokeWidth={1.7} />
-                  {label}
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <select
-          className="section-select"
-          aria-label={title}
-          value={current.id}
-          onChange={(e) => go(`/apps/${app.id}/${e.target.value}`)}
-        >
-          {groups.map(({ label, sections }) => (
-            <optgroup key={label} label={label}>
-              {sections.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </div>
-      <section className="workspace-content" id="report" aria-label={current.label} tabIndex={-1}>
-        <div className="report-tools">
-          <h2>{current.label}</h2>
-          {current.ranged && <RangeFilter days={days} onChange={setDays} />}
-          {current.id !== "users" && <UserSearch key={current.id} appId={app.id} />}
-        </div>
+      ) : !app ? (
+        <Loading />
+      ) : (
         <CsvScope value={app.name}>
           <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
         </CsvScope>
-      </section>
-    </div>
+      )}
+    </Shell>
   );
 };
 
