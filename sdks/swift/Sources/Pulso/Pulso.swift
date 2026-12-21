@@ -24,6 +24,11 @@ public actor Pulso {
   private let beforeSend: @Sendable (Properties) throws -> Bool
   private var exposures: [String: String] = [:]
   private var propagationTargets: Set<String> = []
+  /// Whether this key had stored state (an anonymous ID) before this process created the client.
+  private let preexisting: Bool
+  private var launched = false
+  var autocapture: AutocaptureSession?
+  var lastAutoScreen: String?
   private func route(_ name: String) -> String? {
     guard !excludeScreens.contains(name) else { return nil }
     let clean = String(name.prefix { $0 != "?" && $0 != "#" }).replacingOccurrences(
@@ -77,6 +82,7 @@ public actor Pulso {
     namespace = ns
     let defaults = suite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
     store = defaults
+    preexisting = defaults.string(forKey: ns + ".anon") != nil
     let id = defaults.string(forKey: ns + ".anon") ?? UUID().uuidString
     anonymous = id
     defaults.set(id, forKey: ns + ".anon")
@@ -302,6 +308,7 @@ public actor Pulso {
   public func close() {
     closed = true
     stopNativeCrashes()
+    stopAutocapture()
     timer?.cancel()
     observers.removeAll()
   }
@@ -485,6 +492,38 @@ public actor Pulso {
     guard let props = campaign.props else { return }
     record("track", ["name": "campaign_open", "props": props])
   }
+  /// Record a reserved lifecycle event with only its own props: no super properties.
+  func trackReserved(_ name: String, _ props: Properties) {
+    guard Double.random(in: 0..<1) < (eventSampleRates[name] ?? 1) else { return }
+    record("track", ["name": name, "props": props])
+  }
+  /// Once per launch: `app_installed` or `app_updated` when the stored version and build differ from
+  /// these, then the cold `app_opened`. Detection is skipped when the version is unknown.
+  func recordLaunch(version: String?, build: String?) {
+    guard !launched, !closed else { return }
+    launched = true
+    if let version {
+      let versionKey = namespace + ".appVersion"
+      let buildKey = namespace + ".appBuild"
+      let previous = store.string(forKey: versionKey)
+      let previousBuild = store.string(forKey: buildKey)
+      var props: Properties = ["version": String(version.prefix(100))]
+      props["build"] = build.map { String($0.prefix(100)) }
+      if let previous {
+        if previous != version || previousBuild != build {
+          props["previousVersion"] = String(previous.prefix(100))
+          props["previousBuild"] = previousBuild.map { String($0.prefix(100)) }
+          trackReserved("app_updated", props)
+        }
+      } else if !preexisting {
+        // Without a stored anonymous ID this is the first launch with Pulso, not an SDK upgrade.
+        trackReserved("app_installed", props)
+      }
+      store.set(version, forKey: versionKey)
+      if let build { store.set(build, forKey: buildKey) } else { store.removeObject(forKey: buildKey) }
+    }
+    trackReserved("app_opened", ["fromBackground": false])
+  }
   public var pendingFeedback: Int { outbox.count }
   public func feedback(
     _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,
@@ -549,6 +588,7 @@ public actor Pulso {
     }
   }
   public var pending: Int { events.count }
+  var isClosed: Bool { closed }
 }
 
 private actor SpanClock {

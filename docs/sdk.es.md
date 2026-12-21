@@ -96,7 +96,7 @@ terminando ante un error no capturado.
 
 ## Captura automática
 
-La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes.
+La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes. Los equivalentes para Swift, Android, Flutter y Kotlin Multiplatform están en [plataformas](platforms.md#autocapture).
 
 ```ts
 const pulso = createPulso({

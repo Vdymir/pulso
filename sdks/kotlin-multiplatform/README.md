@@ -21,3 +21,16 @@ The host schedules flushing and retries. The queue holds the latest 1,000 events
 Call `installCrashHandler()` early to record unhandled Kotlin exceptions on JVM and iOS. The report is written through `persist` before the previous handler runs, so `persist` must write synchronously. It is sent on the next launch.
 
 Call `collectNativeCrashes()` on iOS to forward MetricKit crash diagnostics, or `collectNativeCrashes(context)` on Android 11+ to forward ApplicationExitInfo crash exits. Reports are forwarded once, need crash consent and stay outside the current session. On Android, Java exits are skipped while the crash handler is active because it already kept the stack trace. ANRs and MetricKit hangs are forwarded too, and `monitorMainThreadHangs(worker)` reports a blocked Android main thread while the app runs. Pass `appVersion` and `buildNumber` so reports match the exact build. See [ANRs, hangs and native stacks](../../docs/native-diagnostics.md).
+
+## Autocapture
+
+Autocapture is off by default. Call it once at launch on the worker. Android and iOS deliver their callbacks on the main thread, so they are handed to `worker`, which must run them on the client's worker:
+
+```kotlin
+// Android, in Application.onCreate
+val stop = pulso.enableAutocapture(application, worker, screens = true, lifecycle = true)
+// iOS: lifecycle only, screens stay manual
+val stop = pulso.enableAutocapture(worker)
+```
+
+On Android, resumed activities become `screen` events named after their simple class name. Lifecycle sends `app_installed` or `app_updated` from `appVersion` and `buildNumber`, `app_opened` and `app_backgrounded`, and runs `background()` when the app goes to the background. Installs are detected only for a fresh client: none is sent when `restored` had earlier state. The returned function stops autocapture. See [Autocapture](../../docs/platforms.md#autocapture).

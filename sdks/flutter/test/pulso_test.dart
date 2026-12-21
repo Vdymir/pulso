@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -291,5 +292,115 @@ void main() {
     // Consent changes clear the inspector, so anything here was recorded without consent or after close.
     expect((sdk.inspect()['events'] as List).where((e) => e['kind'] == 'perf'),
         isEmpty);
+  });
+  test('autocapture records install, update and lifecycle only when enabled',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    Future<Pulso> create(String? version, String? build) => Pulso.create(
+            publicKey: 'pk_auto',
+            endpoint: 'https://example.invalid',
+            appVersion: version,
+            buildNumber: build,
+            debug: true,
+            observe: false,
+            client: MockClient((request) async {
+              final events = jsonDecode(request.body)['events'] as List;
+              return http.Response(
+                  jsonEncode({'accepted': events.length, 'rejected': 0}), 200);
+            }));
+    List<Map> events(Pulso sdk) =>
+        (sdk.inspect()['events'] as List).cast<Map>().toList();
+    List<String> names(Pulso sdk) =>
+        [for (final e in events(sdk)) '${e['kind']}:${e['name'] ?? ''}'];
+
+    final first = await create('1.0', '1');
+    first.setSuperProperties({'plan': 'pro'});
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.paused);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.resumed);
+    // Off by default: no lifecycle events, only the existing session handling.
+    expect(names(first), isEmpty);
+    final stop = first.enableAutocapture();
+    first.enableAutocapture();
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.inactive);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.hidden);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.paused);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.hidden);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.inactive);
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.resumed);
+    expect(names(first), [
+      'session_start:',
+      'track:app_installed',
+      'track:app_opened',
+      'track:app_backgrounded',
+      'session_end:',
+      'session_start:',
+      'track:app_opened'
+    ]);
+    final recorded = events(first);
+    // Reserved events carry only their own props, never super properties.
+    expect(recorded[1]['props'], {'version': '1.0', 'build': '1'});
+    expect(recorded[2]['props'], {'fromBackground': false});
+    expect(recorded[3]['props'], isEmpty);
+    expect(recorded[3]['sessionId'], recorded[2]['sessionId']);
+    expect(recorded[6]['props'], {'fromBackground': true});
+    expect(recorded[6]['sessionId'], isNot(recorded[2]['sessionId']));
+    stop();
+    first.didChangeAppLifecycleState(ui.AppLifecycleState.paused);
+    expect(names(first).where((n) => n.startsWith('track:')).length, 4);
+    first.close();
+
+    final same = await create('1.0', '1');
+    same.enableAutocapture();
+    expect(names(same), ['session_start:', 'track:app_opened']);
+    same.close();
+
+    final updated = await create('2' * 150, '7');
+    updated.enableAutocapture();
+    expect(names(updated),
+        ['session_start:', 'track:app_updated', 'track:app_opened']);
+    final props = events(updated)[1]['props'] as Map;
+    expect((props['version'] as String).length, 100);
+    expect(props['build'], '7');
+    expect(props['previousVersion'], '1.0');
+    expect(props['previousBuild'], '1');
+    updated.close();
+  });
+  test('autocapture sends no install for earlier state, unknown versions or without consent',
+      () async {
+    Future<Pulso> create(String? version, {bool? consent}) => Pulso.create(
+        publicKey: 'pk_auto',
+        endpoint: 'https://example.invalid',
+        appVersion: version,
+        consent: consent,
+        debug: true,
+        observe: false,
+        client: MockClient((_) async => http.Response('', 503)));
+    List<String> names(Pulso sdk) => [
+          for (final e in sdk.inspect()['events'] as List)
+            '${e['kind']}:${e['name'] ?? ''}'
+        ];
+    // The app used Pulso before enabling autocapture: no false install.
+    SharedPreferences.setMockInitialValues({'pulso.pk_auto.anon': 'earlier'});
+    final upgraded = await create('1.0');
+    upgraded.enableAutocapture();
+    expect(names(upgraded), ['session_start:', 'track:app_opened']);
+    upgraded.close();
+
+    SharedPreferences.setMockInitialValues({});
+    final unknown = await create(null);
+    unknown.enableAutocapture();
+    expect(names(unknown), ['session_start:', 'track:app_opened']);
+    unknown.close();
+
+    SharedPreferences.setMockInitialValues({});
+    final denied = await create('1.0', consent: false);
+    denied.enableAutocapture();
+    denied.didChangeAppLifecycleState(ui.AppLifecycleState.paused);
+    denied.didChangeAppLifecycleState(ui.AppLifecycleState.resumed);
+    expect(denied.pending, 0);
+    expect(names(denied), isEmpty);
+    denied.close();
+    denied.enableAutocapture();
+    expect(denied.pending, 0);
   });
 }

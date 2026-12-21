@@ -120,6 +120,7 @@ class Pulso with WidgetsBindingObserver {
   Pulso._(this.publicKey, this.endpoint, this.appVersion, this._http,
       this._storage,
       {this.buildNumber}) {
+    _preexisting = _storage.containsKey('$_key.anon');
     _anonymous = _storage.getString('$_key.anon') ?? _id();
     unawaited(_storage.setString('$_key.anon', _anonymous));
     try {
@@ -128,6 +129,11 @@ class Pulso with WidgetsBindingObserver {
     } catch (_) {}
   }
   bool _crashes = true, _performance = true;
+
+  /// Whether this key had stored state (an anonymous ID) before this client was created.
+  late final bool _preexisting;
+  bool _autocapture = false, _launched = false, _backgrounded = false;
+  bool _lifecycleObserver = false;
   final _feedback = <Data>[], _history = <Data>[], _crumbs = <Data>[];
   final _super = <String, dynamic>{}, _overrides = <String, dynamic>{};
   final _changes = StreamController<void>.broadcast();
@@ -582,6 +588,67 @@ class Pulso with WidgetsBindingObserver {
       _record('track', {'name': 'campaign_open', 'props': props}, false, false);
   }
 
+  /// Records app lifecycle events automatically. Off by default. Sends `app_installed` or
+  /// `app_updated` (from [appVersion] and [buildNumber]) and `app_opened` now, then
+  /// `app_backgrounded` and `app_opened` as the app leaves and returns to the foreground, and ends
+  /// the session on backgrounding. Screens come from [navigatorObserver]. Everything follows analytics
+  /// consent like [track]. Call it once at launch. Returns a function that stops it.
+  void Function() enableAutocapture() {
+    if (_closed) return () {};
+    _autocapture = true;
+    _recordLaunch();
+    if (!_observing && !_lifecycleObserver) {
+      _lifecycleObserver = true;
+      WidgetsBinding.instance.addObserver(this);
+    }
+    return () {
+      _autocapture = false;
+      if (_lifecycleObserver && !_closed) {
+        _lifecycleObserver = false;
+        WidgetsBinding.instance.removeObserver(this);
+      }
+    };
+  }
+
+  static String _cut(String value) =>
+      value.length > 100 ? value.substring(0, 100) : value;
+
+  /// A reserved lifecycle event with only its own props: no super properties.
+  void _reserved(String name, [Data props = const {}]) =>
+      _record('track', {'name': name, 'props': props});
+
+  /// Once per launch: `app_installed` or `app_updated` when the stored version and build differ,
+  /// then the cold `app_opened`. Detection is skipped when the version is unknown.
+  void _recordLaunch() {
+    if (_launched || _closed) return;
+    _launched = true;
+    final version = appVersion, build = buildNumber;
+    if (version != null) {
+      final previous = _storage.getString('$_key.appVersion');
+      final previousBuild = _storage.getString('$_key.appBuild');
+      final props = <String, dynamic>{
+        'version': _cut(version),
+        if (build != null) 'build': _cut(build)
+      };
+      if (previous != null) {
+        if (previous != version || previousBuild != build)
+          _reserved('app_updated', {
+            ...props,
+            'previousVersion': _cut(previous),
+            if (previousBuild != null) 'previousBuild': _cut(previousBuild)
+          });
+      } else if (!_preexisting) {
+        // Without a stored anonymous ID this is the first launch with Pulso, not an SDK upgrade.
+        _reserved('app_installed', props);
+      }
+      unawaited(_storage.setString('$_key.appVersion', version));
+      unawaited(build == null
+          ? _storage.remove('$_key.appBuild')
+          : _storage.setString('$_key.appBuild', build));
+    }
+    _reserved('app_opened', {'fromBackground': false});
+  }
+
   Future<void> feedback(String message,
       {String kind = 'idea',
       String? email,
@@ -661,6 +728,14 @@ class Pulso with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _backgrounded) {
+      _backgrounded = false;
+      if (_autocapture) _reserved('app_opened', {'fromBackground': true});
+    }
+    if (state == AppLifecycleState.paused && !_backgrounded) {
+      _backgrounded = true;
+      if (_autocapture) _reserved('app_backgrounded');
+    }
     if (state == AppLifecycleState.paused && _started != null) {
       _record('session_end', {'durationMs': max(0, _now() - _started!)});
       _session = _id();
@@ -702,6 +777,7 @@ class Pulso with WidgetsBindingObserver {
     _timer?.cancel();
     _http.close();
     _restore?.call();
+    if (_lifecycleObserver) WidgetsBinding.instance.removeObserver(this);
     if (!_observing) return;
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.removeTimingsCallback(_timings);

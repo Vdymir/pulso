@@ -85,8 +85,32 @@ ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObser
 })
 ```
 
+With lifecycle autocapture on (below), the SDK calls `background()` itself; skip the observer.
+
 `pulso.flush()` returns `Future<Boolean>`; never call `.get()` on the main thread.
 `close()` shuts the worker down — only at the very end of the client's lifetime.
+
+## Autocapture (opt-in)
+
+Off by default. Turn it on in `Application.onCreate`, after creating the client:
+
+```kotlin
+import dev.pulso.enableAutocapture   // extension function: import it explicitly
+
+val stop = pulso.enableAutocapture(this, screens = true, lifecycle = true)  // this = Application
+stop()                                                                      // stops autocapture
+```
+
+- `screens`: a `screen` event named after the activity's simple class name (`CheckoutActivity`)
+  when it resumes. `excludeScreens` applies and repeated names are skipped. Compose apps with one
+  activity keep calling `screen` from their navigation listener (use `screens = false`).
+- `lifecycle`: when the first activity starts, `app_installed {version, build}` or
+  `app_updated {version, build, previousVersion, previousBuild}` (from `version` and `buildNumber`,
+  stored in `directory`), then `app_opened {fromBackground: false}`; later `app_backgrounded` and
+  `app_opened {fromBackground: true}` from a started-activity counter (rotations do not count).
+  On backgrounding it runs `background()` for you. Install and update detection needs `directory`
+  and `version`; no `app_installed` when the app already had Pulso state.
+- Everything needs analytics consent and follows sampling and `beforeSend`, like `track`.
 
 ## Screens and events
 

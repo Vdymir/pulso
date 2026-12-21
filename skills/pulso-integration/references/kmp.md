@@ -109,6 +109,31 @@ while (pulso.pending > 0 && pulso.flush()) { /* drain acknowledged batches */ }
 On app background call `pulso.background()` (records `session_end`, rotates the session and calls
 `flush()` once). The queue keeps the latest 1,000 events.
 
+## Autocapture (opt-in)
+
+Off by default. Platform extension functions in `dev.pulso.shared`; call them once at launch on the
+worker. `worker` must run the callbacks it receives on the client's worker (like
+`monitorMainThreadHangs`):
+
+```kotlin
+// androidMain / jvmMain, in Application.onCreate
+val stop = pulso.enableAutocapture(application, worker, screens = true, lifecycle = true)
+
+// iosMain: lifecycle only; iOS screens stay manual
+val stop = pulso.enableAutocapture(worker)
+
+stop()  // stops autocapture
+```
+
+- Screens (Android): a `screen` event named after the resumed activity's simple class name;
+  `excludeScreens` applies and repeated names are skipped.
+- Lifecycle: `app_installed {version, build}` or `app_updated {version, build, previousVersion,
+previousBuild}` (from `appVersion` and `buildNumber`), then `app_opened {fromBackground: false}`
+  (on Android when the first activity starts, on iOS right away); later `app_backgrounded` and
+  `app_opened {fromBackground: true}`. On backgrounding it runs `background()` for you. Detection is
+  skipped without `appVersion`, and no `app_installed` is sent when `restored` had earlier state.
+- Everything needs analytics consent and follows sampling and `beforeSend`, like `track`.
+
 ## Crashes
 
 ```kotlin
