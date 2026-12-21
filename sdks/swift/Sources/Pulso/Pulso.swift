@@ -5,6 +5,9 @@ import Foundation
 #endif
 
 public typealias Properties = [String: Any]
+/// Sends one request and returns the body of a 200 response. For any other status, throw
+/// `URLError(.badServerResponse, userInfo: ["status": statusCode])` so that survey outcomes the server
+/// rejects (4xx other than 408 and 429) are dropped instead of retried.
 public typealias Transport = @Sendable (URLRequest) async throws -> Data
 
 public actor Pulso {
@@ -29,6 +32,14 @@ public actor Pulso {
   private var launched = false
   var autocapture: AutocaptureSession?
   var lastAutoScreen: String?
+  // Surveys: an in-memory cache, one fetch at a time, a persisted outbox of outcomes and the persisted IDs
+  // of surveys completed or dismissed on this device.
+  private var surveyCache: [PulsoSurvey] = [], surveysAt: Date?, surveysFailedAt: Date?
+  private var surveyFetch: Task<Void, Never>?, surveyFetchEpoch = 0, surveyEpoch = 0
+  private var surveyOutbox: [Properties] = [], surveysDone: Set<String> = []
+  private var surveysTriggered: Set<String> = []
+  private var surveyListeners: [UUID: @Sendable (PulsoSurvey) -> Void] = [:]
+  static let surveyTTL: TimeInterval = 300
   private func route(_ name: String) -> String? {
     guard !excludeScreens.contains(name) else { return nil }
     let clean = String(name.prefix { $0 != "?" && $0 != "#" }).replacingOccurrences(
@@ -100,6 +111,12 @@ public actor Pulso {
     {
       outbox = saved
     }
+    if enabled, let data = defaults.data(forKey: ns + ".surveyOutbox"),
+      let saved = try? JSONSerialization.jsonObject(with: data) as? [Properties]
+    {
+      surveyOutbox = saved
+    }
+    surveysDone = Set(defaults.stringArray(forKey: ns + ".surveysDone") ?? [])
     let analytics = enabled
     let errors = crashes
     let perf = performance
@@ -110,9 +127,8 @@ public actor Pulso {
     send =
       transport ?? { request in
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-          throw URLError(.badServerResponse)
-        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw URLError(.badServerResponse, userInfo: ["status": status]) }
         return data
       }
     Task { [weak self] in await self?.schedule() }
@@ -130,9 +146,12 @@ public actor Pulso {
       return "swift"
     #endif
   }
+  private var appVersion: String? {
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+  }
   private var context: Properties {
     var c: Properties = ["platform": platform]
-    c["appVersion"] = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    c["appVersion"] = appVersion
     c["buildNumber"] = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
     return c
   }
@@ -140,8 +159,15 @@ public actor Pulso {
     store.set(try? JSONSerialization.data(withJSONObject: outbox), forKey: namespace + ".feedback")
     store.set(try? JSONSerialization.data(withJSONObject: events), forKey: namespace + ".queue")
   }
+  private func persistSurveys() {
+    store.set(
+      try? JSONSerialization.data(withJSONObject: surveyOutbox), forKey: namespace + ".surveyOutbox")
+    store.set(surveysDone.sorted(), forKey: namespace + ".surveysDone")
+  }
   private func schedule(_ delay: UInt64 = 5) {
-    guard timer == nil, !closed, !events.isEmpty || !outbox.isEmpty else { return }
+    guard timer == nil, !closed, !events.isEmpty || !outbox.isEmpty || !surveyOutbox.isEmpty else {
+      return
+    }
     timer = Task { [weak self] in
       try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
       if !Task.isCancelled { await self?.flush() }
@@ -183,6 +209,7 @@ public actor Pulso {
     if events.count > 500 { events.removeFirst() }
     persist()
     schedule()
+    if kind == "track", let name = fields["name"] as? String { surveyTrigger(name) }
   }
   private func post(_ route: String, _ body: Properties) async throws -> Properties {
     guard !closed, enabled || (crashes && route == "ingest"),
@@ -224,6 +251,18 @@ public actor Pulso {
       events.removeAll { ids.contains($0["id"] as? String ?? "") }
       persist()
     }
+    while enabled && !closed, let item = surveyOutbox.first, let id = item["id"] as? String {
+      do {
+        guard try await post("surveys/responses", item)["accepted"] as? Bool == true else { return }
+      } catch {
+        // Retry network errors, 408, 429 and 5xx later with the same ID; drop what the server rejected.
+        guard let status = (error as? URLError)?.userInfo["status"] as? Int,
+          (400..<500).contains(status), status != 408, status != 429
+        else { return }
+      }
+      surveyOutbox.removeAll { $0["id"] as? String == id }
+      persistSurveys()
+    }
     while enabled && !closed, let item = outbox.first, let id = item["id"] as? String {
       guard let result = try? await post("feedback", item), result["id"] as? String == id else {
         return
@@ -247,6 +286,7 @@ public actor Pulso {
     flags = [:]
     exposures = [:]
     overrides = [:]
+    dropSurveys()
     notify()
     record("identify", ["traits": traits])
   }
@@ -265,6 +305,9 @@ public actor Pulso {
     flags = [:]
     exposures = [:]
     overrides = [:]
+    dropSurveys()
+    surveysDone = []
+    persistSurveys()
     notify()
   }
   public func setConsent(_ granted: Bool) {
@@ -292,6 +335,7 @@ public actor Pulso {
     if !enabled {
       events.removeAll { $0["sessionId"] != nil }
       outbox = []
+      surveyOutbox = []
       reset()
     }
     persist()
@@ -311,6 +355,7 @@ public actor Pulso {
     stopAutocapture()
     timer?.cancel()
     observers.removeAll()
+    surveyListeners.removeAll()
   }
   public func subscribe(_ callback: @escaping @Sendable () -> Void) -> UUID {
     let token = UUID()
@@ -525,6 +570,108 @@ public actor Pulso {
     trackReserved("app_opened", ["fromBackground": false])
   }
   public var pendingFeedback: Int { outbox.count }
+  /// Survey outcomes waiting to be sent.
+  public var pendingSurveyResponses: Int { surveyOutbox.count }
+  /// Surveys this person may see now, without those completed or dismissed on this device. Uses a cache
+  /// of up to 5 minutes. Empty without analytics consent or after `close()`.
+  public func surveys() async -> [PulsoSurvey] {
+    guard enabled && !closed else { return [] }
+    if !surveysFresh { await loadSurveys() }
+    return eligibleSurveys
+  }
+  /// Call `handler` with the first eligible survey whose trigger is an event this client records. Each
+  /// survey fires at most once per process, only with analytics consent. Keep the token to remove it.
+  public func onSurvey(_ handler: @escaping @Sendable (PulsoSurvey) -> Void) -> UUID {
+    let token = UUID()
+    if !closed { surveyListeners[token] = handler }
+    return token
+  }
+  public func removeSurveyListener(_ token: UUID) { surveyListeners[token] = nil }
+  /// Record that the app displayed the survey. It is still offered later.
+  public func surveyShown(_ id: String) async { await surveyOutcome(id, "shown") }
+  /// Record that the person closed the survey without finishing it. It is never offered again.
+  public func dismissSurvey(_ id: String) async { await surveyOutcome(id, "dismissed") }
+  /// Record the answers, keyed by question ID. The survey is never offered again.
+  public func completeSurvey(_ id: String, answers: [String: PulsoSurveyAnswer]) async {
+    await surveyOutcome(id, "completed", answers: answers)
+  }
+  /// Treat the cached surveys as stale (tests).
+  func expireSurveyCache() { surveysAt = nil }
+  private var surveysFresh: Bool {
+    surveysAt.map { Date().timeIntervalSince($0) < Self.surveyTTL } ?? false
+  }
+  private var eligibleSurveys: [PulsoSurvey] {
+    enabled && !closed ? surveyCache.filter { !surveysDone.contains($0.id) } : []
+  }
+  private func dropSurveys() {
+    surveyEpoch += 1
+    surveyCache = []
+    surveysAt = nil
+    surveysFailedAt = nil
+  }
+  private func loadSurveys() async {
+    if let running = surveyFetch, surveyFetchEpoch == surveyEpoch { return await running.value }
+    let epoch = surveyEpoch
+    let task = Task { await self.fetchSurveys(epoch) }
+    surveyFetch = task
+    surveyFetchEpoch = epoch
+    await task.value
+  }
+  private func fetchSurveys(_ epoch: Int) async {
+    defer { if surveyFetchEpoch == epoch { surveyFetch = nil } }
+    var body: Properties = ["platform": platform, "anonymousId": anonymous]
+    body["appVersion"] = appVersion
+    body["userId"] = user
+    do {
+      guard let list = try await post("surveys", body)["surveys"] as? [Any] else {
+        throw URLError(.cannotParseResponse)
+      }
+      guard epoch == surveyEpoch && enabled && !closed else { return }
+      surveyCache = list.compactMap { ($0 as? Properties).flatMap(PulsoSurvey.init(json:)) }
+      surveysAt = Date()
+      surveysFailedAt = nil
+    } catch {
+      // Keep the previous cache.
+      if epoch == surveyEpoch { surveysFailedAt = Date() }
+    }
+  }
+  private func surveyTrigger(_ name: String) {
+    guard enabled && !closed && !surveyListeners.isEmpty else { return }
+    Task { await self.fireSurvey(name) }
+  }
+  private func fireSurvey(_ name: String) async {
+    guard enabled && !closed && !surveyListeners.isEmpty else { return }
+    // After a failed fetch, events wait a minute before fetching again, so offline apps don't retry
+    // on every event. The previous cache still answers.
+    let backoff = surveysFailedAt.map { Date().timeIntervalSince($0) < 60 } ?? false
+    if !surveysFresh && (!backoff || surveyFetch != nil) { await loadSurveys() }
+    guard enabled && !closed,
+      let survey = eligibleSurveys.first(where: {
+        $0.trigger == name && !surveysTriggered.contains($0.id)
+      })
+    else { return }
+    surveysTriggered.insert(survey.id)
+    for listener in surveyListeners.values { listener(survey) }
+  }
+  private func surveyOutcome(
+    _ id: String, _ kind: String, answers: [String: PulsoSurveyAnswer]? = nil
+  ) async {
+    guard enabled && !closed && !id.isEmpty && id.utf16.count <= 100 else { return }
+    var item: Properties = [
+      "id": UUID().uuidString, "surveyId": id, "kind": kind,
+      "ts": Int64(Date().timeIntervalSince1970 * 1000), "platform": platform,
+      "anonymousId": anonymous, "sessionId": session,
+    ]
+    item["appVersion"] = appVersion
+    item["userId"] = user
+    item["answers"] = answers?.mapValues(\.json)
+    // Completed and dismissed surveys are never offered again, even before the server knows.
+    if kind != "shown" { surveysDone.insert(id) }
+    surveyOutbox.append(item)
+    if surveyOutbox.count > 50 { surveyOutbox.removeFirst() }
+    persistSurveys()
+    await flush()
+  }
   public func feedback(
     _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,
     metadata: Properties = [:]

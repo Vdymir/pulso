@@ -124,6 +124,30 @@ await load.end()
 try await pulso.reportBug("Button does nothing", screenshot: nil)
 ```
 
+## Surveys
+
+Headless: Pulso delivers the questions and records outcomes, the app draws the UI. Needs analytics
+consent; without it `surveys()` is empty, listeners never fire and outcomes are ignored.
+
+```swift
+// Surveys with a trigger open after the app tracks that event, once per process.
+let token = await pulso.onSurvey { survey in
+  Task { @MainActor in presenter.show(survey) }  // handlers run on the Pulso actor
+}
+let available = await pulso.surveys()             // cached 5 minutes; includes trigger == nil surveys
+await pulso.surveyShown(survey.id)                // still offered later
+await pulso.dismissSurvey(survey.id)              // never offered again
+await pulso.completeSurvey(
+  survey.id, answers: ["nps": .number(9), "uses": .choices(["Charts"]), "why": .text("Fast")])
+await pulso.removeSurveyListener(token)
+```
+
+`PulsoSurvey` has `id`, `name`, `trigger` and `questions`; each `PulsoSurveyQuestion` has `id`,
+`type` (`.rating` 1-5, `.nps` 0-10, `.single`, `.multiple`, `.text`), `prompt`, `required`,
+`choices` and optional `lowLabel`/`highLabel`. Answer `.number` for rating and nps, `.text` for
+single and text, `.choices` for multiple. Outcomes are persisted and retried like feedback
+(`pendingSurveyResponses`). Never put survey answers in breadcrumbs or error reports.
+
 ## Crashes
 
 There is no in-process crash handler in Swift. `await pulso.collectNativeCrashes()` subscribes to

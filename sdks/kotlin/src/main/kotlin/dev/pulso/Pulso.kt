@@ -5,12 +5,19 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Posts a JSON body and returns the text of a 200 response. Throw [PulsoHttpException] for any other
+ * status, so that survey outcomes the server rejects (4xx other than 408 and 429) are dropped.
+ */
 typealias Sender = (URL, String) -> String
 
 private fun post(url: URL, body: String): String {
@@ -23,7 +30,8 @@ private fun post(url: URL, body: String): String {
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json")
         connection.outputStream.use { it.write(body.toByteArray()) }
-        check(connection.responseCode == 200)
+        val status = connection.responseCode
+        if (status != 200) throw PulsoHttpException(status)
         return connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
@@ -122,6 +130,15 @@ class Pulso(
     private val extras = mutableMapOf<String, Any?>()
     private val overrides = mutableMapOf<String, Any>()
     private val listeners = mutableSetOf<() -> Unit>()
+    // Surveys: an in-memory cache, a persisted outbox of outcomes and the persisted IDs of surveys
+    // completed or dismissed on this device. Everything runs on the worker, one fetch at a time.
+    private var surveyCache = emptyList<PulsoSurvey>()
+    private var surveysAt = 0L
+    private var surveysFailedAt = 0L
+    private val surveyOutbox = mutableListOf<JSONObject>()
+    private val surveysDone = mutableSetOf<String>()
+    private val surveysTriggered = mutableSetOf<String>()
+    private val surveyListeners = mutableSetOf<(PulsoSurvey) -> Unit>()
 
     private fun changed() = listeners.toList().forEach { runCatching(it) }
 
@@ -154,6 +171,10 @@ class Pulso(
                 releaseBuild = state.optString("appBuild").ifEmpty { null }
                 val messages = state.optJSONArray("feedback") ?: JSONArray()
                 if (enabled) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
+                val outcomes = state.optJSONArray("surveyOutbox") ?: JSONArray()
+                if (enabled) repeat(outcomes.length()) { surveyOutbox.add(outcomes.getJSONObject(it)) }
+                val done = state.optJSONArray("surveysDone") ?: JSONArray()
+                repeat(done.length()) { surveysDone.add(done.getString(it)) }
                 val saved = state.getJSONArray("events")
                 repeat(saved.length()) {
                     saved.getJSONObject(it).let { e ->
@@ -186,6 +207,8 @@ class Pulso(
                     .put("appVersion", releaseVersion)
                     .put("appBuild", releaseBuild)
                     .put("feedback", JSONArray(outbox))
+                    .put("surveyOutbox", JSONArray(surveyOutbox))
+                    .put("surveysDone", JSONArray(surveysDone.sorted()))
                     .put("events", JSONArray(queue))
                     .toString()
             )
@@ -235,6 +258,10 @@ class Pulso(
         if (queue.size > 500) queue.removeAt(0)
         persist()
         if (queue.size == 50) drain()
+        if (kind == "track" && surveyListeners.isNotEmpty()) {
+            val name = event.optString("name")
+            enqueue { fireSurvey(name) }
+        }
     }
 
     private fun request(route: String, data: JSONObject) =
@@ -261,6 +288,17 @@ class Pulso(
                     )
                     sent += result.getInt("accepted")
                     queue.subList(0, batch.size).clear()
+                    persist()
+                }
+                while (enabled && surveyOutbox.isNotEmpty()) {
+                    val item = surveyOutbox.first()
+                    try {
+                        check(request("surveys/responses", item).optBoolean("accepted"))
+                    } catch (error: PulsoHttpException) {
+                        // Retry 408, 429 and 5xx later with the same ID; drop what the server rejected.
+                        if (error.status !in 400..499 || error.status == 408 || error.status == 429) throw error
+                    }
+                    surveyOutbox.removeAt(0)
                     persist()
                 }
                 while (enabled && outbox.isNotEmpty()) {
@@ -542,6 +580,7 @@ class Pulso(
         flags = JSONObject()
         overrides.clear()
         exposures.clear()
+        dropSurveys()
         changed()
         record("identify", JSONObject().put("traits", JSONObject(traits)))
     }
@@ -559,6 +598,8 @@ class Pulso(
         session = id()
         started = 0
         flags = JSONObject()
+        dropSurveys()
+        surveysDone.clear()
         persist()
     }
 
@@ -587,6 +628,7 @@ class Pulso(
         if (!enabled) {
             queue.removeAll { it.has("sessionId") }
             outbox.clear()
+            surveyOutbox.clear()
             rotate()
         } else persist()
         changed()
@@ -728,6 +770,111 @@ class Pulso(
     }
 
     fun pendingFeedback() = worker.submit<Int> { outbox.size }
+
+    /** Survey outcomes waiting to be sent. */
+    fun pendingSurveyResponses() = worker.submit<Int> { surveyOutbox.size }
+
+    /**
+     * Surveys this person may see now, without those completed or dismissed on this device. Uses a
+     * cache of up to 5 minutes. Empty without analytics consent or after [close].
+     */
+    fun surveys(): Future<List<PulsoSurvey>> =
+        submit(emptyList()) {
+            if (enabled && !fresh()) loadSurveys()
+            eligible()
+        }
+
+    /**
+     * Call [listener] on the SDK's worker thread with the first eligible survey whose trigger is an
+     * event this client records. Each survey fires at most once per process, only with analytics
+     * consent. Returns a function that removes the listener.
+     */
+    fun onSurvey(listener: (PulsoSurvey) -> Unit): () -> Unit {
+        enqueue { surveyListeners.add(listener) }
+        return { enqueue { surveyListeners.remove(listener) } }
+    }
+
+    /** Record that the app displayed the survey. It is still offered later. */
+    fun surveyShown(id: String) = surveyOutcome(id, "shown", null)
+
+    /** Record that the person closed the survey without finishing it. It is never offered again. */
+    fun dismissSurvey(id: String) = surveyOutcome(id, "dismissed", null)
+
+    /**
+     * Record the answers, keyed by question ID. The survey is never offered again. Like [feedback],
+     * completes with true once everything queued was sent and false while it waits for a retry.
+     */
+    fun completeSurvey(id: String, answers: Map<String, Any>) = surveyOutcome(id, "completed", answers)
+
+    /** Treat the cached surveys as stale (tests). */
+    internal fun expireSurveyCache() = enqueue { surveysAt = 0 }
+
+    private fun <T> submit(closed: T, task: () -> T): Future<T> =
+        try {
+            worker.submit(Callable { task() })
+        } catch (_: RejectedExecutionException) {
+            CompletableFuture.completedFuture(closed)
+        }
+
+    private fun fresh() = surveysAt != 0L && System.currentTimeMillis() - surveysAt < 300_000
+
+    private fun eligible() = if (enabled) surveyCache.filter { it.id !in surveysDone } else emptyList()
+
+    private fun dropSurveys() {
+        surveyCache = emptyList()
+        surveysAt = 0
+        surveysFailedAt = 0
+    }
+
+    private fun loadSurveys() {
+        val body =
+            JSONObject()
+                .put("platform", platform)
+                .put("appVersion", version)
+                .put("userId", user)
+                .put("anonymousId", anon)
+        runCatching {
+                val list = request("surveys", body).getJSONArray("surveys")
+                surveyCache = (0 until list.length()).mapNotNull { parseSurvey(list.optJSONObject(it)) }
+                surveysAt = System.currentTimeMillis()
+                surveysFailedAt = 0
+            }
+            // Keep the previous cache.
+            .onFailure { surveysFailedAt = System.currentTimeMillis() }
+    }
+
+    private fun fireSurvey(name: String) {
+        if (!enabled || worker.isShutdown || surveyListeners.isEmpty()) return
+        // After a failed fetch, events wait a minute before fetching again, so offline apps don't
+        // retry on every event. The previous cache still answers.
+        if (!fresh() && System.currentTimeMillis() - surveysFailedAt >= 60_000) loadSurveys()
+        val survey = eligible().firstOrNull { it.trigger == name && it.id !in surveysTriggered } ?: return
+        surveysTriggered.add(survey.id)
+        surveyListeners.toList().forEach { runCatching { it(survey) } }
+    }
+
+    private fun surveyOutcome(id: String, kind: String, answers: Map<String, Any>?): Future<Boolean> =
+        submit(false) {
+            if (!enabled || id.isEmpty() || id.length > 100) return@submit false
+            val item =
+                JSONObject()
+                    .put("id", id())
+                    .put("surveyId", id)
+                    .put("kind", kind)
+                    .put("ts", System.currentTimeMillis())
+                    .put("platform", platform)
+                    .put("appVersion", version)
+                    .put("anonymousId", anon)
+                    .put("userId", user)
+                    .put("sessionId", session)
+            if (answers != null) item.put("answers", JSONObject(answers))
+            // Completed and dismissed surveys are never offered again, even before the server knows.
+            if (kind != "shown") surveysDone.add(id)
+            surveyOutbox.add(item)
+            if (surveyOutbox.size > 50) surveyOutbox.removeAt(0)
+            persist()
+            drain()
+        }
 
     fun feedback(
         message: String,
