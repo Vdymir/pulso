@@ -356,7 +356,9 @@ export interface AlertDestination {
   type: DestinationType;
 }
 
-export type AlertKind = "new_issue" | "regression" | "crash_free";
+export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric";
+export type AlertMetric = "events" | "sessions" | "active_users" | "errors" | "revenue";
+export type AlertCondition = "above" | "below" | "drops" | "rises";
 
 /** What POST and PUT /api/apps/:appId/alerts take. */
 export type AlertRuleInput =
@@ -369,6 +371,18 @@ export type AlertRuleInput =
       threshold: number;
       windowHours: number;
       minSessions: number;
+    }
+  | {
+      kind: "metric";
+      name: string;
+      destinations: string[];
+      enabled: boolean;
+      metric: AlertMetric;
+      eventName?: string;
+      condition: AlertCondition;
+      threshold: number;
+      windowHours: number;
+      minBaseline?: number;
     };
 
 export type AlertRule = AlertRuleInput & {
@@ -385,7 +399,7 @@ export interface AlertDelivery {
   id: string;
   ruleId: string | null;
   destination: string;
-  kind: AlertKind | "crash_free_recovered" | "test";
+  kind: AlertKind | "crash_free_recovered" | "metric_recovered" | "test";
   status: "pending" | "sent" | "failed" | "suppressed";
   attempts: number;
   nextAttemptAt: number | null;
