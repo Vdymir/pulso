@@ -1,0 +1,32 @@
+---
+// A ruled section. By default the text is at the left and the visual at the right; a wide one puts the visual below.
+interface Props {
+  title: string;
+  id?: string;
+  wide?: boolean;
+  text?: string[];
+  link?: { label: string; href: string };
+}
+const { title, id, wide = false, text = [], link } = Astro.props;
+---
+
+<section id={id} tabindex={id ? "-1" : undefined} class:list={["wrap", "band", { wide }]}>
+  <div class="txt">
+    <h2>{title}</h2>
+    {
+      (text.length > 0 || link) && (
+        <div class="lead">
+          {text.map((paragraph) => (
+            <p>{paragraph}</p>
+          ))}
+          {link && (
+            <p>
+              <a href={link.href}>{link.label}</a>
+            </p>
+          )}
+        </div>
+      )
+    }
+  </div>
+  <div class="viz"><slot /></div>
+</section>

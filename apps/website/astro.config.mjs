@@ -2,6 +2,8 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import { syncGuides } from "./guides.mjs";
 syncGuides();
+// The code themes keep their own token colours. Our background is set here too, so contrast is corrected against it.
+const codeBackgrounds = { "github-light": "#eef2ed", "github-dark": "#191e1b" };
 export default defineConfig({
   site: process.env.SITE_URL || "https://pulso.vdymirlabs.com",
   devToolbar: { enabled: false },
@@ -9,6 +11,13 @@ export default defineConfig({
     starlight({
       title: "Pulso",
       components: { Head: "./src/DocsHead.astro", SiteTitle: "./src/DocsSiteTitle.astro" },
+      expressiveCode: {
+        themes: ["github-dark", "github-light"],
+        customizeTheme: (theme) => {
+          theme.bg = theme.colors["editor.background"] = codeBackgrounds[theme.name];
+          return theme;
+        },
+      },
       customCss: ["./src/fonts.css", "./src/docs.css"],
       sidebar: [
         { label: "Start here", translations: { es: "Primeros pasos" }, items: ["docs", "docs/first-event", "docs/analysis"] },

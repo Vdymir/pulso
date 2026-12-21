@@ -1,39 +1,200 @@
 ---
-import SharedHead from "./SharedHead.astro";
-import Footer from "./Footer.astro";
+import "./tokens.css";
+import "./fonts.css";
 import "./home.css";
-import Tour from "./Tour.astro";
-import { Activity, ArrowRight, ArrowUpRight, Globe, Menu, X } from "@lucide/astro";
-import Preview from "./Preview.astro";
-import { reports } from "./reports";
+import Axis from "./Axis.astro";
+import Band from "./Band.astro";
+import Footer from "./Footer.astro";
+import Interval from "./Interval.astro";
+import Mark from "./Mark.astro";
+import Plot from "./Plot.astro";
+import Recorder from "./Recorder.astro";
+import SharedHead from "./SharedHead.astro";
+import { demo, formats, indexOf, today } from "./demo";
+import { socialImage } from "./social";
 const { es = false } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
+const { int, usd, usdChange, percent, points, day, longDay, time } = formats(es);
 const repo = "https://github.com/Vdymir/pulso";
 const docs = es ? "/es/docs/" : "/docs/";
-const title = t("Pulso — Self-hosted app analytics and crash reporting", "Pulso — Analítica y errores de apps en tu servidor");
+const demoGuide = docs + t("#optional-demo", "#demo-opcional");
+const title = t(
+  "Pulso: self-hosted app analytics and crash reporting",
+  "Pulso: analítica y errores de tus apps en tu servidor",
+);
+const description = t(
+  "See usage, crashes and subscription revenue for all your apps on one timeline, on your own server.",
+  "Mira el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo, en tu servidor.",
+);
 const home = new URL("/", Astro.site);
 const spanish = new URL("/es/", Astro.site);
 const canonical = es ? spanish : home;
-const start = t("Get started", "Empezar");
-const nav = [
-  [t("Product", "Producto"), "#tour"],
-  [t("Docs", "Guías"), docs],
-  [t("AI agents", "Agentes IA"), "#agents"],
-  ["GitHub", repo],
+const start = t("Run it locally", "Pruébalo en tu equipo");
+
+const { issues, crash, risk, experiment, releases } = demo;
+const issue = (type: string) => issues.find((item) => item.type === type)!;
+const network = issue("NetworkError");
+const range = issue("RangeError");
+const month = today + 1 - range.daily.length;
+const latest = releases.at(-1)!.label;
+
+const attention = [
+  {
+    level: "watch",
+    title: t(
+      `${network.type} is reaching ${network.subscribers} active subscribers`,
+      `${network.type} afecta a ${network.subscribers} suscriptores activos`,
+    ),
+    facts: t(
+      `${network.users} users and ${network.events} events in 30 days.`,
+      `${network.users} usuarios y ${network.events} eventos en 30 días.`,
+    ),
+    issue: network,
+  },
+  {
+    level: "watch",
+    title: t(`${usd(risk.atRisk)} of MRR is at risk`, `${usd(risk.atRisk)} de MRR en riesgo`),
+    facts: t(
+      `${risk.billing} subscriptions have billing issues and ${risk.cancelled} are cancelled but still active.`,
+      `${risk.billing} suscripciones con problemas de cobro y ${risk.cancelled} canceladas que siguen activas.`,
+    ),
+  },
+  {
+    level: "quiet",
+    title: t(`${range.type} stopped on ${day(range.lastDay)}`, `${range.type} paró el ${longDay(range.lastDay)}`),
+    facts: t(
+      `It closed the app ${range.events} times in 30 days, only on ${range.lastRelease}.`,
+      `Cerró la app ${range.events} veces en 30 días, solo en la ${range.lastRelease}.`,
+    ),
+    issue: range,
+  },
 ];
-const { portfolio, detail } = reports(es);
-const description = t(
-  "Track usage, crashes, and subscription revenue across all your apps in one self-hosted dashboard.",
-  "Mide el uso, los errores y los ingresos por suscripciones de todas tus apps en un panel alojado en tu servidor.",
-);
+const levels = {
+  watch: { label: t("Watch", "Vigila"), path: "M8 1l8 14H0z", fill: "currentColor" },
+  quiet: { label: t("Quiet", "En calma"), path: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", fill: "none" },
+} as const;
+
+const paywall = [
+  {
+    label: t("Users who start a trial", "Usuarios que empiezan una prueba"),
+    value: `${points(experiment.rate.value)} ${t("points", "puntos")}`,
+    interval: experiment.rate,
+    range: [-0.05, 0.21] as [number, number],
+    format: points,
+    note: t(
+      `${percent(experiment.control.rate)} on control, ${percent(experiment.v2.rate)} on v2. The whole interval is above zero.`,
+      `${percent(experiment.control.rate)} en control y ${percent(experiment.v2.rate)} en v2. Todo el intervalo está por encima de cero.`,
+    ),
+  },
+  {
+    label: t("Revenue per user", "Ingresos por usuario"),
+    value: usdChange(experiment.revenue.value),
+    interval: experiment.revenue,
+    range: [-1.2, 3.4] as [number, number],
+    format: usdChange,
+    note: t(
+      `${usd(experiment.control.revenue)} on control, ${usd(experiment.v2.revenue)} on v2. The interval includes zero.`,
+      `${usd(experiment.control.revenue)} en control y ${usd(experiment.v2.revenue)} en v2. El intervalo incluye el cero.`,
+    ),
+  },
+];
+
+// The event name starts at the same column in every row, so each call is split around it.
+const calls = [
+  ["JavaScript", "pulso.track(", '"workout_completed"', ", { minutes: 32 });"],
+  ["Swift", "await pulso.track(", '"workout_completed"', ', ["minutes": 32])'],
+  ["Kotlin", "pulso.track(", '"workout_completed"', ', mapOf("minutes" to 32))'],
+  ["Flutter", "pulso.track(", "'workout_completed'", ", {'minutes': 32});"],
+  ["Kotlin Multiplatform", "pulso.track(", '"workout_completed"', ', buildJsonObject { put("minutes", 32) })'],
+];
+const facts = [
+  [t("Runs with", "Se ejecuta con"), t("Docker Compose, or Bun", "Docker Compose o Bun")],
+  [t("Stores data in", "Guarda los datos en"), t("One SQLite database on your disk", "Una base de datos SQLite en tu disco")],
+  [
+    t("Consent", "Consentimiento"),
+    t("Separate switches for analytics, crashes and performance", "Por separado para analítica, errores y rendimiento"),
+  ],
+  [
+    t("Retention", "Conservación"),
+    t("From 7 days to forever, set for each kind of data", "De 7 días a siempre, según el tipo de dato"),
+  ],
+  [
+    t("One user’s data", "Datos de una persona"),
+    t("Export it or erase it from their page", "Se exportan o se borran desde su página"),
+  ],
+  [t("License", "Licencia"), "MIT"],
+];
+const inside: [string, string[]][] = [
+  [
+    t("What are people doing?", "¿Qué hace la gente?"),
+    es
+      ? ["Eventos", "Embudos", "Rutas", "Retención", "Cohortes", "Atribución de campañas", "Eventos en vivo", "Cronología de sesiones"]
+      : ["Events", "Funnels", "Paths", "Retention", "Cohorts", "Campaign attribution", "Live events", "Session timelines"],
+  ],
+  [
+    t("What is broken?", "¿Qué falla?"),
+    es
+      ? ["Cierres y errores", "Salud de cada versión", "ANR y bloqueos", "Trazas legibles", "Tiempos de arranque y pantallas", "Trazas y HTTP"]
+      : ["Crashes and errors", "Release health", "ANRs and hangs", "Readable stack traces", "Startup and screen times", "Traces and HTTP"],
+  ],
+  [
+    t("What earns money?", "¿Qué genera ingresos?"),
+    es
+      ? ["Ingresos netos y MRR", "MRR en riesgo", "Valor de vida (LTV)", "Experimentos", "Feature flags"]
+      : ["Net revenue and MRR", "MRR at risk", "Lifetime value", "Experiments", "Feature flags"],
+  ],
+  [
+    t("What do people say?", "¿Qué opina la gente?"),
+    es ? ["Encuestas en la app", "Comentarios con capturas"] : ["In-app surveys", "Feedback with screenshots"],
+  ],
+  [
+    t("Who gets told?", "¿A quién se avisa?"),
+    es
+      ? ["Alertas", "Resúmenes diarios y semanales", "Informes guardados", "Descargas CSV", "Roles y registro de actividad"]
+      : ["Alerts", "Daily and weekly digests", "Saved reports", "CSV downloads", "Roles and activity log"],
+  ],
+];
+const questions = [
+  [
+    t("Can I try Pulso without connecting my app?", "¿Puedo probar Pulso sin conectar mi app?"),
+    t(
+      "Yes. Run the optional demo in a separate database to explore FitTrack and two other apps with 60 days of simulated activity.",
+      "Sí. Ejecuta la demo opcional en una base de datos aparte para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
+    ),
+    demoGuide,
+  ],
+  [
+    t("Do I need RevenueCat?", "¿Necesito RevenueCat?"),
+    t(
+      "Only for the subscription reports. You can already explore events, funnels, errors and performance with the SDK alone.",
+      "Solo para los informes de suscripciones. Con el SDK ya puedes explorar eventos, embudos, errores y rendimiento.",
+    ),
+    docs + "reference/integrations/#revenuecat",
+  ],
+  [
+    t("What happens offline?", "¿Qué pasa si el dispositivo pierde conexión?"),
+    t(
+      "The SDK queues events locally and retries delivery. SDK Health only counts requests once they reach your server.",
+      "El SDK guarda eventos en una cola local y reintenta el envío. Salud del SDK solo cuenta las solicitudes que llegan al servidor.",
+    ),
+    docs + "first-event/",
+  ],
+  [
+    t("Where does my data live?", "¿Dónde se guardan mis datos?"),
+    t(
+      "Pulso stores your data in SQLite. With Docker Compose, the database lives in a persistent volume on your server. You manage backups.",
+      "Pulso guarda los datos en SQLite. Con Docker Compose, la base de datos reside en un volumen persistente de tu servidor. Tú gestionas los respaldos.",
+    ),
+    docs + "deploy/",
+  ],
+];
 ---
 
 <!doctype html>
 <html lang={t("en", "es")}>
   <head>
     <meta charset="utf-8" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/google-sans-flex-latin.woff2" crossorigin="anonymous" />
-    <SharedHead es={es} />
+    <SharedHead es={es} light="#fbfcfa" dark="#131714" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{title}</title>
     <link rel="canonical" href={canonical} />
@@ -61,249 +222,367 @@ const description = t(
         author: { "@type": "Organization", name: "VdymirLabs", url: "https://vdymirlabs.com/" },
         license: repo + "/blob/main/LICENSE",
         sameAs: repo,
-        screenshot: new URL(portfolio.src, Astro.site).href,
+        screenshot: new URL(socialImage(es).src, Astro.site).href,
         inLanguage: ["en", "es"],
       })}
     />
     <meta name="description" content={description} />
   </head>
   <body id="top">
-    <a class="skip" href="#content">
-      {t("Skip to content", "Saltar al contenido")}
-    </a>
-    <div class="page">
-      <header>
-        <a class="brand" href="#top">
-          <Activity size={24} stroke-width={2.8} />
-          Pulso
-        </a>
-        <nav id="links" aria-label={t("Main", "Principal")}>
-          {nav.map(([label, href]) => (
-            <a href={href}>
-              {label}
-              {href === repo && <ArrowUpRight size={15} />}
-            </a>
-          ))}
+    <a class="skip" href="#content">{t("Skip to content", "Saltar al contenido")}</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#top" translate="no"><Mark />Pulso</a>
+        <nav aria-label={t("Main", "Principal")}>
+          <a class="wide" href="#tour">{t("Tour", "Recorrido")}</a>
+          <a href={docs}>{t("Docs", "Guías")}</a>
+          <a class="wide" href="#agents">{t("AI agents", "Agentes de IA")}</a>
+          <a href={repo}>GitHub</a>
         </nav>
-        <div class="actions">
-          <a
-            class="language"
-            href={es ? "/" : "/es/"}
-            lang={es ? "en" : "es"}
-            hreflang={es ? "en" : "es"}
-            aria-label={es ? "EN — English" : "ES — Español"}
-          >
-            <Globe size={17} />
-            {es ? "EN" : "ES"}
-          </a>
-          <a class="button small" href={docs}>
-            {start}
-          </a>
-          <button id="menu" aria-expanded="false" aria-controls="links" aria-label={t("Menu", "Menú")}>
-            <Menu />
-            <X />
-          </button>
-        </div>
-      </header>
-      <main id="content" tabindex="-1">
-        <section class="hero">
-          <svg class="wave" aria-hidden="true" viewBox="0 0 1440 460" preserveAspectRatio="none">
-            {Array.from({ length: 32 }, (_, i) => {
-              const y = i * 4.5;
-              return (
-                <path
-                  d={`M-20 ${130 + y} C 180 ${-180 + y * 2.5} 275 ${450 - y} 620 268 S 920 ${400 - y} 1140 ${200 + y * 0.7} S 1350 ${-15 + y * 1.7} 1490 ${100 + y}`}
-                />
-              );
-            })}
-          </svg>
-          <h1>
-            {t("One pulse across", "El pulso de")}
-            <br />
-            <span>{t("all your apps.", "todas tus apps.")}</span>
-          </h1>
+        <a class="language" href={es ? "/" : "/es/"} lang={es ? "en" : "es"} hreflang={es ? "en" : "es"}>
+          {es ? "English" : "Español"}
+        </a>
+        <a class="button primary" href={docs}>{start}</a>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <section class="wrap hero">
+        <h1>{t("See what each release did to your apps", "Mira qué cambió en tus apps con cada versión")}</h1>
+        <div>
           <p>
-            {t(
-              "See which errors affect subscribers and compare usage and revenue across your apps, all on your own server.",
-              "Descubre qué errores afectan a tus suscriptores y compara el uso y los ingresos de tus apps desde tu servidor.",
-            )}
+            {
+              t(
+                "Pulso puts usage, crashes and subscription revenue on one timeline, for every app you ship. It runs on your own server.",
+                "Pulso reúne el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo. Y funciona en tu propio servidor.",
+              )
+            }
           </p>
-          <div class="cta">
-            <a class="button" href={docs}>
-              {start}
-              <ArrowRight size={18} />
-            </a>
-            <a class="button secondary" href={repo}>
-              <svg viewBox="0 0 16 16" width="19" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07C4.77 11.33 2.9 10.64 2.9 7.58c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
+          <p class="cta">
+            <a class="button primary" href={docs}>{start}</a>
+            <a class="button" href={docs + "reference/integrations/"}>{t("Read the docs", "Leer las guías")}</a>
+          </p>
+        </div>
+      </section>
+      <figure class="wrap scope">
+        <Recorder es={es} />
+        <figcaption>
+          {
+            t(
+              "FitTrack is one of three simulated apps in the demo. Release 3.2.0 starts crashing on Nov 16. The crashes fade as people move to 3.2.1. Point at the chart, or use the arrow keys, to read each day.",
+              "FitTrack es una de las tres apps simuladas de la demo. La versión 3.2.0 empieza a fallar el 16 de noviembre. Los cierres desaparecen a medida que la gente pasa a la 3.2.1. Pasa el cursor por el gráfico o usa las flechas del teclado para ver cada día.",
+            )
+          }
+        </figcaption>
+      </figure>
+
+      <Band
+        id="tour"
+        title={t("Start with what needs you", "Empieza por lo que pide tu atención")}
+        text={[
+          t(
+            "Pulso reads your apps before you do. The first screen lists the errors still happening, the ones that stopped and the subscriptions about to lapse.",
+            "Pulso revisa tus apps antes que tú. La primera pantalla te dice qué errores siguen ocurriendo, cuáles han parado y qué suscripciones están a punto de perderse.",
+          ),
+          t("When nothing needs you, it says so.", "Y si no hay nada pendiente, también te lo dice."),
+        ]}
+        link={{ label: t("Explore the demo", "Explorar la demo"), href: demoGuide }}
+      >
+        <ul class="attention">
+          {
+            attention.map(({ level, title, facts, issue }) => {
+              const { label, path, fill } = levels[level as keyof typeof levels];
+              return (
+                <li>
+                  <span class={`level ${level}`}>
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill={fill} stroke={fill === "none" ? "currentColor" : "none"} stroke-width="2" aria-hidden="true">
+                      <path d={path} />
+                    </svg>
+                    {label}
+                  </span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{facts}</p>
+                  </div>
+                  <div class="signal">
+                    {issue ? (
+                      <Plot values={issue.daily} from={month} tone={issue.fatal ? "critical" : "trace"} />
+                    ) : (
+                      <span class="share">
+                        <i style={`width:${((risk.atRisk / risk.mrr) * 100).toFixed(1)}%`} />
+                      </span>
+                    )}
+                    <small>
+                      {issue
+                        ? issue.fatal
+                          ? t(`Crashes a day, ${latest} marked`, `Cierres al día, con la ${latest} marcada`)
+                          : t(`Events a day, ${latest} marked`, `Eventos al día, con la ${latest} marcada`)
+                        : t(`of ${usd(risk.mrr)} MRR`, `de ${usd(risk.mrr)} de MRR`)}
+                    </small>
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ul>
+        <p class="note">{t("Simulated data from the FitTrack demo.", "Datos simulados de la demo de FitTrack.")}</p>
+      </Band>
+
+      <Band
+        wide
+        title={t("Fix the crash your subscribers hit", "Arregla el error que sufren tus suscriptores")}
+        text={[
+          t(
+            "Connect RevenueCat and every issue shows how many paying people it reached, next to the stack trace, the release and the steps before it.",
+            "Conecta RevenueCat y cada error te dirá a cuántos usuarios de pago afectó, junto a la traza, la versión y los pasos previos.",
+          ),
+        ]}
+        link={{ label: t("Connect RevenueCat", "Conectar RevenueCat"), href: docs + "reference/integrations/#revenuecat" }}
+      >
+        <ul class="reach">
+          {
+            issues.map(({ type, message, subscribers, users }) => (
+              <li>
+                <h3>{type}</h3>
+                <p>{message}</p>
+                <p class="figure">
+                  <strong>{subscribers}</strong>{" "}
+                  <span>{t(`subscribers of ${users} users`, `suscriptores de ${users} usuarios`)}</span>
+                </p>
+                <span class="share" style={`width:${((users / issues[0]!.users) * 100).toFixed(1)}%`}>
+                  <i style={`width:${((subscribers / users) * 100).toFixed(1)}%`} />
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <div class="issue">
+          <div>
+            <h3>
+              {
+                t(
+                  `${range.type}: ${range.events} crashes in 30 days, every one on ${range.lastRelease}`,
+                  `${range.type}: ${range.events} cierres en 30 días, todos en la ${range.lastRelease}`,
+                )
+              }
+            </h3>
+            <Axis days={range.daily.length} from={month} es={es} />
+            <Plot values={range.daily} from={month} tone="critical" scale={int} />
+          </div>
+          <div>
+            <h3>{t("Stack trace", "Traza")}</h3>
+            <ol class="frames">
+              {
+                crash.frames.map(({ fn, at }) => (
+                  <li class:list={{ library: at.startsWith("node_modules/") }}>
+                    <code>
+                      <b>{fn}</b> <span>{at}</span>
+                    </code>
+                  </li>
+                ))
+              }
+            </ol>
+            <h3>{t("What happened before", "Qué pasó antes")}</h3>
+            <ol class="steps">
+              {
+                [...crash.steps, { ts: crash.ts, category: "crash", message: range.type }].map(({ ts, category, message }) => (
+                  <li>
+                    <time datetime={new Date(ts).toISOString()}>{time(ts)}</time>
+                    <span>{category}</span>
+                    <b>{message}</b>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </div>
+        <p class="note">
+          {t("Simulated data from the FitTrack demo, 30 days. Times in UTC.", "Datos simulados de la demo de FitTrack, 30 días. Horas en UTC.")}
+        </p>
+      </Band>
+
+      <Band
+        title={t("Know when a test has an answer", "Descubre cuándo un experimento ya tiene respuesta")}
+        text={[
+          t(
+            "Experiments show the size of the effect and how sure it is. Here the new paywall starts more trials, but nobody can say yet that it earns more.",
+            "Los experimentos muestran el tamaño del efecto y su margen de error. Aquí el nuevo paywall consigue más pruebas, pero todavía no se puede decir que ingrese más.",
+          ),
+        ]}
+        link={{
+          label: t("How experiments work", "Cómo funcionan los experimentos"),
+          href: `${repo}/blob/main/docs/experiments${es ? ".es" : ""}.md`,
+        }}
+      >
+        <div class="paywall">
+          {
+            paywall.map(({ label, value, interval, range, format, note }) => (
+              <div>
+                <h3>{label}</h3>
+                <p class="figure">
+                  <strong>{value}</strong>
+                </p>
+                <Interval
+                  {...interval}
+                  range={range}
+                  format={format}
+                  label={t(
+                    `95% interval from ${format(interval.low)} to ${format(interval.high)}`,
+                    `Intervalo al 95 % de ${format(interval.low)} a ${format(interval.high)}`,
+                  )}
                 />
-              </svg>
-              {t("View on GitHub", "Ver en GitHub")}
-            </a>
-          </div>
-        </section>
-        <Preview es={es} />
-        <Tour es={es} />
-        <section class="wrap split">
-          <div>
-            <h2>{t("Which crashes affect paying users?", "¿Qué errores afectan a quienes pagan?")}</h2>
-            <p>
-              {t(
-                "Connect RevenueCat to see which issues reach subscribers. Open an issue to trace it back to a release and inspect the stack trace.",
-                "Conecta RevenueCat para ver qué errores afectan a tus suscriptores. Abre un error para identificar la versión y revisar la traza.",
-              )}
-            </p>
-            <a href={docs + "reference/integrations/#revenuecat"}>
-              {t("Connect RevenueCat", "Conectar RevenueCat")} <ArrowUpRight />
-            </a>
-          </div>
-          <a class="error-sample" href={detail.src}>
-            <span class="error-title">RangeError <ArrowUpRight size={18} /></span>
-            <span>Maximum call stack size exceeded</span>
-            <code>useProgressChart<br />app/hooks/useProgress.ts</code>
-            <span class="error-count"><strong>42</strong>{t("paying users affected in 30 days", "usuarios de pago afectados en 30 días")}</span>
-            <span class="error-link">{t("View full report", "Ver informe completo")} · FitTrack 3.2.0</span>
-          </a>
-        </section>
-        <section class="dark">
-          <div class="wrap split">
-            <div>
-              <h2>{t("Follow the same event on every platform.", "Sigue el mismo evento en cada plataforma.")}</h2>
-              <p>
-                {t(
-                  "Share a tracking plan across JavaScript, Swift, Kotlin, Flutter and Kotlin Multiplatform.",
-                  "Comparte un plan de eventos entre JavaScript, Swift, Kotlin, Flutter y Kotlin Multiplatform.",
-                )}
-              </p>
-              <a href={docs + "platforms/"}>
-                {t("Choose your SDK", "Elige tu SDK")} <ArrowUpRight />
-              </a>
-            </div>
-            <pre
-              tabindex="0"
-              role="group"
-              aria-label={t("JavaScript tracking example", "Ejemplo de evento en JavaScript")}
-            ><code is:raw><em>// JavaScript</em>
-pulso.track(<b>"workout_completed"</b>, {
-  minutes: <strong>32</strong>
-});</code></pre>
-          </div>
-        </section>
-        <section class="wrap" id="agents" tabindex="-1">
-          <h2>{t("Work with your AI agent.", "Trabaja con tu agente de IA.")}</h2>
-          {[
-            [
-              "Agent Skill",
-              t(
-                "Guide your agent through SDK setup and event tracking.",
-                "Guía a tu agente al instalar el SDK y registrar eventos.",
-              ),
-              "skill/",
-            ],
-            [
-              "MCP",
-              t(
-                "Ask your agent which errors appeared in the latest release.",
-                "Pregunta qué errores aparecieron en la última versión.",
-              ),
-              "mcp/",
-            ],
-          ].map(([name, copy, path]) => (
-            <a class="row" href={docs + "reference/" + path}>
-              <strong>{name}</strong>
-              <span>{copy}</span>
-              <ArrowUpRight />
-            </a>
-          ))}
-        </section>
-        <section class="wrap split privacy">
-          <h2>{t("Your server, your data.", "Tus datos en tu servidor.")}</h2>
-          <div>
-            <p>
-              {t(
-                "Run Pulso with SQLite on your own infrastructure. Manage consent separately for analytics, crashes and performance.",
-                "Ejecuta Pulso con SQLite en tu infraestructura. Gestiona por separado el consentimiento para analítica, errores y rendimiento.",
-              )}
-            </p>
-            <a href={docs + "reference/security/"}>
-              {t("Security", "Seguridad")} <ArrowUpRight />
-            </a>
-          </div>
-        </section>
-        <section class="wrap faq">
-          <h2>{t("Before you start", "Antes de empezar")}</h2>
-          {[
-            [
-              t("Can I try Pulso without connecting my app?", "¿Puedo probar Pulso sin conectar mi app?"),
-              t(
-                "Yes. Run the optional demo in a separate database to explore FitTrack and two other apps with 60 days of simulated activity.",
-                "Sí. Ejecuta la demo opcional en una base de datos aparte para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
-              ),
-              t("#optional-demo", "#demo-opcional"),
-            ],
-            [
-              t("Do I need RevenueCat?", "¿Necesito RevenueCat?"),
-              t(
-                "Only for the subscription reports. You can already explore events, funnels, errors and performance with the SDK alone.",
-                "Solo para los informes de suscripciones. Con el SDK ya puedes explorar eventos, embudos, errores y rendimiento.",
-              ),
-              "reference/integrations/#revenuecat",
-            ],
-            [
-              t("What happens offline?", "¿Qué pasa si el dispositivo pierde conexión?"),
-              t(
-                "The SDK queues events locally and retries delivery. SDK Health only counts requests once they reach your server.",
-                "El SDK guarda eventos en una cola local y reintenta el envío. Salud del SDK solo cuenta las solicitudes que llegan al servidor.",
-              ),
-              "first-event/",
-            ],
-            [
-              t("Where does my data live?", "¿Dónde se guardan mis datos?"),
-              t(
-                "Pulso stores your data in SQLite. With Docker Compose, the database lives in a persistent volume on your server. You manage backups.",
-                "Pulso guarda los datos en SQLite. Con Docker Compose, la base de datos reside en un volumen persistente de tu servidor. Tú gestionas los respaldos.",
-              ),
-              "deploy/",
-            ],
-          ].map(([question, answer, path]) => (
-            <details>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-              <a href={docs + path}>
-                {t("Read the guide", "Leer la guía")}
-                <span class="sr-only"> — {question}</span> <ArrowRight size={16} />
-              </a>
-            </details>
-          ))}
-        </section>
-      </main>
-    </div>
+                <p>{note}</p>
+              </div>
+            ))
+          }
+        </div>
+        <p class="note">
+          {
+            t(
+              `Simulated experiment with ${experiment.control.users} users on control and ${experiment.v2.users} on v2. Intervals at 95%.`,
+              `Experimento simulado con ${experiment.control.users} usuarios en control y ${experiment.v2.users} en v2. Intervalos al 95 %.`,
+            )
+          }
+        </p>
+      </Band>
+
+      <Band
+        id="platforms"
+        wide
+        title={t("Send the same event from every platform", "Envía el mismo evento desde cualquier plataforma")}
+        text={[
+          t(
+            "One protocol, five SDKs. They queue events offline, retry delivery and respect the same consent switches.",
+            "Un protocolo y cinco SDK. Guardan los eventos sin conexión, reintentan el envío y respetan las mismas opciones de consentimiento.",
+          ),
+        ]}
+        link={{ label: t("Choose your SDK", "Elegir SDK"), href: docs + "platforms/" }}
+      >
+        <dl class="calls" translate="no">
+          {
+            calls.map(([platform, before, name, after]) => (
+              <div>
+                <dt>{platform}</dt>
+                <dd>
+                  <code><span>{before}</span><b>{name}</b>{after}</code>
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </Band>
+
+      <Band
+        title={t("Your server, your data", "Tu servidor, tus datos")}
+        text={[
+          t(
+            "Pulso is one server and one SQLite file. You decide what it collects, how long it keeps it and who can see it.",
+            "Pulso es un servidor y un archivo SQLite. Tú decides qué recoge, cuánto tiempo lo guarda y quién puede verlo.",
+          ),
+        ]}
+        link={{ label: t("Deploy with Docker", "Desplegar con Docker"), href: docs + "deploy/" }}
+      >
+        <dl class="facts">
+          {
+            facts.map(([label, value]) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </Band>
+
+      <Band wide title={t("What’s inside", "Qué incluye")}>
+        <div class="index">
+          {
+            inside.map(([question, items]) => (
+              <div>
+                <h3>{question}</h3>
+                <ul>
+                  {items.map((item) => (
+                    <li>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </Band>
+
+      <Band
+        id="agents"
+        title={t("Ask your agent", "Pregunta a tu agente")}
+        text={[
+          t(
+            "The MCP server lets Claude Code, Codex, Cursor or VS Code query your data. The Agent Skill guides them through adding the SDK to your app.",
+            "Con el servidor MCP, Claude Code, Codex, Cursor o VS Code pueden consultar tus datos. La Agent Skill los guía para añadir el SDK a tu app.",
+          ),
+        ]}
+        link={{ label: t("Set up MCP", "Configurar MCP"), href: docs + "reference/mcp/" }}
+      >
+        <blockquote>
+          {
+            t(
+              "“Which errors appeared in the latest release, and how many users do they reach?”",
+              "«¿Qué errores han aparecido en la última versión? ¿A cuántos usuarios afectan?»",
+            )
+          }
+        </blockquote>
+        <p class="under">
+          {
+            t(
+              "A question the MCP server can answer with your own data.",
+              "Una pregunta que el servidor MCP puede responder con tus datos.",
+            )
+          }
+        </p>
+        <table>
+          <caption>
+            {t("What ", "Lo que devuelve ")}<code>pulso_list_issues</code>{t(` returns for the demo. The latest release is ${latest}.`, ` con la demo. La última versión es la ${latest}.`)}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("Error", "Error")}</th>
+              <th scope="col">{t("First release", "Primera versión")}</th>
+              <th scope="col">{t("Last release", "Última versión")}</th>
+              <th scope="col">{t("Users", "Usuarios")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              issues.map(({ type, firstRelease, lastRelease, users }) => (
+                <tr>
+                  <th scope="row">{type}</th>
+                  <td>{firstRelease}</td>
+                  <td>{lastRelease}</td>
+                  <td>{users}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </Band>
+
+      <Band title={t("Before you start", "Antes de empezar")}>
+        <div class="faq">
+          {
+            questions.map(([question, answer, href], index) => (
+              <details open={index === 0}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+                <p>
+                  <a href={href}>
+                    {t("Read the guide", "Leer la guía")}
+                    <span class="hidden">: {question}</span>
+                  </a>
+                </p>
+              </details>
+            ))
+          }
+        </div>
+      </Band>
+    </main>
     <Footer es={es} docs={docs} repo={repo} />
-    <script>
-      const menu = document.querySelector<HTMLButtonElement>("#menu")!;
-      const close = () => menu.setAttribute("aria-expanded", "false");
-      menu.addEventListener("click", (event) => {
-        const opening = menu.getAttribute("aria-expanded") !== "true";
-        menu.setAttribute("aria-expanded", String(opening));
-        if (opening && event.detail === 0) document.querySelector<HTMLAnchorElement>("#links a")?.focus();
-      });
-      const header = document.querySelector("header")!;
-      header.addEventListener("click", (event) => {
-        if (event.target instanceof Element && event.target.closest("a")) close();
-      });
-      for (const type of ["pointerdown", "focusin"]) {
-        document.addEventListener(type, (event) => {
-          if (event.target instanceof Node && !header.contains(event.target)) close();
-        });
-      }
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-          close();
-          menu.focus();
-        }
-      });
-    </script>
   </body>
 </html>

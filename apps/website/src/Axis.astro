@@ -1,0 +1,26 @@
+---
+// The time axis on top of the plots, with the flag of each release.
+import { dayAt, formats, releases } from "./demo";
+interface Props {
+  days: number;
+  from?: number;
+  es: boolean;
+}
+const { days, from = 0, es } = Astro.props;
+const { day } = formats(es);
+const at = (index: number, min = "0px") => `left:max(${min},${(((index + 0.5) / days) * 100).toFixed(2)}%)`;
+const flags = releases.map(({ label, index }) => ({ label, index: index - from })).filter(({ index }) => index > 0);
+// Skip the Mondays that would touch a release line or the edge. On a phone, only every second one fits.
+const mondays = Array.from({ length: days }, (_, index) => index)
+  .filter((index) => dayAt(from + index).getUTCDay() === 1)
+  .map((index, order) => ({ index, wide: order % 2 === 1 }))
+  .filter(({ index }) => index < days - 1 && flags.every((flag) => Math.abs(flag.index - index) > 1));
+---
+
+<div class="axis" aria-hidden="true">
+  <div class="track">
+    {mondays.map(({ index, wide }) => <span class:list={["date", { wide }]} style={at(index, "20px")}>{day(dayAt(from + index))}</span>)}
+    {flags.map(({ label, index }) => <b class="flag" style={at(index)}>{label}</b>)}
+    <slot />
+  </div>
+</div>

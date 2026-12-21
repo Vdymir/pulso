@@ -1,0 +1,162 @@
+---
+// The hero chart: three channels on one time axis. It is complete without JavaScript; the script adds the cursor.
+import Axis from "./Axis.astro";
+import Plot from "./Plot.astro";
+import { ceiling, demo, formats, today } from "./demo";
+const { es } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const { int, usd, usdRound } = formats(es);
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+const days = today + 1;
+const channels = [
+  {
+    name: t("Active users", "Usuarios activos"),
+    values: demo.users,
+    reading: int(sum(demo.users) / days),
+    note: t("a day on average", "al día de media"),
+    kind: "line",
+    scale: int,
+  },
+  {
+    name: t("Crashed sessions", "Sesiones con cierre"),
+    values: demo.crashed,
+    reading: int(sum(demo.crashed)),
+    note: t("every one on 3.2.0", "todas en la 3.2.0"),
+    tone: "critical",
+    scale: int,
+  },
+  {
+    name: t("Net revenue", "Ingresos netos"),
+    values: demo.revenue,
+    reading: usd(sum(demo.revenue)),
+    note: t(`in ${days} days`, `en ${days} días`),
+    scale: usdRound,
+    money: true,
+  },
+] as const;
+const label = t(
+  `FitTrack demo, ${days} days: active users, crashed sessions and net revenue per day, with releases 3.2.0 and 3.2.1`,
+  `Demo de FitTrack, ${days} días: usuarios activos, sesiones con cierre e ingresos netos por día, con las versiones 3.2.0 y 3.2.1`,
+);
+const summary = channels.map(({ name, reading, note }) => `${name}: ${reading} ${note}`).join(", ");
+const script = {
+  label,
+  summary,
+  from: demo.from,
+  channels: channels.map(({ name, values, ...channel }) => ({ name, values, max: ceiling([...values]), money: "money" in channel })),
+};
+---
+
+<div class="rec" role="img" aria-label={`${label}. ${summary}`} data-rec={JSON.stringify(script)}>
+  <Axis days={days} es={es}><span class="now"></span></Axis>
+  <div class="chans">
+    {
+      channels.map((channel) => (
+        <div class="chan">
+          <div class="lab">
+            <span class="name">{channel.name}</span>
+            <span class="val">{channel.reading}</span>
+            <span class="sub">{channel.note}</span>
+          </div>
+          <Plot
+            values={[...channel.values]}
+            kind={"kind" in channel ? channel.kind : "bars"}
+            tone={"tone" in channel ? channel.tone : "trace"}
+            scale={channel.scale}
+          >
+            <i class="cursor" />
+          </Plot>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  interface Channel {
+    name: string;
+    values: number[];
+    max: number;
+    money: boolean;
+  }
+  interface Data {
+    label: string;
+    summary: string;
+    from: string;
+    channels: Channel[];
+  }
+  const lang = document.documentElement.lang;
+  const int = new Intl.NumberFormat(lang);
+  const usd = new Intl.NumberFormat(lang, { style: "currency", currency: "USD" });
+  const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" });
+
+  for (const chart of document.querySelectorAll<HTMLElement>("[data-rec]")) {
+    const { label, summary, from, channels } = JSON.parse(chart.dataset.rec!) as Data;
+    const last = channels[0]!.values.length - 1;
+    const body = chart.querySelector<HTMLElement>(".chans")!;
+    const track = body.querySelector<HTMLElement>(".track")!;
+    const now = chart.querySelector<HTMLElement>(".now")!;
+    const rows = [...body.querySelectorAll<HTMLElement>(".chan")].map((row, index) => {
+      const value = row.querySelector<HTMLElement>(".val")!;
+      const note = row.querySelector<HTMLElement>(".sub")!;
+      return { ...channels[index]!, row, value, note, reading: value.textContent, period: note.textContent };
+    });
+    let current: number | null = null;
+
+    const read = (index: number | null) => {
+      current = index;
+      chart.toggleAttribute("data-on", index !== null);
+      const day = index === null ? "" : date.format(Date.parse(from) + index * 86_400_000);
+      const readings = rows.map((channel) => {
+        const value = channel.values[index ?? 0]!;
+        const text = index === null ? channel.reading : channel.money ? usd.format(value) : int.format(value);
+        channel.value.textContent = text;
+        channel.note.textContent = day || channel.period;
+        channel.row.style.setProperty("--y", String(1 - value / channel.max));
+        return `${channel.name} ${text}`;
+      });
+      now.textContent = day;
+      chart.style.setProperty("--x", String(((index ?? 0) + 0.5) / (last + 1)));
+      chart.setAttribute("aria-valuenow", String(index ?? last));
+      chart.setAttribute("aria-valuetext", index === null ? summary : `${day}: ${readings.join(", ")}`);
+    };
+
+    // A slider announces its value on each arrow key, so the readings need no live region.
+    chart.setAttribute("role", "slider");
+    chart.setAttribute("aria-label", label);
+    chart.setAttribute("aria-valuemin", "0");
+    chart.setAttribute("aria-valuemax", String(last));
+    chart.tabIndex = 0;
+    read(null);
+
+    const point = (event: PointerEvent) => {
+      const { left, width } = track.getBoundingClientRect();
+      const index = Math.floor(((event.clientX - left) / width) * (last + 1));
+      if (index < 0) return;
+      const day = Math.min(last, index);
+      if (day !== current) read(day);
+    };
+    body.addEventListener("pointermove", point);
+    body.addEventListener("pointerdown", point);
+    // A finger leaves the chart when it lifts, so its reading stays until the next tap elsewhere.
+    body.addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "mouse") read(null);
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (current !== null && !body.contains(event.target as Node)) read(null);
+    });
+    chart.addEventListener("blur", () => read(null));
+    chart.addEventListener("keydown", (event) => {
+      const steps: Record<string, number | null> = {
+        ArrowRight: current === null ? 0 : Math.min(last, current + 1),
+        ArrowLeft: current === null ? last : Math.max(0, current - 1),
+        Home: 0,
+        End: last,
+        Escape: null,
+      };
+      if (!(event.key in steps) || event.metaKey || event.ctrlKey || event.altKey) return;
+      event.preventDefault();
+      read(steps[event.key]!);
+    });
+  }
+</script>
