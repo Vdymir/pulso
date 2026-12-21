@@ -13,6 +13,22 @@ final _rng = Random.secure();
 String _id() => base64Url.encode(List.generate(18, (_) => _rng.nextInt(256)));
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
+/// A random version 4 UUID, the ID of a survey outcome.
+String _uuid() {
+  final b = List<int>.generate(16, (_) => _rng.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+/// A response other than 200. It is a [StateError], like other request failures.
+class _HttpError extends StateError {
+  final int status;
+  _HttpError(this.status) : super('HTTP $status');
+}
+
 class Pulso with WidgetsBindingObserver {
   final String publicKey, endpoint;
   final http.Client _http;
@@ -113,7 +129,8 @@ class Pulso with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(p);
       WidgetsBinding.instance.addTimingsCallback(p._timings);
     }
-    if (p.pending + p.pendingFeedback > 0) p._schedule();
+    if (p.pending + p.pendingFeedback + p.pendingSurveyResponses > 0)
+      p._schedule();
     return p;
   }
 
@@ -158,6 +175,12 @@ class Pulso with WidgetsBindingObserver {
           (jsonDecode(_storage.getString('$_key.feedback') ?? '[]') as List)
               .cast<Data>());
     } catch (_) {}
+    try {
+      _surveyOutbox.addAll(
+          (jsonDecode(_storage.getString('$_key.surveyOutbox') ?? '[]') as List)
+              .cast<Data>());
+    } catch (_) {}
+    _surveysDone.addAll(_storage.getStringList('$_key.surveysDone') ?? []);
     final mask = _storage.getInt('$_key.consent') ?? 7;
     configureConsent(
         analytics: mask & 1 != 0,
@@ -178,6 +201,7 @@ class Pulso with WidgetsBindingObserver {
     if (!_enabled) {
       _queue.removeWhere((e) => e.containsKey('sessionId'));
       _feedback.clear();
+      _surveyOutbox.clear();
       reset();
     }
     _save();
@@ -239,6 +263,13 @@ class Pulso with WidgetsBindingObserver {
     unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
   }
 
+  void _saveSurveys() {
+    unawaited(
+        _storage.setString('$_key.surveyOutbox', jsonEncode(_surveyOutbox)));
+    unawaited(_storage.setStringList(
+        '$_key.surveysDone', _surveysDone.toList()..sort()));
+  }
+
   void _record(String kind, [Data fields = const {}, bool native = false, bool sample = true]) {
     if (!_allowed(kind) || _closed) return;
     if (sample && kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
@@ -275,6 +306,9 @@ class Pulso with WidgetsBindingObserver {
     if (_queue.length > 500) _queue.removeAt(0);
     _save();
     _schedule();
+    final name = fields['name'];
+    if (kind == 'track' && name is String && _surveyListeners.isNotEmpty)
+      unawaited(Future.microtask(() => _fireSurvey(name)));
   }
 
   Future<Data> _post(String route, Data data) async {
@@ -287,8 +321,7 @@ class Pulso with WidgetsBindingObserver {
             headers: {'content-type': 'text/plain;charset=UTF-8'},
             body: jsonEncode(data))
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200)
-      throw StateError('HTTP ${response.statusCode}');
+    if (response.statusCode != 200) throw _HttpError(response.statusCode);
     return jsonDecode(utf8.decode(response.bodyBytes)) as Data;
   }
 
@@ -304,6 +337,21 @@ class Pulso with WidgetsBindingObserver {
           throw StateError('Invalid feedback acknowledgement');
         _feedback.remove(item);
         _save();
+      }
+      while (_enabled && !_closed && _surveyOutbox.isNotEmpty) {
+        final item = _surveyOutbox.first;
+        try {
+          final response = await _post('surveys/responses', item);
+          if (response['accepted'] != true)
+            throw StateError('Invalid survey acknowledgement');
+        } on _HttpError catch (error) {
+          // Retry 408, 429 and 5xx later with the same ID; drop what the server rejected.
+          final status = error.status;
+          if (status < 400 || status > 499 || status == 408 || status == 429)
+            rethrow;
+        }
+        _surveyOutbox.remove(item);
+        _saveSurveys();
       }
       while (_queue.isNotEmpty && (_enabled || _crashes) && !_closed) {
         final chunk = _queue.take(50).toList();
@@ -349,6 +397,7 @@ class Pulso with WidgetsBindingObserver {
     _flags = {};
     _overrides.clear();
     _exposures.clear();
+    _dropSurveys();
     if (!_closed) _changes.add(null);
     _record('identify', {'traits': traits});
   }
@@ -367,6 +416,9 @@ class Pulso with WidgetsBindingObserver {
     _flags = {};
     _overrides.clear();
     _exposures.clear();
+    _dropSurveys();
+    _surveysDone.clear();
+    _saveSurveys();
     if (!_closed) _changes.add(null);
     unawaited(_storage.setString('$_key.anon', _anonymous));
   }
@@ -679,6 +731,148 @@ class Pulso with WidgetsBindingObserver {
     await flush();
   }
 
+  // Surveys: an in-memory cache, one fetch at a time, a persisted outbox of outcomes and the persisted
+  // IDs of surveys completed or dismissed on this device.
+  List<PulsoSurvey> _surveyCache = const [];
+  int _surveysAt = 0, _surveysFailedAt = 0, _surveyEpoch = 0, _surveyFetchEpoch = -1;
+  Future<void>? _surveyFetch;
+  final _surveyOutbox = <Data>[];
+  final _surveysDone = <String>{}, _surveysTriggered = <String>{};
+  final _surveyListeners = <Object, void Function(PulsoSurvey)>{};
+
+  /// Survey outcomes waiting to be sent.
+  int get pendingSurveyResponses => _surveyOutbox.length;
+
+  /// Surveys this person may see now, without those completed or dismissed on this device. Uses a
+  /// cache of up to 5 minutes. Empty without analytics consent or after [close].
+  Future<List<PulsoSurvey>> surveys() async {
+    if (!_enabled || _closed) return const [];
+    if (!_surveysFresh) await _loadSurveys();
+    return _eligibleSurveys;
+  }
+
+  /// Calls [listener] with the first eligible survey whose trigger is an event this client records.
+  /// Each survey fires at most once per process, only with analytics consent. Returns a function that
+  /// removes the listener.
+  void Function() onSurvey(void Function(PulsoSurvey) listener) {
+    final key = Object();
+    if (!_closed) _surveyListeners[key] = listener;
+    return () => _surveyListeners.remove(key);
+  }
+
+  /// Records that the app displayed the survey. It is still offered later.
+  Future<void> surveyShown(String id) => _surveyOutcome(id, 'shown');
+
+  /// Records that the person closed the survey without finishing it. It is never offered again.
+  Future<void> dismissSurvey(String id) => _surveyOutcome(id, 'dismissed');
+
+  /// Records the answers, keyed by question ID: an int for rating and nps, a String for single and
+  /// text, and a list of strings for multiple. The survey is never offered again.
+  Future<void> completeSurvey(String id, Map<String, Object> answers) =>
+      _surveyOutcome(id, 'completed', answers);
+
+  /// Treats the cached surveys as stale.
+  @visibleForTesting
+  void expireSurveyCache() => _surveysAt = 0;
+
+  bool get _surveysFresh => _surveysAt != 0 && _now() - _surveysAt < 300000;
+  List<PulsoSurvey> get _eligibleSurveys => _enabled && !_closed
+      ? _surveyCache.where((s) => !_surveysDone.contains(s.id)).toList()
+      : const [];
+
+  void _dropSurveys() {
+    _surveyEpoch++;
+    _surveyCache = const [];
+    _surveysAt = 0;
+    _surveysFailedAt = 0;
+  }
+
+  Future<void> _loadSurveys() {
+    final running = _surveyFetch;
+    if (running != null && _surveyFetchEpoch == _surveyEpoch) return running;
+    final epoch = _surveyEpoch;
+    late final Future<void> fetch;
+    fetch = _fetchSurveys(epoch).whenComplete(() {
+      if (identical(_surveyFetch, fetch)) _surveyFetch = null;
+    });
+    _surveyFetch = fetch;
+    _surveyFetchEpoch = epoch;
+    return fetch;
+  }
+
+  Future<void> _fetchSurveys(int epoch) async {
+    final user = _user;
+    try {
+      final data = await _post('surveys', {
+        'platform': platform,
+        if (appVersion != null) 'appVersion': appVersion,
+        if (user != null) 'userId': user,
+        'anonymousId': _anonymous
+      });
+      final list = data['surveys'];
+      if (list is! List) throw StateError('Invalid surveys');
+      if (epoch != _surveyEpoch || !_enabled || _closed) return;
+      _surveyCache =
+          list.map(PulsoSurvey._parse).whereType<PulsoSurvey>().toList();
+      _surveysAt = _now();
+      _surveysFailedAt = 0;
+    } catch (_) {
+      // Keep the previous cache.
+      if (epoch == _surveyEpoch) _surveysFailedAt = _now();
+    }
+  }
+
+  Future<void> _fireSurvey(String name) async {
+    if (!_enabled || _closed || _surveyListeners.isEmpty) return;
+    // After a failed fetch, events wait a minute before fetching again, so offline apps don't retry
+    // on every event. The previous cache still answers.
+    final backoff = _surveysFailedAt != 0 && _now() - _surveysFailedAt < 60000;
+    if (!_surveysFresh && (!backoff || _surveyFetch != null))
+      await _loadSurveys();
+    if (!_enabled || _closed) return;
+    for (final survey in _eligibleSurveys) {
+      if (survey.trigger != name || _surveysTriggered.contains(survey.id))
+        continue;
+      _surveysTriggered.add(survey.id);
+      for (final listener in _surveyListeners.values.toList()) {
+        try {
+          listener(survey);
+        } catch (_) {}
+      }
+      return;
+    }
+  }
+
+  Future<void> _surveyOutcome(String id, String kind,
+      [Map<String, Object>? answers]) async {
+    if (!_enabled || _closed || id.isEmpty || id.length > 100) return;
+    final Data item;
+    try {
+      item = jsonDecode(jsonEncode({
+        'id': _uuid(),
+        'surveyId': id,
+        'kind': kind,
+        'ts': _now(),
+        'platform': platform,
+        if (appVersion != null) 'appVersion': appVersion,
+        'anonymousId': _anonymous,
+        'sessionId': _session,
+        if (_user != null) 'userId': _user,
+        if (answers != null) 'answers': answers
+      })) as Data;
+    } on JsonUnsupportedObjectError {
+      throw ArgumentError('Invalid survey answers');
+    }
+    // Completed and dismissed surveys are never offered again, even before the server knows.
+    if (kind != 'shown') _surveysDone.add(id);
+    _surveyOutbox.add(item);
+    if (_surveyOutbox.length > 50) _surveyOutbox.removeAt(0);
+    _saveSurveys();
+    await flush();
+    // A flush that was already running may have passed the outbox.
+    if (_surveyOutbox.isNotEmpty && !_closed) _schedule();
+  }
+
   Future<void> reportBug(String message, {String? screenshot}) =>
       feedback(message, kind: 'bug', screenshot: screenshot);
   Future<void> requestFeature(String message) => feedback(message);
@@ -773,6 +967,7 @@ class Pulso with WidgetsBindingObserver {
   void close() {
     if (_closed) return;
     _closed = true;
+    _surveyListeners.clear();
     _changes.close();
     _timer?.cancel();
     _http.close();
@@ -781,6 +976,110 @@ class Pulso with WidgetsBindingObserver {
     if (!_observing) return;
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.removeTimingsCallback(_timings);
+  }
+}
+
+/// A survey the app may show, from [Pulso.surveys] or a [Pulso.onSurvey] listener. The app draws it
+/// and reports [Pulso.surveyShown], [Pulso.dismissSurvey] or [Pulso.completeSurvey].
+class PulsoSurvey {
+  final String id, name;
+
+  /// Event name that opens the survey, or null when the app may show it at any time.
+  final String? trigger;
+
+  /// Questions in the order to show them.
+  final List<PulsoSurveyQuestion> questions;
+  const PulsoSurvey(
+      {required this.id,
+      required this.name,
+      this.trigger,
+      required this.questions});
+
+  /// Decodes a delivered survey leniently, so a newer server never breaks an older app: questions of
+  /// an unknown type are skipped, and the whole survey is skipped when one of them is required or
+  /// when no question is left.
+  static PulsoSurvey? _parse(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'], raw = json['questions'];
+    if (id is! String || id.isEmpty || raw is! List) return null;
+    final questions = <PulsoSurveyQuestion>[];
+    for (final item in raw) {
+      final question = PulsoSurveyQuestion._parse(item);
+      if (question != null) {
+        questions.add(question);
+      } else if (item is Map && item['required'] == true) {
+        return null;
+      }
+    }
+    if (questions.isEmpty) return null;
+    final name = json['name'], trigger = json['trigger'];
+    return PulsoSurvey(
+        id: id,
+        name: name is String ? name : '',
+        trigger: trigger is String ? trigger : null,
+        questions: questions);
+  }
+}
+
+enum PulsoSurveyQuestionType {
+  /// A whole number from 1 to 5.
+  rating,
+
+  /// A whole number from 0 to 10.
+  nps,
+
+  /// One of the choices.
+  single,
+
+  /// One or more of the choices.
+  multiple,
+
+  /// Free text, 1 to 2000 characters.
+  text
+}
+
+class PulsoSurveyQuestion {
+  final String id, prompt;
+  final PulsoSurveyQuestionType type;
+  final bool required;
+
+  /// Choices of single and multiple questions, empty for the other types.
+  final List<String> choices;
+
+  /// Labels for the ends of a rating or NPS scale.
+  final String? lowLabel, highLabel;
+  const PulsoSurveyQuestion(
+      {required this.id,
+      required this.type,
+      required this.prompt,
+      this.required = false,
+      this.choices = const [],
+      this.lowLabel,
+      this.highLabel});
+
+  static PulsoSurveyQuestion? _parse(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'], prompt = json['prompt'], rawType = json['type'];
+    final type = rawType is String
+        ? PulsoSurveyQuestionType.values.asNameMap()[rawType]
+        : null;
+    if (id is! String || prompt is! String || type == null) return null;
+    final withChoices = type == PulsoSurveyQuestionType.single ||
+        type == PulsoSurveyQuestionType.multiple;
+    final rawChoices = json['choices'];
+    final choices = rawChoices is List
+        ? rawChoices.whereType<String>().toList()
+        : const <String>[];
+    if (withChoices && choices.isEmpty) return null;
+    final low = json['lowLabel'], high = json['highLabel'];
+    return PulsoSurveyQuestion(
+        id: id,
+        type: type,
+        prompt: prompt,
+        required: json['required'] == true,
+        choices: withChoices ? choices : const [],
+        lowLabel: low is String ? low : null,
+        highLabel: high is String ? high : null);
   }
 }
 

@@ -4,7 +4,7 @@ Build from this directory on macOS with JDK 17 and Xcode installed using
 `../kotlin/gradlew jvmTest compileKotlinIosSimulatorArm64 compileKotlinIosArm64 publishToMavenLocal`.
 Use `dev.pulso:pulso-multiplatform:0.4.0` in commonMain with mavenLocal enabled.
 
-Run on a single background worker. Supply your own synchronous JSON POST function that returns the response text on success and throws on network or HTTP errors. Disable redirects. Store one snapshot per endpoint and public key in private app storage.
+Run on a single background worker. Supply your own synchronous JSON POST function that returns the response text on success and throws on network or HTTP errors. Throw `PulsoHttpException(status)` for a response other than 200, so that survey outcomes the server rejects are dropped instead of retried. Disable redirects. Store one snapshot per endpoint and public key in private app storage.
 
 ```kotlin
 val pulso = dev.pulso.shared.Pulso(endpoint, key, "ios",
@@ -14,7 +14,11 @@ pulso.track("demo_tap")
 while (pulso.pending > 0 && pulso.flush()) { /* drain acknowledged batches */ }
 ```
 
-The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. The shared client covers tracking, screens, identity, consent, flags, experiments, feedback, performance, errors and RevenueCat identity.
+The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. The shared client covers tracking, screens, identity, consent, flags, experiments, feedback, surveys, performance, errors and RevenueCat identity.
+
+## Surveys
+
+Surveys are headless: the app draws them. They need analytics consent. `surveys()` returns the surveys this person may see and fetches through `post` when its cache is older than 5 minutes. `onSurvey { survey -> … }` returns a remover and fires a survey whose trigger the app tracks, at most once per process: right after `track` when the surveys are fresh, otherwise at the next `flush()` or `surveys()` call. Record outcomes with `surveyShown(id)`, `dismissSurvey(id)` and `completeSurvey(id, mapOf("nps" to 9))`. They return a `Boolean` like `feedback`, and `flush()` keeps sending them from the snapshot (`pendingSurveyResponses`). See [Surveys](../../docs/surveys.md).
 
 ## Crashes
 

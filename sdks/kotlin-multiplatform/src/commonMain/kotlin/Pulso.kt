@@ -100,11 +100,24 @@ class Pulso(
     private var releaseVersion: String? = null
     private var releaseBuild: String? = null
     private var launched = false
+    // Surveys: an in-memory cache, a persisted outbox of outcomes and the persisted IDs of surveys
+    // completed or dismissed on this device. Triggers that need a fetch wait for the next flush.
+    private var surveyCache = emptyList<PulsoSurvey>()
+    private var surveysAt = 0L
+    private val surveyOutbox = mutableListOf<JsonObject>()
+    private val surveysDone = mutableSetOf<String>()
+    private val surveysTriggered = mutableSetOf<String>()
+    private val surveyListeners = mutableSetOf<(PulsoSurvey) -> Unit>()
+    private val waitingTriggers = mutableListOf<String>()
     val pending
         get() = events.size
 
     val pendingFeedback
         get() = outbox.size
+
+    /** Survey outcomes waiting to be sent. */
+    val pendingSurveyResponses
+        get() = surveyOutbox.size
 
     val anonymousId
         get() = anonymous.takeIf { enabled }
@@ -143,6 +156,12 @@ class Pulso(
                 state["feedback"]?.jsonArray?.takeLast(10)?.forEach { item ->
                     outbox.add(item.jsonObject)
                 }
+                state["surveyOutbox"]?.jsonArray?.takeLast(50)?.forEach { item ->
+                    surveyOutbox.add(item.jsonObject)
+                }
+                state["surveysDone"]?.jsonArray?.forEach { item ->
+                    surveysDone.add(item.jsonPrimitive.content)
+                }
             }
             state["events"]?.jsonArray?.takeLast(1000)?.forEach { item ->
                 if (allowed(item.jsonObject.getValue("kind").jsonPrimitive.content))
@@ -167,6 +186,8 @@ class Pulso(
                         put("anonymous", anonymous)
                         user?.let { put("user", it) }
                         put("feedback", JsonArray(outbox))
+                        put("surveyOutbox", JsonArray(surveyOutbox))
+                        put("surveysDone", JsonArray(surveysDone.sorted().map { JsonPrimitive(it) }))
                     }
                     put("events", JsonArray(events))
                 }
@@ -188,6 +209,7 @@ class Pulso(
         flags = empty
         exposures.clear()
         overrides.clear()
+        dropSurveys()
         record("identify", buildJsonObject { put("traits", traits) })
         notifyChanges()
     }
@@ -205,6 +227,8 @@ class Pulso(
         overrides.clear()
         history.clear()
         crumbs.clear()
+        dropSurveys()
+        surveysDone.clear()
         save()
         notifyChanges()
     }
@@ -225,6 +249,7 @@ class Pulso(
         if (!enabled) {
             events.removeAll { "sessionId" in it }
             outbox.clear()
+            surveyOutbox.clear()
             reset()
         } else {
             save()
@@ -298,6 +323,8 @@ class Pulso(
         if (debug || kind == "error") history.add(event)
         if (history.size > 50) history.removeAt(0)
         save()
+        if (kind == "track" && surveyListeners.isNotEmpty())
+            (fields["name"] as? JsonPrimitive)?.content?.let { surveyTrigger(it) }
     }
 
     fun background(): Boolean {
@@ -744,11 +771,118 @@ class Pulso(
     fun close() {
         closed = true
         observers.clear()
+        surveyListeners.clear()
+    }
+
+    /**
+     * Surveys this person may see now, without those completed or dismissed on this device. Fetches
+     * through `post` when the cache is older than 5 minutes. Empty without analytics consent or after
+     * [close].
+     */
+    fun surveys(): List<PulsoSurvey> {
+        if (!enabled || closed) return emptyList()
+        if (!fresh()) loadSurveys()
+        resolveTriggers()
+        return eligible()
+    }
+
+    /**
+     * Call [listener] with the first eligible survey whose trigger is an event this client records.
+     * With fresh surveys it runs right after `track`; otherwise the next [flush] or [surveys] call
+     * fetches them first. Each survey fires at most once per process, only with analytics consent.
+     * Returns a function that removes the listener.
+     */
+    fun onSurvey(listener: (PulsoSurvey) -> Unit): () -> Unit {
+        if (!closed) surveyListeners.add(listener)
+        return { surveyListeners.remove(listener) }
+    }
+
+    /** Record that the app displayed the survey. It is still offered later. */
+    fun surveyShown(id: String) = surveyOutcome(id, "shown", null)
+
+    /** Record that the person closed the survey without finishing it. It is never offered again. */
+    fun dismissSurvey(id: String) = surveyOutcome(id, "dismissed", null)
+
+    /**
+     * Record the answers, keyed by question ID. The survey is never offered again. Like [feedback],
+     * returns true once everything queued was sent and false while it waits for the next flush.
+     */
+    fun completeSurvey(id: String, answers: Map<String, Any>) = surveyOutcome(id, "completed", answers)
+
+    /** Treat the cached surveys as stale (tests). */
+    internal fun expireSurveyCache() {
+        surveysAt = 0
+    }
+
+    private fun fresh() = surveysAt != 0L && now() - surveysAt < 300_000
+
+    private fun eligible() = if (enabled && !closed) surveyCache.filter { it.id !in surveysDone } else emptyList()
+
+    private fun dropSurveys() {
+        surveyCache = emptyList()
+        surveysAt = 0
+        waitingTriggers.clear()
+    }
+
+    private fun loadSurveys() {
+        val body = buildJsonObject {
+            put("platform", platform)
+            appVersion?.let { put("appVersion", it) }
+            user?.let { put("userId", it) }
+            put("anonymousId", anonymous)
+        }
+        // A failed fetch keeps the previous cache.
+        val list = runCatching { request("surveys", body).getValue("surveys").jsonArray }.getOrNull() ?: return
+        surveyCache = list.mapNotNull { parseSurvey(it) }
+        surveysAt = now()
+    }
+
+    private fun surveyTrigger(name: String) {
+        if (!enabled || closed) return
+        if (fresh()) fireSurvey(name) else if (waitingTriggers.size < 20) waitingTriggers.add(name)
+    }
+
+    private fun resolveTriggers() {
+        if (waitingTriggers.isEmpty()) return
+        if (enabled && !closed && surveyListeners.isNotEmpty() && !fresh()) loadSurveys()
+        val names = waitingTriggers.toList()
+        waitingTriggers.clear()
+        names.forEach { fireSurvey(it) }
+    }
+
+    private fun fireSurvey(name: String) {
+        if (!enabled || closed) return
+        val survey = eligible().firstOrNull { it.trigger == name && it.id !in surveysTriggered } ?: return
+        surveysTriggered.add(survey.id)
+        surveyListeners.toList().forEach { runCatching { it(survey) } }
+    }
+
+    private fun surveyOutcome(id: String, kind: String, answers: Map<String, Any>?): Boolean {
+        if (!enabled || closed || id.length !in 1..100) return false
+        val item = buildJsonObject {
+            put("id", id())
+            put("surveyId", id)
+            put("kind", kind)
+            put("ts", now())
+            put("platform", platform)
+            appVersion?.let { put("appVersion", it) }
+            put("anonymousId", anonymous)
+            put("sessionId", session)
+            user?.let { put("userId", it) }
+            answers?.let { put("answers", JsonObject(it.mapValues { (_, value) -> answerJson(value) })) }
+        }
+        // Completed and dismissed surveys are never offered again, even before the server knows.
+        if (kind != "shown") surveysDone.add(id)
+        if (surveyOutbox.size >= 50) surveyOutbox.removeAt(0)
+        surveyOutbox.add(item)
+        save()
+        return flush()
     }
 
     /** Send one event batch and pending messages. The host schedules retries. */
     fun flush(): Boolean {
         if (closed) return false
+        resolveTriggers()
         if (pending > 0) {
             val batch = events.take(50)
             val body = buildJsonObject {
@@ -773,6 +907,23 @@ class Pulso(
                     .getOrNull() ?: return false
             sent += accepted
             events.subList(0, batch.size).clear()
+            save()
+        }
+        while (enabled && surveyOutbox.isNotEmpty()) {
+            val item = surveyOutbox.first()
+            val result = runCatching { request("surveys/responses", item)["accepted"] }
+            val error = result.exceptionOrNull()
+            if (error == null && result.getOrNull() != JsonPrimitive(true)) return false
+            // Retry network errors, 408, 429 and 5xx later with the same ID; drop what the server rejected.
+            if (
+                error != null &&
+                    (error !is PulsoHttpException ||
+                        error.status !in 400..499 ||
+                        error.status == 408 ||
+                        error.status == 429)
+            )
+                return false
+            surveyOutbox.removeAt(0)
             save()
         }
         while (enabled && outbox.isNotEmpty()) {

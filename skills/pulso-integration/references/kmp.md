@@ -134,6 +134,28 @@ previousBuild}` (from `appVersion` and `buildNumber`), then `app_opened {fromBac
   skipped without `appVersion`, and no `app_installed` is sent when `restored` had earlier state.
 - Everything needs analytics consent and follows sampling and `beforeSend`, like `track`.
 
+## Surveys
+
+Headless: Pulso delivers the questions and records outcomes, the app draws the UI. Needs analytics
+consent; without it `surveys()` is empty, listeners never fire and outcomes are ignored. All calls
+are blocking and belong on the worker, like `refreshFlags()`.
+
+```kotlin
+val remove = pulso.onSurvey { survey -> showOnMain(survey) }
+val available = pulso.surveys()                    // fetches through post when older than 5 minutes
+pulso.surveyShown(survey.id)                       // still offered later
+pulso.dismissSurvey(survey.id)                     // never offered again
+pulso.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Fast"))
+remove()
+```
+
+A survey with a trigger fires right after `track` of that event when the surveys are fresh;
+otherwise the next `flush()` or `surveys()` call fetches them and fires it. Each survey fires at
+most once per process. Types and answers match the Android SDK (`PulsoSurveyQuestionType.NPS`, …).
+Outcome calls return `Boolean` like `feedback`; they are persisted in the snapshot and sent by
+`flush()` (`pendingSurveyResponses`). Throw `PulsoHttpException(status)` from `post` for non-200
+responses so rejected outcomes (4xx other than 408 and 429) are dropped instead of retried.
+
 ## Crashes
 
 ```kotlin

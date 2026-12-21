@@ -112,6 +112,27 @@ load.end();
 
 With `observe: true` (default) the client also records slow frames (`frames.slow`).
 
+## Surveys
+
+Headless: Pulso delivers the questions and records outcomes, the app draws the UI. Needs analytics
+consent; without it `surveys()` is empty, listeners never fire and outcomes are ignored.
+
+```dart
+// Surveys with a trigger open after the app tracks that event, once per process.
+final remove = pulso.onSurvey((survey) => showSurveySheet(survey));
+final available = await pulso.surveys(); // cached 5 minutes; includes surveys without trigger
+await pulso.surveyShown(survey.id);      // still offered later
+await pulso.dismissSurvey(survey.id);    // never offered again
+await pulso.completeSurvey(survey.id, {'nps': 9, 'uses': ['Charts'], 'why': 'Fast'});
+remove();
+```
+
+`PulsoSurvey` has `id`, `name`, `trigger` and `questions`; each `PulsoSurveyQuestion` has `id`,
+`type` (`PulsoSurveyQuestionType.rating` 1-5, `nps` 0-10, `single`, `multiple`, `text`),
+`prompt`, `required`, `choices` and optional `lowLabel`/`highLabel`. Answer an int for rating and
+nps, a String for single and text, and a list of strings for multiple. Outcomes are persisted and
+retried like feedback (`pendingSurveyResponses`).
+
 ## Crashes
 
 - `captureUnhandled: true` installs `FlutterError.onError` and `PlatformDispatcher.instance.onError`

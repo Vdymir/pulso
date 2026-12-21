@@ -164,6 +164,31 @@ request.end(200)  // HTTP status, 0 for network failure
 load.end()
 ```
 
+## Surveys
+
+Headless: Pulso delivers the questions and records outcomes, the app draws the UI. Needs analytics
+consent; without it `surveys()` is empty, listeners never fire and outcomes are ignored.
+
+```kotlin
+// Surveys with a trigger open after the app tracks that event, once per process.
+val remove = pulso.onSurvey { survey ->               // runs on the SDK worker thread
+    mainHandler.post { showSurvey(survey) }
+}
+val available = pulso.surveys().get()                 // blocking: call off the main thread
+pulso.surveyShown(survey.id)                          // still offered later
+pulso.dismissSurvey(survey.id)                        // never offered again
+pulso.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Fast"))
+remove()
+```
+
+`PulsoSurvey` has `id`, `name`, `trigger` (null: show it any time from `surveys()`) and
+`questions`; each `PulsoSurveyQuestion` has `id`, `type` (`PulsoSurveyQuestionType.RATING` 1-5,
+`NPS` 0-10, `SINGLE`, `MULTIPLE`, `TEXT`), `prompt`, `required`, `choices` and optional
+`lowLabel`/`highLabel`. Answer an Int for rating and nps, a String for single and text, and a
+List of Strings for multiple. Outcome calls return `Future<Boolean>` like feedback (true once
+sent); they are persisted and retried (`pendingSurveyResponses().get()`). A custom `Sender` should
+throw `PulsoHttpException(status)` for non-200 responses so rejected outcomes are dropped.
+
 ## Crashes
 
 - `installCrashHandler()` writes uncaught JVM exceptions (with stack) to `pulso-<key>.crash` in
