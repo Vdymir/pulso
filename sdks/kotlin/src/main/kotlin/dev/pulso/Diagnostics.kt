@@ -135,8 +135,8 @@ object AndroidDiagnostics {
                             build = build?.second,
                         )
                     }
-                    if (reason != REASON_ANR)
-                        return@mapNotNull NativeCrash(type, ts, version = build?.first, build = build?.second)
+                    if (reason == REASON_CRASH)
+                        return@mapNotNull NativeCrash(type, ts, version = build?.first, message = "JVM crash", build = build?.second)
                     // The system's ANR dump holds every thread; the main thread is the one that hung.
                     val trace =
                         (optional("getTraceInputStream") as? InputStream)?.use {

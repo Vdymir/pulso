@@ -196,6 +196,9 @@ class DeliveryTest {
             }
         val context = FakeContext(listOf(FakeExit(5, 100, "dev.app"), FakeExit(4, 150, "dev.app")))
         val sdk = create()
+        val jvm = AndroidDiagnostics.exitCrashes(context, sdk = 30).single { it.type == "AndroidCrash" }
+        assertEquals("JVM crash", jvm.message)
+        assertEquals(null, jvm.stack)
         assertEquals(0, AndroidDiagnostics.exitCrashes(context).size)
         assertEquals(2, sdk.captureNativeCrashes(AndroidDiagnostics.exitCrashes(context, sdk = 30)))
         val uninstall = sdk.installCrashHandler()
