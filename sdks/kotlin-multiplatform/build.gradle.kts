@@ -3,7 +3,7 @@ plugins {
     `maven-publish`
 }
 group = "dev.pulso"
-version = "0.3.0"
+version = "0.4.0"
 repositories { mavenCentral() }
 kotlin {
     jvm()

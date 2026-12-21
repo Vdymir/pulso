@@ -207,7 +207,7 @@ public actor Pulso {
     while !closed && (enabled || crashes) && !events.isEmpty {
       let batch = Array(events.prefix(50))
       let metadata: Properties = [
-        "name": "pulso-swift", "language": "swift", "version": "0.3.0", "protocol": 1,
+        "name": "pulso-swift", "language": "swift", "version": "0.4.0", "protocol": 1,
       ]
       guard let response = try? await post("ingest", ["sdk": metadata, "events": batch]),
         let a = response["accepted"] as? Int, let r = response["rejected"] as? Int,

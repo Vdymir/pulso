@@ -41,7 +41,7 @@ for (const [route, key] of Object.entries({ ingest: "batch", flags: "flags", fee
 }
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.1.0" },
+  info: { title: "Pulso client protocol", version: "1.2.0" },
   paths,
   components: {
     securitySchemes: {
