@@ -1284,9 +1284,15 @@ export const createApp = (db: DB, config: Config) => {
     visibility: r.visibility,
     widgets: r.definition.widgets.length,
   });
+  /**
+   * The first validation problem, as "definition.conditions.0.value: value is required", for API clients. A bad
+   * record key reports why the key was rejected rather than zod's generic "Invalid key in record".
+   */
   const issueOf = (error: z.ZodError) => {
     const issue = error.issues[0];
-    return issue ? `${issue.path.join(".")}${issue.path.length ? ": " : ""}${issue.message}` : undefined;
+    if (!issue) return undefined;
+    const message = (issue.code === "invalid_key" ? issue.issues[0]?.message : undefined) ?? issue.message;
+    return `${issue.path.join(".")}${issue.path.length ? ": " : ""}${message}`;
   };
   const invalidReport = (issues: readonly { message: string }[]) =>
     json({ error: "Invalid report", detail: issues[0]?.message ?? null }, 400);
@@ -1470,7 +1476,6 @@ export const createApp = (db: DB, config: Config) => {
   // ───────── Saved cohorts ─────────
   // Definitions are per app; members are computed on read, one bounded page at a time (see cohorts.ts).
 
-  /** The first validation problem, as "definition.conditions.0.value: value is required", for API clients. */
   const invalidCohort = (error: z.ZodError) => json({ error: "Invalid cohort", detail: issueOf(error) }, 400);
   const cohortAudit = (input: {
     name: string;

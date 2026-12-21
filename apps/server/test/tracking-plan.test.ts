@@ -148,7 +148,10 @@ describe("POST /api/apps/:appId/plan-check", () => {
       expect(res.body.error).toBe("Invalid tracking plan");
       return res.body.detail as string;
     };
-    expect(await bad({ plan: { "Purchase Completed": {} } })).toContain("plan");
+    // A bad name says why, not zod's generic "Invalid key in record".
+    const rule = "Use a lowercase letter, then lowercase letters, digits or underscores, up to 120";
+    expect(await bad({ plan: { "Purchase Completed": {} } })).toBe(`plan.Purchase Completed: ${rule}`);
+    expect(await bad({ plan: { ok: { fromBackground: "boolean" } } })).toBe(`plan.ok.fromBackground: ${rule}`);
     expect(await bad({ plan: { ok: { price: "integer" } } })).toContain("plan.ok.price");
     expect(await bad({ plan: {} })).toContain("at least one event");
     expect(await bad({ plan: { ok: {} }, days: 0 })).toContain("days");
