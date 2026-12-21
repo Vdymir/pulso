@@ -191,6 +191,8 @@ pulso.dismissSurvey(survey.id)
 val surveys = pulso.surveys()
 ```
 
+Flutter apps can use the [optional survey form](survey-ui-flutter.md) or build their own with these calls.
+
 ```dart
 // Flutter
 final stop = client.onSurvey((survey) => showSurvey(survey));
@@ -199,8 +201,6 @@ await client.completeSurvey(survey.id, {'nps': 9, 'uses': ['Charts'], 'why': 'Fa
 await client.dismissSurvey(survey.id);
 final surveys = await client.surveys();
 ```
-
-On Flutter you can also use the optional ready-to-use form instead of drawing your own: see [Survey UI for Flutter](survey-ui-flutter.md).
 
 How the SDKs behave:
 

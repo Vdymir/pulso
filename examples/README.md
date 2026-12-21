@@ -6,5 +6,7 @@ For campaign attribution, open a configured app link with `?utm_source=newslette
 
 - SwiftUI on macOS: run `swift run --package-path examples/swiftui`.
 - Android Compose: with Android SDK 36 and JDK 17, run `sdks/kotlin/gradlew -p examples/android-compose assembleDebug` from the repository root. The included build resolves the local Kotlin SDK, and both use the SDK's Gradle wrapper.
-- Flutter: from examples/flutter run `flutter create --platforms=android,ios --project-name pulso_demo --no-pub .` once to generate missing runners, then `flutter pub get` and `flutter run`. Preserve lib/main.dart and pubspec.yaml. Add INTERNET permission to the Android release manifest. **Complete checkout** tracks `checkout_completed`, which opens an active survey with that trigger in the ready-made form, and **Give feedback** opens the first survey without a trigger. See [Survey UI for Flutter](../docs/survey-ui-flutter.md).
+- Flutter: from examples/flutter run `flutter create --platforms=android,ios --project-name pulso_demo --no-pub .` once to generate missing runners, then `flutter pub get` and `flutter run`. Preserve lib/main.dart and pubspec.yaml. Add INTERNET permission to the Android release manifest.
 - Expo Router: install the packages as described in [the integration guide](../docs/integrations.md) and copy the two routes from expo into the app directory of an empty Expo Router project.
+
+**Flutter surveys.** **Complete checkout** tracks `checkout_completed`, which opens an active survey with that trigger in the ready-made form, and **Give feedback** opens the first survey without a trigger. See [Survey UI for Flutter](../docs/survey-ui-flutter.md).
