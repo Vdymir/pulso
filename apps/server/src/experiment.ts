@@ -61,9 +61,20 @@ class Sum {
 }
 
 /**
+ * The variant of an exposure as text, the way the JavaScript SDK sends it (`String(variant)`): text as is, numbers and
+ * booleans converted, so `2` and `"2"` are one variant. json_extract reads JSON true as 1, hence the branch on json_type.
+ * Any other value (missing, null, an object or an array) is no variant, and the exposure is left out (see cohortCte).
+ */
+const VARIANT_SQL = `CASE json_type(props,'$.variant')
+      WHEN 'text' THEN json_extract(props,'$.variant')
+      WHEN 'true' THEN 'true' WHEN 'false' THEN 'false'
+      ELSE CAST(json_extract(props,'$.variant') AS TEXT) END`;
+
+/**
  * The `exposures` and `cohort` CTEs of one experiment run, shared by conversion and guardrail queries. `cohort` has
  * one row per user: their first exposure inside the run (`ts`), its variant, and the end of their window (`until`).
- * `from` and `to` are the run bounds every joined table can also be limited to.
+ * `from` and `to` are the run bounds every joined table can also be limited to. Exposures without a usable variant
+ * are skipped entirely: they neither place a user nor make a crossover, so a user joins at their first exposure with one.
  */
 export const cohortCte = (
   app: string,
@@ -77,13 +88,14 @@ export const cohortCte = (
   const window = options.windowMs ?? null;
   return {
     sql: `exposures AS (
-    SELECT user_key,ts,json_extract(props,'$.variant') variant,
+    SELECT user_key,ts,${VARIANT_SQL} variant,
       row_number() OVER (PARTITION BY user_key ORDER BY ts, rowid) position
     FROM events WHERE app_id=? AND kind='track' AND name='experiment_exposure'
     AND user_key IS NOT NULL AND json_extract(props,'$.experiment')=? AND ts<=? AND (? IS NULL OR ts>=?)
+    AND json_type(props,'$.variant') IN ('text','integer','real','true','false')
   ), cohort AS (
     SELECT user_key,ts,variant,CASE WHEN ? IS NULL THEN ? ELSE min(?, ts + ?) END until
-    FROM exposures WHERE position=1 AND ts>=? AND variant IS NOT NULL
+    FROM exposures WHERE position=1 AND ts>=?
   )`,
     params: [app, key, to, runStart, runStart, window, to, to, window, from],
     from,
@@ -94,8 +106,8 @@ export const cohortCte = (
 /**
  * Conversion and revenue per variant for one experiment run.
  *
- * Each user joins the cohort at their first exposure inside the run (or, without a run start, their first exposure
- * ever, which must fall inside the period). Conversions and production revenue count from that exposure until the
+ * Each user joins the cohort at their first exposure with a variant inside the run (or, without a run start, their
+ * first such exposure ever, which must fall inside the period). Conversions and production revenue count from that exposure until the
  * run end, optionally limited to a window. Users who later saw another variant stay in their first variant and are
  * reported as `crossovers`.
  */
@@ -149,7 +161,7 @@ export function experiment(
     }
     const c = users.get(r.user_key);
     if (!c) continue;
-    // A later exposure to another variant (or to none) makes a crossover, as `variant IS NOT` did.
+    // A later exposure to another variant makes a crossover. Exposures without a variant never reach this point.
     if (r.source === 1) c.crossover ||= r.variant !== c.variant;
     else if (Number(r.ts) < c.ts || Number(r.ts) > c.until) continue;
     else if (r.source === 2) c.converted = true;

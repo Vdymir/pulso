@@ -279,6 +279,34 @@ describe("results and verdict", () => {
     ]);
   });
 
+  it("counts numeric and text variants as one and leaves exposures without a variant out of the split", async () => {
+    const id = await run(10, {
+      control: "1",
+      variants: [
+        { name: "1", weight: 50 },
+        { name: "2", weight: 50 },
+      ],
+    });
+    const at = now - 9 * DAY;
+    for (let i = 0; i < 150; i++) {
+      // Half the users of each variant send the flag value as a number, as a direct HTTP client might.
+      const value = (variant: number) => (i % 2 ? variant : String(variant));
+      track(`one-${i}`, "experiment_exposure", at, { experiment: "paywall", variant: value(1) });
+      track(`two-${i}`, "experiment_exposure", at, { experiment: "paywall", variant: value(2) });
+      track(`two-${i}`, "experiment_exposure", at + 1000, { experiment: "paywall", variant: value(2) === 2 ? "2" : 2 });
+    }
+    // Exposures without a usable variant neither place a user nor make a crossover.
+    track("missing", "experiment_exposure", at, { experiment: "paywall" });
+    track("object", "experiment_exposure", at, { experiment: "paywall", variant: { name: "2" } });
+    track("one-0", "experiment_exposure", at + 1000, { experiment: "paywall", variant: null });
+    const r = await results(id);
+    expect(r.arms.map((a: any) => [a.variant, a.users, a.crossovers])).toEqual([
+      ["1", 150, 0],
+      ["2", 150, 0],
+    ]);
+    expect(r.srm).toMatchObject({ checked: true, mismatch: false, users: 300, unexpected: [] });
+  });
+
   it("calls a mature run better, worse or inconclusive from the interval of the difference", async () => {
     const better = await run(10);
     arm("control", 500, 50, now - 9 * DAY);

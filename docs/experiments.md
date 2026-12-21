@@ -16,6 +16,8 @@ An exposure is a `track` event named `experiment_exposure` with two properties:
 
 `experiment` is the flag key and `variant` the flag value the user got, as a string. Every SDK records it for you when you ask for the experiment's variant. A user joins an experiment at their **first exposure** inside the run and stays in that variant for the whole analysis, even if they later see another one (they are counted as `crossovers`). Exposures without a user (no user ID and no anonymous ID) are ignored.
 
+If you send exposures yourself over HTTP, a number or boolean `variant` is read as text, the way the JavaScript SDK sends it: `2` and `"2"` are the same variant. An exposure whose `variant` is missing, `null`, an object or an array has no variant and is ignored: it neither places the user in the experiment nor counts as a crossover, so the user joins at their first exposure with a variant.
+
 Ask for the variant where the user actually sees the difference, not when the app starts: users who never reach the paywall should not be in a paywall experiment.
 
 ## Set up the flag

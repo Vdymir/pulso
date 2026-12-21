@@ -128,10 +128,13 @@ describe("GET /api/apps/:appId/experiments", () => {
 });
 
 describe("experiment()", () => {
-  type Event = { user: string | null; kind: string; name: string; ts: number; experiment?: string; variant?: string | null };
+  type Event = { user: string | null; kind: string; name: string; ts: number; experiment?: string; variant?: unknown };
   type Revenue = { user: string; ts: number; price: number | null; environment: string | null };
   const T0 = Date.UTC(2026, 0, 1);
   const range = { from: T0, to: T0 + 100 * H };
+  /** A variant as text the way the JavaScript SDK sends it, or undefined when the exposure has no usable variant. */
+  const variantOf = (value: unknown) =>
+    typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
 
   /** The definition of experiment() spelled out over plain arrays, to check the SQL and its window matching. */
   const reference = (events: Event[], revenue: Revenue[], key: string, goal: string, options: ExperimentOptions) => {
@@ -141,20 +144,21 @@ describe("experiment()", () => {
     // Array order is insertion (rowid) order, and the sort is stable, so ties on ts keep it.
     for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
       if (e.kind !== "track" || e.name !== "experiment_exposure" || e.user === null || e.experiment !== key) continue;
+      if (variantOf(e.variant) === undefined) continue;
       if (e.ts > to || (options.start !== undefined && e.ts < options.start)) continue;
       exposures.set(e.user, [...(exposures.get(e.user) ?? []), e]);
     }
     const arms = new Map<string, { variant: string; users: number; converted: number; revenue: number; crossovers: number }>();
     for (const [user, [first, ...later]] of exposures) {
-      if (!first || first.ts < from || first.variant == null) continue;
-      const variant = first.variant;
+      if (!first || first.ts < from) continue;
+      const variant = variantOf(first.variant) as string;
       const until = options.windowMs === undefined ? to : Math.min(to, first.ts + options.windowMs);
       const inside = (ts: number) => ts >= first.ts && ts <= until;
       const arm = arms.get(variant) ?? { variant, users: 0, converted: 0, revenue: 0, crossovers: 0 };
       arms.set(variant, arm);
       arm.users++;
       if (events.some((e) => e.user === user && e.kind === "track" && e.name === goal && inside(e.ts))) arm.converted++;
-      if (later.some((e) => e.variant !== variant)) arm.crossovers++;
+      if (later.some((e) => variantOf(e.variant) !== variant)) arm.crossovers++;
       for (const r of revenue)
         if (r.user === user && (r.environment ?? "PRODUCTION") === "PRODUCTION" && r.price !== null && inside(r.ts))
           arm.revenue += r.price;
@@ -191,7 +195,7 @@ describe("experiment()", () => {
           e.experiment === undefined ? null : JSON.stringify({ experiment: e.experiment, variant: e.variant ?? undefined });
         insertEvent.run(`e${id++}`, e.kind, e.name, e.ts, e.ts, e.user, props);
       };
-      const expose = (user: string | null, variant: string | null, ts: number, experiment = "paywall") =>
+      const expose = (user: string | null, variant: unknown, ts: number, experiment = "paywall") =>
         event({ user, kind: "track", name: "experiment_exposure", ts, experiment, variant });
       const convert = (user: string, ts: number, kind = "track", name = "buy") => event({ user, kind, name, ts });
       const pay = (user: string, ts: number, price: number | null, environment: string | null = "PRODUCTION") => {
@@ -214,10 +218,23 @@ describe("experiment()", () => {
       expose("reused", "b", T0 + 5 * H); // an earlier run with the same key
       expose("reused", "control", T0 + 25 * H);
       convert("reused", T0 + 10 * H);
-      expose("no-variant", null, T0 + 30 * H); // a first exposure without a variant leaves the user out
+      expose("no-variant", null, T0 + 30 * H); // skipped: the user joins at their first exposure with a variant
       expose("no-variant", "b", T0 + 31 * H);
       expose("blank-later", "control", T0 + 30 * H);
-      expose("blank-later", null, T0 + 31 * H);
+      expose("blank-later", null, T0 + 31 * H); // skipped: not a crossover
+      expose("object-first", { name: "b" }, T0 + 30 * H); // objects are no variant either
+      expose("object-first", "control", T0 + 32 * H);
+      convert("object-first", T0 + 31 * H); // before the exposure that places the user
+      expose("numeric", 2, T0 + 30 * H); // a number is the same variant as its text
+      expose("numeric", "2", T0 + 31 * H);
+      expose("text-then-number", "2", T0 + 30 * H);
+      expose("text-then-number", 2, T0 + 31 * H);
+      convert("text-then-number", T0 + 32 * H);
+      expose("boolean", true, T0 + 30 * H);
+      expose("boolean", "true", T0 + 31 * H);
+      expose("boolean", false, T0 + 32 * H); // another variant: a crossover
+      expose("fraction", 1.5, T0 + 30 * H);
+      expose("fraction", "1.5", T0 + 31 * H);
       expose(null, "control", T0 + 30 * H); // anonymous exposures do not count
       expose("other-key", "control", T0 + 30 * H, "onboarding");
       convert("other-key", T0 + 31 * H);
