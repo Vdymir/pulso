@@ -204,7 +204,10 @@ class HangWatchdog(
                 post(Runnable { answered = true })
                 Thread.sleep(thresholdMs)
                 if (answered || !running) continue
-                onHang(thresholdMs, thread.stackTrace)
+                val trace = thread.stackTrace
+                // Android can block inside the uncaught exception handler while it reports a fatal crash.
+                val crashing = trace.any { it.className == "java.lang.Thread" && it.methodName == "dispatchUncaughtException" }
+                if (!crashing && !answered && running && active()) onHang(thresholdMs, trace)
                 // One report per hang: wait until the thread runs the check again.
                 while (running && !answered) Thread.sleep(thresholdMs / 4 + 1)
             } catch (_: InterruptedException) {
