@@ -14,6 +14,7 @@ test.each([
   ["apps/website/src/Home.astro", ["website", "quality"]],
   ["apps/server/src/metrics.ts", ["server", "protocol", "quality", "container"]],
   ["sdks/kotlin/gradlew", ["kotlin", "kmp"]],
+  ["sdks/kotlin-compose/src/main/kotlin/dev/pulso/compose/PulsoSurveyUi.kt", ["kotlin"]],
   ["examples/generated/SharedEvents.kt", ["kmp"]],
   ["examples/generated/Events.swift", ["swift"]],
   ["examples/flutter/lib/main.dart", ["flutter"]],

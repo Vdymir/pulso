@@ -12,6 +12,7 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 | `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations                                                          |
 | `packages/mcp`                                                                 | MCP server for AI agents ([docs/mcp.md](docs/mcp.md))                                     |
 | `sdks/{swift,kotlin,flutter,kotlin-multiplatform}`                             | Native SDKs that implement the same protocol                                              |
+| `sdks/kotlin-compose`                                                          | Optional Jetpack Compose survey UI on top of `sdks/kotlin` (Android library)              |
 | `protocol/`                                                                    | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
 | `examples/`                                                                    | Runnable samples per platform and generated typed event helpers                           |
 | `skills/pulso-integration`                                                     | Agent Skill that guides SDK integration in user apps                                      |
@@ -124,6 +125,7 @@ bun fmt && bun run typecheck && bun run lint && bun run test  # server, dashboar
 bun protocol/generate.mjs --check                # protocol schemas match validators
 swift test --package-path sdks/swift
 sdks/kotlin/gradlew -p sdks/kotlin test
+sdks/kotlin/gradlew -p sdks/kotlin-compose testDebugUnitTest   # optional Compose survey UI (Android SDK 36)
 sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosSimulatorArm64
 (cd sdks/flutter && flutter analyze && flutter test)
 PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift

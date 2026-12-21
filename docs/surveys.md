@@ -121,6 +121,8 @@ Apps use two public endpoints with the app's public key: `POST /v1/surveys` to g
 
 Every SDK has the same calls, and your app draws the survey with its own components:
 
+On Android with Jetpack Compose you can also use the optional ready-to-use UI in [`pulso-compose`](survey-ui-compose.md).
+
 | Step                                      | JavaScript and React                         | Swift                                                                           | Kotlin (Android)                                | Kotlin Multiplatform                           | Flutter                                       |
 | ----------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
 | Surveys this person may see now           | `await pulso.surveys()`                      | `await client.surveys()`                                                        | `client.surveys().get()`                        | `pulso.surveys()`                              | `await client.surveys()`                      |

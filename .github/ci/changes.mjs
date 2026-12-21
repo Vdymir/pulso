@@ -23,7 +23,7 @@ export function select(paths, full = false) {
     else if (path.endsWith(".md") || /^(docs\/|LICENSE$|\.github\/ISSUE_TEMPLATE\/)/.test(path)) continue;
     else if (/^(sdks\/swift\/|examples\/(swiftui\/|generated\/Events\.swift$))/.test(path)) jobs.add("swift");
     else if (/^(sdks\/kotlin-multiplatform\/|examples\/generated\/SharedEvents\.kt$)/.test(path)) jobs.add("kmp");
-    else if (/^(sdks\/kotlin\/|examples\/(android-compose\/|generated\/Events\.kt$))/.test(path)) {
+    else if (/^(sdks\/kotlin(-compose)?\/|examples\/(android-compose\/|generated\/Events\.kt$))/.test(path)) {
       jobs.add("kotlin");
       if (/^sdks\/kotlin\/(gradlew|gradle\/wrapper\/)/.test(path)) jobs.add("kmp");
     } else if (/^(sdks\/flutter\/|examples\/(flutter\/|generated\/events\.dart$))/.test(path)) jobs.add("flutter");

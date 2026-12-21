@@ -87,6 +87,8 @@ Las apps usan dos endpoints públicos con la clave pública de la app: `POST /v1
 
 Todos los SDK tienen las mismas llamadas, y tu app dibuja la encuesta con sus propios componentes:
 
+En Android con Jetpack Compose también puedes usar la interfaz opcional lista para usar de [`pulso-compose`](survey-ui-compose.es.md).
+
 | Paso                                       | JavaScript y React                                               | Swift                                                                              | Kotlin (Android)                                                    | Kotlin Multiplatform                                               | Flutter                                                           |
 | ------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | Encuestas que esta persona puede ver ahora | `await pulso.surveys()`                                          | `await client.surveys()`                                                           | `client.surveys().get()`                                            | `pulso.surveys()`                                                  | `await client.surveys()`                                          |
