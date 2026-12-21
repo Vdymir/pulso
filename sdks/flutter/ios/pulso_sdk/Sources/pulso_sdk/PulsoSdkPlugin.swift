@@ -5,18 +5,37 @@ import UIKit
 /// Reports MetricKit crash and hang diagnostics. Subscribing keeps MetricKit delivering payloads.
 /// Frames use the protocol's `at <image> + 0x<offset> {<UUID>}` format so dSYMs can resolve them.
 public class PulsoSdkPlugin: NSObject, FlutterPlugin, MXMetricManagerSubscriber {
+  let channel: FlutterMethodChannel
+
+  init(channel: FlutterMethodChannel) { self.channel = channel }
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: "dev.pulso/diagnostics", binaryMessenger: registrar.messenger())
-    let instance = PulsoSdkPlugin()
+    let instance = PulsoSdkPlugin(channel: channel)
     MXMetricManager.shared.add(instance)
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     guard call.method == "readCrashes" else { return result(FlutterMethodNotImplemented) }
+    result(Self.reports(MXMetricManager.shared.pastDiagnosticPayloads))
+  }
+
+  /// MetricKit delivers the previous launch's diagnostics a few seconds after launch, on a
+  /// background queue. Push them to Dart right away; its cursor drops reports already forwarded.
+  public func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    let reports = Self.reports(payloads)
+    guard !reports.isEmpty else { return }
+    DispatchQueue.main.async { [channel] in
+      channel.invokeMethod("crashesDelivered", arguments: reports)
+    }
+  }
+
+  /// Crash and hang reports in the shape `readCrashes` and `crashesDelivered` share.
+  static func reports(_ payloads: [MXDiagnosticPayload]) -> [[String: Any]] {
     var reports: [[String: Any]] = []
-    for payload in MXMetricManager.shared.pastDiagnosticPayloads {
+    for payload in payloads {
       let ts = Int64(payload.timeStampEnd.timeIntervalSince1970 * 1000)
       for crash in payload.crashDiagnostics ?? [] {
         var reason: String?
@@ -40,10 +59,8 @@ public class PulsoSdkPlugin: NSObject, FlutterPlugin, MXMetricManagerSubscriber 
         reports.append(report)
       }
     }
-    result(reports)
+    return reports
   }
-
-  public func didReceive(_ payloads: [MXDiagnosticPayload]) {}
 
   static func message(_ exception: Int?, _ signal: Int?, _ reason: String?) -> String {
     let exceptions = [

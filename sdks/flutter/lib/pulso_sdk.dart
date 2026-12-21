@@ -581,20 +581,54 @@ class Pulso with WidgetsBindingObserver {
     return count;
   }
 
+  /// Open clients that ran [collectNativeCrashes] and receive later native deliveries.
+  static final _nativeClients = <Pulso>{};
+
+  /// Handles reports the native plugin pushes as the OS delivers them (MetricKit on iOS).
+  static Future<void> _onNativeCall(MethodCall call) async {
+    if (call.method != 'crashesDelivered') throw MissingPluginException();
+    final args = call.arguments;
+    if (args is! List) return;
+    final reports = [
+      for (final r in args)
+        if (r is Map) r.cast<String, dynamic>()
+    ];
+    for (final client in _nativeClients.toList()) {
+      client.captureNativeCrashes(reports);
+    }
+  }
+
+  void _listenNative() {
+    if (_nativeClients.isEmpty) _diagnostics.setMethodCallHandler(_onNativeCall);
+    _nativeClients.add(this);
+  }
+
+  void _stopNative() {
+    if (_nativeClients.remove(this) && _nativeClients.isEmpty) {
+      _diagnostics.setMethodCallHandler(null);
+    }
+  }
+
   /// Forward MetricKit crashes and hangs on iOS, and ApplicationExitInfo crashes
-  /// and ANRs on Android 11+.
+  /// and ANRs on Android 11+, and return how many reports were already waiting.
+  /// Afterwards, reports the OS delivers while the app runs (MetricKit hands the
+  /// previous launch's crash over a few seconds after launch) are forwarded as
+  /// they arrive, until [close]. Requires crash consent.
   /// Returns 0 on other platforms or without the native plugin.
   Future<int> collectNativeCrashes() async {
     if (kIsWeb || _closed || !_crashes) return 0;
+    List<Map>? reports;
     try {
-      final reports = await _diagnostics.invokeListMethod<Map>('readCrashes');
-      return captureNativeCrashes(
-          [for (final r in reports ?? const <Map>[]) r.cast<String, dynamic>()]);
+      reports = await _diagnostics.invokeListMethod<Map>('readCrashes');
     } on MissingPluginException {
       return 0;
     } on PlatformException {
-      return 0;
+      // The plugin is there, so later deliveries can still arrive.
     }
+    final count = captureNativeCrashes(
+        [for (final r in reports ?? const <Map>[]) r.cast<String, dynamic>()]);
+    if (!_closed) _listenNative();
+    return count;
   }
 
   void captureException(Object error, [StackTrace? stack]) => _record('error', {
@@ -967,6 +1001,7 @@ class Pulso with WidgetsBindingObserver {
   void close() {
     if (_closed) return;
     _closed = true;
+    _stopNative();
     _surveyListeners.clear();
     _changes.close();
     _timer?.cancel();

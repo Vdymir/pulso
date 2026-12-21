@@ -11,6 +11,6 @@ kotlin {
     iosSimulatorArm64()
     sourceSets {
         commonMain.dependencies { api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3") }
-        jvmTest.dependencies { implementation(kotlin("test")) }
+        commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

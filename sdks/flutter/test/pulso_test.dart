@@ -136,6 +136,86 @@ void main() {
     expect(await missing.collectNativeCrashes(), 0);
     missing.close();
   });
+  test('forwards native crashes delivered after collecting', () async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('dev.pulso/diagnostics');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var waiting = <Map<String, Object?>>[];
+    messenger.setMockMethodCallHandler(channel, (call) async => waiting);
+    // Simulates the plugin's native-to-Dart call and returns whether Dart handled it.
+    Future<bool> deliver(List<Map<String, Object?>> reports) async {
+      ByteData? reply;
+      await messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec
+              .encodeMethodCall(MethodCall('crashesDelivered', reports)),
+          (data) => reply = data);
+      return reply != null;
+    }
+
+    Future<Pulso> create(String key) => Pulso.create(
+        publicKey: key,
+        debug: true,
+        observe: false,
+        endpoint: 'https://example.invalid',
+        client: MockClient((_) async => http.Response('', 503)));
+    int natives(Pulso sdk) => sdk.recentErrors
+        .where((e) => e['tags']?['source'] == 'native')
+        .length;
+    const crash = {
+      'type': 'MetricKitCrash',
+      'ts': 300,
+      'message': 'EXC_BAD_ACCESS (SIGSEGV)',
+      'version': '1.0',
+      'build': '7'
+    };
+
+    final early = await create('pk_early');
+    final sdk = await create('pk_live');
+    final other = await create('pk_other');
+    // Nothing listens before collectNativeCrashes; the startup read picks the report up later.
+    expect(await deliver([crash]), false);
+    expect(natives(sdk), 0);
+    expect(await sdk.collectNativeCrashes(), 0);
+    expect(await other.collectNativeCrashes(), 0);
+    expect(await deliver([crash]), true);
+    expect(natives(sdk), 1);
+    expect(natives(other), 1);
+    expect(natives(early), 0);
+    final error = sdk.recentErrors.last;
+    expect(error['type'], 'MetricKitCrash');
+    expect(error['fatal'], true);
+    expect(error['ctx']['buildNumber'], '7');
+    expect(error.containsKey('sessionId'), false);
+    // MetricKit later lists the same payload in pastDiagnosticPayloads.
+    await deliver([crash]);
+    waiting = [crash];
+    expect(await sdk.collectNativeCrashes(), 0);
+    expect(natives(sdk), 1);
+    sdk.close();
+    final restarted = await create('pk_live');
+    expect(await restarted.collectNativeCrashes(), 0);
+    restarted.close();
+
+    const hang = {'type': 'AppHang', 'ts': 400, 'fatal': false};
+    other.configureConsent(crashes: false);
+    await deliver([hang]);
+    other.configureConsent(crashes: true);
+    expect(natives(other), 0);
+    // Without consent the report was not consumed, so it still goes out once allowed.
+    await deliver([hang]);
+    expect(natives(other), 1);
+    other.close();
+    expect(
+        await deliver([
+          {'type': 'MetricKitCrash', 'ts': 500}
+        ]),
+        false);
+    expect(natives(other), 1);
+    early.close();
+    messenger.setMockMethodCallHandler(channel, null);
+  });
   test('campaign attribution keeps only allowed fields', () async {
     expect(
         PulsoCampaign.fromUri(Uri.parse(

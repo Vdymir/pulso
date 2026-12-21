@@ -161,7 +161,7 @@ responses so rejected outcomes (4xx other than 408 and 429) are dropped instead 
 ```kotlin
 // iosMain
 val uninstall = pulso.installCrashHandler()    // unhandled Kotlin exceptions (setUnhandledExceptionHook)
-pulso.collectNativeCrashes()                    // MetricKit crash diagnostics
+pulso.collectNativeCrashes(worker)              // MetricKit crashes and hangs, forwarded on worker as delivered
 
 // androidMain / jvmMain
 val uninstall = pulso.installCrashHandler()    // Thread default uncaught exception handler
