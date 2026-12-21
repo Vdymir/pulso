@@ -54,6 +54,12 @@ Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `
 
 Los administradores abren **Seguridad**, junto a **Acceso**, para ver recomendaciones sobre este servidor y el registro de actividad. El registro guarda quién cambió qué, cuándo y desde qué dirección: inicios de sesión, intentos fallidos, accesos denegados y cada cambio en miembros, tokens, apps, ajustes de privacidad, flags, incidencias y feedback. Nunca guarda contraseñas, tokens, enlaces de invitación ni secretos de webhooks, y conserva las entradas 365 días. Detrás de un proxy inverso, la dirección es la del proxy, porque Pulso no confía en las cabeceras reenviadas. Los tokens de API no pueden leer el registro, así que los scripts llaman a `GET /api/audit` con `ADMIN_TOKEN`. Consulta [Registro de actividad y Centro de seguridad](/es/docs/reference/security/#registro-de-actividad-y-centro-de-seguridad) para ver cada acción, cada comprobación y cómo corregirla.
 
+## Salud y estado del sistema
+
+`GET /health` no necesita credenciales. Lee la base de datos y responde 200 `{"ok":true}`, o 503 `{"ok":false}` si la lectura falla, así que puedes apuntar ahí tu balanceador o monitor de disponibilidad. La imagen incluye un `HEALTHCHECK` que la consulta cada 30 segundos, y `docker compose ps` muestra el resultado. Docker no reinicia por sí solo un contenedor no saludable.
+
+Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de la base y de su WAL, el espacio reutilizable dentro de ella, el espacio libre de su volumen y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Avisa cuando queda libre menos del 20 % del volumen o el WAL supera 1 GiB, y marca un riesgo por debajo del 5 % o cuando el WAL ya no cabe en el espacio libre. Los scripts llaman a `GET /api/system` con `ADMIN_TOKEN`.
+
 ## Conserva la base de datos
 
 Compose monta el volumen pulso-data en `/data`. Respalda `/data/pulso.db` con una herramienta compatible con SQLite. Prueba la restauración en un entorno separado antes de actualizar. Conserva el volumen al reemplazar el contenedor.

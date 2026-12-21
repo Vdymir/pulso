@@ -25,7 +25,20 @@ check() {
   printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
     curl --retry 8 --retry-all-errors --retry-delay 1 -fsS -H @- "http://$endpoint/api/apps"
 }
+healthy() {
+  local container status
+  container=$(compose ps -q pulso)
+  for _ in $(seq 60); do
+    status=$(docker inspect --format '{{.State.Health.Status}}' "$container")
+    [ "$status" = healthy ] && return
+    sleep 1
+  done
+  echo "Container is $status, not healthy" >&2
+  docker inspect --format '{{json .State.Health.Log}}' "$container" >&2
+  return 1
+}
 check >/dev/null
+healthy
 endpoint=$(compose port pulso 4318)
 printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
   curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"Container test"}' "http://$endpoint/api/apps" >/dev/null

@@ -54,6 +54,12 @@ For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_T
 
 Admins open **Security**, next to **Access**, to see recommendations about this server and the activity log. The activity log records who changed what, when and from which client address: sign-ins, failed sign-ins, denied requests and every change to members, tokens, apps, privacy settings, flags, issues and feedback. It never stores passwords, tokens, invite links or webhook secrets, and keeps entries for 365 days. Behind a reverse proxy, the address is the proxy's, because Pulso doesn't trust forwarded headers. API tokens can't read the log, so scripts call `GET /api/audit` with `ADMIN_TOKEN`. See [Audit log and Security Center](/docs/reference/security/#audit-log-and-security-center) for every action, every check and how to fix it.
 
+## Health and system status
+
+`GET /health` needs no credential. It reads from the database and answers 200 `{"ok":true}`, or 503 `{"ok":false}` when that fails, so point your load balancer or uptime monitor at it. The image has a `HEALTHCHECK` that calls it every 30 seconds, and `docker compose ps` shows the result. Docker doesn't restart an unhealthy container by itself.
+
+Admins open **Security**, then **System**, to see the Pulso and Bun versions, the size of the database and its WAL, the reusable space inside it, the free space of its volume and the events each app received in the last 24 hours and 7 days. It warns when less than 20% of the volume is free or the WAL is larger than 1 GiB, and reports a risk below 5% or when the WAL no longer fits in the free space. Scripts call `GET /api/system` with `ADMIN_TOKEN`.
+
 ## Preserve the database
 
 Compose mounts the pulso-data volume at `/data`. Back up `/data/pulso.db` using a SQLite-aware backup tool. Test a restore in a separate environment before upgrades. Avoid deleting the volume when replacing the container.
