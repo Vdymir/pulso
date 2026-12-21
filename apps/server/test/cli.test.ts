@@ -105,3 +105,59 @@ describe("pulso CLI usage", () => {
     expect(missing.err.split("\n")[0]).toBe("--app needs a value");
   });
 });
+
+describe("pulso plan check", () => {
+  const file = new URL("../../../protocol/events.json", import.meta.url).pathname;
+  it("rejects invalid windows and unsupported commands before contacting a server", () => {
+    const args = ["--endpoint", "https://example.invalid", "--app", "demo", "--file", file];
+    expect(cli(["plan", "check", ...args, "--days", "91", "--lang", "es"]).err).toContain("1 a 90");
+    expect(cli(["plan", "update", ...args]).code).toBe(1);
+    expect(cli(["plan", "check", ...args, "--dry-run"]).code).toBe(1);
+  });
+
+  it("checks the app with a scoped token and reserves exit 2 for strict differences", async () => {
+    const requests: unknown[] = [];
+    let driftEvents = 1;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(req) {
+        requests.push([req.method, new URL(req.url).pathname, req.headers.get("authorization"), await req.json()]);
+        return Response.json({ summary: { driftEvents, missingEvents: 0, unexpectedEvents: 0 } });
+      },
+    });
+    try {
+      const run = async (...flags: string[]) => {
+        const proc = Bun.spawn(
+          [
+            "bun",
+            new URL("../../../packages/cli/index.js", import.meta.url).pathname,
+            "plan",
+            "check",
+            "--endpoint",
+            server.url.href,
+            "--app",
+            "-demo",
+            "--file",
+            file,
+            ...flags,
+          ],
+          { env: { ...process.env, PULSO_API_TOKEN: "pat_test" }, stdout: "pipe", stderr: "pipe" },
+        );
+        const out = await new Response(proc.stdout).text();
+        expect(JSON.parse(out).summary.driftEvents).toBe(driftEvents);
+        return proc.exited;
+      };
+      expect(await run()).toBe(0);
+      expect(await run("--strict")).toBe(2);
+      driftEvents = 0;
+      expect(await run("--strict", "--days", "7")).toBe(0);
+      const plan = await Bun.file(file).json();
+      expect(requests).toEqual(
+        [30, 30, 7].map((days) => ["POST", "/api/apps/-demo/plan-check", "Bearer pat_test", { plan, days }]),
+      );
+    } finally {
+      await server.stop(true);
+    }
+  });
+});

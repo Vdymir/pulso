@@ -10,6 +10,7 @@ Command-line tool for [Pulso](https://github.com/Vdymir/pulso), the self-hosted,
 
   | Command                                                         | Credential                                                                                                    |
   | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `plan check`                                                    | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                                          |
   | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
   | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
 
@@ -216,3 +217,13 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 ## License
 
 [MIT](https://github.com/Vdymir/pulso/blob/main/packages/cli/LICENSE)
+
+## Compare a plan with stored events
+
+Run this from the repository root with a server that supports `POST /api/apps/:appId/plan-check`. Set `PULSO_API_TOKEN` through your CI secret store and replace `APP_ID` with the app ID.
+
+```sh
+pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
+```
+
+The command prints the JSON report to stdout. The window defaults to 30 days (1–90). Property checks sample up to the newest 1,000 records per planned event. An event missing in this window may simply be infrequent. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. The comparison does not change the plan or any stored events.
