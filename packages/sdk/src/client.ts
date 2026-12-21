@@ -1,6 +1,7 @@
 import { CAMPAIGN_EVENT, cleanCampaign } from "./campaign.js";
 import { createBreadcrumbs, createRateLimiter, errorFields, isIgnored } from "./errors.js";
 import type { createFeedback } from "./feedback.js";
+import type { createSurveys, SurveyIdentity, SurveyKind } from "./surveys.js";
 import { createFlagStore, type FlagContext, readEnabled, readFlag } from "./flags.js";
 import { installGlobalHandlers } from "./handlers.js";
 
@@ -29,6 +30,9 @@ import type {
   Span,
   SpanParent,
   SpanStatus,
+  Survey,
+  SurveyAnswers,
+  SurveyOutcomeStatus,
 } from "./types.js";
 import { allowsPropagation, formatTraceparent, hexId, parseTraceparent, type TraceContext } from "./trace.js";
 import { normalizeUrl } from "./url.js";
@@ -74,6 +78,7 @@ const SECRET_PREFIXES = ["sk_", "pat_", "rcw_", "Bearer "];
 const secretPrefix = (key: string | null | undefined) => SECRET_PREFIXES.find((prefix) => key?.trim().startsWith(prefix));
 
 const rejectDisabled = () => Promise.reject(new PulsoDisabledError());
+const ignored = (): Promise<SurveyOutcomeStatus> => Promise.resolve("ignored");
 
 /** Cliente inerte con la misma API: flags = defaults, sin red, sin storage, sin handlers. */
 const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> => {
@@ -119,6 +124,12 @@ const createDisabledClient = <F extends Flags>(defaults: Flags): PulsoClient<F> 
     requestFeature: rejectDisabled,
     reportBug: rejectDisabled,
     pendingFeedback: () => 0,
+    surveys: () => Promise.resolve([]),
+    onSurvey: () => noop,
+    surveyShown: ignored,
+    dismissSurvey: ignored,
+    completeSurvey: ignored,
+    pendingSurveyResponses: () => 0,
     flush: () => Promise.resolve(),
     close: noop,
   };
@@ -168,6 +179,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     session: `${ns}:session`,
     owner: `${ns}:owner`,
     version: `${ns}:version`,
+    surveyOutbox: `${ns}:surveys`,
+    surveysDone: `${ns}:surveys:done`,
   };
 
   // ───────── Contexto ─────────
@@ -340,6 +353,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     sessions.touch();
     emit({ ...base(), kind: "track", name, ...(Object.keys(props).length > 0 ? { props } : {}) });
     breadcrumbs.add("track", name);
+    triggerSurveys(name);
   };
   let lifecycleStarted = false;
   let opened = false;
@@ -368,6 +382,64 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (hadState !== null) detectInstall(storedVersion, hadState);
     if (options.appState?.currentState === "background") inBackground = true;
     if (!inBackground) appOpened();
+  };
+
+  // ───────── Surveys (loaded on first use, like feedback) ─────────
+  type Surveys = ReturnType<typeof createSurveys>;
+  let surveyStore: Surveys | undefined;
+  let loadingSurveys: Promise<Surveys> | undefined;
+  const surveyListeners = new Set<(survey: Survey) => void>();
+  const surveysAllowed = () => analytics && !closed;
+  const surveyIdentity = (): SurveyIdentity => ({
+    platform,
+    ...(ctx.appVersion !== undefined ? { appVersion: ctx.appVersion } : {}),
+    ...(userId ? { userId } : {}),
+    ...(anonymousId ? { anonymousId } : {}),
+  });
+  const getSurveys = () =>
+    (loadingSurveys ??= import("./surveys.js")
+      .then((module) => {
+        if (closed) throw new PulsoClosedError();
+        return (surveyStore = module.createSurveys({
+          transport,
+          writer,
+          read,
+          outboxKey: keys.surveyOutbox,
+          doneKey: keys.surveysDone,
+          ready: () => ready,
+          allowed: surveysAllowed,
+          identity: surveyIdentity,
+          sessionId: () => sessions.id,
+          maxAgeMs: options.refreshIntervalMs && options.refreshIntervalMs > 0 ? options.refreshIntervalMs : 5 * 60_000,
+          listeners: () => surveyListeners,
+          log,
+        }));
+      })
+      .catch((error) => {
+        loadingSurveys = undefined;
+        throw error;
+      }));
+  /** Survey triggers never block or delay `track`. */
+  const triggerSurveys = (name: string) => {
+    if (surveyListeners.size === 0) return;
+    void getSurveys()
+      .then((store) => store.trigger(name))
+      .catch((e) => log("could not check survey triggers", e));
+  };
+  const recordSurvey = async (kind: SurveyKind, surveyId: string, answers?: SurveyAnswers): Promise<SurveyOutcomeStatus> => {
+    const ts = Date.now();
+    if (!surveysAllowed()) return "ignored";
+    if (typeof surveyId !== "string" || !surveyId) {
+      log("survey outcome without a survey ID, ignored");
+      return "ignored";
+    }
+    try {
+      const store = await getSurveys();
+      return await store.record(kind, surveyId, answers === undefined ? undefined : { ...answers }, ts);
+    } catch (e) {
+      log("could not record the survey outcome", e);
+      return "ignored";
+    }
   };
 
   // ───────── Arranque (sin red; diferido para no alargar la carga del módulo) ─────────
@@ -407,6 +479,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     const hadState =
       anonymousIdStored === null ? null : anonymousIdStored || cachedFlags !== null || storedSession !== null || owner !== null;
     const switched = typeof owner === "string" && owner !== userId;
+    // Another person: the surveys the previous one completed or dismissed may be offered again.
+    if (switched) void writer.remove(keys.surveysDone);
     anonymousId = switched && useAnonymousId ? randomId() : anon;
     if (switched && anonymousId) void writer.raw(keys.anon, anonymousId);
     void writer.json(keys.owner, () => userId);
@@ -427,6 +501,11 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         STORAGE_TIMEOUT_MS,
         undefined,
       );
+    }
+    const pendingSurveys = await read(keys.surveyOutbox);
+    // The outbox loads in the background once `ready` resolves, and `flush` waits for it.
+    if (!closed && analytics && Array.isArray(pendingSurveys) && pendingSurveys.length) {
+      await within(getSurveys().then(noop), STORAGE_TIMEOUT_MS, undefined);
     }
   })().catch((e) => log("could not read the cache", e));
 
@@ -676,6 +755,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     if (!opts.keepalive) await ready;
     await queue.flush(opts.keepalive);
     if (feedback && feedback.pending() > 0 && !opts.keepalive) await feedback.flush();
+    if (surveyStore && !opts.keepalive) {
+      await surveyStore.loaded;
+      if (surveyStore.pending() > 0) await surveyStore.flush();
+    }
   };
 
   const routeOf = (name: string) => {
@@ -729,6 +812,9 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     void writer.json(keys.owner, () => userId);
     sessions.rotate();
     flagStore.resetEtag();
+    surveyStore?.drop();
+    surveyStore?.clearExclusions();
+    if (!surveyStore) void writer.remove(keys.surveysDone);
   };
   const client: PulsoClient<F> = {
     enabled: true,
@@ -770,7 +856,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       }
       const changed = next !== userId;
       userId = next;
-      if (changed) flagStore.resetEtag();
+      if (changed) {
+        flagStore.resetEtag();
+        surveyStore?.drop();
+      }
       const safeTraits = safeRecord(traits);
       if (next && (changed || safeTraits)) {
         await ready;
@@ -802,8 +891,10 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (!analytics || closed) return;
       sessions.touch();
       const safe = safeRecord({ ...superProps, ...props });
-      emit({ ...base(), kind: "track", name: clip(name, LIMITS.name), ...(safe ? { props: safe } : {}) });
+      const event = clip(name, LIMITS.name);
+      emit({ ...base(), kind: "track", name: event, ...(safe ? { props: safe } : {}) });
       breadcrumbs.add("track", name);
+      triggerSurveys(event);
     },
     trackCampaign: (campaign) => {
       if (!analytics || closed) return;
@@ -813,6 +904,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       // Only the campaign fields: no super properties, URL or referrer.
       emit({ ...base(), kind: "track", name: CAMPAIGN_EVENT, props });
       breadcrumbs.add("track", CAMPAIGN_EVENT);
+      triggerSurveys(CAMPAIGN_EVENT);
     },
     screenDuration: (name, ms) => {
       const route = routeOf(name);
@@ -851,6 +943,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         queue.clear((e) => e.kind !== "error");
         breadcrumbs.clear();
         history = [];
+        surveyStore?.drop();
+        surveyStore?.clearOutbox();
       } else if (anonymousId) sessions.rotate();
       notifyConsent();
     },
@@ -947,6 +1041,32 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     reportBug: (payload) => submitFeedback("bug", payload, { recentErrors: [...recentErrors], breadcrumbs: breadcrumbs.get() }),
     pendingFeedback: () => feedback?.pending() ?? 0,
 
+    surveys: async () => {
+      if (!surveysAllowed()) return [];
+      try {
+        return await (await getSurveys()).list();
+      } catch (e) {
+        log("could not read surveys", e);
+        return [];
+      }
+    },
+    onSurvey: (listener) => {
+      const first = surveyListeners.size === 0;
+      surveyListeners.add(listener);
+      if (first && surveysAllowed()) {
+        void getSurveys()
+          .then((store) => store.prefetch())
+          .catch((e) => log("could not load surveys", e));
+      }
+      return () => {
+        surveyListeners.delete(listener);
+      };
+    },
+    surveyShown: (surveyId) => recordSurvey("shown", surveyId),
+    dismissSurvey: (surveyId) => recordSurvey("dismissed", surveyId),
+    completeSurvey: (surveyId, answers) => recordSurvey("completed", surveyId, answers ?? {}),
+    pendingSurveyResponses: () => surveyStore?.pending() ?? 0,
+
     flush,
     close: () => {
       if (closed) return;
@@ -961,6 +1081,8 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
         }
       queue.close();
       feedback?.close();
+      surveyStore?.close();
+      surveyListeners.clear();
       consentListeners.clear();
       flagStore.clearListeners();
       transport.close();

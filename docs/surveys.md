@@ -119,7 +119,95 @@ Apps use two public endpoints with the app's public key: `POST /v1/surveys` to g
 
 ## SDKs
 
-SDK support is coming in the next release. Until then, an app can call the two endpoints directly as described in the protocol.
+Every SDK has the same calls, and your app draws the survey with its own components:
+
+| Step                                      | JavaScript and React                         | Swift                                                                           | Kotlin (Android)                                | Kotlin Multiplatform                           | Flutter                                       |
+| ----------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| Surveys this person may see now           | `await pulso.surveys()`                      | `await client.surveys()`                                                        | `client.surveys().get()`                        | `pulso.surveys()`                              | `await client.surveys()`                      |
+| Open a survey when its trigger is tracked | `pulso.onSurvey(fn)` returns a stop function | `await client.onSurvey { … }` returns a token for `removeSurveyListener(token)` | `client.onSurvey { … }` returns a stop function | `pulso.onSurvey { … }` returns a stop function | `client.onSurvey(fn)` returns a stop function |
+| The survey is on screen                   | `surveyShown(id)`                            | `surveyShown(id)`                                                               | `surveyShown(id)`                               | `surveyShown(id)`                              | `surveyShown(id)`                             |
+| The person closed it                      | `dismissSurvey(id)`                          | `dismissSurvey(id)`                                                             | `dismissSurvey(id)`                             | `dismissSurvey(id)`                            | `dismissSurvey(id)`                           |
+| The person submitted it                   | `completeSurvey(id, answers)`                | `completeSurvey(id, answers:)`                                                  | `completeSurvey(id, answers)`                   | `completeSurvey(id, answers)`                  | `completeSurvey(id, answers)`                 |
+| Outcomes not sent yet                     | `pendingSurveyResponses()`                   | `pendingSurveyResponses`                                                        | `pendingSurveyResponses().get()`                | `pendingSurveyResponses`                       | `pendingSurveyResponses`                      |
+
+A survey has `id`, `name`, `trigger` (the event that opens it, or null) and `questions`. Each question has `id`, `type` (`rating`, `nps`, `single`, `multiple` or `text`), `prompt`, `required`, `choices` for `single` and `multiple`, and optional `lowLabel` and `highLabel` for the scale. Answers are keyed by question ID:
+
+| Question type    | JavaScript and Flutter | Swift (`PulsoSurveyAnswer`) | Kotlin and KMP |
+| ---------------- | ---------------------- | --------------------------- | -------------- |
+| `rating`, `nps`  | whole number           | `.number(9)`                | `Int`          |
+| `single`, `text` | string                 | `.text("Fast")`             | `String`       |
+| `multiple`       | list of choices        | `.choices(["Charts"])`      | `List<String>` |
+
+Leave out optional questions the person skipped. The server checks the answers and refuses the outcome if they don't match the questions.
+
+```ts
+// JavaScript (web, React Native, Node)
+const stop = pulso.onSurvey((survey) => openSurveySheet(survey)); // after track("checkout_completed")
+pulso.surveyShown(survey.id);
+await pulso.completeSurvey(survey.id, { nps: 9, uses: ["Charts"], why: "Faster charts" }); // "sent" | "queued" | "dropped" | "ignored"
+pulso.dismissSurvey(survey.id);
+const surveys = await pulso.surveys(); // also the surveys without a trigger
+```
+
+```tsx
+// React: one useSurvey() in the component that draws surveys
+import { useSurvey } from "@vdymirlabs/pulso/react";
+
+function SurveySheet() {
+  const { survey, shown, dismiss, complete } = useSurvey();
+  useEffect(() => {
+    if (survey) shown();
+  }, [survey, shown]);
+  if (!survey) return null;
+  return <MySurveyForm survey={survey} onClose={dismiss} onSubmit={(answers) => complete(answers)} />;
+}
+```
+
+```swift
+// Swift: listeners run on the client actor, so hop to the main actor for UI work
+let token = await client.onSurvey { survey in Task { @MainActor in model.survey = survey } }
+await client.surveyShown(survey.id)
+await client.completeSurvey(survey.id, answers: ["nps": .number(9), "uses": .choices(["Charts"]), "why": .text("Faster charts")])
+await client.dismissSurvey(survey.id)
+let surveys = await client.surveys()
+await client.removeSurveyListener(token)
+```
+
+```kotlin
+// Android: the listener runs on the SDK's worker thread, and get() blocks, so call it off the main thread
+val stop = client.onSurvey { survey -> mainHandler.post { showSurvey(survey) } }
+client.surveyShown(survey.id)
+client.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Faster charts"))
+client.dismissSurvey(survey.id)
+val surveys = client.surveys().get()
+```
+
+```kotlin
+// Kotlin Multiplatform: blocking calls, like flush(); run them on a background worker
+val stop = pulso.onSurvey { survey -> showSurvey(survey) }
+pulso.surveyShown(survey.id)
+pulso.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Faster charts"))
+pulso.dismissSurvey(survey.id)
+val surveys = pulso.surveys()
+```
+
+```dart
+// Flutter
+final stop = client.onSurvey((survey) => showSurvey(survey));
+await client.surveyShown(survey.id);
+await client.completeSurvey(survey.id, {'nps': 9, 'uses': ['Charts'], 'why': 'Faster charts'});
+await client.dismissSurvey(survey.id);
+final surveys = await client.surveys();
+```
+
+How the SDKs behave:
+
+- **Consent.** Surveys follow analytics consent. Without it, or on a disabled or closed client, `surveys()` is empty, listeners never fire, outcomes are ignored and nothing is sent.
+- **Fetching.** The list is kept in memory and fetched again when it is older than the flag refresh interval (five minutes by default), with one request at a time. A network error keeps the previous list. `identify` and `reset` drop it, so the next read asks for the new person.
+- **Triggers.** When `track` records an event, including the ones an SDK tracks by itself such as `app_open`, the first matching survey that wasn't completed or dismissed opens through `onSurvey`, at most once per survey while the app runs. `track` never waits for it: if the list is missing or old, the SDK fetches it first and then calls the listeners. Fetching for triggers starts once a listener is registered. Surveys without a trigger never open by themselves; show them from `surveys()` when it suits your app. Kotlin Multiplatform has no scheduler of its own: with a fresh list the listener fires at the end of `track()`, otherwise at the next `flush()` or `surveys()` call.
+- **Outcomes.** Each outcome is saved on the device first, like feedback, so it survives restarts and is sent in order. Network errors, 408, 429 and 5xx are retried with the same ID; any other 4xx drops the outcome. JavaScript returns `"sent"`, `"queued"`, `"dropped"` or `"ignored"`; Kotlin and KMP return `true` once everything queued was sent, like feedback; Swift and Flutter wait for one delivery attempt.
+- **Once per person.** `completeSurvey` and `dismissSurvey` remember the survey on the device right away, so it is never offered again, even offline. `surveyShown` doesn't. `reset()` forgets them for the next person, and keeps the outcomes still waiting to be sent.
+- **Newer servers.** A question of a type the SDK doesn't know is left out, and the whole survey when that question is required or no question is left.
 
 ## Privacy
 

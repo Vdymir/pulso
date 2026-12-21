@@ -127,28 +127,30 @@ It then stores the current value. Without `app.version` there is no install or u
 
 ## Client API
 
-| Method                                                                            | Purpose                                                                  |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `track(name, props?)`, `screen(name, props?)`                                     | Record a product event or screen view                                    |
-| `screenDuration(name, ms)`                                                        | Record foreground time without another screen view                       |
-| `setSuperProperties(props)`                                                       | Add properties to subsequent events and views                            |
-| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                 | Record where an app open came from ([attribution](attribution.md))       |
-| `identify(userId, traits?)`                                                       | Associate prior anonymous activity with the user and refresh flags       |
-| `reset()`                                                                         | Sign out, rotate the anonymous ID and start a new session                |
-| `linkRevenueCat(appUserId)`                                                       | Link a RevenueCat customer ID                                            |
-| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)`                      | Read feature flags or observe changes                                    |
-| `captureException(error, options?)`, `captureMessage(message)`                    | Report errors with optional tags, extra context or grouping fingerprints |
-| `addBreadcrumb({ category, message, data })`                                      | Attach context to subsequent errors                                      |
-| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)`   | Record performance measurements                                          |
-| `markAppReady({ startedAt })`                                                     | Record `app.start` once. The argument is optional.                       |
-| `beginSpan(name, attrs?, parent?)`, `span.child(name)`, `startScreenLoad(screen)` | Record spans in a W3C trace. See [performance](performance.md).          |
-| `startRequest(method, url, parent?)`                                              | Measure a request; add `headers` and call `end(status)`                  |
-| `sendFeedback`, `requestFeature`, `reportBug`                                     | Submit feedback. Offline submissions return `{ queued: true }`.          |
-| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)`                      | Read, update or observe collection preferences                           |
-| `setAnalytics(bool)`, `setErrorReporting(bool)`                                   | Toggle analytics and error reporting individually                        |
-| `flush({ keepalive })`, `close()`                                                 | Attempt delivery or release resources. Await flush before closing.       |
+| Method                                                                            | Purpose                                                                                       |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `track(name, props?)`, `screen(name, props?)`                                     | Record a product event or screen view                                                         |
+| `screenDuration(name, ms)`                                                        | Record foreground time without another screen view                                            |
+| `setSuperProperties(props)`                                                       | Add properties to subsequent events and views                                                 |
+| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                 | Record where an app open came from ([attribution](attribution.md))                            |
+| `identify(userId, traits?)`                                                       | Associate prior anonymous activity with the user and refresh flags                            |
+| `reset()`                                                                         | Sign out, rotate the anonymous ID and start a new session                                     |
+| `linkRevenueCat(appUserId)`                                                       | Link a RevenueCat customer ID                                                                 |
+| `getFlag(key, fallback?)`, `isEnabled(key)`, `subscribe(fn)`                      | Read feature flags or observe changes                                                         |
+| `captureException(error, options?)`, `captureMessage(message)`                    | Report errors with optional tags, extra context or grouping fingerprints                      |
+| `addBreadcrumb({ category, message, data })`                                      | Attach context to subsequent errors                                                           |
+| `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)`   | Record performance measurements                                                               |
+| `markAppReady({ startedAt })`                                                     | Record `app.start` once. The argument is optional.                                            |
+| `beginSpan(name, attrs?, parent?)`, `span.child(name)`, `startScreenLoad(screen)` | Record spans in a W3C trace. See [performance](performance.md).                               |
+| `startRequest(method, url, parent?)`                                              | Measure a request; add `headers` and call `end(status)`                                       |
+| `sendFeedback`, `requestFeature`, `reportBug`                                     | Submit feedback. Offline submissions return `{ queued: true }`.                               |
+| `surveys()`, `onSurvey(fn)`                                                       | Get the surveys to show, or open one when `track` records its trigger ([surveys](surveys.md)) |
+| `surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, answers)`             | Record a survey outcome: `"sent"`, `"queued"`, `"dropped"` or `"ignored"`                     |
+| `getConsent()`, `setConsent(changes)`, `onConsentChange(fn)`                      | Read, update or observe collection preferences                                                |
+| `setAnalytics(bool)`, `setErrorReporting(bool)`                                   | Toggle analytics and error reporting individually                                             |
+| `flush({ keepalive })`, `close()`                                                 | Attempt delivery or release resources. Await flush before closing.                            |
 
-React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`, `useFeedback`, `useFeatureRequest` and `useBugReport`. Feedback hooks expose the states `idle`, `sending`, `sent`, `queued` and `error`.
+React exports include `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`, `useFeedback`, `useFeatureRequest`, `useBugReport` and `useSurvey`. Feedback hooks expose the states `idle`, `sending`, `sent`, `queued` and `error`. `useSurvey()` returns `{ survey, shown, dismiss, complete }`: the survey that `onSurvey` opened, or null, and back to null after `dismiss()` or `complete(answers)`.
 
 ### Typed flags
 

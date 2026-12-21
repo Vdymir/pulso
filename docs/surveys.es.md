@@ -85,7 +85,95 @@ Las apps usan dos endpoints públicos con la clave pública de la app: `POST /v1
 
 ## SDK
 
-El soporte en los SDK llega en la próxima versión. Mientras tanto, una app puede llamar a los dos endpoints directamente como se describe en el protocolo.
+Todos los SDK tienen las mismas llamadas, y tu app dibuja la encuesta con sus propios componentes:
+
+| Paso                                       | JavaScript y React                                               | Swift                                                                              | Kotlin (Android)                                                    | Kotlin Multiplatform                                               | Flutter                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Encuestas que esta persona puede ver ahora | `await pulso.surveys()`                                          | `await client.surveys()`                                                           | `client.surveys().get()`                                            | `pulso.surveys()`                                                  | `await client.surveys()`                                          |
+| Abrir una encuesta al registrar su evento  | `pulso.onSurvey(fn)` devuelve una función para dejar de escuchar | `await client.onSurvey { … }` devuelve un token para `removeSurveyListener(token)` | `client.onSurvey { … }` devuelve una función para dejar de escuchar | `pulso.onSurvey { … }` devuelve una función para dejar de escuchar | `client.onSurvey(fn)` devuelve una función para dejar de escuchar |
+| La encuesta está en pantalla               | `surveyShown(id)`                                                | `surveyShown(id)`                                                                  | `surveyShown(id)`                                                   | `surveyShown(id)`                                                  | `surveyShown(id)`                                                 |
+| La persona la cerró                        | `dismissSurvey(id)`                                              | `dismissSurvey(id)`                                                                | `dismissSurvey(id)`                                                 | `dismissSurvey(id)`                                                | `dismissSurvey(id)`                                               |
+| La persona la envió                        | `completeSurvey(id, answers)`                                    | `completeSurvey(id, answers:)`                                                     | `completeSurvey(id, answers)`                                       | `completeSurvey(id, answers)`                                      | `completeSurvey(id, answers)`                                     |
+| Resultados aún sin enviar                  | `pendingSurveyResponses()`                                       | `pendingSurveyResponses`                                                           | `pendingSurveyResponses().get()`                                    | `pendingSurveyResponses`                                           | `pendingSurveyResponses`                                          |
+
+Una encuesta tiene `id`, `name`, `trigger` (el evento que la abre, o null) y `questions`. Cada pregunta tiene `id`, `type` (`rating`, `nps`, `single`, `multiple` o `text`), `prompt`, `required`, `choices` en `single` y `multiple`, y `lowLabel` y `highLabel` opcionales para la escala. Las respuestas van por ID de pregunta:
+
+| Tipo de pregunta | JavaScript y Flutter | Swift (`PulsoSurveyAnswer`) | Kotlin y KMP   |
+| ---------------- | -------------------- | --------------------------- | -------------- |
+| `rating`, `nps`  | número entero        | `.number(9)`                | `Int`          |
+| `single`, `text` | texto                | `.text("Fast")`             | `String`       |
+| `multiple`       | lista de opciones    | `.choices(["Charts"])`      | `List<String>` |
+
+Deja fuera las preguntas opcionales que la persona no respondió. El servidor comprueba las respuestas y rechaza el resultado si no encajan con las preguntas.
+
+```ts
+// JavaScript (web, React Native, Node)
+const stop = pulso.onSurvey((survey) => openSurveySheet(survey)); // tras track("checkout_completed")
+pulso.surveyShown(survey.id);
+await pulso.completeSurvey(survey.id, { nps: 9, uses: ["Charts"], why: "Faster charts" }); // "sent" | "queued" | "dropped" | "ignored"
+pulso.dismissSurvey(survey.id);
+const surveys = await pulso.surveys(); // también las encuestas sin evento
+```
+
+```tsx
+// React: un solo useSurvey() en el componente que dibuja las encuestas
+import { useSurvey } from "@vdymirlabs/pulso/react";
+
+function SurveySheet() {
+  const { survey, shown, dismiss, complete } = useSurvey();
+  useEffect(() => {
+    if (survey) shown();
+  }, [survey, shown]);
+  if (!survey) return null;
+  return <MySurveyForm survey={survey} onClose={dismiss} onSubmit={(answers) => complete(answers)} />;
+}
+```
+
+```swift
+// Swift: los listeners corren en el actor del cliente; pasa al actor principal para tocar la interfaz
+let token = await client.onSurvey { survey in Task { @MainActor in model.survey = survey } }
+await client.surveyShown(survey.id)
+await client.completeSurvey(survey.id, answers: ["nps": .number(9), "uses": .choices(["Charts"]), "why": .text("Faster charts")])
+await client.dismissSurvey(survey.id)
+let surveys = await client.surveys()
+await client.removeSurveyListener(token)
+```
+
+```kotlin
+// Android: el listener corre en el hilo del SDK y get() bloquea, así que llámalo fuera del hilo principal
+val stop = client.onSurvey { survey -> mainHandler.post { showSurvey(survey) } }
+client.surveyShown(survey.id)
+client.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Faster charts"))
+client.dismissSurvey(survey.id)
+val surveys = client.surveys().get()
+```
+
+```kotlin
+// Kotlin Multiplatform: llamadas bloqueantes, como flush(); ejecútalas en un worker en segundo plano
+val stop = pulso.onSurvey { survey -> showSurvey(survey) }
+pulso.surveyShown(survey.id)
+pulso.completeSurvey(survey.id, mapOf("nps" to 9, "uses" to listOf("Charts"), "why" to "Faster charts"))
+pulso.dismissSurvey(survey.id)
+val surveys = pulso.surveys()
+```
+
+```dart
+// Flutter
+final stop = client.onSurvey((survey) => showSurvey(survey));
+await client.surveyShown(survey.id);
+await client.completeSurvey(survey.id, {'nps': 9, 'uses': ['Charts'], 'why': 'Faster charts'});
+await client.dismissSurvey(survey.id);
+final surveys = await client.surveys();
+```
+
+Cómo se comportan los SDK:
+
+- **Consentimiento.** Las encuestas siguen el consentimiento de analítica. Sin él, o con un cliente desactivado o cerrado, `surveys()` está vacío, los listeners no se llaman, los resultados se ignoran y no se envía nada.
+- **Descarga.** La lista se guarda en memoria y se vuelve a pedir cuando es más antigua que el intervalo de refresco de los flags (cinco minutos por defecto), con una sola petición a la vez. Un error de red conserva la lista anterior. `identify` y `reset` la descartan, así que la siguiente lectura pide la de la nueva persona.
+- **Eventos que las abren.** Cuando `track` registra un evento, también los que un SDK registra solo como `app_open`, la primera encuesta que coincide y no se completó ni se descartó se abre con `onSurvey`, como mucho una vez por encuesta mientras la app sigue abierta. `track` nunca la espera: si falta la lista o es antigua, el SDK la pide primero y después llama a los listeners. Las descargas por eventos empiezan cuando hay al menos un listener. Las encuestas sin evento nunca se abren solas: muéstralas desde `surveys()` cuando convenga a tu app. Kotlin Multiplatform no tiene planificador propio: con la lista al día, el listener se llama al final de `track()`; si no, en la siguiente llamada a `flush()` o `surveys()`.
+- **Resultados.** Cada resultado se guarda primero en el dispositivo, como el feedback, así que sobrevive a los reinicios y se envía en orden. Los errores de red, 408, 429 y 5xx se reintentan con el mismo ID; cualquier otro 4xx descarta el resultado. JavaScript devuelve `"sent"`, `"queued"`, `"dropped"` o `"ignored"`; Kotlin y KMP devuelven `true` cuando todo lo pendiente se envió, como el feedback; Swift y Flutter esperan a un intento de envío.
+- **Una vez por persona.** `completeSurvey` y `dismissSurvey` recuerdan la encuesta en el dispositivo al momento, así que no se vuelve a ofrecer, ni siquiera sin conexión. `surveyShown` no. `reset()` las olvida para la siguiente persona y conserva los resultados que aún esperan envío.
+- **Servidores más nuevos.** Una pregunta de un tipo que el SDK no conoce se deja fuera, y la encuesta entera si esa pregunta es obligatoria o no queda ninguna.
 
 ## Privacidad
 

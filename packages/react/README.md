@@ -84,15 +84,16 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-react react
 
 ## Usage
 
-| Export                                                   | Purpose                                                                     |
-| -------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `PulsoProvider`                                          | Makes a client available to hooks. Mount one at the root                    |
-| `usePulso()`                                             | Returns the client. Throws outside `PulsoProvider`                          |
-| `useScreen(name, props?)`                                | Records a screen view on mount and when `name` changes                      |
-| `useTrack()`                                             | Stable `track(name, props?)` callback for event handlers                    |
-| `useFlag(key, fallback?)`, `useFlags()`                  | Read flags and rerender when they change                                    |
-| `useFeedback()`, `useBugReport()`, `useFeatureRequest()` | Submit feedback with `idle`, `sending`, `sent`, `queued` and `error` states |
-| `PulsoErrorBoundary`                                     | Reports render errors and renders `fallback`                                |
+| Export                                                   | Purpose                                                                            |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `PulsoProvider`                                          | Makes a client available to hooks. Mount one at the root                           |
+| `usePulso()`                                             | Returns the client. Throws outside `PulsoProvider`                                 |
+| `useScreen(name, props?)`                                | Records a screen view on mount and when `name` changes                             |
+| `useTrack()`                                             | Stable `track(name, props?)` callback for event handlers                           |
+| `useFlag(key, fallback?)`, `useFlags()`                  | Read flags and rerender when they change                                           |
+| `useFeedback()`, `useBugReport()`, `useFeatureRequest()` | Submit feedback with `idle`, `sending`, `sent`, `queued` and `error` states        |
+| `useSurvey()`                                            | The survey to show after its trigger event, with `shown`, `dismiss` and `complete` |
+| `PulsoErrorBoundary`                                     | Reports render errors and renders `fallback`                                       |
 
 ### Feature flags
 
@@ -130,6 +131,26 @@ function ReportBug() {
 ```
 
 Bug reports include the recent errors and breadcrumbs. Pass `screenshot` as a data URL to attach an image.
+
+### Surveys
+
+`useSurvey()` holds the [survey](https://github.com/Vdymir/pulso/blob/main/docs/surveys.md) that `onSurvey` opened when `track` recorded its trigger event, or null. `dismiss()` and `complete(answers)` record the outcome and move on to the next triggered survey, if any. Use it once, in the component that draws surveys.
+
+```tsx
+import { useEffect } from "react";
+import { useSurvey } from "@vdymirlabs/pulso-react";
+
+function SurveySheet() {
+  const { survey, shown, dismiss, complete } = useSurvey();
+  useEffect(() => {
+    if (survey) shown(); // reported once per survey
+  }, [survey, shown]);
+  if (!survey) return null;
+  return <MySurveyForm survey={survey} onClose={dismiss} onSubmit={(answers) => complete(answers)} />;
+}
+```
+
+`complete` resolves with `"sent"`, `"queued"`, `"dropped"` or `"ignored"`. Answers are keyed by question ID: a whole number for `rating` and `nps`, a string for `single` and `text`, and a list of choices for `multiple`.
 
 ### Error boundary
 

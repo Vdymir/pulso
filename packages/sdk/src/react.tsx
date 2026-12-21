@@ -21,6 +21,9 @@ import type {
   AnyPulsoClient,
   PulsoClient,
   RegisteredFlags,
+  Survey,
+  SurveyAnswers,
+  SurveyOutcomeStatus,
 } from "./types.js";
 
 export * from "./index.js";
@@ -130,6 +133,48 @@ export const useFeedback = () => useSubmission(sendFeedback);
 export const useFeatureRequest = () => useSubmission(requestFeature);
 /** Submit a bug report with recent errors and breadcrumbs. */
 export const useBugReport = () => useSubmission(reportBug);
+
+/**
+ * The survey to show now, fed by `onSurvey` when `track` records a survey's trigger event. Call `shown()` once it is on
+ * screen, then `dismiss()` or `complete(answers)`; both clear `survey`, which then moves to the next triggered survey,
+ * if any. Use it once, in the component that draws surveys.
+ */
+export const useSurvey = (): {
+  survey: Survey | null;
+  shown: () => void;
+  dismiss: () => void;
+  complete: (answers: SurveyAnswers) => Promise<SurveyOutcomeStatus>;
+} => {
+  const client = usePulso();
+  const [waiting, setWaiting] = useState<readonly Survey[]>([]);
+  const reported = useRef(new Set<string>());
+  useEffect(
+    () => client.onSurvey((next) => setWaiting((list) => (list.some((s) => s.id === next.id) ? list : [...list, next]))),
+    [client],
+  );
+  const survey = waiting[0] ?? null;
+  const finish = useCallback((id: string) => setWaiting((list) => list.filter((s) => s.id !== id)), []);
+  const shown = useCallback(() => {
+    // Effects run twice in development: the survey is reported once.
+    if (!survey || reported.current.has(survey.id)) return;
+    reported.current.add(survey.id);
+    void client.surveyShown(survey.id);
+  }, [client, survey]);
+  const dismiss = useCallback(() => {
+    if (!survey) return;
+    finish(survey.id);
+    void client.dismissSurvey(survey.id);
+  }, [client, survey, finish]);
+  const complete = useCallback(
+    (answers: SurveyAnswers): Promise<SurveyOutcomeStatus> => {
+      if (!survey) return Promise.resolve("ignored");
+      finish(survey.id);
+      return client.completeSurvey(survey.id, answers);
+    },
+    [client, survey, finish],
+  );
+  return { survey, shown, dismiss, complete };
+};
 
 interface BoundaryProps {
   children?: ReactNode;

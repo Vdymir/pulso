@@ -2,7 +2,7 @@
 
 English · [Español](https://github.com/Vdymir/pulso/blob/main/packages/sdk/README.es.md)
 
-The core JavaScript SDK for [Pulso](https://github.com/Vdymir/pulso), a self-hosted, open-source app analytics platform. One dependency-free client records product events, screen views, sessions, errors, performance spans with W3C trace context, and user feedback, and reads feature flags, in browsers, React Native, Expo and Node.js. It batches events, keeps an offline queue when storage is available and retries failed deliveries. Use it on its own, or together with the optional integrations such as [`@vdymirlabs/pulso-react`](https://www.npmjs.com/package/@vdymirlabs/pulso-react).
+The core JavaScript SDK for [Pulso](https://github.com/Vdymir/pulso), a self-hosted, open-source app analytics platform. One dependency-free client records product events, screen views, sessions, errors, performance spans with W3C trace context, user feedback and survey answers, and reads feature flags and surveys, in browsers, React Native, Expo and Node.js. It batches events, keeps an offline queue when storage is available and retries failed deliveries. Use it on its own, or together with the optional integrations such as [`@vdymirlabs/pulso-react`](https://www.npmjs.com/package/@vdymirlabs/pulso-react).
 
 ## Prerequisites
 
@@ -173,6 +173,20 @@ const result = await pulso.reportBug({ message: "The export button does nothing"
 if (result.queued) console.log("Saved offline, it will be sent later");
 await pulso.requestFeature({ message: "Add a weekly summary email" });
 ```
+
+### Surveys
+
+[Surveys](https://github.com/Vdymir/pulso/blob/main/docs/surveys.md) are headless: Pulso delivers the questions and records the outcomes, and your app draws them. They need analytics consent.
+
+```ts
+const stop = pulso.onSurvey((survey) => openSurveySheet(survey)); // when track() records the survey's trigger event
+pulso.surveyShown(survey.id); // once it is on screen
+const status = await pulso.completeSurvey(survey.id, { nps: 9, uses: ["Charts"] }); // "sent", "queued", "dropped" or "ignored"
+pulso.dismissSurvey(survey.id); // closed without finishing
+const surveys = await pulso.surveys(); // every survey this person may see now, including those without a trigger
+```
+
+Outcomes are saved on the device and retried until the server answers. Completed and dismissed surveys are never offered again on the device. In React, `useSurvey()` from `@vdymirlabs/pulso/react` returns `{ survey, shown, dismiss, complete }`.
 
 ### Campaign attribution
 

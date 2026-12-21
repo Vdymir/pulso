@@ -1,6 +1,6 @@
 ---
 name: pulso-integration
-description: Integrates the Pulso self-hosted app analytics SDK into an app - product events, screens, sessions, identity, consent, crash and native crash reporting, feature flags and experiments, performance, feedback and RevenueCat revenue linking - for web/React, Node.js, React Native, Expo, Swift (iOS/macOS), Android (Kotlin), Flutter and Kotlin Multiplatform. Use when the user wants to add Pulso to an app, set up analytics, crash reporting, feature flags or RevenueCat tracking with Pulso, create a tracking plan or typed events for Pulso, or check that a Pulso integration is sending data.
+description: Integrates the Pulso self-hosted app analytics SDK into an app - product events, screens, sessions, identity, consent, crash and native crash reporting, feature flags and experiments, performance, feedback, in-app surveys and RevenueCat revenue linking - for web/React, Node.js, React Native, Expo, Swift (iOS/macOS), Android (Kotlin), Flutter and Kotlin Multiplatform. Use when the user wants to add Pulso to an app, set up analytics, crash reporting, feature flags or RevenueCat tracking with Pulso, create a tracking plan or typed events for Pulso, or check that a Pulso integration is sending data.
 ---
 
 # Pulso integration
@@ -163,6 +163,25 @@ with the URL and authorization header from Pulso **Settings** — this is the on
 (b) the app links identity and subscription state (`revenueCat({ purchases })` integration in JS,
 `updateSubscription(...)` in native SDKs) and wraps purchase flows with `commerce`. See
 [revenuecat.md](references/revenuecat.md).
+
+### 10b. Surveys (only if the user wants in-app surveys)
+
+Surveys are headless: they are created in the dashboard, and the app draws them with its own
+components. They need analytics consent. Listen for surveys whose trigger event was tracked, report
+when one is on screen, then record the outcome:
+
+| Client     | Listen                                             | Outcome                                                                                                |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| JS / React | `pulso.onSurvey(fn)` or `useSurvey()`              | `surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, { nps: 9 })`                               |
+| Swift      | `let token = await pulso.onSurvey { survey in … }` | `await pulso.surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, answers: ["nps": .number(9)])` |
+| Android    | `val stop = pulso.onSurvey { survey -> … }`        | `pulso.surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, mapOf("nps" to 9))`                  |
+| Flutter    | `final stop = pulso.onSurvey((survey) { … });`     | `await pulso.surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, {'nps': 9})`                   |
+| KMP        | `val stop = pulso.onSurvey { survey -> … }`        | `pulso.surveyShown(id)`, `dismissSurvey(id)`, `completeSurvey(id, mapOf("nps" to 9))`                  |
+
+`surveys()` lists every survey the person may see, including those without a trigger. Answers are
+keyed by question ID: a whole number for `rating` and `nps`, a string for `single` and `text`, a
+list of choices for `multiple`. Swift listeners run on the client actor and Android listeners on
+the SDK's worker thread: switch to the main thread before touching the UI. Details: `docs/surveys.md` in the Pulso repo.
 
 ### 11. Flush on background
 
