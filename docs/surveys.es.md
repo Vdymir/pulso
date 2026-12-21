@@ -159,6 +159,8 @@ pulso.dismissSurvey(survey.id)
 val surveys = pulso.surveys()
 ```
 
+En Flutter puedes usar el [formulario opcional de encuestas](survey-ui-flutter.es.md) o crear el tuyo con estas llamadas.
+
 ```dart
 // Flutter
 final stop = client.onSurvey((survey) => showSurvey(survey));

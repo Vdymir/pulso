@@ -193,6 +193,8 @@ pulso.dismissSurvey(survey.id)
 val surveys = pulso.surveys()
 ```
 
+Flutter apps can use the [optional survey form](survey-ui-flutter.md) or build their own with these calls.
+
 ```dart
 // Flutter
 final stop = client.onSurvey((survey) => showSurvey(survey));

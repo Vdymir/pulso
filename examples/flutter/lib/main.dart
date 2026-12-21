@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:pulso_sdk/pulso_sdk.dart';
+import 'package:pulso_sdk/survey_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,22 +25,52 @@ Future<void> main() async {
   runApp(
     MaterialApp(
       navigatorObservers: [client.navigatorObserver],
-      home: Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () async {
-              client.track('demo_tap');
-              await http.get(Uri.parse('https://example.invalid/items'));
-              await client.flush();
-            },
-            child: const Text('Send demo event'),
-          ),
-        ),
-      ),
+      // Opens an active survey in the ready-made form when its trigger event is tracked.
+      home: PulsoSurveys(client: client, child: DemoHome(client: client, http: http)),
     ),
   );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     load.end();
     client.markAppReady();
   });
+}
+
+class DemoHome extends StatelessWidget {
+  const DemoHome({super.key, required this.client, required this.http});
+  final Pulso client;
+  final PulsoHttpClient http;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ElevatedButton(
+                onPressed: () async {
+                  client.track('demo_tap');
+                  await http.get(Uri.parse('https://example.invalid/items'));
+                  await client.flush();
+                },
+                child: const Text('Send demo event'),
+              ),
+              // A survey whose trigger is checkout_completed opens in a bottom sheet.
+              ElevatedButton(
+                onPressed: () => client.track('checkout_completed'),
+                child: const Text('Complete checkout'),
+              ),
+              // Surveys without a trigger open where the app decides.
+              ElevatedButton(
+                onPressed: () async {
+                  final surveys = await client.surveys();
+                  final survey = surveys.where((s) => s.trigger == null).firstOrNull;
+                  if (survey == null || !context.mounted) return;
+                  await showPulsoSurvey(context, client: client, survey: survey);
+                },
+                child: const Text('Give feedback'),
+              ),
+            ],
+          ),
+        ),
+      );
 }
