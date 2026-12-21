@@ -6,8 +6,8 @@ group = "dev.pulso"
 version = "0.5.0"
 repositories { mavenCentral() }
 dependencies {
-    compileOnly("org.json:json:20260814")
-    testImplementation("org.json:json:20260814")
+    compileOnly("org.json:json:20261213")
+    testImplementation("org.json:json:20261213")
     testImplementation(kotlin("test"))
 }
 kotlin { jvmToolchain(17) }
