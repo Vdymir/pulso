@@ -289,6 +289,16 @@ void main() {
     await tester.ensureVisible(find.text('Pro'));
     await tester.tap(find.text('Pro'));
     await tester.pump();
+    // The sample does not bundle Material Icons. Neither state may fall back to a font glyph.
+    for (final label in ['Free', 'Pro']) {
+      final row = find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+      expect(find.descendant(of: row, matching: find.byType(Icon)), findsNothing);
+      final circles = find.byWidgetPredicate((widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).shape == BoxShape.circle);
+      expect(find.descendant(of: row, matching: circles), findsNWidgets(label == 'Pro' ? 2 : 1));
+    }
     final pro = tester.getSemantics(find.bySemanticsLabel('Pro'));
     expect(pro, isSemantics(isInMutuallyExclusiveGroup: true, isChecked: true, hasCheckedState: true));
     expect(tester.getSemantics(find.bySemanticsLabel('Free')), isSemantics(isChecked: false));

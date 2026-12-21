@@ -441,6 +441,25 @@ class _PulsoSurveyFormState extends State<PulsoSurveyForm> {
     );
   }
 
+  // Host apps do not need to bundle the Material Icons font.
+  Widget _choiceIndicator(bool selected, ColorScheme colors) {
+    final color = selected ? colors.primary : colors.onSurfaceVariant;
+    return SizedBox.square(
+      dimension: 24,
+      child: Center(
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 2)),
+          alignment: Alignment.center,
+          child: selected
+              ? Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: color))
+              : null,
+        ),
+      ),
+    );
+  }
+
   Widget _singleChoice(PulsoSurveyQuestion q, ThemeData theme) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -457,10 +476,9 @@ class _PulsoSurveyFormState extends State<PulsoSurveyForm> {
               child: InkWell(
                 onTap: _finished ? null : () => _changed(q.id, () => _single[q.id] = choice),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   child: Row(children: [
-                    Icon(_single[q.id] == choice ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: _single[q.id] == choice ? theme.colorScheme.primary : null),
+                    _choiceIndicator(_single[q.id] == choice, theme.colorScheme),
                     const SizedBox(width: 12),
                     Expanded(child: Text(choice)),
                   ]),
