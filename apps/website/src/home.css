@@ -608,25 +608,25 @@ figcaption {
 }
 .interval {
   position: relative;
-  height: 58px;
+  height: 76px;
   margin-top: 8px;
-  background: linear-gradient(var(--rule), var(--rule)) 0 16px / 100% 1px no-repeat;
+  background: linear-gradient(var(--rule), var(--rule)) 0 36px / 100% 1px no-repeat;
 }
 .interval > * {
   position: absolute;
 }
 .zero {
-  top: 0;
+  top: 20px;
   height: 33px;
   border-left: 1.5px solid var(--ink);
 }
 .interval .span {
-  top: 11px;
+  top: 31px;
   height: 11px;
   background: var(--ghost);
 }
 .interval .point {
-  top: 6px;
+  top: 26px;
   width: 21px;
   height: 21px;
   margin-left: -10.5px;
@@ -641,12 +641,16 @@ figcaption {
   background: var(--trace);
 }
 .interval > span {
-  top: 34px;
+  top: 54px;
   transform: translateX(-50%);
   color: var(--ink-2);
   font-size: 14px;
   line-height: 20px;
   white-space: nowrap;
+}
+/* Zero sits above its line: a limit close to it would cover the label below */
+.interval > .origin {
+  top: 0;
 }
 
 /* The same call in every SDK, lined up on the event name */

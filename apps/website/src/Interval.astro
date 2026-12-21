@@ -17,5 +17,6 @@ const clear = low > 0 || high < 0;
   <i class="span" style={`left:${at(low)}%;width:${(at(high) - at(low)).toFixed(2)}%`}></i>
   <i class="zero" style={`left:${at(0)}%`}></i>
   <i class="point" style={`left:${at(value)}%`}></i>
-  {[low, 0, high].map((n) => <span style={`left:${at(n)}%`}>{n ? format(n) : "0"}</span>)}
+  <span class="origin" style={`left:${at(0)}%`}>0</span>
+  {[low, high].map((n) => <span style={`left:${at(n)}%`}>{format(n)}</span>)}
 </div>
