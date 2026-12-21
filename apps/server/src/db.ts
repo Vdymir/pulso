@@ -388,6 +388,25 @@ CREATE TABLE IF NOT EXISTS alert_rules (
 );
 CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind);
 
+-- Scheduled digests (see digests.ts). weekday (1 = Monday) is set for weekly ones. next_run_at is the next
+-- time it is due, in epoch milliseconds, so scheduling survives restarts.
+CREATE TABLE IF NOT EXISTS alert_digests (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  destinations TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly')),
+  weekday INTEGER,
+  hour INTEGER NOT NULL,
+  time_zone TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  next_run_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS alert_digests_due ON alert_digests(enabled, next_run_at);
+CREATE INDEX IF NOT EXISTS alert_digests_app ON alert_digests(app_id, created_at);
+
 -- Alert outbox: one row per notification and destination. dedup_key keeps one per issue, regression or breach.
 CREATE TABLE IF NOT EXISTS alert_deliveries (
   id TEXT PRIMARY KEY,
@@ -500,8 +519,11 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["alert_rules", "event_name", "TEXT"],
   ["alert_rules", "condition", "TEXT"],
   ["alert_rules", "min_baseline", "REAL"],
+  // Deleting a digest drops its deliveries, as deleting a rule does.
+  ["alert_deliveries", "digest_id", "TEXT REFERENCES alert_digests(id) ON DELETE CASCADE"],
 ];
 const INDEXES_ON_ADDED_COLUMNS = `
+CREATE INDEX IF NOT EXISTS alert_deliveries_digest ON alert_deliveries(digest_id) WHERE digest_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS perf_app_trace ON perf(app_id, trace_id) WHERE trace_id IS NOT NULL;
 `;
 

@@ -18,6 +18,7 @@ import { date } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { tr } from "../locale.ts";
 import { useAccess } from "../session.tsx";
+import { Digests } from "./Digests.tsx";
 
 /** Same limits as `ruleSchema` in apps/server/src/alerts.ts. */
 const MAX_DESTINATIONS = 5;
@@ -75,6 +76,7 @@ const DELIVERY_KIND: Record<AlertDelivery["kind"], string> = {
   crash_free_recovered: tr("Recovered", "Recuperado"),
   metric_recovered: tr("Recovered", "Recuperado"),
   test: tr("Test", "Prueba"),
+  digest: tr("Digest", "Resumen"),
 };
 
 const DELIVERY_STATUS: Record<AlertDelivery["status"], string> = {
@@ -602,6 +604,19 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
           }}
         />
       )}
+
+      <Digests
+        appId={appId}
+        destinations={state.destinations}
+        digests={state.digests ?? []}
+        canManage={canManage}
+        busy={busy}
+        run={run}
+        onSaved={(message) => {
+          setStatus(message);
+          reload();
+        }}
+      />
 
       <section className="card stack" aria-labelledby={historyTitle}>
         <h2 id={historyTitle}>{tr("Recent notifications", "Notificaciones recientes")}</h2>

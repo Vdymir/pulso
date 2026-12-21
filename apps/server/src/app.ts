@@ -35,6 +35,7 @@ import {
   type SavedExperiment,
 } from "./experiments.ts";
 import { breakdownSchema, createExplore, funnelSchema, pathsSchema } from "./explore.ts";
+import { createDigests, digestSchema, MAX_DIGESTS_PER_APP } from "./digests.ts";
 import { createMetrics, rangeOf, type Row } from "./metrics.ts";
 import { createLtv, ltvQuerySchema, MAX_DAYS as MAX_LTV_DAYS } from "./ltv.ts";
 import {
@@ -167,6 +168,7 @@ export const createApp = (db: DB, config: Config) => {
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const limits = createIngestLimits(db, { serverDefault: config.ingestLimit ?? null, now });
   const metrics = createMetrics(db);
+  const digests = createDigests(db, { alerts, metrics, now });
   const explore = createExplore(db);
   const symbols = createSymbolicator(db, {
     toolchain: config.toolchain ?? { retrace: null, symbolizer: null, swiftDemangle: null },
@@ -1445,7 +1447,12 @@ export const createApp = (db: DB, config: Config) => {
 
   get("/api/alerts/destinations", () => json(alerts.destinations));
   scoped("alerts", (_c, a) =>
-    json({ destinations: alerts.destinations, rules: alerts.listRules(a.id), deliveries: alerts.listDeliveries(a.id) }),
+    json({
+      destinations: alerts.destinations,
+      rules: alerts.listRules(a.id),
+      deliveries: alerts.listDeliveries(a.id),
+      digests: digests.list(a.id),
+    }),
   );
 
   const readRule = (c: Ctx) =>
@@ -1526,6 +1533,86 @@ export const createApp = (db: DB, config: Config) => {
         return json({ queued: true }, 202);
       }),
     { guard: "manage", audit: "alert.test", limit: 1_000 },
+  );
+
+  // ───────── Scheduled digests (see digests.ts) ─────────
+
+  const readDigest = (c: Ctx) =>
+    Effect.gen(function* () {
+      const parsed = digestSchema.safeParse(yield* c.body);
+      if (!parsed.success) return json({ error: "Invalid digest" }, 400);
+      const unknown = alerts.unknownDestination(parsed.data.destinations);
+      if (unknown !== null) return json({ error: "Unknown destination" }, 400);
+      return parsed.data;
+    });
+  const digestAudit = (d: { name: string; frequency: string; destinations: readonly string[]; enabled: boolean }) => ({
+    name: d.name,
+    frequency: d.frequency,
+    destinations: d.destinations,
+    enabled: d.enabled,
+  });
+
+  add(
+    "POST",
+    "/api/apps/:appId/digests",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const input = yield* readDigest(c);
+        if (HttpServerResponse.isHttpServerResponse(input)) return input;
+        if (digests.full(a.id)) return json({ error: `An app can have at most ${MAX_DIGESTS_PER_APP} digests` }, 409);
+        const digest = digests.save(a.id, input);
+        c.audit.target = digest.id;
+        c.audit.details = digestAudit(digest);
+        return json(digest, 201);
+      }),
+    { guard: "manage", audit: "digest.create", limit: 10_000 },
+  );
+
+  add(
+    "PUT",
+    "/api/apps/:appId/digests/:digestId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a || !digests.get(a.id, c.param("digestId"))) return json({ error: "not found" }, 404);
+        const input = yield* readDigest(c);
+        if (HttpServerResponse.isHttpServerResponse(input)) return input;
+        const digest = digests.save(a.id, input, c.param("digestId"));
+        c.audit.target = digest.id;
+        c.audit.details = digestAudit(digest);
+        return json(digest);
+      }),
+    { guard: "manage", audit: "digest.update", limit: 10_000 },
+  );
+
+  add(
+    "DELETE",
+    "/api/apps/:appId/digests/:digestId",
+    (c) => {
+      const digest = digests.get(c.param("appId"), c.param("digestId"));
+      if (!digest || !digests.remove(c.param("appId"), digest.id)) return json({ error: "not found" }, 404);
+      c.audit.target = digest.id;
+      c.audit.details = { name: digest.name };
+      return noContent();
+    },
+    { guard: "manage", audit: "digest.delete" },
+  );
+
+  add(
+    "POST",
+    "/api/apps/:appId/digests/:digestId/send",
+    (c) => {
+      const digest = digests.get(c.param("appId"), c.param("digestId"));
+      if (!digest) return json({ error: "not found" }, 404);
+      if (!digests.sendNow(c.param("appId"), digest.id))
+        return json({ error: "Too many test notifications. Try again later." }, 429);
+      c.audit.target = digest.id;
+      c.audit.details = { name: digest.name, destinations: digest.destinations };
+      return json({ queued: true }, 202);
+    },
+    { guard: "manage", audit: "digest.test", limit: 1_000 },
   );
 
   // ───────── Saved cohorts ─────────
@@ -1892,5 +1979,5 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit, alerts };
+  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit, alerts, digests };
 };

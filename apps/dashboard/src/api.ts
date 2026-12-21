@@ -63,6 +63,8 @@ const messages: Record<string, string> = {
   "Invalid privacy settings": tr("Invalid privacy settings", "Ajustes de privacidad no válidos"),
   "Invalid ingest limit": tr("Enter a whole number from 60 to 10,000,000", "Escribe un número entero entre 60 y 10.000.000"),
   "Invalid alert rule": tr("Check the alert rule fields", "Revisa los campos de la regla de alerta"),
+  "Invalid digest": tr("Check the digest fields", "Revisa los campos del resumen"),
+  "An app can have at most 10 digests": tr("An app can have at most 10 digests", "Una app puede tener como máximo 10 resúmenes"),
   "Unknown destination": tr(
     "That destination is not configured on this server",
     "Ese destino no está configurado en este servidor",
@@ -416,7 +418,7 @@ export interface AlertDelivery {
   id: string;
   ruleId: string | null;
   destination: string;
-  kind: AlertKind | "crash_free_recovered" | "metric_recovered" | "test";
+  kind: AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
   status: "pending" | "sent" | "failed" | "suppressed";
   attempts: number;
   nextAttemptAt: number | null;
@@ -431,7 +433,32 @@ export interface AlertsState {
   destinations: AlertDestination[];
   rules: AlertRule[];
   deliveries: AlertDelivery[];
+  /** Absent on servers older than digests. */
+  digests?: Digest[];
 }
+
+// ───────── Scheduled digests (apps/server/src/digests.ts) ─────────
+
+export type DigestFrequency = "daily" | "weekly";
+
+/** What POST and PUT /api/apps/:appId/digests take. `weekday` (1 is Monday) only for weekly ones. */
+export interface DigestInput {
+  name: string;
+  destinations: string[];
+  enabled: boolean;
+  frequency: DigestFrequency;
+  weekday?: number;
+  hour: number;
+  timeZone: string;
+}
+
+export type Digest = DigestInput & {
+  id: string;
+  /** Null while paused. */
+  nextRunAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+};
 
 // ───────── Security Center and audit log (apps/server/src/security.ts, audit.ts) ─────────
 

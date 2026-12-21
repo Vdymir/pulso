@@ -93,12 +93,17 @@ const retention = Layer.effectDiscard(
   ),
 );
 
-// Check crash-free thresholds and send pending alerts every 30 seconds. Retries wait in the outbox.
+// Check crash-free thresholds, queue a due digest and send pending alerts every 30 seconds. Retries wait in the
+// outbox. A digest that fails to compute is logged without holding back the alerts.
+const digests = Effect.sync(() => app.digests.tick()).pipe(Effect.catchCause((cause) => Effect.logError("Digest failed", cause)));
 const alerts = Layer.effectDiscard(
-  Effect.suspend(() => {
-    app.alerts.evaluate();
-    return app.alerts.dispatch();
-  }).pipe(
+  digests.pipe(
+    Effect.andThen(
+      Effect.suspend(() => {
+        app.alerts.evaluate();
+        return app.alerts.dispatch();
+      }),
+    ),
     Effect.catchCause((cause) => Effect.logError("Alert dispatch failed", cause)),
     Effect.andThen(Effect.sleep("30 seconds")),
     Effect.forever,

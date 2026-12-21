@@ -41,16 +41,32 @@ export const createMetrics = (db: DB) => {
 
   // ───────── Uso ─────────
 
-  const usage = (appId: string, r: Range) => {
-    const k = get(
+  /** Session totals of the sessions started in [from, to]. */
+  const sessionTotals = (appId: string, from: number, to: number) =>
+    get(
       `SELECT COUNT(*) sessions, COUNT(DISTINCT user_key) users, SUM(crashed) crashed,
               COUNT(DISTINCT CASE WHEN crashed = 1 THEN user_key END) crashed_users,
               AVG(MAX(duration_ms, last_seen - started_at)) avg_duration
        FROM sessions WHERE app_id = ? AND started_at BETWEEN ? AND ?`,
       appId,
-      r.from,
-      r.to,
+      from,
+      to,
     );
+  const crashFreeRate = (sessions: number, crashed: number) => (sessions > 0 ? ratio(sessions - crashed, sessions) : null);
+
+  /** The session KPIs of `usage`, without its daily series and all-time queries. */
+  const sessionSummary = (appId: string, from: number, to: number) => {
+    const k = sessionTotals(appId, from, to);
+    const sessions = Number(k.sessions ?? 0);
+    return {
+      activeUsers: Number(k.users ?? 0),
+      sessions,
+      crashFreeSessions: crashFreeRate(sessions, Number(k.crashed ?? 0)),
+    };
+  };
+
+  const usage = (appId: string, r: Range) => {
+    const k = sessionTotals(appId, r.from, r.to);
     const active = (ms: number) =>
       Number(get("SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND last_seen >= ?", appId, r.to - ms).n ?? 0);
     const newUsers = all(
@@ -80,7 +96,7 @@ export const createMetrics = (db: DB) => {
         newUsers: newUsers.reduce((s, x) => s + Number(x.users), 0),
         sessions,
         avgSessionSec: round(Number(k.avg_duration ?? 0) / 1000, 1),
-        crashFreeSessions: sessions > 0 ? ratio(sessions - Number(k.crashed ?? 0), sessions) : null,
+        crashFreeSessions: crashFreeRate(sessions, Number(k.crashed ?? 0)),
         crashFreeUsers: users > 0 ? ratio(users - Number(k.crashed_users ?? 0), users) : null,
       },
       daily: fillDays(
@@ -102,16 +118,32 @@ export const createMetrics = (db: DB) => {
       r.to,
     ).map((x) => ({ ...x, crash_free: round(x.crash_free, 4) }));
 
-  const topEvents = (appId: string, r: Range, kind: "track" | "screen", limit = 10) =>
+  /**
+   * `byTime` makes SQLite read only the range (the events_app_ts index) instead of every event of that kind the
+   * app ever sent, which pays off for a range of a few days.
+   */
+  const topEvents = (appId: string, r: Range, kind: "track" | "screen", limit = 10, byTime = false) =>
     all(
       `SELECT name, COUNT(*) count, COUNT(DISTINCT user_key) users, MAX(ts) last_seen
-       FROM events WHERE app_id = ? AND kind = ? AND ts BETWEEN ? AND ?
+       FROM events WHERE app_id = ? AND ${byTime ? "+kind" : "kind"} = ? AND ts BETWEEN ? AND ?
        GROUP BY name ORDER BY count DESC LIMIT ?`,
       appId,
       kind,
       r.from,
       r.to,
       limit,
+    );
+
+  /** Tracked events with one name in [from, to]. */
+  const eventCount = (appId: string, name: string, from: number, to: number) =>
+    Number(
+      get(
+        "SELECT COUNT(*) n FROM events WHERE app_id = ? AND kind = 'track' AND name = ? AND ts BETWEEN ? AND ?",
+        appId,
+        name,
+        from,
+        to,
+      ).n ?? 0,
     );
 
   const eventDetail = (appId: string, name: string, r: Range, prop?: string) => {
@@ -242,6 +274,29 @@ export const createMetrics = (db: DB) => {
        GROUP BY i.id ORDER BY fatal DESC, users DESC, events DESC LIMIT 100`,
       ...([r.from, r.to, appId, ...(status ? [status] : [])] as (string | number)[]),
     );
+
+  /**
+   * Issues first seen in [from, to]: how many, and the ones that reached most users in it (`users` as in
+   * `issues`).
+   */
+  const newIssues = (appId: string, from: number, to: number, limit: number) => {
+    const rows = all(
+      `SELECT i.type, i.message, COUNT(e.id) events, COUNT(DISTINCT e.user_key) users, COUNT(*) OVER () total
+       FROM issues i LEFT JOIN errors e ON e.issue_id = i.id AND e.ts BETWEEN ? AND ?
+       WHERE i.app_id = ? AND i.first_seen BETWEEN ? AND ?
+       GROUP BY i.id ORDER BY users DESC, events DESC, i.first_seen LIMIT ?`,
+      from,
+      to,
+      appId,
+      from,
+      to,
+      limit,
+    );
+    return {
+      total: Number(rows[0]?.total ?? 0),
+      top: rows.map((x) => ({ type: String(x.type), message: String(x.message), users: Number(x.users) })),
+    };
+  };
 
   const issueDetail = (appId: string, issueId: string, r: Range) => {
     const issue = get("SELECT * FROM issues WHERE app_id = ? AND id = ?", appId, issueId);
@@ -707,6 +762,19 @@ export const createMetrics = (db: DB) => {
     };
   };
 
+  /** Net production revenue (purchases minus refunds) in [from, to], as `revenue` reports it in `netRevenue`. */
+  const netRevenue = (appId: string, from: number, to: number) =>
+    round(
+      Number(
+        get(
+          "SELECT TOTAL(price_usd) n FROM revenue_events WHERE app_id = ? AND ts BETWEEN ? AND ? AND (environment IS NULL OR environment = 'PRODUCTION')",
+          appId,
+          from,
+          to,
+        ).n,
+      ),
+    ) ?? 0;
+
   // ───────── Vista de una app y del portafolio ─────────
 
   const overview = (appId: string, r: Range) => {
@@ -857,6 +925,10 @@ export const createMetrics = (db: DB) => {
   return {
     overview,
     usage,
+    sessionSummary,
+    eventCount,
+    newIssues,
+    netRevenue,
     topEvents,
     eventDetail,
     funnel,

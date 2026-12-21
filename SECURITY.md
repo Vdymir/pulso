@@ -164,6 +164,7 @@ Pulso records every state-changing dashboard and API action that succeeds, plus 
 | `issue.update`, `feedback.update`                                 | An issue's or a feedback report's status changes                                                                                                      |
 | `survey.create`, `survey.update`, `survey.delete`                 | A survey is created, changed or deleted. Details hold its name, status and number of questions, never its questions or answers                        |
 | `survey.start`, `survey.stop`                                     | A survey starts or stops being delivered to apps                                                                                                      |
+| `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | A scheduled digest is created, changed or deleted, or sent with "Send now". Details hold its name, frequency and destination IDs, never its numbers   |
 | `sourcemap.upload`                                                | A source map is uploaded                                                                                                                              |
 
 Pulso never records:
