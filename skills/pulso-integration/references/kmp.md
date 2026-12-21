@@ -154,7 +154,9 @@ otherwise the next `flush()` or `surveys()` call fetches them and fires it. Each
 most once per process. Types and answers match the Android SDK (`PulsoSurveyQuestionType.NPS`, …).
 Outcome calls return `Boolean` like `feedback`; they are persisted in the snapshot and sent by
 `flush()` (`pendingSurveyResponses`). Throw `PulsoHttpException(status)` from `post` for non-200
-responses so rejected outcomes (4xx other than 408 and 429) are dropped instead of retried.
+responses so rejected outcomes (4xx other than 408 and 429) are dropped instead of retried. For a
+429 or 503 use `PulsoHttpException(status, retryAfter)` with the `Retry-After` header in whole
+seconds (a `Long?`): `flush()` then returns `false` without sending until it passes (one hour at most).
 
 ## Crashes
 

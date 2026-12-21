@@ -26,6 +26,8 @@ export interface QueueOptions<T extends { id: string }> {
   /** Se aplica a los elementos restaurados del disco (p. ej. completar el sessionId). */
   restore?: (item: T) => T | null;
   log: (...args: unknown[]) => void;
+  /** Milliseconds during which the server asked not to be sent anything, or 0. */
+  holdMs?: () => number;
 }
 
 /**
@@ -249,11 +251,22 @@ export class PersistentQueue<T extends { id: string }> {
       if (keepalive && !this.closed) this.persistNow();
       return Promise.resolve();
     }
+    const hold = this.holdMs();
+    if (!this.inflight && hold) {
+      if (keepalive) this.persistNow();
+      // The remainder is passed on: it may run out before `schedule` reads it again.
+      if (this.items.length > 0) this.schedule(hold);
+      return keepalive ? Promise.resolve() : this.persist();
+    }
     // Al cerrar la página no se espera a nada: se guarda ya y se envía lo que no esté en vuelo.
     if (keepalive) {
       this.persistNow();
       if (!this.loaded) return Promise.resolve();
-      return this.sendAll(true).then(() => this.persist());
+      return this.sendAll(true).then(() => {
+        const left = this.holdMs();
+        if (left && this.items.length > 0) this.schedule(left);
+        return this.persist();
+      });
     }
     if (this.inflight) return this.inflight;
     // Antes de cargar no se envía (los eventos aún no tienen el contexto completo, p. ej. el id
@@ -266,6 +279,13 @@ export class PersistentQueue<T extends { id: string }> {
       await this.loading;
       const done = await this.sendAll(false);
       await this.persist();
+      // Throttled: wait what the server asked, without growing the backoff. `schedule` uses that time.
+      const left = this.holdMs();
+      if (left) {
+        this.clearFlushTimer();
+        if (this.items.length > 0) this.schedule(left);
+        return;
+      }
       if (!done) {
         this.retries++;
         this.clearFlushTimer();
@@ -373,13 +393,18 @@ export class PersistentQueue<T extends { id: string }> {
     if (this.loaded) void this.persist();
   }
 
+  private holdMs(): number {
+    return this.o.holdMs?.() ?? 0;
+  }
+
   private schedule(delay = this.o.flushDelayMs): void {
     if (this.flushTimer || this.closed || this.paused) return;
+    const wait = this.holdMs() || delay;
     this.flushTimer = unref(
       setTimeout(() => {
         this.flushTimer = null;
         void this.flush();
-      }, delay),
+      }, wait),
     );
   }
 
@@ -421,6 +446,8 @@ export class PersistentQueue<T extends { id: string }> {
     const pending = new Set(this.items);
     const active = () => !this.closed && !this.paused;
     while (active()) {
+      // Another queue may have been throttled meanwhile.
+      if (this.holdMs()) return false;
       const batch = this.nextBatch(pending, keepalive);
       if (batch.length === 0) return true;
       for (const e of batch) pending.delete(e);

@@ -8,6 +8,9 @@ public typealias Properties = [String: Any]
 /// Sends one request and returns the body of a 200 response. For any other status, throw
 /// `URLError(.badServerResponse, userInfo: ["status": statusCode])` so that survey outcomes the server
 /// rejects (4xx other than 408 and 429) are dropped instead of retried.
+///
+/// For a 429 or 503 you may add the `Retry-After` header as `userInfo["retryAfter"]`, either its text or an
+/// `Int` of whole seconds: the client then sends nothing queued for that long, one hour at most.
 public typealias Transport = @Sendable (URLRequest) async throws -> Data
 
 public actor Pulso {
@@ -17,6 +20,8 @@ public actor Pulso {
   private var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
     session = UUID().uuidString
   private var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
+  // The pause a `Retry-After` asked for, in memory only and measured in uptime.
+  private var pausedUntil: TimeInterval = 0
   private var crashes = true, performance = true, closed = false, ready = false
   private var outbox: [Properties] = [], history: [Properties] = [], crumbs: [Properties] = []
   private var extras: Properties = [:], overrides: Properties = [:], sent = 0
@@ -128,7 +133,11 @@ public actor Pulso {
       transport ?? { request in
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw URLError(.badServerResponse, userInfo: ["status": status]) }
+        guard status == 200 else {
+          var info: [String: Any] = ["status": status]
+          info["retryAfter"] = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
+          throw URLError(.badServerResponse, userInfo: info)
+        }
         return data
       }
     Task { [weak self] in await self?.schedule() }
@@ -164,12 +173,14 @@ public actor Pulso {
       try? JSONSerialization.data(withJSONObject: surveyOutbox), forKey: namespace + ".surveyOutbox")
     store.set(surveysDone.sorted(), forKey: namespace + ".surveysDone")
   }
-  private func schedule(_ delay: UInt64 = 5) {
+  private func schedule(_ delay: Double = 5) {
     guard timer == nil, !closed, !events.isEmpty || !outbox.isEmpty || !surveyOutbox.isEmpty else {
       return
     }
+    let pause = pauseLeft
+    let wait = pause > 0 ? pause : delay
     timer = Task { [weak self] in
-      try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+      try? await Task.sleep(nanoseconds: UInt64((wait * 1_000_000_000).rounded(.up)))
       if !Task.isCancelled { await self?.timerFired() }
     }
   }
@@ -178,6 +189,28 @@ public actor Pulso {
     // `flush` cancels the pending timer: forget this one first, or it would cancel its own requests.
     timer = nil
     await flush()
+  }
+  private var pauseLeft: TimeInterval { max(0, pausedUntil - ProcessInfo.processInfo.systemUptime) }
+  /// Let `seconds` of the pause go by (tests).
+  func elapsePause(_ seconds: TimeInterval) { pausedUntil -= seconds }
+  /// Honor the `Retry-After` of a throttled upload: whole seconds, one hour at most.
+  private func throttle(_ error: Error) {
+    guard let info = (error as? URLError)?.userInfo, let status = info["status"] as? Int,
+      status == 429 || status == 503
+    else { return }
+    var seconds: Double?
+    if let number = info["retryAfter"] as? Int {
+      seconds = Double(number)
+    } else if let text = (info["retryAfter"] as? String)?.trimmingCharacters(in: .whitespaces),
+      !text.isEmpty, text.allSatisfy({ "0123456789".contains($0) })
+    {
+      seconds = Double(text)
+    }
+    guard let seconds, seconds > 0 else { return }
+    pausedUntil = max(pausedUntil, ProcessInfo.processInfo.systemUptime + min(seconds, 3600))
+    // A timer created while this request was in flight does not know about the pause: `flush` sets another.
+    timer?.cancel()
+    timer = nil
   }
   private var began = false
   private func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
@@ -228,7 +261,14 @@ public actor Pulso {
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONSerialization.data(withJSONObject: body)
-    let data = try await send(request)
+    let data: Data
+    do {
+      data = try await send(request)
+    } catch {
+      // Flags and surveys are not limited, so they never start a pause.
+      if ["ingest", "feedback", "surveys/responses"].contains(route) { throttle(error) }
+      throw error
+    }
     guard let result = try JSONSerialization.jsonObject(with: data) as? Properties else {
       throw URLError(.cannotParseResponse)
     }
@@ -238,6 +278,9 @@ public actor Pulso {
     guard !closed, !flushing else { return }
     timer?.cancel()
     timer = nil
+    // While paused nothing queued is sent. The remainder is passed on: it may run out before `schedule` reads it.
+    let pause = pauseLeft
+    if pause > 0 { return schedule(pause) }
     flushing = true
     defer {
       flushing = false

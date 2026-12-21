@@ -42,8 +42,13 @@ enum class PulsoSurveyQuestionType(val value: String) {
 /**
  * Throw it from the host's post function for a response other than 200, so that survey outcomes the
  * server rejects (4xx other than 408 and 429) are dropped instead of retried.
+ *
+ * [retryAfter] is the `Retry-After` header of a 429 or 503 in whole seconds: [Pulso.flush] then returns
+ * false without sending anything for that long, one hour at most. Null or a value below 1 is ignored.
  */
-class PulsoHttpException(val status: Int) : IllegalStateException("HTTP $status")
+class PulsoHttpException(val status: Int, val retryAfter: Long?) : IllegalStateException("HTTP $status") {
+    constructor(status: Int) : this(status, null)
+}
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
