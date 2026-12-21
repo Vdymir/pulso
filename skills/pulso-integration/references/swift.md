@@ -148,6 +148,18 @@ await pulso.removeSurveyListener(token)
 single and text, `.choices` for multiple. Outcomes are persisted and retried like feedback
 (`pendingSurveyResponses`). Never put survey answers in breadcrumbs or error reports.
 
+Optional ready-made SwiftUI form (`docs/survey-ui-swift.md`), only if the app has no survey design
+of its own. It records shown once, checks required questions and completes or dismisses through the
+client, so consent still applies. Labels are English or Spanish (`.automatic`) or the app's own.
+
+```swift
+ContentView().pulsoSurveys(pulso)  // opens triggered surveys in a sheet; swipe away = dismiss
+// A survey from surveys(): opens in a sheet, back to nil when it ends; swipe away = dismiss.
+FeedbackButton().pulsoSurvey(item: $survey, client: pulso, labels: .automatic) { outcome in
+  print(outcome)  // .completed(answers) or .dismissed
+}
+```
+
 ## Crashes
 
 There is no in-process crash handler in Swift. `await pulso.collectNativeCrashes()` subscribes to
