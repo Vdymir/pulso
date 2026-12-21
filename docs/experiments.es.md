@@ -16,6 +16,8 @@ Una exposición es un evento `track` llamado `experiment_exposure` con dos propi
 
 `experiment` es la clave del flag y `variant` el valor que recibió el usuario, como texto. Todos los SDK lo registran por ti cuando pides la variante del experimento. Un usuario entra en un experimento con su **primera exposición** dentro de la ejecución y se queda en esa variante durante todo el análisis, aunque después vea otra (cuenta como cruce, `crossovers`). Se ignoran las exposiciones sin usuario (sin ID de usuario ni ID anónimo).
 
+Si envías las exposiciones tú mismo por HTTP, un `variant` numérico o booleano se lee como texto, igual que lo envía el SDK de JavaScript: `2` y `"2"` son la misma variante. Una exposición cuyo `variant` falta, es `null`, un objeto o un array no tiene variante y se ignora: no mete al usuario en el experimento ni cuenta como cruce, así que el usuario entra con su primera exposición que sí tenga variante.
+
 Pide la variante donde el usuario ve de verdad la diferencia, no al abrir la app: quien nunca llega al paywall no debe estar en un experimento del paywall.
 
 ## Configura el flag
