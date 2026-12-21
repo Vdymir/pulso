@@ -338,6 +338,55 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
     ),
     appSection: "privacy",
   }),
+  backups: (c) => {
+    const { state, lastAt, error } = c.data ?? {};
+    const last = typeof lastAt === "number" ? fullDate(lastAt) : null;
+    const passed = tr("Backups are up to date", "Las copias de seguridad están al día");
+    const why = tr(
+      "Everything lives in one database file. If the disk fails or someone deletes the volume, only a backup brings it back.",
+      "Todo está en un único archivo de base de datos. Si falla el disco o alguien borra el volumen, solo una copia lo recupera.",
+    );
+    const link = { href: `${DEPLOY_DOCS}#${tr("backups", "copias-de-seguridad")}`, label: tr("Backup guide", "Guía de copias") };
+    if (state === "pending") {
+      return {
+        title: tr("The first backup has not finished yet", "La primera copia de seguridad aún no ha terminado"),
+        passed,
+        why,
+        fix: tr("Check again in a few minutes.", "Vuelve a comprobarlo en unos minutos."),
+        link,
+      };
+    }
+    if (state === "failed" || state === "stale") {
+      const since = last
+        ? tr(`The last good backup is from ${last}.`, `La última copia válida es del ${last}.`)
+        : tr("There is no good backup.", "No hay ninguna copia válida.");
+      return {
+        title:
+          state === "failed"
+            ? tr("The last backup failed", "La última copia de seguridad falló")
+            : tr("The newest backup is too old", "La copia de seguridad más reciente es demasiado antigua"),
+        passed,
+        why: `${since} ${tr("Newer data would be lost.", "Los datos posteriores se perderían.")}`,
+        fix: error
+          ? tr(`Fix this error: ${error}`, `Corrige este error: ${error}`)
+          : tr(
+              "Look for backup errors in the server log and check PULSO_BACKUP_DIR.",
+              "Busca errores de copia en el registro del servidor y revisa PULSO_BACKUP_DIR.",
+            ),
+        link,
+      };
+    }
+    return {
+      title: tr("Pulso is not making backups", "Pulso no está haciendo copias de seguridad"),
+      passed,
+      why,
+      fix: tr(
+        "Set PULSO_BACKUP_DIR to a directory on another disk. You can ignore this if another tool backs up the database.",
+        "Define PULSO_BACKUP_DIR con un directorio en otro disco. Puedes ignorarlo si otra herramienta ya copia la base.",
+      ),
+      link,
+    };
+  },
   failed_logins: (_c, n) => ({
     title: tr(
       `${plural(n, "failed sign-in", "failed sign-ins")} in the last 24 hours`,

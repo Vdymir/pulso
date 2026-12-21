@@ -20,6 +20,7 @@ import {
 import { createAlerts, type Destination, type Fetch, ruleSchema } from "./alerts.ts";
 import { cohortSchema, createCohorts, definitionSchema, MAX_COHORTS, validCursor } from "./cohorts.ts";
 import { type AuditActor, createAudit, pseudonym } from "./audit.ts";
+import type { BackupStatus } from "./backup.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
@@ -91,6 +92,8 @@ export interface Config {
   toolchain?: Toolchain;
   /** Private directory for the debug files the tools read (PULSO_SYMBOL_CACHE_DIR). Defaults to a temporary one. */
   symbolCacheDir?: string;
+  /** State of the scheduled backups, for the Security Center. Without it they count as off. */
+  backupStatus?: () => BackupStatus;
 }
 
 type AppRow = {
@@ -1810,6 +1813,7 @@ export const createApp = (db: DB, config: Config) => {
           publicUrl: config.publicUrl,
           adminToken: config.adminToken,
           adminTokenSource: config.adminTokenSource,
+          backupStatus: config.backupStatus,
           now,
         }),
       }).pipe(HttpServerResponse.setHeaders(noStore)),

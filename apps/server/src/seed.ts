@@ -9,8 +9,7 @@
  * see the dashboard with data, not to draw conclusions.
  */
 import { Console, Effect } from "effect";
-import { fileURLToPath } from "node:url";
-import { type DB, openDb, tx } from "./db.ts";
+import { type DB, databasePath, openDb, tx } from "./db.ts";
 import { createExperiments } from "./experiments.ts";
 import { DEFAULT_GUARDRAILS } from "./guardrails.ts";
 import { createIngest, type IngestEvent } from "./ingest.ts";
@@ -1099,7 +1098,7 @@ function seedSurveys(
 }
 
 if (import.meta.main) {
-  const db = openDb(process.env.DATABASE_PATH ?? fileURLToPath(new URL("../pulso.db", import.meta.url)));
+  const db = openDb(databasePath(process.env));
   seedDemo(db, { log: (line) => Effect.runSync(Console.log(line)) });
   Effect.runSync(Console.log("Simulated demo data is ready."));
 }

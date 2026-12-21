@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
 /**
  * Almacenamiento: SQLite embebido (node:sqlite, sin dependencias nativas) para empezar.
@@ -6,6 +7,10 @@ import { DatabaseSync } from "node:sqlite";
  * los eventos) sin tocar el SDK ni el dashboard.
  */
 export type DB = DatabaseSync;
+
+/** Path of the SQLite file: DATABASE_PATH, or pulso.db next to the server's package. */
+export const databasePath = (env: Record<string, string | undefined>): string =>
+  env.DATABASE_PATH ?? fileURLToPath(new URL("../pulso.db", import.meta.url));
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
