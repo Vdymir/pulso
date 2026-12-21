@@ -87,4 +87,21 @@ describe("pulso CLI usage", () => {
       `Se subiría ${map} para main.jsbundle (ios 1.4.0)\n`,
     );
   });
+
+  it("accepts an app ID that starts with a dash", async () => {
+    // App IDs are base64url, so about one in 64 starts with "-".
+    const map = `${(await import("node:os")).tmpdir()}/pulso-cli-dash-${nowMillis()}.map`;
+    await Bun.write(map, JSON.stringify({ version: 3, sources: ["App.tsx"], names: [], mappings: "AAAA" }));
+    const args = ["--endpoint", "http://127.0.0.1:9", "--release", "1.4.0", "--platform", "ios", "--file", "main.jsbundle"];
+    for (const id of ["-Xb3kQ9z_a1c", "--Xb3kQ9z_a1"]) {
+      const { code, out, err } = cli(["upload-map", "--app", id, ...args, "--map", map, "--dry-run"]);
+      expect(err).toBe("");
+      expect(code).toBe(0);
+      expect(out).toBe(`Would upload ${map} for main.jsbundle (ios 1.4.0)\n`);
+    }
+    // A flag after --app is still a missing value, not an app ID.
+    const missing = cli(["upload-map", "--app", "--release", "1.4.0"]);
+    expect(missing.code).toBe(1);
+    expect(missing.err.split("\n")[0]).toBe("--app needs a value");
+  });
 });

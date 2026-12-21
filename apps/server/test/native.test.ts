@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import { nowMillis } from "../src/util.ts";
+import { tmpdir } from "node:os";
+import { nowMillis, shortId } from "../src/util.ts";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 import { isDsym, parseAtos, parseElf, parseLlvm, parseMachO, parseR8, resolveToolchain, type Toolchain } from "../src/native.ts";
@@ -11,6 +12,16 @@ const obfuscated = await fixture("r8/trace.txt").text();
 const dwarf = await fixture("apple/Checkout.dwarf").bytes();
 const library = await fixture("elf/libcheckout.so").bytes();
 const strippedLibrary = await fixture("elf/libcheckout-stripped.so").bytes();
+
+/**
+ * Makes a new, empty folder for one test. A name taken from the clock is not enough: test runs that share the
+ * machine's temporary folder can start in the same millisecond, and then one run deletes the other's files.
+ */
+const tempDir = async (name: string) => {
+  const dir = `${tmpdir()}/pulso-${name}-${shortId()}`;
+  await Bun.$`mkdir -p ${dir}`.quiet();
+  return dir;
+};
 
 const ARM64 = "7240C87C-8BC8-3118-B7EA-C4EDE7C9382A";
 const X86_64 = "0ABCAD89-C1F5-3DA6-BA91-4C61921D5D4F";
@@ -382,8 +393,7 @@ describe("ELF and Dart symbolication", () => {
 
   it("keeps debug files when it widens an older database for ELF files", async () => {
     const { DatabaseSync } = await import("node:sqlite");
-    const dir = `${(await import("node:os")).tmpdir()}/pulso-elf-${nowMillis()}`;
-    await Bun.$`mkdir -p ${dir}`.quiet();
+    const dir = await tempDir("elf");
     try {
       const old = new DatabaseSync(`${dir}/pulso.db`);
       old.exec(`CREATE TABLE apps (id TEXT PRIMARY KEY);
@@ -479,7 +489,7 @@ describe("CLI uploads", () => {
     "uploads every ELF file of a folder and skips other files",
     async () => {
       await setup();
-      const dir = `${(await import("node:os")).tmpdir()}/pulso-cli-elf-${nowMillis()}`;
+      const dir = await tempDir("cli-elf");
       await Bun.write(`${dir}/symbols/app.android-arm64.symbols`, library, { createPath: true });
       await Bun.write(`${dir}/lib/arm64-v8a/libcheckout.so`, strippedLibrary, { createPath: true });
       await Bun.write(`${dir}/lib/arm64-v8a/README.txt`, "not a library");
@@ -525,7 +535,7 @@ describe("CLI uploads", () => {
         });
       },
     });
-    const dir = `${(await import("node:os")).tmpdir()}/pulso-cli-${nowMillis()}`;
+    const dir = await tempDir("cli");
     await Bun.write(`${dir}/MyApp.app.dSYM/Contents/Resources/DWARF/Checkout`, dwarf, { createPath: true });
     await Bun.write(`${dir}/mapping.txt`, mapping);
     // Asynchronous, so this process keeps serving the CLI's requests.
