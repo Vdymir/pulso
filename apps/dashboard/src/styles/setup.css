@@ -319,6 +319,16 @@
 
 /* ───────── Flags ───────── */
 
+/* The name of a record in the first cell of a table. */
+.set-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.set-link:hover {
+  text-decoration: underline;
+}
 /* A row that opens in place: a link by its looks, a button by what it does. */
 .set-open {
   min-height: 0;
@@ -367,5 +377,93 @@ fieldset.set-rule {
 @media (max-width: 900px) {
   .set-open {
     min-height: 28px;
+  }
+}
+
+/* ───────── Surveys ───────── */
+
+fieldset.set-question {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.set-question > legend {
+  padding: 0;
+  float: left;
+  width: 100%;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.set-question > legend + * {
+  clear: both;
+}
+/* A checkbox beside fields that have their label above. */
+.set-inline {
+  align-self: flex-start;
+  padding-top: 28px;
+}
+.set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+.set-grid .field > input {
+  width: 100%;
+}
+.set-flush {
+  margin: -8px 0 -6px -10px;
+}
+.set-form .field-error {
+  margin-top: 4px;
+}
+.set-back a {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.set-result {
+  display: grid;
+  gap: 16px;
+}
+/* Answers are a handful of rows: across the whole page a name would be far from its figure. */
+.set-result > :is(.bars, .set-nps, .set-answers) {
+  max-width: 720px;
+}
+.set-nps {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+.set-nps > * {
+  flex: 1 1 0;
+  min-width: 3px;
+  background: var(--trace);
+}
+.set-nps > .passives {
+  background: var(--rule);
+}
+.set-nps > .detractors {
+  background: var(--ghost);
+}
+.set-answers {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-answers > li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.set-quote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (forced-colors: active) {
+  .set-nps > * {
+    background: CanvasText;
+  }
+  .set-nps > .passives {
+    background: GrayText;
   }
 }
