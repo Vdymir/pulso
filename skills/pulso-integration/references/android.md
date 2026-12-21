@@ -189,6 +189,15 @@ List of Strings for multiple. Outcome calls return `Future<Boolean>` like feedba
 sent); they are persisted and retried (`pendingSurveyResponses().get()`). A custom `Sender` should
 throw `PulsoHttpException(status)` for non-200 responses so rejected outcomes are dropped.
 
+Compose apps that don't need their own design can use the optional `dev.pulso:pulso-compose`
+library (`includeBuild` of `sdks/kotlin-compose`, see docs/survey-ui-compose.md). It draws all
+question types, checks required ones and records shown, completed and dismissed:
+
+```kotlin
+PulsoSurveyHost(pulso)                                 // once near the root: opens triggered surveys
+survey?.let { PulsoSurveyDialog(it, pulso, onClose = { survey = null }) } // a survey from surveys()
+```
+
 ## Crashes
 
 - `installCrashHandler()` writes uncaught JVM exceptions (with stack) to `pulso-<key>.crash` in

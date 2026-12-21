@@ -24,6 +24,7 @@ export const VERSION_SOURCES = [
   ["sdks/swift/Sources/Pulso/Pulso.swift", /"name": "pulso-swift", "language": "swift", "version": "([^"]+)"/],
   ["sdks/kotlin/build.gradle.kts", /^version = "([^"]+)"/m],
   ["sdks/kotlin/src/main/kotlin/dev/pulso/Pulso.kt", /\.put\("version", "([^"]+)"\)/],
+  ["sdks/kotlin-compose/build.gradle.kts", /^version = "([^"]+)"/m],
   ["sdks/kotlin-multiplatform/build.gradle.kts", /^version = "([^"]+)"/m],
   ["sdks/kotlin-multiplatform/src/commonMain/kotlin/Pulso.kt", /put\("version", "([^"]+)"\)/],
   ["sdks/flutter/pubspec.yaml", /^version: (\S+)$/m],

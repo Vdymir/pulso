@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pulso_survey_title">Encuesta</string>
+    <string name="pulso_survey_submit">Enviar</string>
+    <string name="pulso_survey_dismiss">Ahora no</string>
+    <string name="pulso_survey_required">Obligatoria</string>
+    <string name="pulso_survey_required_error">Responde esta pregunta para continuar.</string>
+    <string name="pulso_survey_text_placeholder">Tu respuesta</string>
+    <string name="pulso_survey_scale_value">%1$d de %2$d</string>
+</resources>

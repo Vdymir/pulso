@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Labels of the Pulso survey UI. Override any of them in your app's resources, or pass PulsoSurveyLabels. -->
+<resources>
+    <string name="pulso_survey_title">Survey</string>
+    <string name="pulso_survey_submit">Submit</string>
+    <string name="pulso_survey_dismiss">Not now</string>
+    <string name="pulso_survey_required">Required</string>
+    <string name="pulso_survey_required_error">Answer this question to continue.</string>
+    <string name="pulso_survey_text_placeholder">Your answer</string>
+    <string name="pulso_survey_scale_value">%1$d of %2$d</string>
+</resources>

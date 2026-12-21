@@ -2,6 +2,8 @@
 
 Replace pk_demo and https://example.invalid with a test app public key and reachable HTTPS endpoint. Tap the button and check Live for demo_tap. Never put an administrator or API token in a client.
 
+**Android surveys.** The Compose sample includes the [optional survey UI](../docs/survey-ui-compose.md) alongside the local Kotlin SDK. It uses `safeDrawingPadding()` to keep controls clear of system bars on Android 15 and later. **Complete checkout** tracks `checkout_completed` and opens a survey with that trigger. **Show a survey** opens the first survey without a trigger.
+
 For campaign attribution, open a configured app link with `?utm_source=newsletter&utm_medium=email`. The samples use SwiftUI open URLs, the Android launch intent, the Expo initial URL and the Flutter base URI (web). On mobile Flutter, pass the URI from your deep link handler instead. See [attribution](../docs/attribution.md).
 
 - SwiftUI on macOS: run `swift run --package-path examples/swiftui`.

@@ -50,15 +50,23 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   # The sample includes sdks/kotlin as a build, so Dependabot also sees the SDK's dependencies here.
   # Those are updated from the SDK entry above, so ignore them to avoid duplicate pull requests.
+  # The Compose survey UI is an Android library included by the sample: one composite build allows
+  # only one Android Gradle plugin version, so both directories move together in one pull request.
   - package-ecosystem: gradle
-    directory: "/examples/android-compose"
+    directories: ["/examples/android-compose", "/sdks/kotlin-compose"]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    groups:
+      android:
+        patterns: ["*"]
     ignore:
       - dependency-name: gradle-wrapper
       - dependency-name: jvm
       - dependency-name: org.jetbrains.kotlin.jvm
       - dependency-name: org.json:json
+      # Tests only: it follows the SDKs' Kotlin 2.2 like the compiler options of sdks/kotlin-compose.
+      - dependency-name: org.jetbrains.kotlin:kotlin-test-junit
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: swift
     directory: "/sdks/swift"
     schedule: { interval: weekly }
