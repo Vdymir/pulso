@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "surveyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ts": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "anonymousId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kind": {
+          "type": "string",
+          "const": "shown"
+        },
+        "answers": {
+          "not": {}
+        }
+      },
+      "required": [
+        "id",
+        "surveyId",
+        "ts",
+        "platform",
+        "kind"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "surveyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ts": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "anonymousId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kind": {
+          "type": "string",
+          "const": "dismissed"
+        },
+        "answers": {
+          "not": {}
+        }
+      },
+      "required": [
+        "id",
+        "surveyId",
+        "ts",
+        "platform",
+        "kind"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "surveyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ts": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "appVersion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "anonymousId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kind": {
+          "type": "string",
+          "const": "completed"
+        },
+        "answers": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,40}$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "surveyId",
+        "ts",
+        "platform",
+        "kind",
+        "answers"
+      ]
+    }
+  ]
+}

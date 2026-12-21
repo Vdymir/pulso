@@ -17,6 +17,7 @@ Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en 
 | Perfiles de usuario       | ID de usuario, rasgos enviados con `identify`, primera y última actividad                                                                                                                                                                                                                           | `analyticsDays`        |
 | Vínculos de IDs anónimos  | Qué IDs anónimos pertenecen a cada ID de usuario                                                                                                                                                                                                                                                    | `analyticsDays`        |
 | Rendimiento               | Nombre de la métrica, valor, unidad y atributos                                                                                                                                                                                                                                                     | `analyticsDays`        |
+| Respuestas a encuestas    | Mostrada, descartada o completada, las respuestas, ID de usuario, ID anónimo, sesión, plataforma y versión de la app                                                                                                                                                                                | `analyticsDays`        |
 | Errores y crashes         | Tipo, mensaje, stack, etiquetas, datos extra, breadcrumbs e información del dispositivo. Las incidencias los agrupan y guardan contadores                                                                                                                                                           | `errorsDays`           |
 | Feedback                  | Mensaje, email de contacto opcional, captura opcional y metadatos                                                                                                                                                                                                                                   | `feedbackDays`         |
 | Capturas del feedback     | La imagen adjunta a un reporte de feedback                                                                                                                                                                                                                                                          | `screenshotDays`       |
@@ -87,7 +88,7 @@ Por defecto no caduca nada. En la sección **Privacidad** de la app, elige cuán
 
 | Ajuste           | Borra                                                                                                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `analyticsDays`  | Eventos y muestras de rendimiento por su fecha, y sesiones, perfiles de usuario y vínculos de IDs anónimos por su última actividad                                      |
+| `analyticsDays`  | Eventos, muestras de rendimiento y respuestas a encuestas por su fecha, y sesiones, perfiles de usuario y vínculos de IDs anónimos por su última actividad              |
 | `errorsDays`     | Las ocurrencias de errores y crashes. Una incidencia se elimina cuando no le queda ninguna ocurrencia                                                                   |
 | `feedbackDays`   | Los reportes de feedback, incluidos el mensaje, el email de contacto y la captura                                                                                       |
 | `screenshotDays` | Solo la captura de cada reporte de feedback. El reporte se conserva                                                                                                     |
@@ -121,7 +122,7 @@ export PULSO_TOKEN="pat_..."
 APP_ID="APP_ID"
 USER_ID="user_123"
 
-# Exportar: perfil, IDs anónimos, sesiones, eventos, errores, rendimiento, feedback y compras
+# Exportar: perfil, IDs anónimos, sesiones, eventos, errores, rendimiento, feedback, respuestas a encuestas y compras
 curl -fsS "$PULSO_URL/api/apps/$APP_ID/users/$USER_ID/export" \
   -H "Authorization: Bearer $PULSO_TOKEN" -o "pulso-$USER_ID.json"
 
@@ -133,7 +134,7 @@ curl -fsS -X DELETE "$PULSO_URL/api/apps/$APP_ID/users/$USER_ID" \
 
 La exportación incluye la actividad anónima del usuario antes de iniciar sesión. Las capturas del feedback aparecen como `has_screenshot` en lugar de la imagen. Un ID de usuario desconocido devuelve una exportación con listas vacías, así que revisa el ID si el archivo sale vacío. HTTP 403 indica que el token no tiene el alcance `manage` y HTTP 404, que la app no existe o queda fuera de las apps del token.
 
-El borrado elimina los eventos, sesiones, errores, muestras de rendimiento, feedback, perfil, vínculos de IDs anónimos e ingresos locales del usuario, y recalcula las incidencias afectadas. No alcanza a las copias de seguridad, a los datos personales escritos en texto libre de otros registros, a los datos del dispositivo ni a los datos de RevenueCat. Si la app sigue enviando eventos de ese usuario, Pulso crea un perfil nuevo, así que deja de registrarlo también en la app. Para borrar sus datos en RevenueCat, usa las herramientas de borrado de RevenueCat.
+El borrado elimina los eventos, sesiones, errores, muestras de rendimiento, feedback, respuestas a encuestas, perfil, vínculos de IDs anónimos e ingresos locales del usuario, y recalcula las incidencias afectadas. No alcanza a las copias de seguridad, a los datos personales escritos en texto libre de otros registros, a los datos del dispositivo ni a los datos de RevenueCat. Si la app sigue enviando eventos de ese usuario, Pulso crea un perfil nuevo, así que deja de registrarlo también en la app. Para borrar sus datos en RevenueCat, usa las herramientas de borrado de RevenueCat.
 
 Los mismos ajustes están disponibles en la API. Leerlos requiere el alcance `read`. Guardarlos requiere `manage`, recibe el objeto completo y devuelve cuántas filas se borraron en ese momento:
 

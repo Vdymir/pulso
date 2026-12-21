@@ -1,4 +1,4 @@
-import { schemas } from "../apps/server/src/protocol.ts";
+import { responseSchemas, schemas } from "../apps/server/src/protocol.ts";
 import { writeFileSync, readFileSync } from "node:fs";
 function emit(file, object) {
   const path = new URL(file, import.meta.url),
@@ -21,18 +21,35 @@ const responses = {
     ],
   },
   feedback: object({ id: { type: "string" } }),
+  surveys: (({ $schema, ...schema }) => schema)(responseSchemas.surveys),
+  surveyResponses: object({ accepted: { const: true } }),
+};
+/** Status codes a route documents beyond 200, 401, 413 and default. */
+const extra = {
+  surveys: { 422: { description: "Invalid request" } },
+  surveyResponses: {
+    404: { description: "Unknown, draft or deleted survey" },
+    422: { description: "Invalid request or answers that do not match the survey" },
+  },
 };
 const paths = {};
-for (const [route, key] of Object.entries({ ingest: "batch", flags: "flags", feedback: "feedback" })) {
+for (const [route, key, operationId = route] of [
+  ["ingest", "batch"],
+  ["flags", "flags"],
+  ["feedback", "feedback"],
+  ["surveys", "surveys"],
+  ["surveys/responses", "surveyResponse", "surveyResponses"],
+]) {
   const body = { schema: { $ref: "./schemas/" + key + ".json" } };
   paths["/v1/" + route] = {
     post: {
-      operationId: route,
+      operationId,
       security: [{ queryKey: [] }, { headerKey: [] }],
       requestBody: { required: true, content: { "application/json": body, "text/plain": body } },
       responses: {
-        200: { description: "Processed", content: { "application/json": { schema: responses[route] } } },
+        200: { description: "Processed", content: { "application/json": { schema: responses[operationId] } } },
         401: { description: "Invalid public key" },
+        ...extra[operationId],
         413: { description: "Payload too large" },
         default: { description: "Invalid request or server error" },
       },

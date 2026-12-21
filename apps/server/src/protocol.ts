@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
+import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
 
 export const sdkSchema = z.object({
   name: z
@@ -19,9 +20,23 @@ export const contracts = {
   batch: batchSchema.extend({ sdk: sdkSchema.optional(), events: z.array(eventSchema).max(200) }),
   flags: z.object({ context: z.record(z.string(), z.string()).optional(), etag: z.string().optional() }),
   feedback: feedbackSchema,
+  surveys: surveysRequestSchema,
+  surveyResponse: surveyResponseSchema,
   sdk: sdkSchema,
 };
 
 export const schemas = Object.fromEntries(
   Object.entries(contracts).map(([name, schema]) => [name, z.toJSONSchema(schema, { io: "input", target: "draft-2020-12" })]),
 );
+
+/** Response bodies described from validators, for the OpenAPI document. Servers always fill in defaults. */
+export const responseSchemas = {
+  surveys: z.toJSONSchema(
+    z.object({
+      surveys: z.array(
+        z.object({ id: z.string(), name: z.string(), questions: z.array(questionSchema), trigger: z.string().nullable() }),
+      ),
+    }),
+    { io: "output", target: "draft-2020-12" },
+  ),
+};

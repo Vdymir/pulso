@@ -26,8 +26,8 @@ const RETENTION: { key: RetentionKey; label: string; covers: string; description
     label: tr("Analytics", "Analítica"),
     covers: tr("Events, sessions, performance and user profiles", "Eventos, sesiones, rendimiento y perfiles de usuario"),
     description: tr(
-      "Deletes events, sessions, performance samples and the profiles of users not seen since then.",
-      "Borra eventos, sesiones, mediciones de rendimiento y los perfiles de usuarios que no se han visto desde entonces.",
+      "Deletes events, sessions, performance samples, survey responses and the profiles of users not seen since then.",
+      "Borra eventos, sesiones, mediciones de rendimiento, respuestas a encuestas y los perfiles de usuarios que no se han visto desde entonces.",
     ),
   },
   {
@@ -77,6 +77,11 @@ const DELETED: { key: keyof PrivacyDeleted; one: string; many: string }[] = [
     many: tr("performance samples", "mediciones de rendimiento"),
   },
   { key: "users", one: tr("user profile", "perfil de usuario"), many: tr("user profiles", "perfiles de usuario") },
+  {
+    key: "surveyResponses",
+    one: tr("survey response", "respuesta a encuestas"),
+    many: tr("survey responses", "respuestas a encuestas"),
+  },
   { key: "errors", one: tr("error", "error"), many: tr("errors", "errores") },
   { key: "issues", one: tr("issue", "incidencia"), many: tr("issues", "incidencias") },
   { key: "feedback", one: tr("feedback entry", "entrada de feedback"), many: tr("feedback entries", "entradas de feedback") },

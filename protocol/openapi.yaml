@@ -205,6 +205,348 @@
           }
         }
       }
+    },
+    "/v1/surveys": {
+      "post": {
+        "operationId": "surveys",
+        "security": [
+          {
+            "queryKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/surveys.json"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "./schemas/surveys.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "surveys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "questions": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "rating"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    },
+                                    "prompt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "required": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "lowLabel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "highLabel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "id",
+                                    "prompt",
+                                    "required"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "nps"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    },
+                                    "prompt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "required": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "lowLabel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "highLabel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "id",
+                                    "prompt",
+                                    "required"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "single"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    },
+                                    "prompt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "required": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "choices": {
+                                      "minItems": 2,
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "id",
+                                    "prompt",
+                                    "required",
+                                    "choices"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "multiple"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    },
+                                    "prompt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "required": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    },
+                                    "choices": {
+                                      "minItems": 2,
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "id",
+                                    "prompt",
+                                    "required",
+                                    "choices"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "text"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    },
+                                    "prompt": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 300
+                                    },
+                                    "required": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "id",
+                                    "prompt",
+                                    "required"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "trigger": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "questions",
+                          "trigger"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "surveys"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid public key"
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "default": {
+            "description": "Invalid request or server error"
+          }
+        }
+      }
+    },
+    "/v1/surveys/responses": {
+      "post": {
+        "operationId": "surveyResponses",
+        "security": [
+          {
+            "queryKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./schemas/surveyResponse.json"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "./schemas/surveyResponse.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "accepted"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid public key"
+          },
+          "404": {
+            "description": "Unknown, draft or deleted survey"
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "422": {
+            "description": "Invalid request or answers that do not match the survey"
+          },
+          "default": {
+            "description": "Invalid request or server error"
+          }
+        }
+      }
     }
   },
   "components": {

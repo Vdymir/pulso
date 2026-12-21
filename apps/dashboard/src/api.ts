@@ -98,6 +98,17 @@ const messages: Record<string, string> = {
     "This app has too many reports. Delete one before saving another.",
     "Esta app tiene demasiados informes. Borra uno antes de guardar otro.",
   ),
+  "Invalid survey": tr("Check the survey fields", "Revisa los campos de la encuesta"),
+  "Questions can only change while the survey is a draft": tr(
+    "Questions can only change while the survey is a draft",
+    "Las preguntas solo se pueden cambiar mientras la encuesta es un borrador",
+  ),
+  "The survey is already active": tr("The survey is already active", "La encuesta ya está activa"),
+  "Only an active survey can be stopped": tr("Only an active survey can be stopped", "Solo se puede detener una encuesta activa"),
+  "An app can have at most 100 surveys": tr(
+    "An app can have at most 100 surveys",
+    "Una app puede tener como máximo 100 encuestas",
+  ),
 };
 
 /**
@@ -263,7 +274,7 @@ export interface PrivacyState extends PrivacySettings {
 
 /** Rows a save deleted right away because a retention period got shorter. */
 export type PrivacyDeleted = Record<
-  "events" | "sessions" | "perf" | "users" | "errors" | "issues" | "feedback" | "screenshots" | "revenue",
+  "events" | "sessions" | "perf" | "users" | "surveyResponses" | "errors" | "issues" | "feedback" | "screenshots" | "revenue",
   number
 >;
 
@@ -1060,4 +1071,65 @@ export interface ExperimentResults {
     winner: string | null;
     variants: Record<string, "better" | "worse" | "inconclusive">;
   };
+}
+
+// ───────── Surveys (apps/server/src/surveys.ts) ─────────
+
+export type SurveyStatus = "draft" | "active" | "stopped";
+export type SurveyQuestionType = "rating" | "nps" | "single" | "multiple" | "text";
+export type SurveyQuestion = { id: string; prompt: string; required: boolean } & (
+  | { type: "rating" | "nps"; lowLabel?: string; highLabel?: string }
+  | { type: "single" | "multiple"; choices: string[] }
+  | { type: "text" }
+);
+export interface SurveyTargeting {
+  event: string | null;
+  platforms: string[] | null;
+  minAppVersion: string | null;
+  sample: number;
+}
+/** What POST and PUT /api/apps/:appId/surveys take. */
+export interface SurveyInput {
+  name: string;
+  questions: SurveyQuestion[];
+  targeting: SurveyTargeting;
+}
+export interface Survey extends SurveyInput {
+  id: string;
+  status: SurveyStatus;
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+  startedAt: number | null;
+  stoppedAt: number | null;
+}
+export type SurveyCounts = Record<"shown" | "dismissed" | "completed", number>;
+/** One entry of GET /api/apps/:appId/surveys. */
+export interface SurveySummary extends Survey {
+  counts: SurveyCounts;
+}
+/** GET /api/apps/:appId/surveys/:id/answers/:questionId, and the first page inside the results. */
+export interface SurveyTextPage {
+  items: { id: string; text: string; ts: number; platform: string | null; appVersion: string | null }[];
+  nextCursor: string | null;
+}
+export type SurveyQuestionResult = { id: string; prompt: string; answered: number } & (
+  | { type: "rating"; distribution: { value: number; count: number }[]; average: number | null }
+  | {
+      type: "nps";
+      distribution: { value: number; count: number }[];
+      promoters: number;
+      passives: number;
+      detractors: number;
+      score: number | null;
+    }
+  | { type: "single" | "multiple"; choices: { choice: string; count: number }[] }
+  | { type: "text"; answers: SurveyTextPage }
+);
+/** What GET /api/apps/:appId/surveys/:id/results returns. */
+export interface SurveyResults extends SurveyCounts {
+  survey: Survey;
+  completionRate: number | null;
+  questions: SurveyQuestionResult[];
+  computedAt: number;
 }

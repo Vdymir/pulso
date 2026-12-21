@@ -10,6 +10,9 @@ export const userKeys = (db: DB, app: string, user: string) =>
       .map((r) => "anon:" + String(r.anonymous_id)),
   ]);
 
+/** Tables whose rows belong to one user_key. */
+const USER_TABLES = ["events", "sessions", "errors", "perf", "feedback", "survey_responses", "revenue_events", "rc_aliases"];
+
 export function eraseUser(db: DB, app: string, user: string) {
   tx(db, () => {
     const keys = userKeys(db, app, user);
@@ -17,8 +20,7 @@ export function eraseUser(db: DB, app: string, user: string) {
     for (const key of keys) {
       for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app, key))
         affected.add(String(r.issue_id));
-      for (const table of ["events", "sessions", "errors", "perf", "feedback", "revenue_events", "rc_aliases"])
-        db.prepare(`DELETE FROM ${table} WHERE app_id=? AND user_key=?`).run(app, key);
+      for (const table of USER_TABLES) db.prepare(`DELETE FROM ${table} WHERE app_id=? AND user_key=?`).run(app, key);
     }
     db.prepare("DELETE FROM revenue_events WHERE app_id=? AND (app_user_id=? OR original_app_user_id=?)").run(app, user, user);
     db.prepare("DELETE FROM rc_aliases WHERE app_id=? AND rc_app_user_id=?").run(app, user);

@@ -227,7 +227,7 @@ export const createIngest = (
     q.backfillEvents.run(userId, appId, anonymousId, anonKey);
     q.backfillSessions.run(userId, appId, anonymousId, anonKey);
     q.backfillRevenue.run(userId, appId, anonKey);
-    for (const table of ["rc_aliases", "errors", "perf", "feedback"]) {
+    for (const table of ["rc_aliases", "errors", "perf", "feedback", "survey_responses"]) {
       db.prepare(`UPDATE ${table} SET user_key=? WHERE app_id=? AND user_key=?`).run(userId, appId, anonKey);
     }
   };
