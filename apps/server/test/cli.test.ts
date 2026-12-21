@@ -160,4 +160,46 @@ describe("pulso plan check", () => {
       await server.stop(true);
     }
   });
+
+  it("shows why the server rejected a plan and keeps exit 1", async () => {
+    const detail = "plan.Bad: Use a lowercase letter, then lowercase letters, digits or underscores, up to 120";
+    let status = 400;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () =>
+        status === 400 ? Response.json({ error: "Invalid tracking plan", detail }, { status }) : new Response("oops", { status }),
+    });
+    try {
+      const run = async () => {
+        const proc = Bun.spawn(
+          [
+            "bun",
+            new URL("../../../packages/cli/index.js", import.meta.url).pathname,
+            "plan",
+            "check",
+            "--endpoint",
+            server.url.href,
+            "--app",
+            "demo",
+            "--file",
+            file,
+          ],
+          { env: { ...process.env, PULSO_API_TOKEN: "pat_test" }, stdout: "pipe", stderr: "pipe" },
+        );
+        const [out, err, code] = await Promise.all([
+          new Response(proc.stdout).text(),
+          new Response(proc.stderr).text(),
+          proc.exited,
+        ]);
+        return { out, err: err.trim(), code };
+      };
+      expect(await run()).toEqual({ out: "", err: `Plan check failed (HTTP 400): Invalid tracking plan: ${detail}`, code: 1 });
+      // A body without { error, detail } keeps the plain message.
+      status = 500;
+      expect(await run()).toEqual({ out: "", err: "Plan check failed (HTTP 500)", code: 1 });
+    } finally {
+      await server.stop(true);
+    }
+  });
 });

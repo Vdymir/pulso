@@ -161,7 +161,18 @@ try {
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
       body,
     });
-    if (!response.ok) throw Error(tr("Plan check failed", "Falló la comprobación del plan") + " (HTTP " + response.status + ")");
+    if (!response.ok) {
+      // The server explains a rejected plan in { error, detail }, for example which name broke the naming rule.
+      const failure = await response.json().catch(() => null);
+      const reason = [failure?.error, failure?.detail].filter((x) => typeof x === "string" && x).join(": ");
+      throw Error(
+        tr("Plan check failed", "Falló la comprobación del plan") +
+          " (HTTP " +
+          response.status +
+          ")" +
+          (reason ? ": " + reason : ""),
+      );
+    }
     const report = await response.json().catch(() => null);
     const counts = ["missingEvents", "driftEvents", "unexpectedEvents"].map((key) => report?.summary?.[key]);
     if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0))
