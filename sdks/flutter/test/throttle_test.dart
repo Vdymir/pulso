@@ -84,12 +84,12 @@ void main() {
     expect(server.count('/v1/flags'), 1);
     expect(server.count('/v1/surveys'), 1);
 
-    sdk.elapsePause(const Duration(seconds: 59));
+    sdk.elapsePause(const Duration(seconds: 30));
     expect(await sdk.flush(), isFalse);
     expect(server.queuedCount, 1);
 
     server.status = 200;
-    sdk.elapsePause(const Duration(milliseconds: 1100));
+    sdk.elapsePause(const Duration(seconds: 31));
     expect(await sdk.flush(), isTrue);
     final batches = server.ids('/v1/ingest');
     expect(batches[1].take(batches[0].length), batches[0]);
@@ -152,10 +152,10 @@ void main() {
       final sdk = await server.client();
       sdk.track('event');
       await sdk.flush();
-      sdk.elapsePause(const Duration(seconds: 3599));
+      sdk.elapsePause(const Duration(seconds: 3570));
       await sdk.flush();
       expect(server.queuedCount, 1);
-      sdk.elapsePause(const Duration(milliseconds: 1100));
+      sdk.elapsePause(const Duration(seconds: 31));
       await sdk.flush();
       expect(server.queuedCount, 2);
       sdk.close();

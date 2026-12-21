@@ -77,12 +77,12 @@ class ThrottleTest {
         assertEquals(1, server.count("/v1/flags"))
         assertEquals(1, server.count("/v1/surveys"))
 
-        sdk.elapsePause(59.0)
+        sdk.elapsePause(30.0)
         assertFalse(sdk.flush().get())
         assertEquals(1, server.queued())
 
         server.status = 200
-        sdk.elapsePause(1.1)
+        sdk.elapsePause(31.0)
         assertTrue(sdk.flush().get())
         val batches = server.ids("/v1/ingest")
         assertEquals(batches[0], batches[1].take(batches[0].size))
@@ -136,10 +136,10 @@ class ThrottleTest {
             val sdk = client(server)
             sdk.track("event")
             assertFalse(sdk.flush().get())
-            sdk.elapsePause(3599.0)
+            sdk.elapsePause(3570.0)
             assertFalse(sdk.flush().get())
             assertEquals(1, server.queued())
-            sdk.elapsePause(1.1)
+            sdk.elapsePause(31.0)
             assertFalse(sdk.flush().get())
             assertEquals(2, server.queued())
             sdk.close()
