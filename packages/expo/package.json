@@ -42,7 +42,7 @@
     "react-native": "*"
   },
   "devDependencies": {
-    "@react-native/metro-config": "0.88.2",
-    "react-native": "0.88.2"
+    "@react-native/metro-config": "0.89.1",
+    "react-native": "0.89.1"
   }
 }
