@@ -135,13 +135,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
       title: "Validate a tracking plan",
       description:
         "Checks a plan in the protocol/events.json format with the same rules as `bun protocol/events.mjs`: event and property " +
-        "names match ^[a-z][a-z0-9_]{0,119}$, properties are required and typed string, number or boolean.",
+        "names match ^[a-z][a-z0-9_]{0,119}$, properties are required and typed string, number or boolean. Non-blocking " +
+        "warnings flag reserved events (campaign_open and autocapture), props ingest drops from them and incompatible types.",
       inputSchema: { plan: planSchema },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ plan }) => {
       const result = validatePlan(plan);
-      return result.valid ? json({ valid: true, events: result.events }) : { ...json(result), isError: true };
+      if (!result.valid) return { ...json(result), isError: true };
+      return json({ valid: true, events: result.events, ...(result.warnings && { warnings: result.warnings }) });
     },
   );
 
@@ -163,6 +165,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         content: [
           { type: "text", text: `Save as ${file} in the app and call the helpers, e.g. ${usage}` },
           { type: "text", text: source },
+          ...(result.warnings ? [{ type: "text" as const, text: "Warnings:\n- " + result.warnings.join("\n- ") }] : []),
         ],
       };
     },

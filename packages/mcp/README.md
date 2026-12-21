@@ -117,7 +117,7 @@ Always available:
 | Tool                           | Arguments                                                                         | Result                                                                                        |
 | ------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pulso_integration_guide`      | `platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter` or `kmp` | Install, init, tracking, consent, crash collection and flush/lifecycle steps with code.       |
-| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the `protocol/events.json` format                | `{ valid, events }`, or `{ valid: false, errors }` listing every invalid event.               |
+| `pulso_validate_tracking_plan` | `plan`: JSON string or object in the `protocol/events.json` format                | `{ valid, events }`, or `{ valid: false, errors }`; `warnings` flags reserved events.         |
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`              | File name, usage example and the generated helper source (`track_<event>` helpers).           |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                               | Sends one protocol v1 `track` event to `POST /v1/ingest` and reports whether it was accepted. |
 

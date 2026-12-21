@@ -76,6 +76,8 @@ bun protocol/events.mjs --check
 bun test protocol/events.test.mjs
 ```
 
+The generator warns on stderr about reserved event names that SDKs send on their own: `campaign_open` (campaign attribution) and the autocapture events `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked`. Ingest keeps only their listed props with the listed types, so it also warns about every other prop and about mismatched types, and suggests a fix. Warnings never change the generated files. Add `--strict` to fail with exit code 1 instead, for example in CI. The catalog lives in [protocol/reserved.mjs](../protocol/reserved.mjs), which also exports `isReservedEvent(name)`.
+
 Pass a registry path and output directory as positional arguments to use your own plan. Generation replaces the five named output files. Copy the matching [generated file](../examples/generated) into your application. For Kotlin use Events.kt for Android or SharedEvents.kt for KMP and import dev.pulso.events.*. The p_ prefix protects parameter names from language keywords. Wire names remain unchanged.
 
 | Language     | Record a purchase event                                                      |
