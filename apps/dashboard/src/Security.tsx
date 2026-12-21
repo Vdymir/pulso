@@ -1,20 +1,5 @@
-import {
-  Activity,
-  AppWindow,
-  Ban,
-  CircleCheck,
-  FileCode,
-  Flag,
-  KeyRound,
-  LogIn,
-  type LucideIcon,
-  MessageSquare,
-  RefreshCw,
-  ShieldCheck,
-  UserCog,
-  UserX,
-} from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import "./styles/setup.css";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type AppInfo,
   type AuditEntry,
@@ -28,10 +13,10 @@ import {
 import { ago, date, int } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { locale, tr } from "./locale.ts";
-import { LevelBadge, levelOf } from "./level.tsx";
-import { PageHead } from "./section.tsx";
+import { LevelIcon, levelOf } from "./level.tsx";
+import { Loading, PageHead, Section, Tabs } from "./section.tsx";
 import { useAccess } from "./session.tsx";
-import { SystemStatus } from "./System.tsx";
+import { CheckAgain, checkedAt, CheckItem, SystemStatus } from "./System.tsx";
 
 const DEPLOY_DOCS = tr("https://pulso.vdymirlabs.com/docs/deploy/", "https://pulso.vdymirlabs.com/es/docs/deploy/");
 
@@ -453,8 +438,7 @@ const adviceFor = (check: SecurityCheck) =>
 
 const ExternalHint = () => <span className="visually-hidden"> {tr("(opens in a new tab)", "(se abre en otra pestaña)")}</span>;
 
-const CheckCard = ({ check }: { check: SecurityCheck }) => {
-  const titleId = useId();
+const Recommendation = ({ check }: { check: SecurityCheck }) => {
   const advice = adviceFor(check);
   const apps = check.apps ?? [];
   const section =
@@ -464,17 +448,13 @@ const CheckCard = ({ check }: { check: SecurityCheck }) => {
         ? tr("Settings", "Ajustes")
         : null;
   return (
-    <article className={`card check check-${levelOf(check)}`} aria-labelledby={titleId}>
-      <div className="check-head">
-        <LevelBadge level={levelOf(check)} />
-        <h3 id={titleId}>{advice.title}</h3>
-      </div>
+    <CheckItem check={check} title={advice.title}>
       <p>{advice.why}</p>
       <p>
         <strong>{tr("How to fix it:", "Cómo resolverlo:")}</strong> {advice.fix}
       </p>
       {apps.length > 0 && (
-        <ul className="check-apps" aria-label={tr("Apps to fix", "Apps que corregir")}>
+        <ul className="set-check-apps" aria-label={tr("Apps to fix", "Apps que corregir")}>
           {apps.map((a) => (
             <li key={a.id}>
               <a
@@ -495,9 +475,12 @@ const CheckCard = ({ check }: { check: SecurityCheck }) => {
           </a>
         </p>
       )}
-    </article>
+    </CheckItem>
   );
 };
+
+/** Worst first. The server already sends them so, but the order is part of what the page says. */
+const WORST: CheckLevel[] = ["risk", "warn", "info"];
 
 const summaryOf = (checks: SecurityCheck[]) => {
   const n = (level: CheckLevel) => checks.filter((c) => levelOf(c) === level).length;
@@ -513,60 +496,40 @@ const summaryOf = (checks: SecurityCheck[]) => {
 
 const Recommendations = () => {
   const { data, error, loading, reload } = useApi<SecurityReport>("/api/security");
-  const open = data?.checks.filter((c) => levelOf(c) !== "ok") ?? [];
+  const open = WORST.flatMap((level) => data?.checks.filter((c) => levelOf(c) === level) ?? []);
   const passed = data?.checks.filter((c) => levelOf(c) === "ok") ?? [];
   return (
-    <section className="stack" aria-labelledby="security-checks">
-      <div className="row">
-        <h2 id="security-checks" tabIndex={-1}>
-          {tr("Recommendations", "Recomendaciones")}
-        </h2>
-        <span className="spacer" />
-        <p className="muted small security-status" role="status">
-          {loading
-            ? tr("Checking…", "Comprobando…")
-            : data
-              ? tr(`Checked at ${fullDate(data.checkedAt)}`, `Comprobado el ${fullDate(data.checkedAt)}`)
-              : ""}
-        </p>
-        <button
-          type="button"
-          className="with-icon"
-          aria-disabled={loading || undefined}
-          onClick={() => {
-            if (!loading) reload();
-          }}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {tr("Check again", "Volver a comprobar")}
-        </button>
-      </div>
+    <Section
+      id="security-checks"
+      title={tr("Recommendations", "Recomendaciones")}
+      note={checkedAt(loading, data ? fullDate(data.checkedAt) : null)}
+      tools={<CheckAgain loading={loading} reload={reload} />}
+    >
       {error && (
         <div className="error-box" role="alert">
           {error}
         </div>
       )}
-      {!data ? (
-        !error && <div className="card empty">{tr("Loading…", "Cargando…")}</div>
-      ) : (
-        <div className={`stack${loading ? " loading" : ""}`}>
-          <p className="security-summary">{summaryOf(data.checks)}</p>
+      {!data && !error && <Loading height={96} />}
+      {data && (
+        <div className={loading ? "loading" : undefined}>
+          <p>{summaryOf(data.checks)}</p>
           {open.length > 0 && (
-            <ul className="checks">
+            <ul className="set-checks">
               {open.map((c) => (
                 <li key={c.id}>
-                  <CheckCard check={c} />
+                  <Recommendation check={c} />
                 </li>
               ))}
             </ul>
           )}
           {passed.length > 0 && (
-            <details className="card passing">
+            <details className="set-passing">
               <summary>{tr(`Passing checks (${passed.length})`, `Comprobaciones superadas (${passed.length})`)}</summary>
               <ul>
                 {passed.map((c) => (
                   <li key={c.id}>
-                    <CircleCheck size={16} aria-hidden="true" />
+                    <LevelIcon level="ok" />
                     {adviceFor(c).passed}
                   </li>
                 ))}
@@ -575,7 +538,7 @@ const Recommendations = () => {
           )}
         </div>
       )}
-    </section>
+    </Section>
   );
 };
 
@@ -947,21 +910,6 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
   }
 };
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  auth: LogIn,
-  member: UserCog,
-  token: KeyRound,
-  app: AppWindow,
-  flag: Flag,
-  issue: MessageSquare,
-  feedback: MessageSquare,
-  privacy: ShieldCheck,
-  user: UserX,
-  sourcemap: FileCode,
-  debugfile: FileCode,
-  access: Ban,
-};
-
 const ACTOR_KINDS: Record<string, string> = {
   owner: tr("admin token", "token de administrador"),
   member: tr("member", "miembro"),
@@ -981,51 +929,51 @@ const Who = ({ entry }: { entry: AuditEntry }) => {
   );
 };
 
-const EntryItem = ({
-  entry,
-  appName,
-  focusRef,
-}: {
-  entry: AuditEntry;
-  appName: (id: string) => string | null;
-  focusRef?: React.Ref<HTMLLIElement> | undefined;
-}) => {
-  const Icon = CATEGORY_ICONS[entry.action.split(".")[0] ?? ""] ?? Activity;
+const DAY = 86_400_000;
+/** "Today", "Yesterday" or the date, in the reader's time zone. */
+export const dayOf = (ts: number, now = Date.now()) => {
+  const start = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  // Rounded, because a day has 23 or 25 hours when the clock changes.
+  const days = Math.round((start(now) - start(ts)) / DAY);
+  if (days <= 0) return tr("Today", "Hoy");
+  if (days === 1) return tr("Yesterday", "Ayer");
+  return new Date(ts).toLocaleDateString(locale, { dateStyle: "full" });
+};
+
+const Entry = ({ entry, appName }: { entry: AuditEntry; appName: (id: string) => string | null }) => {
   const alert = entry.action === "auth.login_failed" || entry.action === "access.denied";
   const app = entry.appId
     ? (appName(entry.appId) ?? (entry.action === "app.delete" ? str(entry.details?.name) : null) ?? entry.appId)
     : null;
   return (
-    <li className="audit-entry" ref={focusRef} tabIndex={focusRef ? -1 : undefined}>
-      <span className={`audit-icon${alert ? " alert" : ""}`}>
-        <Icon size={16} aria-hidden="true" />
-      </span>
-      <div className="audit-body">
-        <p className="audit-text">{describeEntry(entry, appName)}</p>
-        <p className="audit-meta muted small">
-          <Who entry={entry} />
-          {app && (
-            <>
-              {" · "}
-              <span>
-                <span className="visually-hidden">{tr("App:", "App:")} </span>
-                {app}
-              </span>
-            </>
-          )}
-          {entry.client && (
-            <>
-              {" · "}
-              <span>{tr(`from ${entry.client}`, `desde ${entry.client}`)}</span>
-            </>
-          )}
-        </p>
-      </div>
-      <time className="audit-time muted small" dateTime={new Date(entry.at).toISOString()} title={fullDate(entry.at)}>
-        {ago(entry.at)}
+    <div className="set-entry">
+      <time className="sub" dateTime={new Date(entry.at).toISOString()} title={fullDate(entry.at)}>
+        {Date.now() - entry.at < DAY ? ago(entry.at) : new Date(entry.at).toLocaleTimeString(locale, { timeStyle: "short" })}
         <span className="visually-hidden">, {fullDate(entry.at)}</span>
       </time>
-    </li>
+      <p className="audit-text">
+        {alert && <LevelIcon level="watch" size={12} />}
+        {describeEntry(entry, appName)}
+      </p>
+      <p className="sub">
+        <Who entry={entry} />
+        {app && (
+          <>
+            {" · "}
+            <span>
+              <span className="visually-hidden">{tr("App:", "App:")} </span>
+              {app}
+            </span>
+          </>
+        )}
+        {entry.client && (
+          <>
+            {" · "}
+            <span>{tr(`from ${entry.client}`, `desde ${entry.client}`)}</span>
+          </>
+        )}
+      </p>
+    </div>
   );
 };
 
@@ -1045,33 +993,24 @@ const ActivityLog = ({ initialCategory }: { initialCategory: string | undefined 
   }, [feed.firstNew]);
 
   return (
-    <section className="stack" aria-labelledby="security-activity">
-      <div className="row">
-        <h2 id="security-activity" tabIndex={-1}>
-          {tr("Activity log", "Registro de actividad")}
-        </h2>
-        <span className="muted small">
-          {tr(
-            "Who changed what and from where, newest first. Entries are kept for one year.",
-            "Quién cambió qué y desde dónde, de lo más reciente a lo más antiguo. Se conserva un año.",
-          )}
-        </span>
-      </div>
-      <div className="card stack">
-        <div className="audit-filters">
-          <label className="field">
-            <span>{tr("Category", "Categoría")}</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+    <Section
+      id="security-activity"
+      title={tr("Activity log", "Registro de actividad")}
+      note={tr(
+        "Who changed what and from where, newest first. Entries are kept for one year.",
+        "Quién cambió qué y desde dónde, de lo más reciente a lo más antiguo. Se conserva un año.",
+      )}
+      tools={
+        <>
+          <span className="set-filters">
+            <select value={category} aria-label={tr("Category", "Categoría")} onChange={(e) => setCategory(e.target.value)}>
               {CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>
               ))}
             </select>
-          </label>
-          <label className="field">
-            <span>App</span>
-            <select value={appId} onChange={(e) => setAppId(e.target.value)}>
+            <select value={appId} aria-label="App" onChange={(e) => setAppId(e.target.value)}>
               <option value="">{tr("All apps", "Todas las apps")}</option>
               {(apps ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
@@ -1079,54 +1018,61 @@ const ActivityLog = ({ initialCategory }: { initialCategory: string | undefined 
                 </option>
               ))}
             </select>
-          </label>
-          <button type="button" className="with-icon" aria-disabled={feed.loading || undefined} onClick={feed.refresh}>
-            <RefreshCw size={16} aria-hidden="true" />
+          </span>
+          <button type="button" aria-disabled={feed.loading || undefined} onClick={feed.refresh}>
             {tr("Refresh", "Actualizar")}
           </button>
+        </>
+      }
+    >
+      <p className="visually-hidden" role="status">
+        {feed.loading ? tr("Loading activity…", "Cargando actividad…") : feed.announcement}
+      </p>
+      {feed.error && (
+        <div className="error-box" role="alert">
+          {feed.error}
         </div>
-        <p className="visually-hidden" role="status">
-          {feed.loading ? tr("Loading activity…", "Cargando actividad…") : feed.announcement}
-        </p>
-        {feed.error && (
-          <div className="error-box" role="alert">
-            {feed.error}
-          </div>
-        )}
-        {feed.entries.length === 0 ? (
-          feed.loading ? (
-            <div className="empty">{tr("Loading…", "Cargando…")}</div>
-          ) : (
-            !feed.error && (
-              <div className="empty">
-                {category === "all" && !appId
-                  ? tr("No activity recorded yet.", "Aún no hay actividad registrada.")
-                  : tr("No activity matches these filters.", "Ninguna actividad coincide con estos filtros.")}
-              </div>
-            )
-          )
+      )}
+      {feed.entries.length === 0 ? (
+        feed.loading ? (
+          <Loading />
         ) : (
-          <ol className={`audit-list${feed.loading ? " loading" : ""}`} aria-label={tr("Activity", "Actividad")}>
-            {feed.entries.map((entry, i) => (
-              <EntryItem key={entry.id} entry={entry} appName={appName} focusRef={i === feed.firstNew ? firstNew : undefined} />
-            ))}
-          </ol>
-        )}
-        {feed.more && (
-          <div className="row">
-            <button
-              type="button"
-              aria-disabled={feed.loading || undefined}
-              onClick={() => {
-                if (!feed.loading) feed.loadMore();
-              }}
-            >
-              {feed.error ? tr("Try again", "Reintentar") : tr("Load more", "Cargar más")}
-            </button>
-          </div>
-        )}
-      </div>
-    </section>
+          !feed.error && (
+            <p className="empty">
+              {category === "all" && !appId
+                ? tr("No activity recorded yet.", "Aún no hay actividad registrada.")
+                : tr("No activity matches these filters.", "Ninguna actividad coincide con estos filtros.")}
+            </p>
+          )
+        )
+      ) : (
+        <ol className={`set-log${feed.loading ? " loading" : ""}`} aria-label={tr("Activity", "Actividad")}>
+          {feed.entries.map((entry, i) => {
+            const day = dayOf(entry.at);
+            const before = feed.entries[i - 1];
+            const isNew = i === feed.firstNew;
+            return (
+              <li key={entry.id} ref={isNew ? firstNew : undefined} tabIndex={isNew ? -1 : undefined}>
+                {(!before || dayOf(before.at) !== day) && <h3>{day}</h3>}
+                <Entry entry={entry} appName={appName} />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {feed.more && (
+        <button
+          type="button"
+          className="more"
+          aria-disabled={feed.loading || undefined}
+          onClick={() => {
+            if (!feed.loading) feed.loadMore();
+          }}
+        >
+          {feed.error ? tr("Try again", "Reintentar") : tr("Load more", "Cargar más")}
+        </button>
+      )}
+    </Section>
   );
 };
 
@@ -1143,12 +1089,12 @@ export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: s
       first.current = false;
       return;
     }
-    document.getElementById(`security-${tab}`)?.focus();
+    document.getElementById(`security-${tab}`)?.querySelector<HTMLElement>("h2")?.focus();
   }, [tab]);
 
   if (!can("admin"))
     return (
-      <div className="card empty" role="alert">
+      <div className="error-box" role="alert">
         {tr("Only admins can see security.", "Solo los administradores pueden ver la seguridad.")}{" "}
         <a href="#/">{tr("Back to the portfolio", "Volver al portafolio")}</a>
       </div>
@@ -1160,17 +1106,15 @@ export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: s
           {tr("How this server is set up and who did what", "Cómo está configurado este servidor y quién hizo qué")}
         </span>
       </PageHead>
-      <nav className="seg security-tabs" aria-label={tr("Security sections", "Secciones de seguridad")}>
-        <a href="#/security" aria-current={tab === "checks" ? "page" : undefined}>
-          {tr("Recommendations", "Recomendaciones")}
-        </a>
-        <a href="#/security/activity" aria-current={tab === "activity" ? "page" : undefined}>
-          {tr("Activity log", "Registro de actividad")}
-        </a>
-        <a href="#/security/system" aria-current={tab === "system" ? "page" : undefined}>
-          {tr("System", "Sistema")}
-        </a>
-      </nav>
+      <Tabs
+        label={tr("Security sections", "Secciones de seguridad")}
+        current={tab}
+        items={[
+          { id: "checks", label: tr("Checks", "Comprobaciones"), href: "#/security" },
+          { id: "activity", label: tr("Activity log", "Registro de actividad"), href: "#/security/activity" },
+          { id: "system", label: tr("System", "Sistema"), href: "#/security/system" },
+        ]}
+      />
       {tab === "activity" ? (
         <ActivityLog key={sub[0] ?? ""} initialCategory={sub[0]} />
       ) : tab === "system" ? (
