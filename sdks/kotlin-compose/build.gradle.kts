@@ -31,7 +31,7 @@ kotlin {
 dependencies {
     api("dev.pulso:pulso-kotlin:0.6.0")
     implementation("androidx.compose.material3:material3:1.3.2")
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.2.21")
 }
 publishing {
