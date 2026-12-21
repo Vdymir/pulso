@@ -6,7 +6,7 @@ import { z } from "zod";
 import { integrationGuide, platforms } from "./guides.ts";
 import { generateHelpers, languages, validatePlan, type Language } from "./plan.ts";
 
-export const VERSION = "0.5.1";
+export const VERSION = "0.6.0";
 export const DEFAULT_URL = "http://localhost:4318";
 /** Size limits of POST /api/apps/:appId/plan-check, checked before the request. */
 const MAX_CHECK_EVENTS = 200;

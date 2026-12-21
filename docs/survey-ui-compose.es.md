@@ -23,8 +23,8 @@ Después añade las dos dependencias al módulo de tu app:
 
 ```kotlin
 dependencies {
-    implementation("dev.pulso:pulso-kotlin:0.5.1")
-    implementation("dev.pulso:pulso-compose:0.5.1")
+    implementation("dev.pulso:pulso-kotlin:0.6.0")
+    implementation("dev.pulso:pulso-compose:0.6.0")
 }
 ```
 

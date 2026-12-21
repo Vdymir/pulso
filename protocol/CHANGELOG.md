@@ -1,6 +1,6 @@
 # Protocol changelog
 
-## Unreleased
+## 1.4.0
 
 Documented ingest limits ([README](README.md#throttling)): `/v1/ingest`, `/v1/feedback` and `/v1/surveys/responses` may answer 429 with `Retry-After` in whole seconds, and clients pause those queues until then. No body or schema change. Clients already keep their queue on 429, so older versions lose nothing sooner than before.
 

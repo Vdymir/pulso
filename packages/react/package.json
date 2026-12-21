@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-react",
   "description": "React hooks, provider, error boundary and optional web survey UI for Pulso.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "license": "MIT",
   "repository": {
     "type": "git",
