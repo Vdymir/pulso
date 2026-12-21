@@ -175,17 +175,22 @@ const RESERVED_EVENTS: Record<string, () => string> = {
 export const reservedEvent = (name: string): string | undefined =>
   Object.hasOwn(RESERVED_EVENTS, name) ? RESERVED_EVENTS[name]!() : undefined;
 
+/** The terms and their meaning, for places that already have their own way to open them. */
+export const DefinitionList = ({ metrics }: { metrics: MetricId[] }) => (
+  <dl>
+    {metrics.map((id) => {
+      const [term, description] = DEFINITIONS[id]();
+      return [<dt key={`${id}-t`}>{term}</dt>, <dd key={`${id}-d`}>{description}</dd>];
+    })}
+  </dl>
+);
+
 /** A collapsible list of metric definitions, with optional data coverage below it. `inline` drops the card frame. */
 export function Definitions({ metrics, inline, children }: { metrics: MetricId[]; inline?: boolean; children?: ReactNode }) {
   return (
     <details className={inline ? "definitions" : "card definitions"}>
       <summary>{tr("How these metrics are measured", "Cómo se miden estas métricas")}</summary>
-      <dl>
-        {metrics.map((id) => {
-          const [term, description] = DEFINITIONS[id]();
-          return [<dt key={`${id}-t`}>{term}</dt>, <dd key={`${id}-d`}>{description}</dd>];
-        })}
-      </dl>
+      <DefinitionList metrics={metrics} />
       {children}
     </details>
   );

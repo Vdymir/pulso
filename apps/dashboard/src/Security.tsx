@@ -29,6 +29,7 @@ import { ago, date, int } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { locale, tr } from "./locale.ts";
 import { LevelBadge, levelOf } from "./level.tsx";
+import { PageHead } from "./section.tsx";
 import { useAccess } from "./session.tsx";
 import { SystemStatus } from "./System.tsx";
 
@@ -1154,12 +1155,11 @@ export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: s
     );
   return (
     <div className="stack">
-      <div className="row">
-        <h1>{tr("Security", "Seguridad")}</h1>
-        <span className="muted">
+      <PageHead title={tr("Security", "Seguridad")}>
+        <span className="period">
           {tr("How this server is set up and who did what", "Cómo está configurado este servidor y quién hizo qué")}
         </span>
-      </div>
+      </PageHead>
       <nav className="seg security-tabs" aria-label={tr("Security sections", "Secciones de seguridad")}>
         <a href="#/security" aria-current={tab === "checks" ? "page" : undefined}>
           {tr("Recommendations", "Recomendaciones")}

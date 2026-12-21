@@ -3,11 +3,14 @@ import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo
 import type { CsvField, CsvValue, DayRange } from "./csv.ts";
 import { CsvButton } from "./CsvButton.tsx";
 import { shortDay } from "./format.ts";
+import { LevelIcon } from "./level.tsx";
+import { Section } from "./section.tsx";
 
 /** Ranuras categóricas en orden fijo (nunca cíclico): la app N siempre tiene el mismo color. */
-export const slot = (i: number) => `var(--series-${(i % 8) + 1})`;
+export const slot = (i: number) => `var(--s${(i % 8) + 1})`;
 
-const useWidth = () => {
+/** The width of an element, kept up to date. Put the ref on an element that fills the space of the chart. */
+export const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   useLayoutEffect(() => {
@@ -42,7 +45,7 @@ const tickLabel = (v: number) => {
 };
 
 /** El servidor agrupa por día UTC: el día de hoy aún está en curso y no es comparable. */
-const isPartialDay = (day: string) => day === new Date().toISOString().slice(0, 10);
+export const isPartialDay = (day: string) => day === new Date().toISOString().slice(0, 10);
 const dayTitle = (day: string) =>
   isPartialDay(day) ? `${shortDay(day)}${tr(" · today, in progress", " · hoy, en curso")}` : shortDay(day);
 
@@ -59,14 +62,14 @@ const srOnly: CSSProperties = {
   border: 0,
 };
 
-const keyHint = () =>
+export const keyHint = () =>
   tr("Use the left and right arrow keys to read each day.", "Usa las flechas izquierda y derecha para leer cada día.");
 
 /**
  * Arrow-key navigation over the days of a chart, which is a single Tab stop. Returns the next index,
  * `null` to clear the selection, or `undefined` when the key is not handled.
  */
-const stepDay = (key: string, current: number | null, count: number): number | null | undefined => {
+export const stepDay = (key: string, current: number | null, count: number): number | null | undefined => {
   if (count === 0) return undefined;
   if (key === "ArrowRight") return current === null ? 0 : Math.min(current + 1, count - 1);
   if (key === "ArrowLeft") return current === null ? count - 1 : Math.max(current - 1, 0);
@@ -112,42 +115,78 @@ export function TableViewport({ children }: { children: ReactNode }) {
   );
 }
 
-export function DataTable<T>({ rows, columns, onRowClick }: { rows: T[]; columns: Column<T>[]; onRowClick?: (row: T) => void }) {
+const PAGE = 40;
+
+/**
+ * A table of records. At 900 px and below each row becomes an entry of a list: the first column is its title and the
+ * others show their label beside the value, so nothing is cut off or scrolls sideways. For matrices, where columns are
+ * compared with each other, write a `<table>` inside `TableViewport` instead.
+ */
+export function DataTable<T>({
+  rows,
+  columns,
+  onRowClick,
+  limit,
+}: {
+  rows: T[];
+  columns: Column<T>[];
+  onRowClick?: (row: T) => void;
+  /** Shows this many rows at first, with a button for the next 40. */
+  limit?: number;
+}) {
+  const [extra, setExtra] = useState(0);
   if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
+  const shown = limit === undefined ? rows : rows.slice(0, limit + extra);
+  const more = Math.min(PAGE, rows.length - shown.length);
   return (
-    <TableViewport>
-      <table>
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th key={c.key} className={c.num ? "num" : undefined}>
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr
-              key={i}
-              className={onRowClick ? "clickable" : undefined}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-              onKeyDown={onRowClick ? (e) => e.key === "Enter" && onRowClick(row) : undefined}
-            >
+    <>
+      <TableViewport>
+        {/* The list layout changes `display`, and browsers then forget what a table is unless the roles are written. */}
+        <table className="stack" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               {columns.map((c) => (
-                <td key={c.key} className={c.num ? "num" : undefined}>
-                  {c.render(row)}
-                </td>
+                <th key={c.key} className={c.num ? "num" : undefined} role="columnheader" scope="col">
+                  {c.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableViewport>
+          </thead>
+          <tbody role="rowgroup">
+            {shown.map((row, i) => (
+              <tr
+                key={i}
+                role="row"
+                className={onRowClick ? "clickable" : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={onRowClick ? (e) => e.key === "Enter" && onRowClick(row) : undefined}
+              >
+                {columns.map((c, at) => (
+                  <td
+                    key={c.key}
+                    className={c.num ? "num" : undefined}
+                    role="cell"
+                    data-label={at > 0 && c.label ? c.label : undefined}
+                  >
+                    {c.render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableViewport>
+      {more > 0 && (
+        <button type="button" className="more" onClick={() => setExtra(extra + PAGE)}>
+          {tr(`Show ${more} more`, `Ver ${more} más`)}
+        </button>
+      )}
+    </>
   );
 }
 
+/** A `Section` whose content can be swapped for its table, with the CSV download of that table. */
 export function ChartCard<T>({
   title,
   subtitle,
@@ -165,23 +204,22 @@ export function ChartCard<T>({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const [showTable, setShowTable] = useState(false);
   return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{title}</h2>
-        {subtitle && <span className="sub">{subtitle}</span>}
-        <span className="spacer" />
-        {table && (
-          <button type="button" className="link-button" onClick={() => setShowTable((s) => !s)}>
-            {showTable ? tr("Show chart", "Ver gráfico") : tr("Show table", "Ver tabla")}
-          </button>
-        )}
-        {table && csv && <CsvButton {...csv} title={title} columns={table.columns} rows={table.rows} />}
-        {actions}
-      </div>
-      {showTable && table ? <DataTable rows={table.rows} columns={table.columns} /> : children}
-    </section>
+    <Section
+      title={title}
+      note={subtitle}
+      table={table && <DataTable rows={table.rows} columns={table.columns} />}
+      tools={
+        ((table && csv) || actions) && (
+          <>
+            {table && csv && <CsvButton {...csv} title={title} columns={table.columns} rows={table.rows} />}
+            {actions}
+          </>
+        )
+      }
+    >
+      {children}
+    </Section>
   );
 }
 
@@ -345,7 +383,7 @@ export function LineChart<T extends { day: string }>({
                 x2={w}
                 y1={y(t)}
                 y2={y(t)}
-                stroke={t === 0 ? "var(--baseline)" : "var(--grid)"}
+                stroke={t === 0 ? "var(--control)" : "var(--grid)"}
                 strokeWidth={1}
                 shapeRendering="crispEdges"
               />
@@ -402,7 +440,7 @@ export function LineChart<T extends { day: string }>({
             })}
           {endLabels.map((e) => (
             <g key={e.s.key}>
-              <circle cx={x(lastFull)} cy={e.py} r={4} fill={e.s.color} stroke="var(--surface-1)" strokeWidth={2} />
+              <circle cx={x(lastFull)} cy={e.py} r={4} fill={e.s.color} stroke="var(--sheet)" strokeWidth={2} />
               <text className="end-label" x={x(data.length - 1) + 8} y={e.py} dy="0.32em">
                 {e.s.label}
               </text>
@@ -410,11 +448,11 @@ export function LineChart<T extends { day: string }>({
           ))}
           {hover !== null && hoverRow && (
             <g pointerEvents="none">
-              <line x1={x(hover)} x2={x(hover)} y1={0} y2={h} stroke="var(--baseline)" strokeWidth={1} />
+              <line x1={x(hover)} x2={x(hover)} y1={0} y2={h} stroke="var(--control)" strokeWidth={1} />
               {series.map((s) => {
                 const v = val(hoverRow, s.key);
                 return v === null ? null : (
-                  <circle key={s.key} cx={x(hover)} cy={y(v)} r={4} fill={s.color} stroke="var(--surface-1)" strokeWidth={2} />
+                  <circle key={s.key} cx={x(hover)} cy={y(v)} r={4} fill={s.color} stroke="var(--sheet)" strokeWidth={2} />
                 );
               })}
             </g>
@@ -448,7 +486,7 @@ export function ColumnChart<T extends { day: string }>({
   label,
   format,
   height: requestedHeight = 180,
-  color = "var(--series-1)",
+  color = "var(--trace)",
 }: {
   data: T[];
   valueKey: keyof T & string;
@@ -548,7 +586,7 @@ export function ColumnChart<T extends { day: string }>({
               </g>
             );
           })}
-          <line x1={0} x2={w} y1={y(0)} y2={y(0)} stroke="var(--baseline)" strokeWidth={1} shapeRendering="crispEdges" />
+          <line x1={0} x2={w} y1={y(0)} y2={y(0)} stroke="var(--control)" strokeWidth={1} shapeRendering="crispEdges" />
         </g>
       </svg>
       <div aria-live="polite" style={srOnly}>
@@ -570,62 +608,62 @@ export function ColumnChart<T extends { day: string }>({
 
 // ───────── Barras horizontales ordenadas ─────────
 
+/** A ranking: name and value, with a thin bar under both. The value is always visible, so there is nothing to hover. */
 export function BarList<T>({
   rows,
   label,
   value,
   format,
   detail,
+  href,
   onClick,
   max,
+  mono = false,
   hideZeroBars = false,
 }: {
   rows: T[];
   label: (row: T) => string;
   value: (row: T) => number;
   format: (v: number) => string;
+  /** More about a row, in secondary text after its value. */
   detail?: (row: T) => string;
+  /** Makes each name a link. */
+  href?: (row: T) => string;
   onClick?: (row: T) => void;
   max?: number;
+  /** For names that are code, such as events. */
+  mono?: boolean;
   /** Draws no bar for a zero value instead of the thin stub that keeps tiny values visible. */
   hideZeroBars?: boolean;
 }) {
-  const [hover, setHover] = useState<number | null>(null);
   if (rows.length === 0) return <div className="empty">{tr("No data for this period", "Sin datos en este periodo")}</div>;
   const top = max ?? Math.max(...rows.map((r) => Math.abs(value(r))), 1);
   return (
-    <div className="barlist">
+    <div className="bars">
       {rows.map((row, i) => {
         const v = value(row);
+        const name = mono ? <code>{label(row)}</code> : label(row);
         return (
           <div
             key={i}
             className="bar-row"
-            tabIndex={0}
-            role={onClick ? "button" : undefined}
-            style={{ cursor: onClick ? "pointer" : undefined }}
-            onClick={onClick ? () => onClick(row) : undefined}
-            onKeyDown={onClick ? (e) => e.key === "Enter" && onClick(row) : undefined}
-            onPointerEnter={() => setHover(i)}
-            onPointerLeave={() => setHover(null)}
-            onFocus={() => setHover(i)}
-            onBlur={() => setHover(null)}
+            {...(onClick && {
+              tabIndex: 0,
+              role: "button",
+              onClick: () => onClick(row),
+              onKeyDown: (e: React.KeyboardEvent) => e.key === "Enter" && onClick(row),
+            })}
           >
-            <span className="name" title={label(row)}>
-              {label(row)}
+            <span className="name">{href ? <a href={href(row)}>{name}</a> : name}</span>
+            <span className="bar-value">
+              {format(v)}
+              {detail && <span className="muted"> {detail(row)}</span>}
             </span>
             <span className="bar-track">
               {!(hideZeroBars && v === 0) && (
-                <span className={`bar${v < 0 ? " neg" : ""}`} style={{ width: `${Math.max((Math.abs(v) / top) * 82, 0.5)}%` }} />
+                <span className={`bar${v < 0 ? " neg" : ""}`} style={{ width: `${Math.max((Math.abs(v) / top) * 100, 0.5)}%` }} />
               )}
-              <span className="bar-value">{format(v)}</span>
             </span>
-            {hover === i && detail && (
-              <div className="tooltip" style={{ top: 20, left: "38%" }}>
-                <div className="t-title">{label(row)}</div>
-                <div>{detail(row)}</div>
-              </div>
-            )}
           </div>
         );
       })}
@@ -651,46 +689,31 @@ export const Hero = ({ label, value, hint }: { label: string; value: ReactNode; 
   </div>
 );
 
-/** Salud por crash-free: color de estado + icono + etiqueta (nunca solo color). */
-export const Health = ({ value }: { value: number | null | undefined }) => {
+/**
+ * A crash-free rate and what it means, never by color alone. A healthy one is plain ink: color and an icon mean
+ * "look here". `scope` says what it covers when that is not the whole period, such as "on 3.2.1".
+ */
+export const Health = ({ value, scope }: { value: number | null | undefined; scope?: string }) => {
   if (value === null || value === undefined) return <span className="muted">—</span>;
-  const [cls, icon, text] =
+  const [level, text] =
     value >= 0.995
-      ? ["good", "✓", tr("Healthy", "Saludable")]
+      ? ([null, tr("Healthy", "Saludable")] as const)
       : value >= 0.98
-        ? ["warning", "!", tr("Needs attention", "Atención")]
-        : ["critical", "✕", tr("Critical", "Crítico")];
+        ? (["watch", tr("Needs attention", "Atención")] as const)
+        : (["act", tr("Critical", "Crítico")] as const);
   return (
-    <span className={`status ${cls}`} title={text}>
-      <span className="icon" aria-hidden>
-        {icon}
-      </span>
+    <span className={`status${level ? ` ${level}` : ""}`}>
+      {level && <LevelIcon level={level} size={12} />}
       {decimal(value * 100, 1)}
-      {tr("%", " %")} <span className="muted small">{text}</span>
+      {tr("%", " %")} {scope && <span className="muted small">{scope}</span>}
+      <span className="muted small">{text}</span>
     </span>
   );
 };
 
-/** Rampa secuencial azul (palette.md), de "casi cero" a máximo. */
-const RAMP = [
-  "#cce3fd",
-  "#b6d5f8",
-  "#9dc8f7",
-  "#84b9f3",
-  "#6aabf1",
-  "#519ced",
-  "#338ced",
-  "#257de0",
-  "#2370cd",
-  "#1b64be",
-  "#1757ac",
-  "#0f4a96",
-  "#0e3d7e",
-];
-export const rampCell = (ratio: number) => {
-  const i = Math.min(RAMP.length - 1, Math.max(0, Math.round(ratio * (RAMP.length - 1))));
-  return { background: RAMP[i], color: i >= 8 ? "#ffffff" : "#0b0b0b" };
-};
+/** The colors of a heatmap cell, from "almost none" (0) to the maximum (1). Its text stays `--ink`. */
+export const rampCell = (ratio: number): CSSProperties =>
+  ({ "--heat": Math.min(1, Math.max(0, ratio)), background: "var(--heat-fill)" }) as CSSProperties;
 
 export const useCopy = () => {
   const [copied, setCopied] = useState<string | null>(null);

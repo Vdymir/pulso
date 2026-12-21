@@ -1,7 +1,8 @@
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import type { Column } from "./charts.tsx";
 import { type CsvField, type CsvValue, csvFileName, type DayRange, downloadFile, toCsv } from "./csv.ts";
 import { tr } from "./locale.ts";
+import { Menu, MenuChevron, MenuContext } from "./section.tsx";
 
 /** Name of the app (or "portfolio") that goes into the file names of the reports below. */
 export const CsvScope = createContext("app");
@@ -37,6 +38,7 @@ export function CsvButton<T>({
   disabled?: boolean;
 }) {
   const app = useContext(CsvScope);
+  const inMenu = useContext(MenuContext);
   if (rows.length === 0) return null;
   const text = tr("Download CSV", "Descargar CSV");
   return (
@@ -47,7 +49,25 @@ export function CsvButton<T>({
       aria-label={`${text}: ${title}`}
       onClick={() => downloadFile(csvFileName(app, report, range), toCsv(csvFields(columns), rows))}
     >
-      {text}
+      {inMenu ? title : text}
     </button>
   );
 }
+
+/**
+ * One "Download CSV" button for a section with several files: put a `<CsvButton>` for each one inside, and it lists
+ * them by title. The stylesheet hides it while none of them has rows.
+ */
+export const CsvMenu = ({ children }: { children: ReactNode }) => (
+  <Menu
+    className="csv-menu"
+    button={
+      <>
+        {tr("Download CSV", "Descargar CSV")}
+        <MenuChevron />
+      </>
+    }
+  >
+    {children}
+  </Menu>
+);

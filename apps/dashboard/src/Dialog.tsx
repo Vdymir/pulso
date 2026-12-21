@@ -57,7 +57,7 @@ export function Dialog({ labelledBy, onClose, children }: { labelledBy: string; 
 
   return (
     <div className="modal" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={onKeyDown}>
-      <div ref={panel} className="card stack" role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1}>
+      <div ref={panel} className="dialog stack" role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1}>
         {children}
       </div>
     </div>
