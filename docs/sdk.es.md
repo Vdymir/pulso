@@ -96,6 +96,8 @@ terminando ante un error no capturado.
 
 ## Captura automática
 
+**Nombres reservados.** Pulso filtra las propiedades de `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` y `element_clicked` incluso si la captura automática está desactivada. También se aplica a las llamadas manuales a `track`. Solo se conservan los campos documentados. Si usas estos nombres para eventos propios, cámbialos antes de actualizar y ajusta los embudos y disparadores de encuestas que los usan. Las pantallas con el mismo nombre no se ven afectadas.
+
 La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes. Los equivalentes para Swift, Android, Flutter y Kotlin Multiplatform están en [plataformas](platforms.md#autocapture).
 
 ```ts

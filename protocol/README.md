@@ -12,6 +12,8 @@ Clients report where an app open came from with a `track` event named `campaign_
 
 ## Autocapture
 
+**Reserved names.** Pulso filters properties on `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked` even when autocapture is off. This applies to manual `track` calls too. Only the documented fields survive. If you use these names for custom events, rename them before upgrading and update any funnels and survey triggers that use them. A screen with the same name is unaffected.
+
 SDKs can record screens, app lifecycle and web clicks without manual calls. Autocapture is opt-in and off by default; without it, clients send exactly what they sent before. Every autocaptured event is analytics: it needs analytics consent and follows sampling, `beforeSend` and session rules like a manual `track` or `screen`. The wire format does not change.
 
 - **Screens** are ordinary `screen` events, named like manual ones, with no extra props. The client's screen exclusions and normalization apply, and a screen with the same name as the previous one is skipped.

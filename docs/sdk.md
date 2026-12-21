@@ -83,6 +83,8 @@ Pulso uses `uncaughtExceptionMonitor` so the process keeps its usual exit behavi
 
 ## Autocapture
 
+**Reserved names.** Pulso filters properties on `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked` even when autocapture is off. This applies to manual `track` calls too. Only the documented fields survive. If you use these names for custom events, rename them before upgrading and update any funnels and survey triggers that use them. A screen with the same name is unaffected.
+
 Autocapture records screens, app lifecycle and clicks without manual calls. It is off by default: without the `autocapture` option the SDK sends exactly what it sent before. The Swift, Android, Flutter and Kotlin Multiplatform equivalents are in [platforms](platforms.md#autocapture).
 
 ```ts

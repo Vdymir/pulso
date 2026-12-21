@@ -21,6 +21,14 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
         <h2>{name}</h2>
         {reservedEvent(name) && <span className="muted">{reservedEvent(name)}</span>}
       </div>
+      {reservedEvent(name) && name !== "campaign_open" && (
+        <p className="muted small">
+          {tr(
+            "Pulso filters properties on track events with this name even when autocapture is off. Screens are unaffected. Use a different event name for custom properties.",
+            "Pulso filtra las propiedades de los eventos track con este nombre incluso si la captura automática está desactivada. No afecta a las pantallas. Usa otro nombre para tus propiedades personalizadas.",
+          )}
+        </p>
+      )}
       <ChartCard
         title={tr("Occurrences", "Ocurrencias")}
         subtitle={tr("per day", "por día")}
@@ -115,7 +123,11 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
           <h2>{tr("Screens", "Pantallas")}</h2>
           <span className="sub">screen</span>
         </div>
-        <DataTable rows={data.screen} columns={columns} onRowClick={open} />
+        <DataTable
+          rows={data.screen}
+          columns={[{ key: "n", label: tr("Name", "Nombre"), render: (r: EventStat) => r.name }, ...columns.slice(1)]}
+          onRowClick={open}
+        />
       </section>
     </div>
   );
