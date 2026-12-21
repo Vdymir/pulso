@@ -115,12 +115,13 @@ class DeliveryTest {
         val processName: String,
         private val summary: ByteArray? = null,
         private val trace: String? = null,
+        private val bytes: ByteArray? = null,
     ) {
         fun getProcessStateSummary() = summary
 
         fun getDescription() = if (reason == 6) "Input dispatching timed out" else null
 
-        fun getTraceInputStream() = trace?.byteInputStream()
+        fun getTraceInputStream() = (bytes ?: trace?.toByteArray())?.inputStream()
     }
 
     class FakeManager(private val exits: List<FakeExit>) {
@@ -150,6 +151,40 @@ class DeliveryTest {
         fun getPackageName() = "dev.app"
 
         fun getSystemService(name: String): Any? = manager
+    }
+
+    /** Real tombstones from an Android 15 emulator, shared by the Android SDK tests. */
+    private fun tombstone(name: String) = java.io.File("../../protocol/fixtures/tombstones/$name.pb").readBytes()
+
+    @Test
+    fun nativeCrashExitsKeepOnlyTheCrashingThreadOfTheirTombstone() {
+        val library = "dbfdf43ad8cb33430e9a822e9146121d2cce4a4f"
+        val libc = "1b9fecf834d610f77e641f026ca7269b"
+        val context =
+            FakeContext(
+                listOf(
+                    FakeExit(5, 400, "dev.app", AndroidDiagnostics.summary("1.4.0", "42"), bytes = tombstone("segv")),
+                    FakeExit(5, 300, "dev.app", bytes = tombstone("abort")),
+                    FakeExit(5, 200, "dev.app", bytes = byteArrayOf(0x0a, 0x7f, 0x01)),
+                )
+            )
+        val (segv, abort, broken) = AndroidDiagnostics.exitCrashes(context, sdk = 31)
+        assertEquals("SIGSEGV (SEGV_MAPERR): null pointer dereference", segv.message)
+        assertEquals(
+            listOf(
+                "  at libcheckout.so + 0x604 {$library} (charge+12)",
+                "  at libcheckout.so + 0x628 {$library} (pay+20)",
+                "  at libcheckout.so + 0x664 {$library} (checkout+40)",
+                "  at libc.so + 0x552cc {$libc} (__libc_init+116)",
+            ),
+            segv.stack!!.lines(),
+        )
+        assertEquals("1.4.0" to "42", segv.version to segv.build)
+        assertEquals("SIGABRT (SI_QUEUE): Abort message: 'checkout: negative total'", abort.message)
+        assertEquals("  at libc.so + 0x5b6d4 {$libc} (abort+168)", abort.stack!!.lines().first())
+        assertEquals("Native crash" to null, broken.message to broken.stack)
+        val bytes = tombstone("segv")
+        for (size in 0..bytes.size step 7) Tombstone.read(bytes.copyOf(size))
     }
 
     @Test

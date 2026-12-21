@@ -33,10 +33,19 @@ internal fun readReports(context: Context?): List<Map<String, Any>> {
         version?.let { report["version"] = it }
         build?.let { report["build"] = it }
       }
+      if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+        // Android 12+ keeps the tombstone of a native crash; only its crashing thread is sent.
+        runCatching { exit.traceInputStream?.use { Tombstone.read(readAtMost(it, 4_000_000)) } }
+          .getOrNull()
+          ?.let { tombstone ->
+            report["message"] = tombstone.message
+            tombstone.stack?.let { report["stack"] = it }
+          }
+      }
       if (exit.reason == ApplicationExitInfo.REASON_ANR) {
         report["message"] = exit.description?.let { "Application Not Responding: ${it.take(300)}" }
           ?: "Application Not Responding"
-        runCatching { exit.traceInputStream?.use { mainThread(readAtMost(it, 2_000_000)) } }
+        runCatching { exit.traceInputStream?.use { mainThread(readAtMost(it, 2_000_000).toString(Charsets.UTF_8)) } }
           .getOrNull()
           ?.let { report["stack"] = it }
       }
@@ -74,7 +83,7 @@ internal fun mainThread(trace: String): String? {
   return lines.subList(start, end).joinToString("\n").take(10000)
 }
 
-private fun readAtMost(input: InputStream, limit: Int): String {
+private fun readAtMost(input: InputStream, limit: Int): ByteArray {
   val out = ByteArrayOutputStream()
   val buffer = ByteArray(8192)
   while (out.size() < limit) {
@@ -82,5 +91,5 @@ private fun readAtMost(input: InputStream, limit: Int): String {
     if (n < 0) break
     out.write(buffer, 0, n)
   }
-  return out.toString("UTF-8")
+  return out.toByteArray()
 }

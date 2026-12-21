@@ -16,7 +16,7 @@ Pulso resolves obfuscated Android stacks, Apple and Android native frames, and F
 
 - **Android:** the Java or Kotlin stack (`at com.example.Foo.bar(SourceFile:12)`), `ctx.platform` = `android`, `ctx.appVersion` and `ctx.buildNumber` (the `versionCode`). Without a build number Pulso does not guess a mapping and the issue says **The report has no build number**.
 - **Apple:** one line per frame in the protocol's native frame format, `at <image> + 0x<offset> {<Mach-O UUID>}`, where the offset counts from the start of the image's `__TEXT` segment (MetricKit's `offsetIntoBinaryTextSegment`). See [protocol/README.md](../protocol/README.md#native-stack-frames).
-- **Android native libraries:** one line per frame, `at <library> + 0x<offset> {<GNU build ID>}`, optionally followed by ` (<function>+<offset>)`. The offset is the tombstone's `rel_pc`, already adjusted for return addresses, so Pulso looks it up as sent.
+- **Android native libraries:** the Android SDKs send the crashing thread of a native crash's tombstone (Android 12+), one line per frame, `at <library> + 0x<offset> {<GNU build ID>}`, optionally followed by ` (<function>+<offset>)`. The offset is the tombstone's `rel_pc`, already adjusted for return addresses, so Pulso looks it up as sent.
 - **Flutter:** the Dart `StackTrace` text, which the Flutter SDK sends as is. Builds made with `--split-debug-info` print a non-symbolic trace: a `build_id: '…'` line and one `#NN abs … virt …` line per frame. Pulso reads the `virt` address and matches the build ID to an uploaded `.symbols` file.
 
 ## Upload debug files from CI
@@ -78,4 +78,4 @@ Tools run without a shell, at most two at a time, with a 20 second timeout. Stac
 - System libraries have no dSYM or symbols and stay as `image + offset`; the issue lists those images or libraries.
 - `llvm-symbolizer` does not demangle Swift names unless `swift-demangle` is available. `atos` demangles them.
 - With `--obfuscate`, Dart frames are resolved but exception type names and messages stay obfuscated.
-- The SDKs do not yet send Android native crash frames: Android crash exits carry no stack, so NDK symbolication applies to frames in the format above that an app reports itself.
+- Android native crash frames come from the tombstone that Android 12 and later keep. On Android 11 those crashes arrive without a stack.

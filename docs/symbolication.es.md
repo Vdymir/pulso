@@ -16,7 +16,7 @@ Pulso resuelve en el servidor los stacks ofuscados de Android, los frames nativo
 
 - **Android:** el stack de Java o Kotlin (`at com.example.Foo.bar(SourceFile:12)`), `ctx.platform` = `android`, `ctx.appVersion` y `ctx.buildNumber` (el `versionCode`). Sin número de build Pulso no adivina el mapping y la incidencia indica **El informe no trae número de build**.
 - **Apple:** una línea por frame con el formato nativo del protocolo, `at <imagen> + 0x<offset> {<UUID Mach-O>}`, donde el offset cuenta desde el inicio del segmento `__TEXT` de la imagen (`offsetIntoBinaryTextSegment` de MetricKit). Consulta [protocol/README.md](../protocol/README.md#native-stack-frames).
-- **Bibliotecas nativas de Android:** una línea por frame, `at <biblioteca> + 0x<offset> {<build ID GNU>}`, opcionalmente seguida de ` (<función>+<offset>)`. El offset es el `rel_pc` del tombstone, ya ajustado para direcciones de retorno, así que Pulso lo busca tal cual.
+- **Bibliotecas nativas de Android:** los SDK de Android envían el hilo que falló del tombstone de un fallo nativo (Android 12+), una línea por frame, `at <biblioteca> + 0x<offset> {<build ID GNU>}`, opcionalmente seguida de ` (<función>+<offset>)`. El offset es el `rel_pc` del tombstone, ya ajustado para direcciones de retorno, así que Pulso lo busca tal cual.
 - **Flutter:** el texto del `StackTrace` de Dart, que el SDK de Flutter envía tal cual. Las builds con `--split-debug-info` imprimen una traza no simbólica: una línea `build_id: '…'` y una línea `#NN abs … virt …` por frame. Pulso lee la dirección `virt` y empareja el build ID con un archivo `.symbols` subido.
 
 ## Subir archivos de depuración desde CI
@@ -78,4 +78,4 @@ Las herramientas se ejecutan sin shell, como mucho dos a la vez y con un límite
 - Las bibliotecas del sistema no tienen dSYM ni símbolos y se quedan como `imagen + offset`; la incidencia las lista.
 - `llvm-symbolizer` no traduce nombres de Swift salvo que haya `swift-demangle`. `atos` sí lo hace.
 - Con `--obfuscate` se resuelven los frames de Dart, pero los nombres de tipo y los mensajes de las excepciones siguen ofuscados.
-- Los SDK aún no envían los frames de los fallos nativos de Android: las salidas por fallo de Android no traen stack, así que la simbolización del NDK se aplica a los frames con el formato anterior que la app reporte por su cuenta.
+- Los frames de los fallos nativos de Android salen del tombstone que guardan Android 12 y posteriores. En Android 11 esos fallos llegan sin stack.

@@ -69,7 +69,7 @@ With EAS, create a new development or production build instead (`eas build`). An
 
 | Report        | Error type                           | Fatal | Stack                                                                              |
 | ------------- | ------------------------------------ | ----- | ---------------------------------------------------------------------------------- |
-| Android crash | `AndroidCrash`, `AndroidNativeCrash` | Yes   | None: crash exit records carry no stack                                            |
+| Android crash | `AndroidCrash`, `AndroidNativeCrash` | Yes   | Java: none. Native, Android 12+: signal and crashing thread from the tombstone     |
 | Android ANR   | `ANR`                                | Yes   | Main thread of the system's ANR dump (10,000 characters max) and the system reason |
 | iOS crash     | `MetricKitCrash`                     | Yes   | Crashed thread, up to 100 frames, plus exception type, signal and reason (iOS 17+) |
 | iOS hang      | `AppHang`                            | No    | Main thread, up to 100 frames, with the hang duration in the message               |
@@ -99,10 +99,10 @@ export const pulso = createPulso({
 ### Limitations
 
 - MetricKit delivers reports late and dates them at the end of its reporting interval, not at the moment of the crash or hang. It reports only the crashed or hung thread.
-- Android crash exits carry no stack. Android records exits only for the main process.
+- Java crash exits carry no stack, and native crash exits carry none on Android 11. Android records exits only for the main process.
 - On Android, the build is stored in the exit record when `nativeCrashes()` runs. Exits of a run where it did not run (no crash consent, or an older version of this package) carry no build and are not symbolicated.
 - There is no in-app hang watchdog for React Native; hangs come from MetricKit on iOS and ANRs from Android.
-- System libraries, NDK libraries and Android native tombstones are not symbolicated. Out-of-memory kills, background terminations and launch watchdog kills are not reported.
+- System libraries are not symbolicated. Upload your NDK libraries with `pulso upload-symbols` to resolve their frames. Out-of-memory kills, background terminations and launch watchdog kills are not reported.
 - Reports describe a previous run, so they are not attributed to the current user or session. Neither platform guarantees that every crash or hang is recorded.
 
 ## Privacy and consent

@@ -151,7 +151,7 @@ Call `pulso.markAppReady()` when the first useful screen renders.
 - JS: unhandled errors via `ErrorUtils` and Hermes unhandled promise rejections — automatic.
   Use `pulso.captureException(error, { tags })` for handled errors.
 - Native/OS: `nativeCrashes()` from `@vdymirlabs/pulso-native` in `integrations` reads Android 11+
-  ApplicationExitInfo (Java and native crashes, no stack) and iOS MetricKit reports (delivered
+  ApplicationExitInfo (Java crashes without stack, native crashes with the tombstone's crashing thread on Android 12+) and iOS MetricKit reports (delivered
   late, dated at the end of the reporting interval). Reports are not attributed to a user or session
   and need crash consent. Android ANRs and iOS MetricKit hangs are forwarded too. Pass
   `app: { version, buildNumber }` so reports match the exact build. Expo Go ignores the module silently.
