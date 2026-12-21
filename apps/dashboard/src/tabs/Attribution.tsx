@@ -5,7 +5,7 @@ import { DataTable, Tile } from "../charts.tsx";
 import { int, pct } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { tr } from "../locale.ts";
-import { CampaignConversion } from "./CampaignConversion.tsx";
+import { CampaignConversion, WINDOWS, windowLabel } from "./CampaignConversion.tsx";
 import { MetricList } from "./MetricList.tsx";
 
 export type AttributionModel = "first_user" | "session";
@@ -51,8 +51,12 @@ export const AttributionTab = ({ app, days }: TabProps) => {
   const [model, setModel] = useStored<AttributionModel>("pulso:attribution:model", "first_user");
   const [by, setBy] = useStored<CampaignField>("pulso:attribution:by", "source");
   const [goal, setGoal] = useStored("pulso:attribution:goal", "");
+  // One window for both tables, so they count the same conversions.
+  const [storedWindow, setWindowDays] = useStored("pulso:attribution:window", "");
+  const windowDays = WINDOWS[model].includes(storedWindow) ? storedWindow : "";
   const params = new URLSearchParams({ days: String(days), model, by });
   if (goal) params.set("goal", goal);
+  if (windowDays) params.set("windowDays", windowDays);
   const { data, error, loading } = useApi<AttributionReport>(`/api/apps/${app.id}/attribution?${params}`);
   const goalList = useId();
   const events = useApi<{ track: { name: string }[] }>(`/api/apps/${app.id}/events?days=90`);
@@ -126,6 +130,16 @@ export const AttributionTab = ({ app, days }: TabProps) => {
               ))}
             </select>
           </label>
+          <label className="row">
+            <span className="muted">{tr("Window", "Ventana")}</span>
+            <select value={windowDays} onChange={(e) => setWindowDays(e.target.value)}>
+              {WINDOWS[model].map((w) => (
+                <option key={w} value={w}>
+                  {windowLabel(model, w)}
+                </option>
+              ))}
+            </select>
+          </label>
           <input
             name="goal"
             list={goalList}
@@ -186,7 +200,7 @@ export const AttributionTab = ({ app, days }: TabProps) => {
             )}
           </section>
 
-          <CampaignConversion appId={app.id} days={days} model={model} goal={goal} />
+          <CampaignConversion appId={app.id} days={days} model={model} goal={goal} windowDays={windowDays} />
 
           <section className="card">
             <div className="card-head">
@@ -208,6 +222,14 @@ export const AttributionTab = ({ app, days }: TabProps) => {
                   hint: tr(
                     "Each session started in the period counts for the first campaign reported in it.",
                     "Cada sesión iniciada en el periodo cuenta para la primera campaña registrada en ella.",
+                  ),
+                },
+                {
+                  label: tr("Conversion", "Conversión"),
+                  value: "",
+                  hint: tr(
+                    "The conversion event counts from the campaign on, never before it: until the end of the session in the session model, or within the window (30 days for first users by default). Both tables use the same window.",
+                    "El evento de conversión cuenta desde la campaña, nunca antes: hasta el final de la sesión en el modelo de sesión, o dentro de la ventana (30 días por defecto para el primer contacto). Las dos tablas usan la misma ventana.",
                   ),
                 },
                 {

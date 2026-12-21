@@ -1,6 +1,6 @@
 import { DataTable } from "../charts.tsx";
 import { int, money, pct } from "../format.ts";
-import { useApi, useStored } from "../hooks.ts";
+import { useApi } from "../hooks.ts";
 import { decimal, tr } from "../locale.ts";
 import type { AttributionModel } from "./Attribution.tsx";
 
@@ -39,8 +39,8 @@ export interface ConversionReport {
 }
 
 /** Window choices per model. An empty value is the server default: same session, or 30 days for first users. */
-const WINDOWS: Record<AttributionModel, string[]> = { first_user: ["1", "7", "", "90"], session: ["", "1", "7", "30"] };
-const windowLabel = (model: AttributionModel, value: string) =>
+export const WINDOWS: Record<AttributionModel, string[]> = { first_user: ["1", "7", "", "90"], session: ["", "1", "7", "30"] };
+export const windowLabel = (model: AttributionModel, value: string) =>
   value === ""
     ? model === "session"
       ? tr("Same session", "Misma sesión")
@@ -60,14 +60,15 @@ export const CampaignConversion = ({
   days,
   model,
   goal,
+  windowDays,
 }: {
   appId: string;
   days: number;
   model: AttributionModel;
   goal: string;
+  /** The window shared with the attribution table, chosen above both; empty for the model's default. */
+  windowDays: string;
 }) => {
-  const [stored, setWindowDays] = useStored("pulso:attribution:window", "");
-  const windowDays = WINDOWS[model].includes(stored) ? stored : "";
   const params = new URLSearchParams({ days: String(days), model });
   if (goal) params.set("goal", goal);
   if (windowDays) params.set("windowDays", windowDays);
@@ -174,16 +175,6 @@ export const CampaignConversion = ({
     <section className="card" aria-label={tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}>
       <div className="card-head">
         <h2>{tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}</h2>
-        <label className="row">
-          <span className="muted">{tr("Window", "Ventana")}</span>
-          <select value={windowDays} onChange={(e) => setWindowDays(e.target.value)}>
-            {WINDOWS[model].map((w) => (
-              <option key={w} value={w}>
-                {windowLabel(model, w)}
-              </option>
-            ))}
-          </select>
-        </label>
         {data?.otherRows ? (
           <span className="sub">
             {tr(`${int(data.otherRows)} more campaigns not shown`, `${int(data.otherRows)} campañas más sin mostrar`)}
