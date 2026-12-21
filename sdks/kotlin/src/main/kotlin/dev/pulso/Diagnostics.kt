@@ -171,6 +171,11 @@ internal fun Pulso.collectNativeCrashes(context: Any, sdk: Int): Future<Int> {
     return captureNativeCrashes(reports)
 }
 
+// Coroutines can call the thread group's handler directly, bypassing Thread.dispatchUncaughtException.
+internal fun isCrashDispatch(frame: StackTraceElement): Boolean =
+    (frame.className == "java.lang.Thread" && frame.methodName == "dispatchUncaughtException") ||
+        (frame.className == "java.lang.ThreadGroup" && frame.methodName == "uncaughtException")
+
 /**
  * Watches a thread that runs posted work, such as Android's main thread. When a posted check waits
  * longer than [thresholdMs], it reports the thread's stack once and waits for the thread to recover.
@@ -203,7 +208,7 @@ class HangWatchdog(
                 if (answered || !running) continue
                 val trace = thread.stackTrace
                 // Android can block inside the uncaught exception handler while it reports a fatal crash.
-                val crashing = trace.any { it.className == "java.lang.Thread" && it.methodName == "dispatchUncaughtException" }
+                val crashing = trace.any(::isCrashDispatch)
                 if (!crashing && !answered && running && active()) onHang(thresholdMs, trace)
                 // One report per hang: wait until the thread runs the check again.
                 while (running && !answered) Thread.sleep(thresholdMs / 4 + 1)

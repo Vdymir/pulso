@@ -298,6 +298,18 @@ class DeliveryTest {
     }
 
     @Test
+    fun coroutineCrashDispatchDoesNotRequireAThreadDispatchFrame() {
+        fun frame(owner: String, method: String) = StackTraceElement(owner, method, null, -1)
+        val trace = listOf(
+            frame("java.lang.ThreadGroup", "uncaughtException"),
+            frame("kotlinx.coroutines.internal.CoroutineExceptionHandlerImplKt", "propagateExceptionFinalResort"),
+        )
+        assertEquals(true, trace.any(::isCrashDispatch))
+        assertEquals(false, isCrashDispatch(frame("dev.app.Worker", "uncaughtException")))
+        assertEquals(false, isCrashDispatch(frame("java.lang.ThreadGroup", "interrupt")))
+    }
+
+    @Test
     fun crashHandlingIsNotAHang() {
         val entered = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)
