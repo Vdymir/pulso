@@ -133,6 +133,9 @@ class PulsoTest {
                     FakeExit(5, 170, "dev.app:remote"),
                 )
             )
+        val jvm = AndroidDiagnostics.exitCrashes(context, sdk = 30).single { it.type == "AndroidCrash" }
+        assertEquals("JVM crash", jvm.message)
+        assertEquals(null, jvm.stack)
         assertEquals(emptyList(), AndroidDiagnostics.exitCrashes(context, sdk = 29))
         assertEquals(
             listOf("AndroidNativeCrash", "AndroidCrash", "ANR"),

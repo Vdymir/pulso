@@ -55,6 +55,7 @@ class PulsoSdkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     version?.let { report["version"] = it }
                     build?.let { report["build"] = it }
                 }
+                if (exit.reason == ApplicationExitInfo.REASON_CRASH) report["message"] = "JVM crash"
                 if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
                     // Android 12+ keeps the tombstone of a native crash; only its crashing thread is sent.
                     runCatching { exit.traceInputStream?.use { Tombstone.read(readAtMost(it, 4_000_000)) } }
