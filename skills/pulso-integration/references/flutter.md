@@ -133,6 +133,17 @@ remove();
 nps, a String for single and text, and a list of strings for multiple. Outcomes are persisted and
 retried like feedback (`pendingSurveyResponses`).
 
+Optional ready-made form (`docs/survey-ui-flutter.md`), only if the app has no survey design of its
+own. It records shown once, checks required questions and completes or dismisses through the client,
+so consent still applies. Labels follow the app locale (English or Spanish) or the app's own texts.
+
+```dart
+import 'package:pulso_sdk/survey_ui.dart';
+
+MaterialApp(home: PulsoSurveys(client: pulso, child: const HomeScreen())); // triggered surveys in a sheet
+final outcome = await showPulsoSurvey(context, client: pulso, survey: survey); // closing = dismissed
+```
+
 ## Crashes
 
 - `captureUnhandled: true` installs `FlutterError.onError` and `PlatformDispatcher.instance.onError`

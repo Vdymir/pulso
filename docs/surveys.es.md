@@ -166,6 +166,8 @@ await client.dismissSurvey(survey.id);
 final surveys = await client.surveys();
 ```
 
+En Flutter también puedes usar el formulario opcional listo para usar en vez de dibujar el tuyo: consulta [Interfaz de encuestas para Flutter](survey-ui-flutter.es.md).
+
 Cómo se comportan los SDK:
 
 - **Consentimiento.** Las encuestas siguen el consentimiento de analítica. Sin él, o con un cliente desactivado o cerrado, `surveys()` está vacío, los listeners no se llaman, los resultados se ignoran y no se envía nada.
