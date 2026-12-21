@@ -5,6 +5,7 @@ set -euo pipefail
 secret_dir=$(mktemp -d)
 export PULSO_SECRET_FILE="$secret_dir/admin_token"
 export PULSO_HOST_PORT=0 PULSO_BIND_ADDRESS=127.0.0.1
+export PULSO_BACKUP_DIR=/data/backups
 unset ADMIN_TOKEN
 openssl rand -hex 32 > "$PULSO_SECRET_FILE"
 chmod 444 "$PULSO_SECRET_FILE"
@@ -25,9 +26,44 @@ check() {
   printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
     curl --retry 8 --retry-all-errors --retry-delay 1 -fsS -H @- "http://$endpoint/api/apps"
 }
+healthy() {
+  local container status
+  container=$(compose ps -q pulso)
+  for _ in $(seq 60); do
+    status=$(docker inspect --format '{{.State.Health.Status}}' "$container")
+    [ "$status" = healthy ] && return
+    sleep 1
+  done
+  echo "Container is $status, not healthy" >&2
+  docker inspect --format '{{json .State.Health.Log}}' "$container" >&2
+  return 1
+}
 check >/dev/null
+healthy
 endpoint=$(compose port pulso 4318)
 printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
   curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"Container test"}' "http://$endpoint/api/apps" >/dev/null
 compose restart pulso
 check | grep -q 'Container test'
+
+# Back up while the server runs, then restore with it stopped. The scheduled backup ran at the first start.
+backup() { compose exec -T pulso bun apps/server/src/backup-cli.ts "$@"; }
+backup list | grep -q '^pulso-'
+backup create
+name=$(backup list | head -n 1 | cut -d ' ' -f 1)
+if backup restore "$name"; then
+  echo "Restored over a running server" >&2
+  exit 1
+fi
+endpoint=$(compose port pulso 4318)
+printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
+  curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"After the backup"}' "http://$endpoint/api/apps" >/dev/null
+compose stop pulso
+compose run --rm -T pulso bun apps/server/src/backup-cli.ts restore "$name"
+compose up -d
+apps=$(check)
+grep -q 'Container test' <<<"$apps"
+if grep -q 'After the backup' <<<"$apps"; then
+  echo "The restore kept data newer than the backup" >&2
+  exit 1
+fi

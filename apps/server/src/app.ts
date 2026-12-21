@@ -20,6 +20,7 @@ import {
 import { createAlerts, type Destination, type Fetch, ruleSchema } from "./alerts.ts";
 import { cohortSchema, createCohorts, definitionSchema, MAX_COHORTS, validCursor } from "./cohorts.ts";
 import { type AuditActor, createAudit, pseudonym } from "./audit.ts";
+import type { BackupStatus } from "./backup.ts";
 import { type DB, json as toJson, parse } from "./db.ts";
 import { evaluateAll, type FlagDef, flagSchema } from "./flags.ts";
 import { batchSchema, createIngest, feedbackSchema } from "./ingest.ts";
@@ -66,6 +67,7 @@ import {
   surveySchema,
   surveysRequestSchema,
 } from "./surveys.ts";
+import { createSystem } from "./system.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { createTrackingPlan, PLAN_CHECK_LIMIT, planCheckSchema } from "./tracking-plan.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -91,6 +93,8 @@ export interface Config {
   toolchain?: Toolchain;
   /** Private directory for the debug files the tools read (PULSO_SYMBOL_CACHE_DIR). Defaults to a temporary one. */
   symbolCacheDir?: string;
+  /** State of the scheduled backups, for the Security Center. Without it they count as off. */
+  backupStatus?: () => BackupStatus;
 }
 
 type AppRow = {
@@ -177,6 +181,7 @@ export const createApp = (db: DB, config: Config) => {
   const surveys = createSurveys(db, { now });
   const trackingPlan = createTrackingPlan(db, { now });
   const access = createAccess(db, config.adminToken, now);
+  const system = createSystem(db, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
@@ -1810,13 +1815,24 @@ export const createApp = (db: DB, config: Config) => {
           publicUrl: config.publicUrl,
           adminToken: config.adminToken,
           adminTokenSource: config.adminTokenSource,
+          backupStatus: config.backupStatus,
           now,
         }),
       }).pipe(HttpServerResponse.setHeaders(noStore)),
     { guard: "admin" },
   );
 
-  get("/health", () => json({ ok: true }));
+  get("/api/system", () => json(system()).pipe(HttpServerResponse.setHeaders(noStore)), { guard: "admin" });
+
+  // Public, for load balancers and the container HEALTHCHECK: says nothing but whether the database answers.
+  get("/health", () => {
+    try {
+      db.prepare("SELECT 1 FROM apps LIMIT 1").get();
+      return json({ ok: true });
+    } catch {
+      return json({ ok: false }, 503);
+    }
+  });
   add("*", "/api/*", () => json({ error: "not found" }, 404), { guard: "session" });
 
   /** Route layer, to be served with HttpRouter.serve. */
