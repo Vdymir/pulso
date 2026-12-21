@@ -21,6 +21,8 @@ const OPTIONS = {
   build: { type: "string" },
   platform: { type: "string" },
   map: { type: "string" },
+  days: { type: "string" },
+  strict: { type: "boolean" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -55,6 +57,9 @@ const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.ur
 const tr = (en, es) => (values.lang === "es" ? es : en);
 const UPLOADS = ["upload-map", "upload-mapping", "upload-dsym", "upload-symbols"];
 const USAGE = {
+  plan:
+    "pulso plan check --endpoint URL --app ID --file events.json [--days 1..90] [--strict] [--lang en|es]\n  " +
+    tr("Requires PULSO_API_TOKEN with read access.", "Requiere PULSO_API_TOKEN con acceso de lectura."),
   init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
   "upload-map": tr(
     "pulso upload-map --endpoint URL --app ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map",
@@ -92,6 +97,10 @@ if (parseError) {
   console.error(usage(known ? [command] : Object.keys(USAGE)));
   process.exit(1);
 }
+if (command !== "plan" && (values.days !== undefined || values.strict)) {
+  console.error(tr("--days and --strict require plan check", "--days y --strict requieren plan check"));
+  process.exit(1);
+}
 if (values.lang && !["en", "es"].includes(values.lang)) {
   console.error("Expected --lang en or --lang es");
   process.exit(1);
@@ -104,6 +113,16 @@ if (values.help || !known) {
 }
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 try {
+  if (
+    command === "plan" &&
+    (positionals.length !== 2 ||
+      positionals[1] !== "check" ||
+      !values.endpoint ||
+      !values.app ||
+      !values.file ||
+      Object.keys(values).some((key) => !["endpoint", "app", "file", "days", "strict", "lang"].includes(key)))
+  )
+    throw Error(USAGE.plan);
   const url = new URL(values.endpoint ?? (await rl.question(tr("Pulso server URL: ", "URL del servidor Pulso: "))));
   if (
     url.username ||
@@ -119,7 +138,48 @@ try {
       ),
     );
   const endpoint = url.href.replace(/\/+$/, "");
-  if (UPLOADS.includes(positionals[0])) {
+  if (command === "plan") {
+    const token = process.env.PULSO_API_TOKEN?.trim();
+    if (!token) throw Error(USAGE.plan);
+    if (!/^[a-zA-Z0-9_-]+$/.test(values.app)) throw Error(tr("Invalid app ID", "ID de app inválido"));
+    const days = values.days ?? "30";
+    if (!/^(?:[1-9]|[1-8][0-9]|90)$/.test(days)) throw Error(tr("Expected --days 1..90", "Se espera --days de 1 a 90"));
+    const tooLarge = tr("Plan exceeds the 256,000 byte request limit", "El plan supera el límite de 256 000 bytes");
+    if (statSync(values.file).size > 256000) throw Error(tooLarge);
+    const raw = readFileSync(values.file, "utf8");
+    let plan;
+    try {
+      plan = JSON.parse(raw);
+    } catch {
+      throw Error(tr("Invalid JSON in plan file", "JSON inválido en el archivo del plan"));
+    }
+    const body = JSON.stringify({ plan, days: Number(days) });
+    if (Buffer.byteLength(body) > 256000) throw Error(tooLarge);
+    const response = await fetch(endpoint + "/api/apps/" + values.app + "/plan-check", {
+      method: "POST",
+      redirect: "error",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body,
+    });
+    if (!response.ok) {
+      // The server explains a rejected plan in { error, detail }, for example which name broke the naming rule.
+      const failure = await response.json().catch(() => null);
+      const reason = [failure?.error, failure?.detail].filter((x) => typeof x === "string" && x).join(": ");
+      throw Error(
+        tr("Plan check failed", "Falló la comprobación del plan") +
+          " (HTTP " +
+          response.status +
+          ")" +
+          (reason ? ": " + reason : ""),
+      );
+    }
+    const report = await response.json().catch(() => null);
+    const counts = ["missingEvents", "driftEvents", "unexpectedEvents"].map((key) => report?.summary?.[key]);
+    if (!counts.every((n) => Number.isSafeInteger(n) && n >= 0))
+      throw Error(tr("Invalid plan report", "Informe del plan inválido"));
+    console.log(JSON.stringify(report));
+    if (values.strict && counts.some((n) => n > 0)) process.exitCode = 2;
+  } else if (UPLOADS.includes(positionals[0])) {
     const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.
     const apiToken = process.env.PULSO_API_TOKEN?.trim();
