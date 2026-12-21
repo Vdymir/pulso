@@ -119,4 +119,4 @@ El nombre de la encuesta, las preguntas, las opciones y las etiquetas de la esca
 
 ## Otras plataformas
 
-La API headless no cambia: dibuja la encuesta con tus propios widgets y llama a los mismos resultados, como se muestra en [Encuestas](surveys.es.md#sdk). El ejemplo ejecutable de Flutter en [`examples/flutter`](../examples/flutter) muestra las dos formas de abrir el formulario.
+Todos los SDK tienen las mismas llamadas headless, que se muestran en [Encuestas](surveys.es.md#sdk). Cuando una plataforma también tiene una interfaz de encuestas lista para usar, como este formulario, es opcional y usa esas mismas llamadas. Para mantener tu propio diseño en Flutter, dibuja la encuesta con tus propios widgets y registra los mismos resultados. El ejemplo ejecutable de Flutter en [`examples/flutter`](../examples/flutter) muestra las dos formas de abrir el formulario.

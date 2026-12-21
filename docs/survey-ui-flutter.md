@@ -119,4 +119,4 @@ Survey names, prompts, choices and scale labels come from the dashboard as you w
 
 ## Other platforms
 
-The headless API stays the same: draw the survey with your own widgets and call the same outcomes, as shown in [Surveys](surveys.md#sdks). The runnable Flutter sample in [`examples/flutter`](../examples/flutter) shows both ways of opening the form.
+Every SDK has the same headless calls, shown in [Surveys](surveys.md#sdks). Where a platform also has a ready-made survey UI, like this form, it is optional and built on those calls. To keep your own design in Flutter, draw the survey with your own widgets and record the same outcomes. The runnable Flutter sample in [`examples/flutter`](../examples/flutter) shows both ways of opening the form.
