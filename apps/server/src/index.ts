@@ -5,12 +5,13 @@ import { HttpRouter, HttpStaticServer } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
-import { openDb } from "./db.ts";
+import { createBackups, parseBackupConfig } from "./backup.ts";
+import { databasePath, openDb } from "./db.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
 import { token } from "./util.ts";
 
 const port = Number(process.env.PORT ?? 4318);
-const dbPath = process.env.DATABASE_PATH ?? fileURLToPath(new URL("../pulso.db", import.meta.url));
+const dbPath = databasePath(process.env);
 // Load the file asynchronously, keeping validation and sanitized errors in resolveAdminToken.
 const tokenPath = process.env.ADMIN_TOKEN_FILE?.trim();
 const readFile =
@@ -53,6 +54,9 @@ Effect.runSync(
   ),
 );
 
+const backupConfig = parseBackupConfig(process.env);
+const backups = createBackups(dbPath, backupConfig);
+
 const db = openDb(dbPath);
 const app = createApp(db, {
   toolchain,
@@ -62,6 +66,7 @@ const app = createApp(db, {
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
   alertDestinations,
+  backupStatus: backups.status,
 });
 
 // Serve the built dashboard (apps/dashboard/dist) from the same origin, with SPA fallback.
@@ -102,10 +107,32 @@ if (alertDestinations.length > 0) {
   Effect.runSync(Effect.log(`Outbound alerts: ${alertDestinations.map((d) => `${d.id} (${d.type})`).join(", ")}`));
 }
 
+// Back the database up when the newest copy is older than the interval. The directory remembers it across restarts.
+const backupSchedule = Layer.effectDiscard(
+  Effect.promise(() => backups.tick()).pipe(
+    Effect.andThen((result) => {
+      if (!result) return Effect.void;
+      if (!result.ok) return Effect.logError(`Backup failed: ${result.message}`);
+      const removed = result.removed.length > 0 ? `, ${result.removed.length} old removed` : "";
+      return Effect.log(`Backup created: ${result.file.path} (${result.file.bytes} bytes${removed})`);
+    }),
+    Effect.catchCause((cause) => Effect.logError("Backup failed", cause)),
+    Effect.andThen(Effect.sleep("1 minute")),
+    Effect.forever,
+    Effect.forkScoped,
+  ),
+);
+if (backupConfig) {
+  Effect.runSync(
+    Effect.log(`Backups: every ${backupConfig.intervalMs / 3_600_000} h in ${backupConfig.dir}, keeping ${backupConfig.keep}`),
+  );
+}
+
 HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
   Layer.merge(retention),
   Layer.merge(alerts),
+  Layer.merge(backupConfig ? backupSchedule : Layer.empty),
   Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,
   BunRuntime.runMain,

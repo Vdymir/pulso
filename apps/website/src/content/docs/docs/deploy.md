@@ -54,9 +54,59 @@ For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_T
 
 Admins open **Security**, next to **Access**, to see recommendations about this server and the activity log. The activity log records who changed what, when and from which client address: sign-ins, failed sign-ins, denied requests and every change to members, tokens, apps, privacy settings, flags, issues and feedback. It never stores passwords, tokens, invite links or webhook secrets, and keeps entries for 365 days. Behind a reverse proxy, the address is the proxy's, because Pulso doesn't trust forwarded headers. API tokens can't read the log, so scripts call `GET /api/audit` with `ADMIN_TOKEN`. See [Audit log and Security Center](/docs/reference/security/#audit-log-and-security-center) for every action, every check and how to fix it.
 
-## Preserve the database
+## Backups
 
-Compose mounts the pulso-data volume at `/data`. Back up `/data/pulso.db` using a SQLite-aware backup tool. Test a restore in a separate environment before upgrades. Avoid deleting the volume when replacing the container.
+Pulso keeps everything in one SQLite file, `/data/pulso.db` in the `pulso-data` volume. Don't copy that file by hand while Pulso runs: recent data waits in `pulso.db-wal`, so the copy can be incomplete or damaged. Pulso makes its own copies, which are consistent while it receives events.
+
+### Schedule backups
+
+Set `PULSO_BACKUP_DIR` to turn them on. The first copy starts with the server.
+
+```sh
+export PULSO_BACKUP_DIR=/data/backups
+docker compose up -d
+```
+
+| Variable                      | Default | Purpose                                                          |
+| ----------------------------- | ------- | ---------------------------------------------------------------- |
+| `PULSO_BACKUP_DIR`            | Unset   | Directory for the backups. Without it, Pulso makes none          |
+| `PULSO_BACKUP_INTERVAL_HOURS` | `24`    | Hours between backups, from 1 to 720                             |
+| `PULSO_BACKUP_KEEP`           | `7`     | Backups to keep. A new one that succeeds deletes the oldest ones |
+
+Each backup is a complete database named after its UTC time, such as `pulso-20261221T160000Z.db`. Pulso checks its integrity before giving it that name. It also refuses to start a copy that wouldn't fit on the disk. When a backup fails, Pulso logs the error, keeps the earlier copies and tries again an hour later. **Security** warns admins about failed and outdated backups.
+
+**Copy the backups to another machine.** `/data/backups` is in the same volume as the database, so it helps after a mistake or a bad upgrade, but not if you lose the disk or the volume. Mount a directory from another disk, or sync the files to external storage. If you mount one, UID 1000 must be able to write to it.
+
+A backup holds everything the database does: user data, password and token hashes, and webhook secrets. Pulso makes the files readable only by its own user. Keep the external copies private and encrypted.
+
+### Back up before an upgrade
+
+This works while Pulso runs:
+
+```sh
+docker compose exec pulso bun apps/server/src/backup-cli.ts create
+docker compose exec pulso bun apps/server/src/backup-cli.ts list
+```
+
+Add `--dir /data/backups` if you haven't set `PULSO_BACKUP_DIR`. These copies count towards `PULSO_BACKUP_KEEP`. To keep one for longer, copy it somewhere else.
+
+### Restore a backup
+
+Stop Pulso first. The command checks the backup and refuses to continue if the database is still in use.
+
+```sh
+docker compose stop pulso
+docker compose run --rm pulso bun apps/server/src/backup-cli.ts restore pulso-20261221T160000Z.db
+docker compose up -d
+```
+
+The replaced database stays next to the new one as `pulso.db.before-restore-…`. Delete it once you've checked the result, because it takes space and holds personal data. If the current database is damaged and can't be read, add `--force`.
+
+Restoring goes back in time in every way: members and API tokens you removed after the backup work again, and user data you erased returns. Review **Access** and repeat the deletions.
+
+Practise a restore on another machine from time to time, and use `verify FILE` to check a copy without restoring it. Without Docker, run the same commands as `bun run --filter @vdymirlabs/pulso-server backup create`, with the same `DATABASE_PATH` as the server.
+
+Keep the volume when you replace the container.
 
 ## Data retention
 

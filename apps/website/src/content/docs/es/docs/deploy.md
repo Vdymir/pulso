@@ -54,9 +54,59 @@ Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `
 
 Los administradores abren **Seguridad**, junto a **Acceso**, para ver recomendaciones sobre este servidor y el registro de actividad. El registro guarda quién cambió qué, cuándo y desde qué dirección: inicios de sesión, intentos fallidos, accesos denegados y cada cambio en miembros, tokens, apps, ajustes de privacidad, flags, incidencias y feedback. Nunca guarda contraseñas, tokens, enlaces de invitación ni secretos de webhooks, y conserva las entradas 365 días. Detrás de un proxy inverso, la dirección es la del proxy, porque Pulso no confía en las cabeceras reenviadas. Los tokens de API no pueden leer el registro, así que los scripts llaman a `GET /api/audit` con `ADMIN_TOKEN`. Consulta [Registro de actividad y Centro de seguridad](/es/docs/reference/security/#registro-de-actividad-y-centro-de-seguridad) para ver cada acción, cada comprobación y cómo corregirla.
 
-## Conserva la base de datos
+## Copias de seguridad
 
-Compose monta el volumen pulso-data en `/data`. Respalda `/data/pulso.db` con una herramienta compatible con SQLite. Prueba la restauración en un entorno separado antes de actualizar. Conserva el volumen al reemplazar el contenedor.
+Pulso lo guarda todo en un único archivo SQLite, `/data/pulso.db`, dentro del volumen `pulso-data`. No copies ese archivo a mano con Pulso en marcha: los datos recientes esperan en `pulso.db-wal`, así que la copia puede quedar incompleta o dañada. Pulso hace sus propias copias, que son coherentes aunque esté recibiendo eventos.
+
+### Programa las copias
+
+Define `PULSO_BACKUP_DIR` para activarlas. La primera copia empieza al arrancar el servidor.
+
+```sh
+export PULSO_BACKUP_DIR=/data/backups
+docker compose up -d
+```
+
+| Variable                      | Por defecto | Para qué sirve                                                            |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------- |
+| `PULSO_BACKUP_DIR`            | Sin definir | Directorio de las copias. Sin él, Pulso no hace ninguna                   |
+| `PULSO_BACKUP_INTERVAL_HOURS` | `24`        | Horas entre copias, de 1 a 720                                            |
+| `PULSO_BACKUP_KEEP`           | `7`         | Copias que se conservan. Cada copia nueva correcta borra las más antiguas |
+
+Cada copia es una base de datos completa con su hora UTC en el nombre, como `pulso-20261221T160000Z.db`. Pulso comprueba su integridad antes de darle ese nombre. Tampoco empieza una copia que no quepa en el disco. Si una copia falla, Pulso registra el error, conserva las anteriores y lo reintenta una hora después. **Seguridad** avisa a los administradores de las copias fallidas y atrasadas.
+
+**Lleva las copias a otra máquina.** `/data/backups` está en el mismo volumen que la base, así que sirve tras un error o una mala actualización, pero no si pierdes el disco o el volumen. Monta un directorio de otro disco o sincroniza los archivos con un almacenamiento externo. Si montas uno, el UID 1000 debe poder escribir en él.
+
+Una copia contiene lo mismo que la base: datos de usuarios, hashes de contraseñas y tokens, y secretos de webhooks. Pulso crea los archivos de forma que solo su usuario pueda leerlos. Mantén las copias externas privadas y cifradas.
+
+### Haz una copia antes de actualizar
+
+Funciona con Pulso en marcha:
+
+```sh
+docker compose exec pulso bun apps/server/src/backup-cli.ts create
+docker compose exec pulso bun apps/server/src/backup-cli.ts list
+```
+
+Añade `--dir /data/backups` si no has definido `PULSO_BACKUP_DIR`. Estas copias cuentan para `PULSO_BACKUP_KEEP`. Si quieres conservar una más tiempo, cópiala a otro sitio.
+
+### Restaura una copia
+
+Detén Pulso antes. El comando comprueba la copia y no continúa si la base sigue en uso.
+
+```sh
+docker compose stop pulso
+docker compose run --rm pulso bun apps/server/src/backup-cli.ts restore pulso-20261221T160000Z.db
+docker compose up -d
+```
+
+La base sustituida se queda junto a la nueva como `pulso.db.before-restore-…`. Bórrala cuando hayas comprobado el resultado, porque ocupa espacio y contiene datos personales. Si la base actual está dañada y no se puede leer, añade `--force`.
+
+Restaurar es volver atrás en todo: los miembros y tokens de API que quitaste después de la copia vuelven a funcionar, y los datos de usuarios que borraste reaparecen. Revisa **Acceso** y repite los borrados.
+
+Ensaya una restauración en otra máquina de vez en cuando, y usa `verify ARCHIVO` para comprobar una copia sin restaurarla. Sin Docker, ejecuta los mismos comandos con `bun run --filter @vdymirlabs/pulso-server backup create`, con el mismo `DATABASE_PATH` que el servidor.
+
+Conserva el volumen al reemplazar el contenedor.
 
 ## Conservación de datos
 

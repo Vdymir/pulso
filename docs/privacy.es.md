@@ -162,6 +162,8 @@ Los webhooks de RevenueCat incluyen `subscriber_attributes`, que pueden contener
 
 Pulso activa `secure_delete` en SQLite, así que las filas borradas o caducadas se sobrescriben en el archivo de la base de datos en lugar de quedarse en páginas libres. Las copias de seguridad, las copias del archivo y las instantáneas del volumen hechas antes de un borrado siguen conteniendo esos datos. Define también un plazo de conservación para tus copias y recuerda que restaurar una copia antigua recupera los datos borrados.
 
+Las [copias programadas](../apps/website/src/content/docs/es/docs/deploy.md#copias-de-seguridad) van rotando: con los valores por defecto, los datos borrados desaparecen de ellas a los 7 días. Las copias que guardes en otro sitio, y el archivo `pulso.db.before-restore-…` que deja una restauración, se quedan hasta que los borres.
+
 ## Tu responsabilidad
 
 Pulso es una herramienta. Te ayuda a recoger menos datos, conservarlos menos tiempo y atender las solicitudes, pero cumplir el RGPD, la CCPA y leyes similares sigue siendo responsabilidad de quien opera el servidor y las apps. Eso incluye elegir una base legal, pedir consentimiento cuando haga falta, describir Pulso en tu política de privacidad, proteger el servidor y sus copias y responder a las solicitudes a tiempo. Consulta la [política de seguridad](../SECURITY.es.md) para proteger tu instalación.
