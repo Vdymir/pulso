@@ -2,6 +2,8 @@
 
 ## 1.2.0
 
+Added the tracking plan format as a schema, `trackingPlan.json`, and the read-only admin route `POST /api/apps/:appId/plan-check` ([README](README.md#tracking-plans)), whose body follows `planCheck.json`. It compares a plan with stored `track` events and returns counts only. No client change: SDKs never call it.
+
 Added opt-in autocapture ([README](README.md#autocapture)). Automatic screens are ordinary `screen` events. Lifecycle and web clicks use the reserved `track` events `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked`, whose props are limited to the listed fields: strings trimmed and cut to 100 characters, without `@` or `://`. The server keeps only those props. No schema change: these are ordinary `track` and `screen` events, and older servers store them as sent.
 
 Added [reserved.mjs](reserved.mjs), a shared catalog of reserved `track` events (`campaign_open`, `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked`) with the props and types ingest keeps, and `isReservedEvent(name)`. The tracking plan generator prints warnings for reserved names, dropped props and incompatible types, and fails on them only with `--strict`. No wire or schema change, and generated helpers are unchanged.

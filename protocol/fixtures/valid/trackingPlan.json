@@ -1,0 +1,5 @@
+{
+  "purchase_completed": { "product": "string", "price": "number" },
+  "trial_started": { "annual": "boolean" },
+  "demo_tap": {}
+}

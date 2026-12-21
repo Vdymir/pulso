@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
 import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
+import { planCheckSchema, trackingPlanSchema } from "./tracking-plan.ts";
 
 export const sdkSchema = z.object({
   name: z
@@ -23,6 +24,9 @@ export const contracts = {
   surveys: surveysRequestSchema,
   surveyResponse: surveyResponseSchema,
   sdk: sdkSchema,
+  /** The protocol/events.json format, and the body of the admin route POST /api/apps/:appId/plan-check. */
+  trackingPlan: trackingPlanSchema,
+  planCheck: planCheckSchema,
 };
 
 export const schemas = Object.fromEntries(

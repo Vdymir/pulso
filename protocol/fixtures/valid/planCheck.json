@@ -1,0 +1,1 @@
+{ "plan": { "purchase_completed": { "product": "string", "price": "number" }, "demo_tap": {} }, "days": 7 }
