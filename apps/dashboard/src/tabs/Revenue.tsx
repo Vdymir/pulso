@@ -5,6 +5,8 @@ import { useState } from "react";
 import { type TabProps, UserLink } from "../AppView.tsx";
 import type { Revenue } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable, Tile } from "../charts.tsx";
+import { CsvButton, usdHeader } from "../CsvButton.tsx";
+import { spanOf } from "../csv.ts";
 import { date, int, money, moneyCompact, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { MetricList } from "./MetricList.tsx";
@@ -56,6 +58,34 @@ export const RevenueTab = ({ app, days }: TabProps) => {
         </p>
       </div>
     );
+  const range = spanOf(data.daily);
+  /** The download of one "revenue by …" list, with its rows exactly as the server ranked them. */
+  const download = <T extends { revenue: number | null }>(
+    report: string,
+    title: string,
+    label: string,
+    rows: T[],
+    name: (row: T) => string,
+    transactions?: (row: T) => number,
+  ) => (
+    <CsvButton
+      report={report}
+      title={title}
+      rows={rows}
+      range={range}
+      disabled={loading}
+      columns={[
+        { key: "k", label, render: name, value: name },
+        {
+          key: "r",
+          label: usdHeader(tr("Revenue", "Ingresos")),
+          render: (r) => money(r.revenue),
+          value: (r) => r.revenue,
+          extra: transactions ? [{ label: tr("Transactions", "Transacciones"), value: transactions }] : [],
+        },
+      ]}
+    />
+  );
   const byKey = (rows: { key: string; revenue: number | null }[]) => (
     <BarList rows={rows} label={(r) => r.key} value={(r) => r.revenue ?? 0} format={money} />
   );
@@ -92,12 +122,27 @@ export const RevenueTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("Daily revenue", "Ingresos por día")}
           subtitle={tr("gross sales", "ventas brutas")}
+          csv={{ report: "daily-revenue", range, disabled: loading }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "r", label: tr("Sales", "Ventas"), num: true, render: (r) => money(r.revenue) },
-              { key: "f", label: tr("Refunds", "Reembolsos"), num: true, render: (r) => money(r.refunds) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              {
+                key: "r",
+                label: tr("Sales", "Ventas"),
+                num: true,
+                render: (r) => money(r.revenue),
+                csvLabel: usdHeader(tr("Sales", "Ventas")),
+                value: (r) => r.revenue,
+              },
+              {
+                key: "f",
+                label: tr("Refunds", "Reembolsos"),
+                num: true,
+                render: (r) => money(r.refunds),
+                csvLabel: usdHeader(tr("Refunds", "Reembolsos")),
+                value: (r) => r.refunds,
+              },
             ],
           }}
         >
@@ -149,7 +194,17 @@ export const RevenueTab = ({ app, days }: TabProps) => {
         </section>
       </div>
       <div className="grid cols-2">
-        <ChartCard title={tr("By product", "Por producto")}>
+        <ChartCard
+          title={tr("By product", "Por producto")}
+          actions={download(
+            "revenue-by-product",
+            tr("By product", "Por producto"),
+            tr("Product", "Producto"),
+            data.byProduct,
+            (r) => r.product,
+            (r) => r.transactions,
+          )}
+        >
           <BarList
             rows={data.byProduct}
             label={(r) => r.product}
@@ -161,11 +216,34 @@ export const RevenueTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("By platform", "Por plataforma")}
           subtitle={tr("based on each payer’s usage", "según el uso de cada pagador")}
+          actions={download(
+            "revenue-by-platform",
+            tr("By platform", "Por plataforma"),
+            tr("Platform", "Plataforma"),
+            data.byPlatform,
+            (r) => r.key,
+          )}
         >
           {byKey(data.byPlatform)}
         </ChartCard>
-        <ChartCard title={tr("By store", "Por tienda")}>{byKey(data.byStore)}</ChartCard>
-        <ChartCard title={tr("By country", "Por país")}>{byKey(data.byCountry)}</ChartCard>
+        <ChartCard
+          title={tr("By store", "Por tienda")}
+          actions={download("revenue-by-store", tr("By store", "Por tienda"), tr("Store", "Tienda"), data.byStore, (r) => r.key)}
+        >
+          {byKey(data.byStore)}
+        </ChartCard>
+        <ChartCard
+          title={tr("By country", "Por país")}
+          actions={download(
+            "revenue-by-country",
+            tr("By country", "Por país"),
+            tr("Country", "País"),
+            data.byCountry,
+            (r) => r.key,
+          )}
+        >
+          {byKey(data.byCountry)}
+        </ChartCard>
       </div>
       <RevenueLtv appId={app.id} />
       <section className="card">

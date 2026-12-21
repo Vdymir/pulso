@@ -4,6 +4,8 @@ import { decimal, tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Breakdown, Overview } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable, Health, LineChart, Tile } from "../charts.tsx";
+import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
+import { spanOf } from "../csv.ts";
 import { compact, int, money, moneyCompact, pct, seconds } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { Coverage, CoverageLine, Definitions } from "../definitions.tsx";
@@ -15,12 +17,26 @@ const healthScale = tr(
 );
 
 const breakdownColumns = (label: string) => [
-  { key: "v", label, render: (r: Breakdown) => r.value },
-  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: Breakdown) => int(r.users) },
-  { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (r: Breakdown) => int(r.sessions) },
+  { key: "v", label, render: (r: Breakdown) => r.value, value: (r: Breakdown) => r.value },
+  {
+    key: "u",
+    label: tr("Users", "Usuarios"),
+    num: true,
+    render: (r: Breakdown) => int(r.users),
+    value: (r: Breakdown) => r.users,
+  },
+  {
+    key: "s",
+    label: tr("Sessions", "Sesiones"),
+    num: true,
+    render: (r: Breakdown) => int(r.sessions),
+    value: (r: Breakdown) => r.sessions,
+  },
   {
     key: "cf",
     label: tr("Crash-free sessions", "Sesiones sin fallos"),
+    csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
+    value: (r: Breakdown) => r.crash_free,
     render: (r: Breakdown) => <Health value={r.crash_free} />,
   },
 ];
@@ -30,6 +46,29 @@ export const OverviewTab = ({ app, days }: TabProps) => {
   if (error) return <div className="error-box">{error}</div>;
   if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const k = data.kpis;
+  const range = spanOf(data.daily);
+  const platforms = breakdownColumns(tr("Platform", "Plataforma"));
+  const versions = breakdownColumns(tr("Version", "Versión"));
+  const named = (label: string) => [
+    {
+      key: "n",
+      label,
+      render: (r: Overview["topEvents"][number]) => r.name,
+      value: (r: Overview["topEvents"][number]) => r.name,
+    },
+    {
+      key: "c",
+      label: tr("Count", "Veces"),
+      render: (r: Overview["topEvents"][number]) => int(r.count),
+      value: (r: Overview["topEvents"][number]) => r.count,
+    },
+    {
+      key: "u",
+      label: tr("Users", "Usuarios"),
+      render: (r: Overview["topEvents"][number]) => int(r.users),
+      value: (r: Overview["topEvents"][number]) => r.users,
+    },
+  ];
   return (
     <div className={`stack metrics${loading ? " loading" : ""}`}>
       <section className="metrics-kpis" aria-label={tr("Summary", "Resumen")}>
@@ -54,13 +93,20 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("Active users", "Usuarios activos")}
           subtitle={tr("per day", "por día")}
+          csv={{ report: "active-users", range }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
-              { key: "n", label: tr("New", "Nuevos"), num: true, render: (r) => int(r.newUsers) },
-              { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (r) => int(r.sessions) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
+              { key: "n", label: tr("New", "Nuevos"), num: true, render: (r) => int(r.newUsers), value: (r) => r.newUsers },
+              {
+                key: "s",
+                label: tr("Sessions", "Sesiones"),
+                num: true,
+                render: (r) => int(r.sessions),
+                value: (r) => r.sessions,
+              },
             ],
           }}
         >
@@ -112,11 +158,19 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("Revenue", "Ingresos")}
           subtitle={tr("daily net revenue (RevenueCat)", "netos por día (RevenueCat)")}
+          csv={{ report: "revenue", range }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "r", label: tr("Revenue", "Ingresos"), num: true, render: (r) => money(r.revenue) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              {
+                key: "r",
+                label: tr("Revenue", "Ingresos"),
+                num: true,
+                render: (r) => money(r.revenue),
+                csvLabel: usdHeader(tr("Revenue", "Ingresos")),
+                value: (r) => r.revenue,
+              },
             ],
           }}
         >
@@ -125,12 +179,19 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("Errors", "Errores")}
           subtitle={tr("events per day", "eventos por día")}
+          csv={{ report: "errors", range }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "e", label: tr("Errors", "Errores"), num: true, render: (r) => int(r.errors) },
-              { key: "c", label: tr("Sessions with crashes", "Sesiones con fallos"), num: true, render: (r) => int(r.crashed) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              { key: "e", label: tr("Errors", "Errores"), num: true, render: (r) => int(r.errors), value: (r) => r.errors },
+              {
+                key: "c",
+                label: tr("Sessions with crashes", "Sesiones con fallos"),
+                num: true,
+                render: (r) => int(r.crashed),
+                value: (r) => r.crashed,
+              },
             ],
           }}
         >
@@ -139,11 +200,18 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <ChartCard
           title={tr("Sessions", "Sesiones")}
           subtitle={tr("per day", "por día")}
+          csv={{ report: "sessions", range }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (r) => int(r.sessions) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              {
+                key: "s",
+                label: tr("Sessions", "Sesiones"),
+                num: true,
+                render: (r) => int(r.sessions),
+                value: (r) => r.sessions,
+              },
             ],
           }}
         >
@@ -154,7 +222,19 @@ export const OverviewTab = ({ app, days }: TabProps) => {
             area
           />
         </ChartCard>
-        <ChartCard title={tr("Top events", "Eventos más frecuentes")} subtitle="track">
+        <ChartCard
+          title={tr("Top events", "Eventos más frecuentes")}
+          subtitle="track"
+          actions={
+            <CsvButton
+              report="top-events"
+              title={tr("Top events", "Eventos más frecuentes")}
+              columns={named(tr("Event", "Evento"))}
+              rows={data.topEvents}
+              range={range}
+            />
+          }
+        >
           <BarList
             rows={data.topEvents}
             label={(r) => r.name}
@@ -164,7 +244,19 @@ export const OverviewTab = ({ app, days }: TabProps) => {
             onClick={(r) => go(`/apps/${app.id}/events/${encodeURIComponent(r.name)}`)}
           />
         </ChartCard>
-        <ChartCard title={tr("Most viewed screens", "Pantallas más vistas")} subtitle="screen">
+        <ChartCard
+          title={tr("Most viewed screens", "Pantallas más vistas")}
+          subtitle="screen"
+          actions={
+            <CsvButton
+              report="top-screens"
+              title={tr("Most viewed screens", "Pantallas más vistas")}
+              columns={named(tr("Screen", "Pantalla"))}
+              rows={data.topScreens}
+              range={range}
+            />
+          }
+        >
           <BarList
             rows={data.topScreens}
             label={(r) => r.name}
@@ -177,15 +269,31 @@ export const OverviewTab = ({ app, days }: TabProps) => {
         <section className="card">
           <div className="card-head">
             <h2>{tr("Platforms", "Plataformas")}</h2>
+            <span className="spacer" />
+            <CsvButton
+              report="platforms"
+              title={tr("Platforms", "Plataformas")}
+              columns={platforms}
+              rows={data.platforms}
+              range={range}
+            />
           </div>
-          <DataTable rows={data.platforms} columns={breakdownColumns(tr("Platform", "Plataforma"))} />
+          <DataTable rows={data.platforms} columns={platforms} />
         </section>
         <section className="card">
           <div className="card-head">
             <h2>{tr("Versions", "Versiones")}</h2>
             <span className="sub">{tr("release health", "salud de cada versión")}</span>
+            <span className="spacer" />
+            <CsvButton
+              report="versions"
+              title={tr("Versions", "Versiones")}
+              columns={versions}
+              rows={data.versions}
+              range={range}
+            />
           </div>
-          <DataTable rows={data.versions} columns={breakdownColumns(tr("Version", "Versión"))} />
+          <DataTable rows={data.versions} columns={versions} />
         </section>
       </div>
       <Definitions metrics={["activeUsers", "newUsers", "dauWauMau", "sessions", "netRevenue", "mrr", "arpu"]}>

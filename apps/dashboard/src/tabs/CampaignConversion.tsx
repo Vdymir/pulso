@@ -1,4 +1,6 @@
 import { DataTable } from "../charts.tsx";
+import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
+import { lastDays } from "../csv.ts";
 import { int, money, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { decimal, tr } from "../locale.ts";
@@ -72,7 +74,7 @@ export const CampaignConversion = ({
   const params = new URLSearchParams({ days: String(days), model });
   if (goal) params.set("goal", goal);
   if (windowDays) params.set("windowDays", windowDays);
-  const { data, error } = useApi<ConversionReport>(`/api/apps/${appId}/attribution/conversion?${params}`);
+  const { data, error, loading } = useApi<ConversionReport>(`/api/apps/${appId}/attribution/conversion?${params}`);
 
   const session = model === "session";
   // The session model compares sessions; the first-user model compares users.
@@ -99,11 +101,14 @@ export const CampaignConversion = ({
       key: "campaign",
       label: tr("Source / medium / campaign", "Fuente / medio / campaña"),
       render: (r: Line) => (r.muted ? <span className="muted">{r.label}</span> : <strong>{r.label}</strong>),
+      value: (r: Line) => r.label,
     },
     {
       key: "users",
       label: tr("Users", "Usuarios"),
       num: true,
+      value: (r: Line) => r.users,
+      extra: [{ label: tr("Small sample", "Muestra pequeña"), value: (r: Line) => r.smallSample }],
       render: (r: Line) => (
         <>
           {int(r.users)}
@@ -124,7 +129,17 @@ export const CampaignConversion = ({
         </>
       ),
     },
-    ...(session ? [{ key: "sessions", label: tr("Sessions", "Sesiones"), num: true, render: (r: Line) => int(r.sessions) }] : []),
+    ...(session
+      ? [
+          {
+            key: "sessions",
+            label: tr("Sessions", "Sesiones"),
+            num: true,
+            render: (r: Line) => int(r.sessions),
+            value: (r: Line) => r.sessions,
+          },
+        ]
+      : []),
     ...(data?.goal
       ? [
           {
@@ -134,11 +149,28 @@ export const CampaignConversion = ({
               : tr("Converted users", "Usuarios con conversión"),
             num: true,
             render: (r: Line) => `${int(session ? r.convertedSessions : r.converters)} / ${int(session ? r.sessions : r.users)}`,
+            // The total it is out of is the users or sessions column.
+            value: (r: Line) => (session ? r.convertedSessions : r.converters),
+            csvLabel: session
+              ? tr("Converted sessions", "Sesiones con conversión")
+              : tr("Converted users", "Usuarios con conversión"),
           },
           {
             key: "rate",
             label: tr("Conversion (95% CI)", "Conversión (IC 95 %)"),
             num: true,
+            csvLabel: ratioHeader(tr("Conversion", "Conversión")),
+            value: (r: Line) => rateOf(r)?.rate,
+            extra: [
+              {
+                label: ratioHeader(tr("Conversion CI 95% low", "Conversión IC 95 % inferior")),
+                value: (r: Line) => rateOf(r)?.low,
+              },
+              {
+                label: ratioHeader(tr("Conversion CI 95% high", "Conversión IC 95 % superior")),
+                value: (r: Line) => rateOf(r)?.high,
+              },
+            ],
             render: (r: Line) => {
               const rate = rateOf(r);
               return rate ? (
@@ -154,6 +186,11 @@ export const CampaignConversion = ({
             key: "diff",
             label: tr("vs. all", "frente al total"),
             num: true,
+            csvLabel: ratioHeader(tr("Difference vs. all", "Diferencia frente al total")),
+            value: (r: Line) => {
+              const rate = rateOf(r);
+              return rate && overall !== null ? rate.rate - overall : null;
+            },
             render: (r: Line) => {
               const rate = rateOf(r);
               return rate && overall !== null ? points(rate.rate, overall) : "—";
@@ -161,13 +198,28 @@ export const CampaignConversion = ({
           },
         ]
       : []),
-    { key: "revenue", label: tr("Net revenue", "Ingresos netos"), num: true, render: (r: Line) => money(r.revenue) },
-    { key: "paying", label: tr("Paying users", "Usuarios de pago"), num: true, render: (r: Line) => int(r.payingUsers) },
+    {
+      key: "revenue",
+      label: tr("Net revenue", "Ingresos netos"),
+      num: true,
+      render: (r: Line) => money(r.revenue),
+      csvLabel: usdHeader(tr("Net revenue", "Ingresos netos")),
+      value: (r: Line) => r.revenue,
+    },
+    {
+      key: "paying",
+      label: tr("Paying users", "Usuarios de pago"),
+      num: true,
+      render: (r: Line) => int(r.payingUsers),
+      value: (r: Line) => r.payingUsers,
+    },
     {
       key: "perUser",
       label: tr("Revenue per user", "Ingresos por usuario"),
       num: true,
       render: (r: Line) => money(r.revenuePerUser),
+      csvLabel: usdHeader(tr("Revenue per user", "Ingresos por usuario")),
+      value: (r: Line) => r.revenuePerUser,
     },
   ];
 
@@ -180,6 +232,17 @@ export const CampaignConversion = ({
             {tr(`${int(data.otherRows)} more campaigns not shown`, `${int(data.otherRows)} campañas más sin mostrar`)}
           </span>
         ) : null}
+        <span className="spacer" />
+        {data && data.total > 0 && (
+          <CsvButton
+            report="campaign-conversion"
+            title={tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}
+            columns={columns}
+            rows={lines}
+            range={lastDays(days)}
+            disabled={loading || !!error}
+          />
+        )}
       </div>
       {error && <div className="error-box">{error}</div>}
       {data &&

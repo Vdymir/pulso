@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import type { EventDetail, EventStat } from "../api.ts";
 import { BarList, ChartCard, DataTable, LineChart } from "../charts.tsx";
+import { CsvButton } from "../CsvButton.tsx";
+import { isoTime, lastDays, spanOf } from "../csv.ts";
 import { reservedEvent } from "../definitions.tsx";
 import { ago, compact, int } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
@@ -32,12 +34,13 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
       <ChartCard
         title={tr("Occurrences", "Ocurrencias")}
         subtitle={tr("per day", "por día")}
+        csv={{ report: `event-${name}`, range: spanOf(data.daily), disabled: loading }}
         table={{
           rows: data.daily,
           columns: [
-            { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-            { key: "c", label: tr("Count", "Veces"), num: true, render: (r) => int(r.count) },
-            { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
+            { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+            { key: "c", label: tr("Count", "Veces"), num: true, render: (r) => int(r.count), value: (r) => r.count },
+            { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
           ],
         }}
       >
@@ -54,6 +57,26 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
         <div className="card-head">
           <h2>{tr("Breakdown by property", "Desglose por propiedad")}</h2>
           <span className="spacer" />
+          {prop && (
+            <CsvButton
+              report={`event-${name}-${prop}`}
+              title={tr("Breakdown by property", "Desglose por propiedad")}
+              rows={data.values}
+              range={spanOf(data.daily)}
+              disabled={loading}
+              columns={[
+                {
+                  key: "v",
+                  label: prop,
+                  render: (r) => String(r.value),
+                  // A numeric property stays a number; text is escaped like any other client string.
+                  value: (r) => (typeof r.value === "number" ? r.value : String(r.value)),
+                },
+                { key: "c", label: tr("Count", "Veces"), render: (r) => int(r.count), value: (r) => r.count },
+                { key: "u", label: tr("Users", "Usuarios"), render: (r) => int(r.users), value: (r) => r.users },
+              ]}
+            />
+          )}
           <select value={prop} onChange={(e) => setProp(e.target.value)} aria-label={tr("Property", "Propiedad")}>
             <option value="">{tr("Select a property…", "Elige una propiedad…")}</option>
             {data.props.map((p) => (
@@ -92,6 +115,7 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
     {
       key: "n",
       label: tr("Name", "Nombre"),
+      value: (r: EventStat) => r.name,
       render: (r: EventStat) => {
         const description = reservedEvent(r.name);
         return description ? (
@@ -104,10 +128,33 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
         );
       },
     },
-    { key: "c", label: tr("Count", "Veces"), num: true, render: (r: EventStat) => int(r.count) },
-    { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: EventStat) => int(r.users) },
-    { key: "l", label: tr("Last seen", "Último"), num: true, render: (r: EventStat) => ago(r.last_seen) },
+    {
+      key: "c",
+      label: tr("Count", "Veces"),
+      num: true,
+      render: (r: EventStat) => int(r.count),
+      value: (r: EventStat) => r.count,
+    },
+    {
+      key: "u",
+      label: tr("Users", "Usuarios"),
+      num: true,
+      render: (r: EventStat) => int(r.users),
+      value: (r: EventStat) => r.users,
+    },
+    {
+      key: "l",
+      label: tr("Last seen", "Último"),
+      num: true,
+      render: (r: EventStat) => ago(r.last_seen),
+      value: (r: EventStat) => isoTime(r.last_seen),
+    },
   ];
+  const screenColumns = [
+    { key: "n", label: tr("Name", "Nombre"), render: (r: EventStat) => r.name, value: (r: EventStat) => r.name },
+    ...columns.slice(1),
+  ];
+  const range = lastDays(days);
   const open = (r: EventStat) => go(`/apps/${app.id}/events/${encodeURIComponent(r.name)}`);
   return (
     <div className={`grid cols-2${loading ? " loading" : ""}`}>
@@ -115,6 +162,15 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
         <div className="card-head">
           <h2>{tr("Events", "Eventos")}</h2>
           <span className="sub">track</span>
+          <span className="spacer" />
+          <CsvButton
+            report="events"
+            title={tr("Events", "Eventos")}
+            columns={columns}
+            rows={data.track}
+            range={range}
+            disabled={loading}
+          />
         </div>
         <DataTable rows={data.track} columns={columns} onRowClick={open} />
       </section>
@@ -122,12 +178,17 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
         <div className="card-head">
           <h2>{tr("Screens", "Pantallas")}</h2>
           <span className="sub">screen</span>
+          <span className="spacer" />
+          <CsvButton
+            report="screens"
+            title={tr("Screens", "Pantallas")}
+            columns={screenColumns}
+            rows={data.screen}
+            range={range}
+            disabled={loading}
+          />
         </div>
-        <DataTable
-          rows={data.screen}
-          columns={[{ key: "n", label: tr("Name", "Nombre"), render: (r: EventStat) => r.name }, ...columns.slice(1)]}
-          onRowClick={open}
-        />
+        <DataTable rows={data.screen} columns={screenColumns} onRowClick={open} />
       </section>
     </div>
   );

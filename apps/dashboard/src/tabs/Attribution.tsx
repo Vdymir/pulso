@@ -2,6 +2,8 @@ import "./metrics.css";
 import { useId } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { DataTable, Tile } from "../charts.tsx";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
+import { lastDays } from "../csv.ts";
 import { int, pct } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { tr } from "../locale.ts";
@@ -85,18 +87,40 @@ export const AttributionTab = ({ app, days }: TabProps) => {
       key: "v",
       label: FIELDS[by](),
       render: (r: Line) => (r.muted || r.value === null ? <span className="muted">{r.label}</span> : <strong>{r.label}</strong>),
+      value: (r: Line) => r.label,
     },
     {
       key: "n",
       label: model === "first_user" ? tr("New users", "Usuarios nuevos") : tr("Sessions", "Sesiones"),
       num: true,
       render: (r: Line) => int(r.count),
+      value: (r: Line) => r.count,
     },
-    { key: "s", label: tr("Share", "Porcentaje"), num: true, render: (r: Line) => pct(share(r.count)) },
+    {
+      key: "s",
+      label: tr("Share", "Porcentaje"),
+      num: true,
+      render: (r: Line) => pct(share(r.count)),
+      csvLabel: ratioHeader(tr("Share", "Porcentaje")),
+      value: (r: Line) => share(r.count),
+    },
     ...(data?.goal
       ? [
-          { key: "c", label: tr("Converted", "Convertidos"), num: true, render: (r: Line) => int(r.converted) },
-          { key: "r", label: tr("Conversion", "Conversión"), num: true, render: (r: Line) => pct(r.rate) },
+          {
+            key: "c",
+            label: tr("Converted", "Convertidos"),
+            num: true,
+            render: (r: Line) => int(r.converted),
+            value: (r: Line) => r.converted,
+          },
+          {
+            key: "r",
+            label: tr("Conversion", "Conversión"),
+            num: true,
+            render: (r: Line) => pct(r.rate),
+            csvLabel: ratioHeader(tr("Conversion", "Conversión")),
+            value: (r: Line) => r.rate,
+          },
         ]
       : []),
   ];
@@ -186,6 +210,17 @@ export const AttributionTab = ({ app, days }: TabProps) => {
                 <span className="sub">
                   {tr(`${int(data.otherRows)} more values not shown`, `${int(data.otherRows)} valores más sin mostrar`)}
                 </span>
+              )}
+              <span className="spacer" />
+              {data.total > 0 && (
+                <CsvButton
+                  report={`attribution-${data.by}`}
+                  title={tr("Campaigns", "Campañas")}
+                  columns={columns}
+                  rows={lines}
+                  range={lastDays(days)}
+                  disabled={loading || !!error}
+                />
               )}
             </div>
             {data.total === 0 ? (

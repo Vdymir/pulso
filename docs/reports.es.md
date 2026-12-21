@@ -45,6 +45,18 @@ Ejecutar un informe solo lee datos y todas las consultas están acotadas:
 - Cada consulta filtra por app y por un rango de 366 días como máximo sobre columnas indexadas. Las listas devuelven 20 filas como máximo.
 - Cada ejecución tiene un presupuesto de 3 segundos. Los widgets que queden después se devuelven sin calcular, y el panel te pide acortar el rango o quitar widgets.
 
+## Descargar como CSV
+
+**Descargar CSV**, en un gráfico, tabla o lista, guarda esas cifras para una hoja de cálculo: los gráficos, listas y desgloses del Resumen, los widgets de los informes guardados, eventos y pantallas, embudos y rutas, atribución, retención, ingresos y cohortes de LTV, versiones, rendimiento, experimentos, recuentos de respuestas de encuestas y el portafolio. El botón se oculta cuando no hay nada que descargar.
+
+El archivo se genera en el navegador con lo que la vista ya cargó, así que respeta los filtros en pantalla y tus permisos. Una lista que solo muestra las primeras filas exporta esas filas y ninguna más.
+
+- Los valores van sin formato: punto decimal, sin separador de miles, tasas y porcentajes como proporciones de 0 a 1, dinero en USD, días como `YYYY-MM-DD` (UTC) y fechas con hora en ISO 8601. La cabecera indica la unidad y los valores desconocidos son celdas vacías, no cero.
+- El formato es RFC 4180 (comas, CRLF) en UTF-8 con marca de orden de bytes. Si tu hoja de cálculo espera punto y coma, importa el archivo y elige la coma como separador en lugar de abrirlo con doble clic.
+- Los nombres de eventos, campañas y similares vienen de tus apps. El texto que empieza por `=`, `+`, `-`, `@`, un tabulador o un retorno de carro lleva delante un `'`, para que la hoja de cálculo no lo ejecute como fórmula.
+
+No se pueden descargar listas de personas, eventos sin agregar, transacciones, sesiones, trazas, feedback, respuestas de texto de encuestas ni el registro de auditoría, y las tablas de incidencias omiten los mensajes de error. Los valores de propiedades de eventos se exportan tal como los enviaron tus apps: revísalos antes de compartir un archivo.
+
 ## API
 
 Todas las rutas necesitan una sesión del panel o un token con acceso a la app. Las rutas `GET` y `preview` necesitan el permiso de lectura y las demás el de escritura.

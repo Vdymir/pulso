@@ -45,6 +45,18 @@ Running a report only reads data, and every query is bounded:
 - Every query filters by app and by a time range of at most 366 days on indexed columns. Top lists return at most 20 rows.
 - One run has a 3-second budget. Widgets left after that come back as not computed, and the dashboard asks you to narrow the range or remove widgets.
 
+## Download as CSV
+
+**Download CSV** on a chart, table or list saves those figures for a spreadsheet: the Overview charts, top lists and breakdowns, saved report widgets, events and screens, funnels and paths, attribution, retention, revenue and LTV cohorts, releases, performance, experiments, survey answer counts and the portfolio. The button is hidden when there is nothing to download.
+
+The file is built in the browser from what the view already loaded, so it follows the filters on screen and your permissions. A list that shows only the top rows exports those rows and no more.
+
+- Values are raw: a dot for decimals, no thousands separators, rates and shares as ratios from 0 to 1, money in USD, days as `YYYY-MM-DD` (UTC) and times as ISO 8601. The header names the unit, and unknown values are empty cells rather than zero.
+- The format is RFC 4180 (commas, CRLF) in UTF-8 with a byte order mark. If your spreadsheet expects semicolons, import the file and choose the comma as separator instead of double-clicking it.
+- Event, campaign and other names come from your apps. Text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet does not run it as a formula.
+
+Lists of people, raw events, transactions, sessions, traces, feedback, survey text answers and the audit log cannot be downloaded, and issue tables leave out error messages. Event property values are exported as your apps sent them, so check them before sharing a file.
+
 ## API
 
 All routes need a dashboard session or a bearer token with access to the app. `GET` routes and `preview` need the read permission, the others need write.

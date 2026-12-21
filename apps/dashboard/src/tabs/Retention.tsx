@@ -1,7 +1,8 @@
 import { tr } from "../locale.ts";
 import type { TabProps } from "../AppView.tsx";
 import type { Cohort } from "../api.ts";
-import { DataTable, rampCell, TableViewport } from "../charts.tsx";
+import { type Column, DataTable, rampCell, TableViewport } from "../charts.tsx";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
 import { int, pct, shortDay } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 
@@ -12,6 +13,18 @@ export const RetentionTab = ({ app }: TabProps) => {
   if (error) return <div className="error-box">{error}</div>;
   if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const maxK = Math.max(0, ...data.map((c) => c.retention.length));
+  const columns: Column<Cohort>[] = [
+    { key: "w", label: tr("Cohort", "Cohorte"), render: (c) => c.week, value: (c) => c.week },
+    { key: "s", label: tr("Users", "Usuarios"), num: true, render: (c) => int(c.size), value: (c) => c.size },
+    ...Array.from({ length: maxK }, (_, k) => ({
+      key: `k${k}`,
+      label: `${tr("W", "S")}${k}`,
+      num: true,
+      render: (c: Cohort) => pct(c.retention[k] ?? null),
+      csvLabel: ratioHeader(`${tr("W", "S")}${k}`),
+      value: (c: Cohort) => c.retention[k],
+    })),
+  ];
   return (
     <section className={`card${loading ? " loading" : ""}`}>
       <div className="card-head">
@@ -33,23 +46,18 @@ export const RetentionTab = ({ app }: TabProps) => {
         <button type="button" className="link-button" onClick={() => setShowTable(!showTable)}>
           {showTable ? tr("Show heatmap", "Ver mapa de calor") : tr("Show table", "Ver tabla")}
         </button>
+        <CsvButton
+          report="retention"
+          title={tr("Weekly cohort retention", "Retención por cohortes semanales")}
+          columns={columns}
+          rows={data}
+          disabled={loading}
+        />
       </div>
       {data.length === 0 ? (
         <div className="empty">{tr("Not enough sessions yet", "Aún no hay sesiones suficientes")}</div>
       ) : showTable ? (
-        <DataTable
-          rows={data}
-          columns={[
-            { key: "w", label: tr("Cohort", "Cohorte"), render: (c) => c.week },
-            { key: "s", label: tr("Users", "Usuarios"), num: true, render: (c) => int(c.size) },
-            ...Array.from({ length: maxK }, (_, k) => ({
-              key: `k${k}`,
-              label: `${tr("W", "S")}${k}`,
-              num: true,
-              render: (c: Cohort) => pct(c.retention[k] ?? null),
-            })),
-          ]}
-        />
+        <DataTable rows={data} columns={columns} />
       ) : (
         <TableViewport>
           <table className="cohort">

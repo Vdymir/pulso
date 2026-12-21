@@ -11,7 +11,9 @@ import {
   type FunnelStep,
   type PropertyFilter,
 } from "../api.ts";
-import { ChartCard, DataTable } from "../charts.tsx";
+import { ChartCard, type Column, DataTable } from "../charts.tsx";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
+import { type DayRange, lastDays } from "../csv.ts";
 import { int, pct, seconds } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { Definitions } from "../definitions.tsx";
@@ -35,6 +37,7 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
   const [saved, setSaved] = useStored<Saved>(`pulso:funnel:${app.id}`, { steps: ["", ""], windowHours: 24 });
   const [result, setResult] = useState<FunnelStep[] | null>(null);
   const [split, setSplit] = useState<FunnelBreakdown | null>(null);
+  const [range, setRange] = useState<DayRange>();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const names = [...new Set([...(events.data?.track ?? []), ...(events.data?.screen ?? [])].map((e) => e.name))].sort();
@@ -62,6 +65,7 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
           : Promise.resolve(null),
       ]);
       setResult(steps);
+      setRange(lastDays(days));
       setSplit(segments);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -90,6 +94,25 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
     });
   const first = mode === "open" ? Math.max(0, ...(result ?? []).map((s) => s.users)) : (result?.[0]?.users ?? 0);
   const stepLabel = (i: number) => `${tr("Step ", "Paso ")}${i + 1}`;
+  const segmentColumns: Column<FunnelBreakdown["segments"][number]>[] = split
+    ? [
+        {
+          key: "v",
+          label: tr("Segment", "Segmento"),
+          render: (r) => segmentLabel(split.by, r.value),
+          value: (r) => r.value,
+        },
+        { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
+        ...(result ?? []).slice(1).map((s, k) => ({
+          key: `s${k + 1}`,
+          label: `${k + 2}. ${s.name}`,
+          num: true,
+          render: (r: FunnelBreakdown["segments"][number]) => pct(r.steps[k + 1]?.conversion),
+          csvLabel: ratioHeader(`${k + 2}. ${s.name}`),
+          value: (r: FunnelBreakdown["segments"][number]) => r.steps[k + 1]?.conversion,
+        })),
+      ]
+    : [];
 
   return (
     <div className="stack">
@@ -165,19 +188,36 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
             subtitle={`${tr("last ", "últimos ")}${days}${tr(" days · window ", " días · ventana ")}${saved.windowHours} h${
               mode === "open" ? tr(" · open", " · abierto") : ""
             }`}
+            csv={{ report: "funnel", range, disabled: loading }}
             table={{
               rows: result,
               columns: [
-                { key: "n", label: tr("Step", "Paso"), render: (r) => r.name },
-                { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
-                { key: "c", label: tr("Overall conversion", "Conversión total"), num: true, render: (r) => pct(r.conversion) },
+                { key: "n", label: tr("Step", "Paso"), render: (r) => r.name, value: (r) => r.name },
+                { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
+                {
+                  key: "c",
+                  label: tr("Overall conversion", "Conversión total"),
+                  num: true,
+                  render: (r) => pct(r.conversion),
+                  csvLabel: ratioHeader(tr("Overall conversion", "Conversión total")),
+                  value: (r) => r.conversion,
+                },
                 {
                   key: "s",
                   label: tr("From previous step", "Desde el paso anterior"),
                   num: true,
                   render: (r) => pct(r.stepConversion),
+                  csvLabel: ratioHeader(tr("From previous step", "Desde el paso anterior")),
+                  value: (r) => r.stepConversion,
                 },
-                { key: "t", label: tr("Median time", "Tiempo mediano"), num: true, render: (r) => seconds(r.medianSecFromPrev) },
+                {
+                  key: "t",
+                  label: tr("Median time", "Tiempo mediano"),
+                  num: true,
+                  render: (r) => seconds(r.medianSecFromPrev),
+                  csvLabel: `${tr("Median time", "Tiempo mediano")} (s)`,
+                  value: (r) => r.medianSecFromPrev,
+                },
               ],
             }}
           >
@@ -215,20 +255,17 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
                 : tr("Conversion by app version", "Conversión por versión de la app")}
             </h2>
             <span className="sub">{tr("as of the entry event", "según el evento de entrada")}</span>
+            <span className="spacer" />
+            <CsvButton
+              report="funnel-breakdown"
+              title={tr("Funnel breakdown", "Desglose del embudo")}
+              columns={segmentColumns}
+              rows={split.segments}
+              range={range}
+              disabled={loading}
+            />
           </div>
-          <DataTable
-            rows={split.segments}
-            columns={[
-              { key: "v", label: tr("Segment", "Segmento"), render: (r) => segmentLabel(split.by, r.value) },
-              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
-              ...result.slice(1).map((s, k) => ({
-                key: `s${k + 1}`,
-                label: `${k + 2}. ${s.name}`,
-                num: true,
-                render: (r: FunnelBreakdown["segments"][number]) => pct(r.steps[k + 1]?.conversion),
-              })),
-            ]}
-          />
+          <DataTable rows={split.segments} columns={segmentColumns} />
           {split.omitted > 0 && (
             <p className="muted">
               {tr(`${split.omitted} smaller segments are not shown.`, `No se muestran ${split.omitted} segmentos más pequeños.`)}

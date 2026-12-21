@@ -1,5 +1,6 @@
 import type { Cohort, Ltv, LtvMark, LtvRow } from "../api.ts";
-import { DataTable, LineChart, type Series, TableViewport, rampCell, slot } from "../charts.tsx";
+import { type Column, DataTable, LineChart, type Series, TableViewport, rampCell, slot } from "../charts.tsx";
+import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
 import { int, money, pct, shortDay } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { locale, tr } from "../locale.ts";
@@ -133,6 +134,56 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
     </p>
   ) : null;
 
+  const columns: Column<LtvRow>[] = [
+    {
+      key: "g",
+      label: tr("Group", "Grupo"),
+      render: (r) => groupLabel(data, r.key),
+      // Weeks and months stay ISO dates in the file; only the total needs a name.
+      value: (r) => (r.key === "all" ? groupLabel(data, r.key) : r.key),
+    },
+    { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
+    { key: "p", label: tr("Paying", "Pagadores"), num: true, render: (r) => int(r.payingUsers), value: (r) => r.payingUsers },
+    {
+      key: "c",
+      label: tr("Conversion", "Conversión"),
+      num: true,
+      render: (r) => pct(r.payingConversion),
+      csvLabel: ratioHeader(tr("Conversion", "Conversión")),
+      value: (r) => r.payingConversion,
+    },
+    {
+      key: "n",
+      label: tr("Net revenue", "Ingresos netos"),
+      num: true,
+      render: (r) => money(r.netRevenue),
+      csvLabel: usdHeader(tr("Net revenue", "Ingresos netos")),
+      value: (r) => r.netRevenue,
+    },
+    { key: "a", label: "ARPU", num: true, render: (r) => money(r.arpu), csvLabel: usdHeader("ARPU"), value: (r) => r.arpu },
+    { key: "pp", label: "ARPPU", num: true, render: (r) => money(r.arppu), csvLabel: usdHeader("ARPPU"), value: (r) => r.arppu },
+    ...marks.map((day): Column<LtvRow> => {
+      const at = (r: LtvRow) => r.marks[markIndex(day)];
+      const reached = (r: LtvRow) => (at(r)?.users ? at(r) : undefined);
+      return {
+        key: `d${day}`,
+        label: markLabel(day),
+        num: true,
+        render: (r) => {
+          const m = reached(r);
+          if (!m) return "—";
+          return `${money(m.revenuePerUser)} (${int(m.users)}/${int(r.users)})${m.complete ? "" : " *"}`;
+        },
+        csvLabel: usdHeader(`${markLabel(day)} ${tr("per user", "por usuario")}`),
+        value: (r) => reached(r)?.revenuePerUser,
+        extra: [
+          { label: `${markLabel(day)} ${tr("users reached", "usuarios que llegaron")}`, value: (r) => at(r)?.users },
+          { label: `${markLabel(day)} ${tr("complete", "completo")}`, value: (r) => reached(r)?.complete },
+        ],
+      };
+    }),
+  ];
+
   // Chart: all users plus the largest groups, each line ending at its last complete mark.
   const charted = [
     data.total,
@@ -179,6 +230,19 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
   return (
     <section className={`card stack${loading ? " loading" : ""}`}>
       {head}
+      {data.total.users > 0 && (
+        <div className="row">
+          <span className="spacer" />
+          <CsvButton
+            report="ltv"
+            title={tr("LTV by cohort", "LTV por cohorte")}
+            columns={columns}
+            rows={rows}
+            range={{ from: data.from.slice(0, 10), to: data.to.slice(0, 10) }}
+            disabled={loading}
+          />
+        </div>
+      )}
       {notice}
       {data.cohort && (
         <p className="muted small" style={{ margin: 0 }}>
@@ -190,28 +254,7 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
           {tr("No users were first seen in this period", "Ningún usuario se vio por primera vez en este periodo")}
         </div>
       ) : showTable ? (
-        <DataTable
-          rows={rows}
-          columns={[
-            { key: "g", label: tr("Group", "Grupo"), render: (r) => groupLabel(data, r.key) },
-            { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
-            { key: "p", label: tr("Paying", "Pagadores"), num: true, render: (r) => int(r.payingUsers) },
-            { key: "c", label: tr("Conversion", "Conversión"), num: true, render: (r) => pct(r.payingConversion) },
-            { key: "n", label: tr("Net revenue", "Ingresos netos"), num: true, render: (r) => money(r.netRevenue) },
-            { key: "a", label: "ARPU", num: true, render: (r) => money(r.arpu) },
-            { key: "pp", label: "ARPPU", num: true, render: (r) => money(r.arppu) },
-            ...marks.map((day) => ({
-              key: `d${day}`,
-              label: markLabel(day),
-              num: true,
-              render: (r: LtvRow) => {
-                const m = r.marks[markIndex(day)];
-                if (!m || m.users === 0) return "—";
-                return `${money(m.revenuePerUser)} (${int(m.users)}/${int(r.users)})${m.complete ? "" : " *"}`;
-              },
-            })),
-          ]}
-        />
+        <DataTable rows={rows} columns={columns} />
       ) : (
         <TableViewport>
           <table className="cohort ltv">

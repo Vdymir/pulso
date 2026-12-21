@@ -5,6 +5,7 @@ import { api, type Issue, type IssueDetail, type PayerAlert } from "../api.ts";
 import { BarList, ChartCard, ColumnChart, DataTable } from "../charts.tsx";
 import { ago, date, int, pct } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
+import { spanOf } from "../csv.ts";
 import { SymbolicationNote } from "../DebugFiles.tsx";
 import { useAccess } from "../session.tsx";
 
@@ -107,12 +108,13 @@ const Detail = ({ appId, issueId, days }: { appId: string; issueId: string; days
         <ChartCard
           title={tr("Events", "Eventos")}
           subtitle={tr("per day", "por día")}
+          csv={{ report: "issue-events", range: spanOf(data.daily), disabled: loading }}
           table={{
             rows: data.daily,
             columns: [
-              { key: "d", label: tr("Day", "Día"), render: (r) => r.day },
-              { key: "e", label: tr("Events", "Eventos"), num: true, render: (r) => int(r.events) },
-              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users) },
+              { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+              { key: "e", label: tr("Events", "Eventos"), num: true, render: (r) => int(r.events), value: (r) => r.events },
+              { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
             ],
           }}
         >

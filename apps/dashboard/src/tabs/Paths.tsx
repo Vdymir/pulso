@@ -1,6 +1,8 @@
 import { tr } from "../locale.ts";
 import { useEffect, useState } from "react";
 import { api, type PathNode, type PathResult, type PropertyFilter } from "../api.ts";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
+import { type DayRange, lastDays } from "../csv.ts";
 import { int, pct } from "../format.ts";
 import { useStored } from "../hooks.ts";
 import { FilterEditor, filterBody, filterReady } from "./PropertyFilters.tsx";
@@ -54,6 +56,44 @@ const Branch = ({ node, byParent, direction }: { node: PathNode; byParent: Map<n
   );
 };
 
+/** Every node as a row, with the events that lead to it from the root. */
+const pathRows = (result: PathResult) => {
+  const byId = new Map(result.nodes.map((n) => [n.id, n]));
+  return result.nodes.map((node) => {
+    const path = [];
+    for (let at: PathNode | undefined = node; at; at = at.parent === null ? undefined : byId.get(at.parent))
+      path.unshift(nodeLabel(at, result.direction));
+    return { node, path: path.join(" > ") };
+  });
+};
+
+const pathColumns = [
+  {
+    key: "d",
+    label: tr("Step", "Paso"),
+    render: (r: ReturnType<typeof pathRows>[number]) => r.node.depth,
+    value: (r: ReturnType<typeof pathRows>[number]) => r.node.depth,
+  },
+  {
+    key: "p",
+    label: tr("Path", "Ruta"),
+    render: (r: ReturnType<typeof pathRows>[number]) => r.path,
+    value: (r: ReturnType<typeof pathRows>[number]) => r.path,
+  },
+  {
+    key: "s",
+    label: tr("Sessions", "Sesiones"),
+    render: (r: ReturnType<typeof pathRows>[number]) => int(r.node.sessions),
+    value: (r: ReturnType<typeof pathRows>[number]) => r.node.sessions,
+  },
+  {
+    key: "r",
+    label: ratioHeader(tr("Share", "Porcentaje")),
+    render: (r: ReturnType<typeof pathRows>[number]) => pct(r.node.share),
+    value: (r: ReturnType<typeof pathRows>[number]) => r.node.share,
+  },
+];
+
 /** Forward and backward session paths around one event. */
 export const PathsCard = ({ appId, days, names }: { appId: string; days: number; names: string[] }) => {
   const [saved, setSaved] = useStored<SavedPaths>(`pulso:paths:${appId}`, {
@@ -65,6 +105,7 @@ export const PathsCard = ({ appId, days, names }: { appId: string; days: number;
     where: [],
   });
   const [result, setResult] = useState<PathResult | null>(null);
+  const [range, setRange] = useState<DayRange>();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const valid = saved.event !== "" && saved.where.every(filterReady);
@@ -80,6 +121,7 @@ export const PathsCard = ({ appId, days, names }: { appId: string; days: number;
           body: { ...saved, where: saved.where.map(filterBody), days },
         }),
       );
+      setRange(lastDays(days));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -106,6 +148,17 @@ export const PathsCard = ({ appId, days, names }: { appId: string; days: number;
             "qué hacen antes o después de un evento en la misma sesión",
           )}
         </span>
+        <span className="spacer" />
+        {result && result.sessions > 0 && (
+          <CsvButton
+            report="paths"
+            title={tr("Paths", "Rutas")}
+            columns={pathColumns}
+            rows={pathRows(result)}
+            range={range}
+            disabled={loading}
+          />
+        )}
       </div>
       <div className="row">
         <select
