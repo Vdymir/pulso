@@ -165,7 +165,7 @@ export const createSurveys = (opts: {
           timer = null;
           void flush();
         },
-        delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS),
+        opts.transport.pausedMs() || (delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS)),
       ),
     );
   };
@@ -176,6 +176,12 @@ export const createSurveys = (opts: {
     if (timer) clearTimeout(timer);
     timer = null;
     if (!opts.allowed()) return Promise.resolve();
+    const paused = opts.transport.pausedMs();
+    if (paused) {
+      // The remainder is passed on: it may run out before `schedule` reads it again.
+      schedule(paused);
+      return Promise.resolve();
+    }
     const run = (async () => {
       while (outbox.length > 0 && opts.allowed()) {
         const item = outbox[0] as SurveyOutcome;
@@ -187,7 +193,7 @@ export const createSurveys = (opts: {
           result = "retry";
         }
         if (result === "retry") {
-          retries++;
+          if (!opts.transport.pausedMs()) retries++;
           schedule();
           return;
         }

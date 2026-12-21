@@ -249,6 +249,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       return result;
     },
     log,
+    holdMs: () => transport.pausedMs(),
   });
 
   const allowedKind = (e: PulsoEvent) =>

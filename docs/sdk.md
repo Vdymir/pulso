@@ -198,3 +198,5 @@ All SDK requests use POST with `?key=pk_…`. The default body is JSON sent as `
 | `/v1/feedback` | `{ id, kind, message, … }`                                    | `{ id }` or HTTP 422 with a message          |
 
 Event IDs allow the server to deduplicate retries. The SDK treats unexpected HTML responses from captive portals as delivery failures.
+
+When `/v1/ingest`, `/v1/feedback` or `/v1/surveys/responses` answers 429 or 503 with a `Retry-After` in whole seconds, the SDK sends nothing from those three queues until that time passes (one hour at most), not even from `flush()` or when the page closes, and then resumes by itself. Flags and survey fetches are not affected. The pause is kept in memory, and any other header value, such as a date, keeps the usual backoff. A custom `fetch` has to return the response headers.

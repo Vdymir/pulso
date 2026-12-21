@@ -214,3 +214,10 @@ Con `compression: true` la ingesta puede añadir `&gzip=1` y enviar bytes gzip. 
 
 Los eventos llevan un `id` único: los reintentos no duplican. Un 2xx que no sea JSON (un portal
 cautivo, por ejemplo) se trata como fallo de red.
+
+Cuando `/v1/ingest`, `/v1/feedback` o `/v1/surveys/responses` responden 429 o 503 con un `Retry-After`
+en segundos enteros, el SDK no envía nada de esas tres colas hasta que pase ese tiempo (una hora como
+máximo), tampoco con `flush()` ni al cerrar la página, y después se reanuda solo. Las flags y la
+descarga de encuestas no se ven afectadas. La pausa vive en memoria y cualquier otro valor de la
+cabecera, como una fecha, mantiene el backoff habitual. Un `fetch` propio debe devolver las cabeceras
+de la respuesta.

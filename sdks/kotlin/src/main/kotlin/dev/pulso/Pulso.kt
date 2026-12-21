@@ -31,7 +31,8 @@ private fun post(url: URL, body: String): String {
         connection.setRequestProperty("Content-Type", "application/json")
         connection.outputStream.use { it.write(body.toByteArray()) }
         val status = connection.responseCode
-        if (status != 200) throw PulsoHttpException(status)
+        if (status != 200)
+            throw PulsoHttpException(status, retryAfterSeconds(connection.getHeaderField("Retry-After")))
         return connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
@@ -74,6 +75,12 @@ class Pulso(
             Thread(r, "Pulso").apply { isDaemon = true }
         }
     private val queue = mutableListOf<JSONObject>()
+
+    // The pause a `Retry-After` asked for, in memory only and on the monotonic clock. Worker-confined.
+    private var pausedAt = 0L
+    private var pauseNanos = 0L
+
+    private fun pauseLeft() = (pauseNanos - (System.nanoTime() - pausedAt)).coerceAtLeast(0)
 
     private fun id() = UUID.randomUUID().toString()
 
@@ -265,10 +272,31 @@ class Pulso(
     }
 
     private fun request(route: String, data: JSONObject) =
-        JSONObject(send(URL("$base/v1/$route?key=$key"), data.toString()))
+        try {
+            JSONObject(send(URL("$base/v1/$route?key=$key"), data.toString()))
+        } catch (error: PulsoHttpException) {
+            // Flags and surveys are not limited, so they never start a pause.
+            if (route == "ingest" || route == "feedback" || route == "surveys/responses") throttle(error)
+            throw error
+        }
+
+    private fun throttle(error: PulsoHttpException) {
+        val seconds = error.retryAfter ?: return
+        if ((error.status != 429 && error.status != 503) || seconds <= 0) return
+        val wait = TimeUnit.SECONDS.toNanos(seconds.coerceAtMost(3600))
+        if (wait > pauseLeft()) {
+            pausedAt = System.nanoTime()
+            pauseNanos = wait
+        }
+    }
+
+    /** Let [seconds] of the pause go by (tests). */
+    internal fun elapsePause(seconds: Double) = enqueue { pausedAt -= (seconds * 1e9).toLong() }
 
     private fun drain(): Boolean =
         runCatching {
+                // Nothing queued goes out while paused; the scheduled drain resumes afterwards.
+                if (pauseLeft() > 0) return@runCatching false
                 while (queue.isNotEmpty()) {
                     val batch = queue.take(50)
                     val sdk =

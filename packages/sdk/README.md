@@ -188,6 +188,8 @@ const surveys = await pulso.surveys(); // every survey this person may see now, 
 
 Outcomes are saved on the device and retried until the server answers. Completed and dismissed surveys are never offered again on the device. In React, `useSurvey()` from `@vdymirlabs/pulso/react` returns `{ survey, shown, dismiss, complete }`.
 
+If the server throttles the client (429 or 503 with a `Retry-After` in whole seconds), nothing queued (events, feedback, survey outcomes) is sent until that time passes, one hour at most; sending then resumes by itself.
+
 ### Campaign attribution
 
 ```ts

@@ -251,11 +251,36 @@ class Pulso with WidgetsBindingObserver {
         if (appVersion != null) 'appVersion': appVersion,
         if (buildNumber != null) 'buildNumber': buildNumber
       };
-  void _schedule() {
-    _timer ??= Timer(const Duration(seconds: 5), () {
+  /// Waits for the end of a pause when there is one, or [delay].
+  void _schedule([Duration delay = const Duration(seconds: 5)]) {
+    final pause = _pauseLeft;
+    _timer ??= Timer(pause > Duration.zero ? pause : delay, () {
       _timer = null;
       unawaited(flush());
     });
+  }
+
+  // The pause a `Retry-After` asked for, in memory only and measured with a monotonic clock.
+  Duration _pausedUntil = Duration.zero;
+  Duration get _pauseLeft => _pausedUntil - _clock.elapsed;
+
+  /// Lets [time] of the pause go by.
+  @visibleForTesting
+  void elapsePause(Duration time) => _pausedUntil -= time;
+
+  /// Honors the `Retry-After` of a throttled upload: whole seconds, one hour at most.
+  void _throttle(http.Response response) {
+    if (response.statusCode != 429 && response.statusCode != 503) return;
+    final value = response.headers['retry-after']?.trim();
+    if (value == null || !RegExp(r'^[0-9]+$').hasMatch(value)) return;
+    // Too many digits for an int still means a very long time.
+    final seconds = min(int.tryParse(value) ?? 3600, 3600);
+    final until = _clock.elapsed + Duration(seconds: seconds);
+    if (seconds == 0 || until <= _pausedUntil) return;
+    _pausedUntil = until;
+    // A timer created while this request was in flight does not know about the pause.
+    _timer?.cancel();
+    _timer = null;
   }
 
   void _save() {
@@ -321,7 +346,12 @@ class Pulso with WidgetsBindingObserver {
             headers: {'content-type': 'text/plain;charset=UTF-8'},
             body: jsonEncode(data))
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200) throw _HttpError(response.statusCode);
+    if (response.statusCode != 200) {
+      // Flags and surveys are not limited, so they never start a pause.
+      if (route == 'ingest' || route == 'feedback' || route == 'surveys/responses')
+        _throttle(response);
+      throw _HttpError(response.statusCode);
+    }
     return jsonDecode(utf8.decode(response.bodyBytes)) as Data;
   }
 
@@ -329,6 +359,13 @@ class Pulso with WidgetsBindingObserver {
         _sending = null;
       });
   Future<bool> _drain() async {
+    // Nothing queued goes out while paused. The remainder is passed on: it may run out meanwhile.
+    final pause = _pauseLeft;
+    if (pause > Duration.zero) {
+      if (!_closed && pending + pendingFeedback + pendingSurveyResponses > 0)
+        _schedule(pause);
+      return false;
+    }
     try {
       while (_enabled && !_closed && _feedback.isNotEmpty) {
         final item = _feedback.first;

@@ -39,8 +39,22 @@ enum class PulsoSurveyQuestionType(val value: String) {
     TEXT("text"),
 }
 
-/** Thrown by the default sender for a response other than 200. Custom senders may throw it too. */
-class PulsoHttpException(val status: Int) : IllegalStateException("HTTP $status")
+/**
+ * Thrown by the default sender for a response other than 200. Custom senders may throw it too.
+ *
+ * [retryAfter] is the `Retry-After` header of a 429 or 503 in whole seconds: the client then sends
+ * nothing queued for that long, one hour at most. Null or a value below 1 keeps the usual schedule.
+ */
+class PulsoHttpException(val status: Int, val retryAfter: Long?) : IllegalStateException("HTTP $status") {
+    constructor(status: Int) : this(status, null)
+}
+
+/** Whole seconds of a `Retry-After` header, or null for anything else (a date, a sign, a decimal). */
+internal fun retryAfterSeconds(header: String?): Long? {
+    val text = header?.trim()
+    if (text.isNullOrEmpty() || text.any { it !in '0'..'9' }) return null
+    return text.toLongOrNull() ?: Long.MAX_VALUE
+}
 
 /**
  * Decodes a delivered survey leniently, so a newer server never breaks an older app: questions of an

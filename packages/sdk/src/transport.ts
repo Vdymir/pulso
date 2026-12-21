@@ -1,9 +1,16 @@
 import type { FetchLike } from "./types.js";
-import { isRecord, unref } from "./util.js";
+import { isRecord, monotonic, unref } from "./util.js";
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 /** Ritmo de subida supuesto para alargar el timeout de un envío grande (~25 KB/s). */
 const UPLOAD_CHARS_PER_MS = 25;
+/** The queued uploads. Only these can be throttled: flags and survey fetches ignore the pause. */
+const QUEUED_PATHS = new Set(["/v1/ingest", "/v1/feedback", "/v1/surveys/responses"]);
+const MAX_PAUSE_MS = 60 * 60_000;
+
+/** `Retry-After` in whole seconds as milliseconds, capped at one hour. Anything else (a date, a sign, a decimal) is 0. */
+const retryAfterMs = (value: string | null | undefined): number =>
+  value && /^\d+$/.test(value.trim()) ? Math.min(Number(value) * 1000, MAX_PAUSE_MS) : 0;
 
 export interface Reply {
   status: number;
@@ -50,6 +57,8 @@ const parseJson = (text: string): unknown => {
 
 export interface Transport {
   post(path: string, body: unknown, opts?: { keepalive?: boolean }): Promise<Reply>;
+  /** Milliseconds left of the pause the server asked for with `Retry-After`, or 0. */
+  pausedMs(): number;
   close(): void;
 }
 
@@ -66,9 +75,20 @@ export const createTransport = (opts: {
 }): Transport => {
   const controllers = new Set<AbortController>();
   let closed = false;
+  // In memory only. Start and length rather than a deadline: a clock set back ends the pause instead of extending it.
+  let pausedAt = 0;
+  let pauseMs = 0;
+  const pausedMs = () => {
+    const elapsed = monotonic() - pausedAt;
+    return elapsed >= 0 && elapsed < pauseMs ? Math.ceil(pauseMs - elapsed) : 0;
+  };
   return {
+    pausedMs,
     async post(path, body, { keepalive = false } = {}) {
       if (closed) throw new PulsoClosedError();
+      const queued = QUEUED_PATHS.has(path);
+      // Answered like the server would, without a request: every caller keeps what it has for later.
+      if (queued && pausedMs() > 0) return { status: 429, ok: false, data: null };
       const text = JSON.stringify(body);
       let payload: string | ArrayBuffer = text;
       if (
@@ -110,6 +130,13 @@ export const createTransport = (opts: {
             ...(keepalive ? { keepalive: true } : {}),
           },
         );
+        if (queued && (res.status === 429 || res.status === 503)) {
+          const wait = retryAfterMs(res.headers?.get("retry-after"));
+          if (wait > pausedMs()) {
+            pausedAt = monotonic();
+            pauseMs = wait;
+          }
+        }
         const data = res.status === 204 ? null : parseJson(await res.text());
         return { status: res.status, ok: res.ok, data };
       } catch (e) {

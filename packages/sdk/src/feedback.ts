@@ -76,7 +76,7 @@ export const createFeedback = (opts: {
           timer = null;
           void flush();
         },
-        delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS),
+        opts.transport.pausedMs() || (delay ?? backoff(Math.max(retries, 1), RETRY_MS, RETRY_MAX_MS)),
       ),
     );
   };
@@ -87,6 +87,12 @@ export const createFeedback = (opts: {
     if (timer) clearTimeout(timer);
     timer = null;
     if (opts.isClosed()) return Promise.resolve();
+    const paused = opts.transport.pausedMs();
+    if (paused) {
+      // The remainder is passed on: it may run out before `schedule` reads it again.
+      schedule(paused);
+      return Promise.resolve();
+    }
     const run = (async () => {
       while (queue.length > 0 && !opts.isClosed()) {
         const item = queue[0] as FeedbackBody;
@@ -97,7 +103,8 @@ export const createFeedback = (opts: {
         } catch (e) {
           if (e instanceof PulsoClosedError) return;
           if (e instanceof RetryableError) {
-            retries++;
+            // Throttled: not a failure of this upload, so the backoff stays as it was.
+            if (!opts.transport.pausedMs()) retries++;
             if (e.slow) slowAttempts++;
             if (slowAttempts >= ATTEMPTS_WITH_SCREENSHOT && item.screenshot !== undefined) {
               slowAttempts = 0;

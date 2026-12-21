@@ -187,7 +187,9 @@ remove()
 `lowLabel`/`highLabel`. Answer an Int for rating and nps, a String for single and text, and a
 List of Strings for multiple. Outcome calls return `Future<Boolean>` like feedback (true once
 sent); they are persisted and retried (`pendingSurveyResponses().get()`). A custom `Sender` should
-throw `PulsoHttpException(status)` for non-200 responses so rejected outcomes are dropped.
+throw `PulsoHttpException(status)` for non-200 responses so rejected outcomes are dropped. For a 429
+or 503 use `PulsoHttpException(status, retryAfter)` with the `Retry-After` header in whole seconds (a
+`Long?`), and queued data waits that long (one hour at most).
 
 Compose apps that don't need their own design can use the optional `dev.pulso:pulso-compose`
 library (`includeBuild` of `sdks/kotlin-compose`, see docs/survey-ui-compose.md). It draws all

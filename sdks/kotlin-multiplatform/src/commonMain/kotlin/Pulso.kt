@@ -2,6 +2,8 @@ package dev.pulso.shared
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 import kotlin.uuid.ExperimentalUuidApi
@@ -43,6 +45,9 @@ class Pulso(
 
     private val empty = buildJsonObject {}
     private val launch = TimeSource.Monotonic.markNow()
+    // The pause a `Retry-After` asked for, in memory only. Tests replace the clock.
+    internal var clock: TimeSource.WithComparableMarks = TimeSource.Monotonic
+    private var pausedUntil: ComparableTimeMark? = null
     private val exposures = mutableMapOf<String, String>()
     private val secret =
         Regex(
@@ -566,7 +571,24 @@ class Pulso(
         get() = history.filter { it["kind"] == JsonPrimitive("error") }
 
     private fun request(route: String, body: JsonObject) =
-        Json.parseToJsonElement(post(base + route + query, body.toString())).jsonObject
+        try {
+            Json.parseToJsonElement(post(base + route + query, body.toString())).jsonObject
+        } catch (error: PulsoHttpException) {
+            // Flags and surveys are not limited, so they never start a pause.
+            if (route == "ingest" || route == "feedback" || route == "surveys/responses") throttle(error)
+            throw error
+        }
+
+    private val paused
+        get() = pausedUntil?.hasNotPassedNow() == true
+
+    private fun throttle(error: PulsoHttpException) {
+        val seconds = error.retryAfter ?: return
+        if ((error.status != 429 && error.status != 503) || seconds <= 0) return
+        val until = clock.markNow() + seconds.coerceAtMost(3600).seconds
+        val current = pausedUntil
+        if (current == null || until > current) pausedUntil = until
+    }
 
     fun refreshFlags(): Boolean {
         if (!enabled || closed) return false
@@ -889,10 +911,14 @@ class Pulso(
         return flush()
     }
 
-    /** Send one event batch and pending messages. The host schedules retries. */
+    /**
+     * Send one event batch and pending messages. The host schedules retries. Returns false without
+     * sending while a `Retry-After` pause lasts.
+     */
     fun flush(): Boolean {
         if (closed) return false
         resolveTriggers()
+        if (paused) return false
         if (pending > 0) {
             val batch = events.take(50)
             val body = buildJsonObject {
