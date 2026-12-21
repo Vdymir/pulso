@@ -65,7 +65,7 @@ Swiping the sheet away, or setting the item to `nil` yourself before an outcome,
 | `nps`         | Buttons from 0 to 10, with `lowLabel` and `highLabel` under the ends | `.number(9)`             |
 | `single`      | One selectable row per choice                                        | `.text("Pro")`           |
 | `multiple`    | One checkbox row per choice, sent in the question's order            | `.choices(["Charts"])`   |
-| `text`        | A text field, trimmed and limited to 2000 characters                 | `.text("Faster charts")` |
+| `text`        | A text field, trimmed and limited to 2000 UTF-16 code units          | `.text("Faster charts")` |
 
 - **Shown once.** `surveyShown` is recorded once when the form appears, however often SwiftUI redraws it.
 - **Required questions.** Required questions show "Required". **Submit** checks them first: when one has no answer, nothing is sent, the question shows an error and the form scrolls to it. Blank text and an empty multiple choice count as no answer.

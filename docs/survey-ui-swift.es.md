@@ -65,7 +65,7 @@ Deslizar la hoja para cerrarla, o poner tú el elemento en `nil` antes de un res
 | `nps`            | Botones del 0 al 10, con `lowLabel` y `highLabel` bajo los extremos | `.number(9)`             |
 | `single`         | Una fila seleccionable por opción                                   | `.text("Pro")`           |
 | `multiple`       | Una casilla por opción, enviadas en el orden de la pregunta         | `.choices(["Charts"])`   |
-| `text`           | Un campo de texto, recortado y limitado a 2000 caracteres           | `.text("Faster charts")` |
+| `text`           | Un campo de texto, recortado y limitado a 2000 unidades UTF-16      | `.text("Faster charts")` |
 
 - **Mostrada una vez.** `surveyShown` se registra una sola vez cuando aparece el formulario, aunque SwiftUI lo redibuje.
 - **Preguntas obligatorias.** Las preguntas obligatorias muestran «Obligatoria». **Enviar** las comprueba primero: si alguna no tiene respuesta, no se envía nada, la pregunta muestra un error y el formulario se desplaza hasta ella. Un texto en blanco y una opción múltiple vacía cuentan como sin respuesta.

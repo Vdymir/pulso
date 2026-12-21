@@ -74,6 +74,7 @@
       self.survey = survey
     }
 
+    /// The longest text answer the server accepts, in UTF-16 code units.
     static let maxText = 2000
 
     func number(_ question: PulsoSurveyQuestion) -> Int? {
@@ -99,7 +100,20 @@
     }
     func setText(_ value: String, _ question: PulsoSurveyQuestion) {
       guard outcome == nil else { return }
-      set(.text(String(value.prefix(Self.maxText))), question)
+      set(.text(Self.capped(value)), question)
+    }
+    /// Keeps whole characters up to `maxText` UTF-16 code units, which is how the server counts text,
+    /// so an emoji counts as two or more and is never split.
+    static func capped(_ value: String) -> String {
+      guard value.utf16.count > maxText else { return value }
+      var result = ""
+      var units = 0
+      for character in value {
+        units += character.utf16.count
+        if units > maxText { break }
+        result.append(character)
+      }
+      return result
     }
     /// Picks the choice of a single question, or toggles it in a multiple one, keeping the question's order.
     func choose(_ choice: String, _ question: PulsoSurveyQuestion) {

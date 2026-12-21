@@ -83,7 +83,7 @@
       XCTAssertTrue(model.isChosen("Pro", q[2]))
       XCTAssertFalse(model.isChosen("Free", q[2]))
 
-      // Blank text and an empty selection count as skipped; text is capped at 2000 characters.
+      // Blank text and an empty selection count as skipped; text is capped at 2000 UTF-16 code units.
       model.setText("   ", q[4])
       model.choose("Charts", q[3])
       model.choose("Flags", q[3])
@@ -91,6 +91,26 @@
       XCTAssertNil(model.answers["uses"])
       model.setText(String(repeating: "a", count: 2500), q[4])
       XCTAssertEqual(model.text(q[4]).count, 2000)
+    }
+
+    func testTextCapCountsUTF16LikeTheServer() throws {
+      let model = PulsoSurveyModel(client: try client(Outcomes()), survey: survey)
+      let why = survey.questions[4]
+      // 1,500 emoji are 3,000 UTF-16 code units: only 1,000 fit.
+      model.setText(String(repeating: "😀", count: 1500), why)
+      XCTAssertEqual(model.text(why).utf16.count, 2000)
+      XCTAssertEqual(model.text(why), String(repeating: "😀", count: 1000))
+      // An emoji that would cross the limit is dropped whole, never split into half a surrogate pair.
+      model.setText("a" + String(repeating: "😀", count: 1000), why)
+      XCTAssertEqual(model.text(why), "a" + String(repeating: "😀", count: 999))
+      // So is a grapheme made of several scalars, such as a family emoji (11 code units).
+      let family = "👨‍👩‍👧‍👦"
+      model.setText(String(repeating: "b", count: 1995) + family, why)
+      XCTAssertEqual(model.text(why), String(repeating: "b", count: 1995))
+      model.setText(String(repeating: "b", count: 1989) + family, why)
+      XCTAssertEqual(model.text(why).utf16.count, 2000)
+      XCTAssertTrue(model.text(why).hasSuffix(family))
+      if case .text(let sent)? = model.answers["why"] { XCTAssertLessThanOrEqual(sent.utf16.count, 2000) }
     }
 
     func testRequiredQuestionsBlockSubmit() async throws {
