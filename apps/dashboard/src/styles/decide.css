@@ -419,3 +419,47 @@
 .tabs + [role="tabpanel"] {
   padding-top: 8px;
 }
+
+/* ───────── Releases ───────── */
+
+.two {
+  display: inline-grid;
+  white-space: nowrap;
+}
+.num .two {
+  justify-items: end;
+}
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.share i {
+  flex: none;
+  width: 72px;
+  height: 5px;
+  background: var(--rule-soft);
+}
+.share b {
+  display: block;
+  height: 100%;
+  background: var(--trace);
+}
+@media (max-width: 900px) {
+  .share i {
+    width: 48px;
+  }
+  /* In a list, the second figure follows the first. */
+  .two {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .share i {
+    display: none;
+  }
+}
