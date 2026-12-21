@@ -230,8 +230,9 @@ void main() {
     server.status = 200;
     expect(await restored.flush(), true);
     expect(restored.pendingSurveyResponses, 0);
+    // The offline attempt, the three retries and the accepted send all carry the same ID.
     final attempts = server.bodies['/v1/surveys/responses']!;
-    expect(attempts.length, 4);
+    expect(attempts.length, 5);
     expect(attempts.map((a) => a['id']).toSet().length, 1);
     final sent = attempts.last;
     expect(
