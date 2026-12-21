@@ -359,7 +359,7 @@ class Pulso with WidgetsBindingObserver {
           'events': chunk,
           'sdk': {
             'name': 'pulso-flutter',
-            'version': '0.5.0',
+            'version': '0.5.1',
             'language': 'dart',
             'protocol': 1
           }
