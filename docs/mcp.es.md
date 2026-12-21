@@ -15,16 +15,16 @@ Un servidor MCP lo resuelve con herramientas que los agentes descubren automáti
 - **Código de integración preciso.** Las guías se mantienen junto a los SDK y cubren instalación, inicialización, seguimiento, consentimiento, recogida de fallos y ciclo de vida en cada plataforma.
 - **Una única fuente de verdad para los nombres de eventos.** La validación y la generación de código reutilizan `protocol/generate-events.mjs`, así que lo que produce el agente coincide con lo que comprueba la CI.
 - **Un ciclo de verificación cerrado.** El agente envía un evento de prueba real con la clave pública y, con un token de API de solo lectura, lo confirma en Live y en SDK Health.
-- **Preguntas sobre producción con datos reales.** Las herramientas de solo lectura responden a preguntas como «¿qué incidencias volvieron a aparecer en los últimos 7 días?» con datos reales en lugar de suposiciones.
+- **Preguntas sobre producción con datos reales.** Las herramientas de solo lectura responden a preguntas como «¿qué incidencias volvieron a aparecer en los últimos 7 días?», «¿cuál es el NPS de la encuesta de checkout?» o «¿qué campaña convierte mejor?» con datos reales en lugar de suposiciones.
 
 ### Alternativas consideradas
 
-| Opción                         | Ventajas                                                                                                                                                                                                               | Límites para Pulso                                                                                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Solo una skill o instrucciones | No hay proceso que ejecutar. Útil para flujos de trabajo y convenciones.                                                                                                                                               | Texto estático. No puede validar un plan, generar código de forma determinista, enviar un evento de prueba ni leer datos en vivo. El contenido puede quedar desfasado en cada cliente.                                                   |
-| Solo un documento OpenAPI      | `protocol/openapi.yaml` ya describe la API del SDK.                                                                                                                                                                    | Cubre el protocolo de red, no el uso de los SDK. Los agentes llamarían a HTTP directamente sin salvaguardas, y la API de administración requeriría el token en el contexto del agente con endpoints de escritura y borrado a su alcance. |
-| CLI (`packages/cli`)           | Funciona en cualquier terminal y en CI. Ya configura proyectos y sube mapas de código.                                                                                                                                 | Los agentes tienen que saber que existe e interpretar una salida pensada para personas. Sin descubrimiento, entradas tipadas ni recursos navegables.                                                                                     |
-| **Servidor MCP**               | Herramientas tipadas y descubribles, resultados estructurados, documentación como recursos y una sola configuración para todos los clientes MCP. El acceso de administración se reduce a una lista cerrada de lectura. | Un proceso local más que configurar.                                                                                                                                                                                                     |
+| Opción                         | Ventajas                                                                                                                                                                                                                                                                            | Límites para Pulso                                                                                                                                                                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solo una skill o instrucciones | No hay proceso que ejecutar. Útil para flujos de trabajo y convenciones.                                                                                                                                                                                                            | Texto estático. No puede validar un plan, generar código de forma determinista, enviar un evento de prueba ni leer datos en vivo. El contenido puede quedar desfasado en cada cliente.                                                   |
+| Solo un documento OpenAPI      | `protocol/openapi.yaml` ya describe la API del SDK.                                                                                                                                                                                                                                 | Cubre el protocolo de red, no el uso de los SDK. Los agentes llamarían a HTTP directamente sin salvaguardas, y la API de administración requeriría el token en el contexto del agente con endpoints de escritura y borrado a su alcance. |
+| CLI (`packages/cli`)           | Funciona en cualquier terminal y en CI. Ya configura proyectos y sube mapas de código.                                                                                                                                                                                              | Los agentes tienen que saber que existe e interpretar una salida pensada para personas. Sin descubrimiento, entradas tipadas ni recursos navegables.                                                                                     |
+| **Servidor MCP**               | Herramientas tipadas y descubribles, resultados estructurados, documentación como recursos y una sola configuración para todos los clientes MCP. El acceso de administración se reduce a una lista cerrada, de solo lectura salvo que se activen las escrituras de forma explícita. | Un proceso local más que configurar.                                                                                                                                                                                                     |
 
 ### Decisión
 
@@ -35,9 +35,10 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 - **Dos credenciales que nunca se mezclan.** La clave pública (`pk_…`) es la única credencial que contiene una app. `pulso_send_test_event` solo acepta valores que empiezan por `pk_`, así que no puede enviarse por ahí un secreto ni un token de API. El token de API (`pat_…`, `PULSO_API_TOKEN` aquí) lee datos del panel y nunca debe incluirse en una app.
 - **Mínimo privilegio en el servidor.** Usa un token de API solo con el alcance `read`, limitado a las apps que necesita el agente. El servidor aplica ambas restricciones: las rutas de escritura responden 403 y las demás apps responden 404, envíe lo que envíe el cliente. Los tokens caducan (a los 90 días por defecto), muestran su último uso y se revocan en **Acceso**. `PULSO_ADMIN_TOKEN` (el `ADMIN_TOKEN` del servidor) sigue funcionando si `PULSO_API_TOKEN` no está definido, pero está obsoleto porque da acceso completo, así que `pulso-mcp` muestra un aviso en stderr.
 - **Las herramientas de datos son opcionales y de solo lectura.** Solo se registran cuando hay un token definido y solo hacen peticiones `GET` a una lista fija de rutas. No se expone la creación, rotación, modificación ni el borrado de apps, flags, incidencias, comentarios o usuarios.
+- **Escribir requiere dos activaciones explícitas.** Las dos herramientas de escritura, `pulso_create_draft_survey` y `pulso_stop_survey`, solo se registran cuando `PULSO_MCP_WRITES=1` está definido junto con `PULSO_API_TOKEN`; nunca se ofrecen con el obsoleto `PULSO_ADMIN_TOKEN`. El token además necesita el alcance `write`, o el servidor responde 403. Cada llamada debe incluir `confirm: true`, que el agente solo indica cuando el usuario pidió ese cambio, y los clientes MCP piden permiso antes de ejecutar una herramienta que no es de solo lectura. Cada herramienta llega a una sola ruta: las encuestas siempre se crean como borrador, que ninguna app recibe, y para iniciar, editar o borrar una encuesta hay que usar el panel. El servidor registra ambos cambios en el registro de auditoría (`survey.create`, `survey.stop`).
 - **El token no entra en la conversación.** Se lee del entorno del proceso, viaja solo en la cabecera `Authorization` y nunca aparece en los argumentos de las herramientas. Se elimina de la salida y de los mensajes de error. Se rechazan las redirecciones para que la cabecera no se reenvíe a otro host. `pulso_list_apps` omite la cabecera de autorización del webhook de RevenueCat.
 - **Comprobaciones de transporte.** `PULSO_URL` debe usar HTTPS. HTTP sin cifrar solo se acepta para `localhost`, `127.0.0.1` y `[::1]`. Se rechazan las URL con credenciales incrustadas.
-- **Exposición de datos.** Los eventos en vivo y las incidencias pueden contener cualquier propiedad que envíen tus apps. Sigue las recomendaciones de privacidad del SDK (ID de usuario opacos, sin propiedades sensibles) y conecta un token solo a agentes a los que confiarías esos datos. Para experimentar, usa preferiblemente un servidor que no sea de producción.
+- **Exposición de datos.** Los eventos en vivo, las incidencias y las respuestas de texto de las encuestas pueden contener cualquier cosa que envíen tus apps y sus usuarios. Sigue las recomendaciones de privacidad del SDK (ID de usuario opacos, sin propiedades sensibles) y conecta un token solo a agentes a los que confiarías esos datos. Para experimentar, usa preferiblemente un servidor que no sea de producción.
 
 ## Configuración
 
@@ -46,6 +47,7 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 | `PULSO_URL`         | `http://localhost:4318` | URL base del servidor de Pulso                                                                 |
 | `PULSO_API_TOKEN`   | sin definir             | Token de API (`pat_…`) con el alcance `read`. Activa las herramientas de datos de solo lectura |
 | `PULSO_ADMIN_TOKEN` | sin definir             | Alternativa obsoleta que solo se usa si `PULSO_API_TOKEN` no está definido                     |
+| `PULSO_MCP_WRITES`  | sin definir             | `1` o `true` añade las herramientas de escritura. Requiere `PULSO_API_TOKEN` con `write`       |
 
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
@@ -63,7 +65,9 @@ curl -X POST https://pulso.example.com/api/access/tokens \
   -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
 ```
 
-Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, caducó o fue revocado; HTTP 403, que le falta el alcance `read`; y HTTP 404, que la app no existe o no está entre las apps del token.
+Para las herramientas de escritura, crea otro token con los alcances `read` y `write`, limitado a las mismas apps, y define `PULSO_MCP_WRITES=1` solo donde quieras que el agente cree borradores de encuestas y detenga encuestas. El alcance `write` permite al token cambiar por la API todo lo que un editor puede cambiar en sus apps; el servidor MCP lo reduce a esas dos herramientas.
+
+Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, caducó o fue revocado; HTTP 403, que le falta el alcance `read` (o `write` en una herramienta de escritura); y HTTP 404, que la app o el ID no existen o que la app no está entre las del token. Los errores de validación y de conflicto (400, 409) incluyen el mensaje del servidor, como `Only an active survey can be stopped`.
 
 ## Referencia de herramientas
 
@@ -85,13 +89,49 @@ Herramientas de datos, registradas solo con un token:
 | `pulso_sdk_health`   | `appId`                                                                  | `GET /api/apps/:appId/sdk-health`                                 |
 | `pulso_list_flags`   | `appId`                                                                  | `GET /api/apps/:appId/flags`                                      |
 
+Encuestas, experimentos y atribución, también de solo lectura y registradas con un token:
+
+| Herramienta                 | Argumentos                                                                                                                                      | Ruta de la API del panel                                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pulso_list_surveys`        | `appId`                                                                                                                                         | `GET /api/apps/:appId/surveys`, con estado, preguntas, segmentación y recuentos de resultados                                     |
+| `pulso_survey_results`      | `appId`, `surveyId`                                                                                                                             | `GET /api/apps/:appId/surveys/:surveyId/results`: tasa de finalización, valoraciones, NPS, opciones y últimas respuestas de texto |
+| `pulso_survey_text_answers` | `appId`, `surveyId`, `questionId`, `cursor?`, `limit?` (1–100, por defecto 20)                                                                  | `GET /api/apps/:appId/surveys/:surveyId/answers/:questionId`, una página de respuestas de texto anteriores                        |
+| `pulso_list_experiments`    | `appId`                                                                                                                                         | `GET /api/apps/:appId/experiments/saved`                                                                                          |
+| `pulso_experiment_results`  | `appId`, `experimentId`, `days?`                                                                                                                | `GET /api/apps/:appId/experiments/saved/:experimentId/results`: variantes, guardarraíles, comprobación del reparto y veredicto    |
+| `pulso_attribution`         | `appId`, `days?`, `model?`: `first_user` o `session`, `by?`: `source`, `medium`, `campaign`, `term` o `content`, `goal?`, `windowDays?` (1–365) | `GET /api/apps/:appId/attribution`                                                                                                |
+| `pulso_campaign_conversion` | `appId`, `days?`, `model?`, `goal?`, `windowDays?`                                                                                              | `GET /api/apps/:appId/attribution/conversion`: usuarios, conversión e ingresos por campaña                                        |
+
+Consulta [Encuestas](surveys.es.md), [Experimentos](experiments.es.md) y [Atribución de campañas](attribution.es.md) para el significado de cada campo.
+
+Herramientas de escritura, registradas solo con `PULSO_API_TOKEN` y `PULSO_MCP_WRITES=1`. Ambas exigen `confirm: true`:
+
+| Herramienta                 | Argumentos                                            | Ruta de la API del panel                                                             |
+| --------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | `POST /api/apps/:appId/surveys`. Devuelve el borrador nuevo; inícialo desde el panel |
+| `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | `POST /api/apps/:appId/surveys/:surveyId/stop`. 409 si la encuesta no está activa    |
+
+`questions` y `targeting` siguen la [definición de encuesta](surveys.es.md#api): de 1 a 10 preguntas de tipo `rating`, `nps`, `single`, `multiple` o `text` con ID únicos, y `event`, `platforms`, `minAppVersion` y `sample` opcionales. Por ejemplo:
+
+```json
+{
+  "appId": "APP_ID",
+  "name": "Checkout feedback",
+  "questions": [
+    { "id": "nps", "type": "nps", "prompt": "How likely are you to recommend us?", "required": true },
+    { "id": "why", "type": "text", "prompt": "Anything else?" }
+  ],
+  "targeting": { "event": "checkout_completed", "sample": 50 },
+  "confirm": true
+}
+```
+
 Recursos: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan` y `pulso://docs/mcp`.
 
 Una sesión típica de un agente: llama a `pulso_integration_guide`, escribe el plan y ejecuta `pulso_validate_tracking_plan`, añade a la app la salida de `pulso_generate_typed_events`, llama a `pulso_send_test_event` y confirma con `pulso_live_events` y `pulso_sdk_health`.
 
 ## Configuración de clientes
 
-Omite `PULSO_API_TOKEN` para exponer solo las herramientas de integración.
+Omite `PULSO_API_TOKEN` para exponer solo las herramientas de integración. Para añadir las herramientas de escritura, agrega `PULSO_MCP_WRITES=1` al mismo bloque `env`, por ejemplo `--env PULSO_MCP_WRITES=1` en Claude Code, y usa un token con el alcance `write`.
 
 ### Claude Code
 

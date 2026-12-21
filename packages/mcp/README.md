@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, inspect live app data. It runs locally over stdio.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, inspect live app data, surveys, experiments and campaign attribution. With an explicit opt-in it can also create draft surveys and stop surveys. It runs locally over stdio.
 
 ## Prerequisites
 
@@ -108,6 +108,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.4.0`) for reproducible setup
 | `PULSO_URL`         | `http://localhost:4318` | Pulso server base URL. HTTPS, or HTTP only for `localhost`, `127.0.0.1` and `[::1]`. |
 | `PULSO_API_TOKEN`   | unset                   | API token (`pat_…`) with the `read` scope. Enables the data tools.                   |
 | `PULSO_ADMIN_TOKEN` | unset                   | Deprecated fallback, used only when `PULSO_API_TOKEN` is unset. Prints a warning.    |
+| `PULSO_MCP_WRITES`  | unset                   | `1` or `true` adds the write tools. Needs `PULSO_API_TOKEN` with the `write` scope.  |
 
 ## Tools
 
@@ -131,9 +132,28 @@ Read-only data tools, registered only when a token is set. They issue `GET` requ
 | `pulso_sdk_health`   | `appId`                                                                   | Accepted and rejected events, latency and updates by SDK and platform. |
 | `pulso_list_flags`   | `appId`                                                                   | Feature flag definitions with defaults, rules and rollouts.            |
 
+Surveys, experiments and attribution, also read-only:
+
+| Tool                        | Arguments                                                      | Result                                                                                   |
+| --------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `pulso_list_surveys`        | `appId`                                                        | Surveys with status, questions, targeting and shown, dismissed and completed counts.     |
+| `pulso_survey_results`      | `appId`, `surveyId`                                            | Completion rate and per-question results: ratings, NPS, choices, latest text answers.    |
+| `pulso_survey_text_answers` | `appId`, `surveyId`, `questionId`, `cursor?`, `limit?` (1–100) | One page of older text answers, with the cursor for the next page.                       |
+| `pulso_list_experiments`    | `appId`                                                        | Saved experiments: flag, variants, goal, status and planned run.                         |
+| `pulso_experiment_results`  | `appId`, `experimentId`, `days?`                               | Conversion per variant, difference vs. control, guardrails, split check and verdict.     |
+| `pulso_attribution`         | `appId`, `days?`, `model?`, `by?`, `goal?`, `windowDays?`      | Users or sessions by campaign source, medium, campaign, term or content, and conversion. |
+| `pulso_campaign_conversion` | `appId`, `days?`, `model?`, `goal?`, `windowDays?`             | Attributed users, conversion and revenue per source, medium and campaign.                |
+
+Write tools, registered only when `PULSO_MCP_WRITES=1` is set with `PULSO_API_TOKEN` (never with `PULSO_ADMIN_TOKEN`). Each call must pass `confirm: true`:
+
+| Tool                        | Arguments                                             | Result                                                                              |
+| --------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | Creates a draft survey, which no app receives until it is started in the dashboard. |
+| `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | Stops an active survey. It can be started again from the dashboard.                 |
+
 `pulso_list_issues` returns issue summaries (message, culprit, counts, releases) as the SDKs sent them, without stacks. Source maps, R8 mappings, dSYMs and ELF symbols are applied only when an issue is opened in the dashboard.
 
-HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope, and 404 an unknown app or one outside the token's apps.
+HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool), and 404 an unknown app or ID, or an app outside the token's apps.
 
 ### Resources
 
@@ -152,9 +172,10 @@ Bundled documentation, readable without network access:
 
 - **Apps only get the public key.** `pulso_send_test_event` accepts only `pk_…` values, so an API token cannot be sent through it. Never embed an API token or the admin token in an app.
 - **Do not give the agent the admin token.** The server's `ADMIN_TOKEN` grants full access. `PULSO_ADMIN_TOKEN` still works but is deprecated. Use an API token with only the `read` scope, limited to the needed apps; the server rejects writes (403) and other apps (404). Tokens expire (90 days by default) and can be revoked under **Access**.
+- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only send `GET` requests. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
 - **The token stays out of the conversation.** It is read from the environment, sent only in the `Authorization` header, never accepted as a tool argument, and scrubbed from tool output. Redirects are refused, and `pulso_list_apps` omits webhook secrets.
 - **Keep it out of source control.** Reference `${PULSO_API_TOKEN}` (or your client's equivalent) in committed config files, and store the value in your shell environment or a secret manager.
-- **Data exposure.** Live events and issues contain whatever your apps send. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
+- **Data exposure.** Live events, issues and survey text answers contain whatever your apps and their users send. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
 
 ## Documentation
 

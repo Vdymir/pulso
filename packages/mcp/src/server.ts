@@ -16,34 +16,48 @@ export interface ServerOptions {
   apiToken?: string;
   /** @deprecated Use apiToken with a read-scoped token. ADMIN_TOKEN still works but grants full access. */
   adminToken?: string;
+  /**
+   * Registers the write tools (create a draft survey, stop a survey). Off by default. Needs apiToken with the write
+   * scope: writes are never offered with the deprecated admin token.
+   */
+  allowWrites?: boolean;
   /** Injected for tests. Defaults to the global fetch. */
   fetch?: typeof fetch;
 }
 
 export const TOKEN_ENV = "PULSO_API_TOKEN";
 export const LEGACY_TOKEN_ENV = "PULSO_ADMIN_TOKEN";
+export const WRITES_ENV = "PULSO_MCP_WRITES";
 
 /**
- * Picks the credential from the environment: PULSO_API_TOKEN, or the deprecated PULSO_ADMIN_TOKEN.
- * Returns a warning for stderr when the deprecated variable is used or ignored.
+ * Picks the credential from the environment: PULSO_API_TOKEN, or the deprecated PULSO_ADMIN_TOKEN, and whether
+ * PULSO_MCP_WRITES=1 opts in to the write tools. Returns a warning for stderr when the deprecated variable is used
+ * or ignored, or when writes are requested without an API token.
  */
-export function credentialsFromEnv(env: Record<string, string | undefined>): Pick<ServerOptions, "apiToken" | "adminToken"> & {
-  warning?: string;
-} {
+export function credentialsFromEnv(
+  env: Record<string, string | undefined>,
+): Pick<ServerOptions, "apiToken" | "adminToken" | "allowWrites"> & { warning?: string } {
   const apiToken = env[TOKEN_ENV]?.trim() || undefined;
   const adminToken = env[LEGACY_TOKEN_ENV]?.trim() || undefined;
-  if (apiToken)
-    return adminToken
-      ? { apiToken, warning: `${LEGACY_TOKEN_ENV} is ignored because ${TOKEN_ENV} is set. Remove it.` }
-      : { apiToken };
-  if (adminToken)
-    return {
-      adminToken,
-      warning:
-        `${LEGACY_TOKEN_ENV} is deprecated and grants full access. Create an API token with only the read scope ` +
+  const writes = ["1", "true"].includes(env[WRITES_ENV]?.trim().toLowerCase() ?? "");
+  const warnings: string[] = [];
+  let credentials: Pick<ServerOptions, "apiToken" | "adminToken"> = {};
+  if (apiToken) {
+    credentials = { apiToken };
+    if (adminToken) warnings.push(`${LEGACY_TOKEN_ENV} is ignored because ${TOKEN_ENV} is set. Remove it.`);
+  } else if (adminToken) {
+    credentials = { adminToken };
+    warnings.push(
+      `${LEGACY_TOKEN_ENV} is deprecated and grants full access. Create an API token with only the read scope ` +
         `(dashboard → Access) and set it as ${TOKEN_ENV}.`,
-    };
-  return {};
+    );
+  }
+  if (writes && !apiToken) warnings.push(`${WRITES_ENV} is ignored: write tools need ${TOKEN_ENV} with the write scope.`);
+  return {
+    ...credentials,
+    ...(writes && apiToken ? { allowWrites: true } : {}),
+    ...(warnings.length ? { warning: warnings.join(" ") } : {}),
+  };
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -71,6 +85,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
   const apiToken = options.apiToken?.trim() || undefined;
   const token = apiToken ?? (options.adminToken?.trim() || undefined);
   const tokenEnv = apiToken ? TOKEN_ENV : LEGACY_TOKEN_ENV;
+  // Writes need an API token, so the server's scope and app limits apply; the full-access admin token never writes.
+  const writes = Boolean(options.allowWrites && apiToken);
   const doFetch = options.fetch ?? fetch;
   // Defense in depth: the token only travels in a header, but never let it reach tool output.
   const redact = (value: string) => (token ? value.split(token).join("[redacted]") : value);
@@ -82,7 +98,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
         "Pulso is self-hosted app analytics. To instrument an app: pulso_integration_guide for the platform, " +
         "pulso_validate_tracking_plan and pulso_generate_typed_events for typed events, then pulso_send_test_event " +
         "with the app's public key (pk_…). Apps only ever receive the public key, never an API token or the admin token." +
-        (token ? " Read-only data tools (pulso_list_apps and friends) inspect live data." : ""),
+        (token ? " Read-only data tools (pulso_list_apps and friends) inspect live data." : "") +
+        (writes
+          ? " Write tools (pulso_create_draft_survey, pulso_stop_survey) change the app: call them only when the user " +
+            "explicitly asked for that change, and pass confirm: true."
+          : ""),
     },
   );
 
@@ -205,34 +225,67 @@ export function createServer(options: ServerOptions = {}): McpServer {
 
   if (!token) return server;
 
-  // Read-only dashboard API. Only GET endpoints are reachable; write and delete routes are never exposed.
+  // Dashboard API. Read tools issue GET to a fixed allowlist of routes. Write tools exist only with an explicit opt-in
+  // (allowWrites + an API token) and reach exactly two routes: create a draft survey and stop a survey.
   const hints: Record<number, string> = {
     401: ` (check ${tokenEnv}: the token is wrong, expired or revoked)`,
-    403: " (the token lacks the read scope)",
-    404: " (unknown app ID, or the token is limited to other apps)",
+    404: " (unknown app or ID, or the token is limited to other apps)",
   };
-  const get = async (path: string, query: Record<string, string | number | undefined> = {}, map = (data: unknown) => data) => {
+  const scopeHint = (method: string) =>
+    method === "GET" ? " (the token lacks the read scope)" : " (the token lacks the write scope)";
+  type Query = Record<string, string | number | undefined>;
+  const call = async (method: "GET" | "POST", path: string, query: Query = {}, body?: unknown, map = (data: unknown) => data) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
     const qs = params.size ? `?${params}` : "";
     try {
       const res = await doFetch(`${base}/api${path}${qs}`, {
-        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/json",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         redirect: "error", // a redirect could forward the Authorization header to another host
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) {
-        return text(redact(`Pulso returned HTTP ${res.status} for GET /api${path}${hints[res.status] ?? ""}`), true);
+        // Validation and conflict messages (400, 409, 422) say what to fix; they never contain the token.
+        const detail = (await res.json().catch(() => null)) as { error?: unknown; detail?: unknown } | null;
+        const reason = [detail?.error, detail?.detail].filter((x) => typeof x === "string" && x).join(": ");
+        const hint = res.status === 403 ? scopeHint(method) : (hints[res.status] ?? "");
+        return text(
+          redact(`Pulso returned HTTP ${res.status} for ${method} /api${path}${hint}${reason ? `: ${reason}` : ""}`),
+          true,
+        );
       }
       return text(redact(JSON.stringify(map(await res.json()), null, 2)));
     } catch (error) {
-      return text(redact(`Could not read /api${path} from ${base}: ${errorMessage(error)}`), true);
+      return text(redact(`Could not ${method === "GET" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`), true);
     }
   };
+  const get = (path: string, query: Query = {}, map?: (data: unknown) => unknown) => call("GET", path, query, undefined, map);
   const app = (appId: string) => `/apps/${encodeURIComponent(appId)}`;
   const appId = z.string().min(1).max(100).describe("App ID from pulso_list_apps");
   const days = z.number().int().min(1).max(365).optional().describe("UTC days to include, default 30");
   const readOnly = { readOnlyHint: true, openWorldHint: true } as const;
+  const id = (what: string) => z.string().min(1).max(100).describe(what);
+  const surveyId = id("Survey ID from pulso_list_surveys");
+  const goal = z.string().trim().min(1).max(120).optional().describe("Conversion event name (a track event)");
+  const model = z
+    .enum(["first_user", "session"])
+    .optional()
+    .describe(
+      "first_user credits a user's first campaign; session credits the campaign that opened each session. Default first_user",
+    );
+  const windowDays = z
+    .number()
+    .int()
+    .min(1)
+    .max(365)
+    .optional()
+    .describe("Days after the campaign in which the goal counts. Default 30 for first_user, the same session for session");
 
   server.registerTool(
     "pulso_list_apps",
@@ -304,6 +357,196 @@ export function createServer(options: ServerOptions = {}): McpServer {
       annotations: readOnly,
     },
     ({ appId: id }) => get(`${app(id)}/flags`),
+  );
+  server.registerTool(
+    "pulso_list_surveys",
+    {
+      title: "List surveys",
+      description:
+        "Surveys of an app, newest first, with status (draft, active or stopped), questions, targeting and counts of shown, " +
+        "dismissed and completed responses.",
+      inputSchema: { appId },
+      annotations: readOnly,
+    },
+    ({ appId: a }) => get(`${app(a)}/surveys`),
+  );
+  server.registerTool(
+    "pulso_survey_results",
+    {
+      title: "Survey results",
+      description:
+        "Outcome counts, completion rate and per-question results of one survey: rating averages and distributions, the NPS " +
+        "score with promoters, passives and detractors, choice counts and the latest text answers.",
+      inputSchema: { appId, surveyId },
+      annotations: readOnly,
+    },
+    ({ appId: a, surveyId: s }) => get(`${app(a)}/surveys/${encodeURIComponent(s)}/results`),
+  );
+  server.registerTool(
+    "pulso_survey_text_answers",
+    {
+      title: "Survey text answers",
+      description:
+        "One page of a text question's answers, newest first. Pass the nextCursor of the previous page (or of the question " +
+        "in pulso_survey_results) as cursor to read older answers; it is null on the last page.",
+      inputSchema: {
+        appId,
+        surveyId,
+        questionId: z
+          .string()
+          .regex(/^[a-z0-9_-]{1,40}$/)
+          .describe("ID of a text question"),
+        cursor: z.string().min(1).max(200).optional().describe("nextCursor from the previous page"),
+        limit: z.number().int().min(1).max(100).optional().describe("Answers per page, 1-100, default 20"),
+      },
+      annotations: readOnly,
+    },
+    ({ appId: a, surveyId: s, questionId, cursor, limit }) =>
+      get(`${app(a)}/surveys/${encodeURIComponent(s)}/answers/${encodeURIComponent(questionId)}`, { cursor, limit }),
+  );
+  server.registerTool(
+    "pulso_list_experiments",
+    {
+      title: "List saved experiments",
+      description:
+        "Saved experiments of an app, newest first: flag key, variants, control, conversion goal, window, status and " +
+        "planned start and end.",
+      inputSchema: { appId },
+      annotations: readOnly,
+    },
+    ({ appId: a }) => get(`${app(a)}/experiments/saved`),
+  );
+  server.registerTool(
+    "pulso_experiment_results",
+    {
+      title: "Experiment results",
+      description:
+        "Results of one saved experiment: exposed and converted users per variant with conversion and difference vs. control " +
+        "intervals, revenue per user, guardrails, the sample ratio mismatch check and the verdict.",
+      inputSchema: {
+        appId,
+        experimentId: id("Experiment ID from pulso_list_experiments"),
+        days: days.describe("UTC days to include when the experiment has no planned start, default 30"),
+      },
+      annotations: readOnly,
+    },
+    ({ appId: a, experimentId, days: d }) =>
+      get(`${app(a)}/experiments/saved/${encodeURIComponent(experimentId)}/results`, { days: d }),
+  );
+  server.registerTool(
+    "pulso_attribution",
+    {
+      title: "Campaign attribution",
+      description:
+        "Users or sessions by campaign source, medium, campaign, term or content, with conversion to an optional goal " +
+        "event. At most 100 rows, most common first, plus the unattributed (direct) traffic.",
+      inputSchema: {
+        appId,
+        days,
+        model,
+        by: z.enum(["source", "medium", "campaign", "term", "content"]).optional().describe("Field to group by, default source"),
+        goal,
+        windowDays,
+      },
+      annotations: readOnly,
+    },
+    ({ appId: a, days: d, model: m, by, goal: g, windowDays: w }) =>
+      get(`${app(a)}/attribution`, { days: d, model: m, by, goal: g, windowDays: w }),
+  );
+  server.registerTool(
+    "pulso_campaign_conversion",
+    {
+      title: "Conversion and revenue by campaign",
+      description:
+        "For each source, medium and campaign combination: attributed users, conversion to the goal event and production " +
+        "RevenueCat revenue, plus a direct or unattributed row.",
+      inputSchema: { appId, days, model, goal, windowDays },
+      annotations: readOnly,
+    },
+    ({ appId: a, days: d, model: m, goal: g, windowDays: w }) =>
+      get(`${app(a)}/attribution/conversion`, { days: d, model: m, goal: g, windowDays: w }),
+  );
+
+  if (!writes) return server;
+
+  // Write tools. The schema mirrors the server's surveySchema so mistakes are caught before the request; the server
+  // still validates everything, creates surveys only as drafts and records each change in the audit log.
+  const confirm = z
+    .literal(true)
+    .describe("Must be true. Set it only when the user explicitly asked for this change in the conversation");
+  const question = z.string().regex(/^[a-z0-9_-]{1,40}$/, "use 1-40 lowercase letters, digits, _ or -");
+  const prompt = z.string().trim().min(1).max(300);
+  const scaleLabel = z.string().trim().min(1).max(60).optional();
+  const choices = z.array(z.string().trim().min(1).max(100)).min(2).max(10);
+  const required = z.boolean().optional();
+  const scale = { id: question, prompt, required, lowLabel: scaleLabel, highLabel: scaleLabel };
+  const questions = z
+    .array(
+      z.discriminatedUnion("type", [
+        z.strictObject({ type: z.literal("rating"), ...scale }),
+        z.strictObject({ type: z.literal("nps"), ...scale }),
+        z.strictObject({ type: z.literal("single"), id: question, prompt, required, choices }),
+        z.strictObject({ type: z.literal("multiple"), id: question, prompt, required, choices }),
+        z.strictObject({ type: z.literal("text"), id: question, prompt, required }),
+      ]),
+    )
+    .min(1)
+    .max(10)
+    .describe("1-10 questions with unique IDs. rating is 1-5, nps is 0-10, single and multiple need 2-10 unique choices");
+  const targeting = z
+    .strictObject({
+      event: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .nullable()
+        .optional()
+        .describe("Event that triggers the survey, or null for any time"),
+      platforms: z
+        .array(z.string().trim().min(1).max(80))
+        .min(1)
+        .max(20)
+        .nullable()
+        .optional()
+        .describe("Platforms, or null for all"),
+      minAppVersion: z
+        .string()
+        .trim()
+        .max(40)
+        .nullable()
+        .optional()
+        .describe("Lowest app version, such as 2.1.0, or null for all"),
+      sample: z.number().int().min(1).max(100).optional().describe("Percentage of users who receive it, default 100"),
+    })
+    .optional()
+    .describe("Who receives the survey once it is started. Omitted fields get their defaults");
+  const write = { readOnlyHint: false, idempotentHint: false, openWorldHint: true } as const;
+
+  server.registerTool(
+    "pulso_create_draft_survey",
+    {
+      title: "Create a draft survey",
+      description:
+        "Creates a survey as a draft, which no app receives until someone selects Start in the dashboard. Needs a token with " +
+        "the write scope. This tool cannot start a survey.",
+      inputSchema: { appId, name: z.string().trim().min(1).max(100).describe("Survey name"), questions, targeting, confirm },
+      annotations: { ...write, destructiveHint: false },
+    },
+    ({ appId: a, name, questions: q, targeting: t }) =>
+      call("POST", `${app(a)}/surveys`, {}, { name, questions: q, ...(t ? { targeting: t } : {}) }),
+  );
+  server.registerTool(
+    "pulso_stop_survey",
+    {
+      title: "Stop a survey",
+      description:
+        "Stops an active survey: apps no longer receive it, and answers already queued on devices are still accepted. It can " +
+        "be started again from the dashboard. Needs a token with the write scope.",
+      inputSchema: { appId, surveyId, confirm },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ appId: a, surveyId: s }) => call("POST", `${app(a)}/surveys/${encodeURIComponent(s)}/stop`),
   );
   return server;
 }
