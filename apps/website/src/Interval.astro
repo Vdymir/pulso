@@ -1,0 +1,21 @@
+---
+// A 95% interval against zero, as the dashboard draws it.
+interface Props {
+  low: number;
+  value: number;
+  high: number;
+  range: [number, number];
+  format: (value: number) => string;
+  label: string;
+}
+const { low, value, high, range, format, label } = Astro.props;
+const at = (n: number) => +(((n - range[0]) / (range[1] - range[0])) * 100).toFixed(2);
+const clear = low > 0 || high < 0;
+---
+
+<div class:list={["interval", { clear }]} role="img" aria-label={label}>
+  <i class="span" style={`left:${at(low)}%;width:${(at(high) - at(low)).toFixed(2)}%`}></i>
+  <i class="zero" style={`left:${at(0)}%`}></i>
+  <i class="point" style={`left:${at(value)}%`}></i>
+  {[low, 0, high].map((n) => <span style={`left:${at(n)}%`}>{n ? format(n) : "0"}</span>)}
+</div>

@@ -1,29 +1,93 @@
-/* Pulso theme for the Starlight guides. Fonts come from fonts.css, shared with the landing page. */
+/* Pulso theme for the Starlight guides. The colours repeat tokens.css, because Starlight switches with data-theme, not a media query. */
 :root {
-  --sl-font: "Google Sans Flex", var(--sl-font-system);
+  --sl-font: "Archivo Variable", var(--sl-font-system);
   --sl-font-mono: "Google Sans Code", var(--sl-font-system-mono);
-
-  /* Dark theme: the same blues as the landing header. */
-  --sl-color-accent-low: #132a5c;
-  --sl-color-accent: #428aff;
-  --sl-color-accent-high: #8cb6ff;
-  --pulso-mark: #8cb6ff;
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.25rem;
+  /* Dark theme. In Starlight "white" is the strongest text and "black" the page. */
+  --sl-color-white: #e9efea;
+  --sl-color-gray-1: #dbe3dd;
+  --sl-color-gray-2: #c3cdc6;
+  --sl-color-gray-3: #a9b5ad;
+  --sl-color-gray-4: #69766e;
+  --sl-color-gray-5: #2a312d;
+  --sl-color-gray-6: #191e1b;
+  --sl-color-black: #131714;
+  --sl-color-accent-low: #1d3329;
+  --sl-color-accent: #35a97d;
+  --sl-color-accent-high: #6fcfa4;
+  --sl-color-bg-nav: #0d100e;
+  --sl-color-bg-sidebar: #0d100e;
+  --sl-color-hairline: #2a312d;
+  --sl-color-hairline-shade: #2a312d;
+  --pulso-mark: #6fcfa4;
+  --pulso-ink: #e9efea;
+  --pulso-sheet: #131714;
 }
 :root[data-theme="light"] {
-  --sl-color-accent-low: #dbe8ff;
-  --sl-color-accent: #1858ec;
-  --sl-color-accent-high: #0f3a9e;
-  --pulso-mark: #1858ec;
+  --sl-color-white: #17201b;
+  --sl-color-gray-1: #26302a;
+  --sl-color-gray-2: #38443d;
+  --sl-color-gray-3: #4d5a52;
+  --sl-color-gray-4: #7f8c84;
+  --sl-color-gray-5: #d9e0d9;
+  --sl-color-gray-6: #eef2ed;
+  --sl-color-gray-7: #f1f5f0;
+  --sl-color-black: #fbfcfa;
+  --sl-color-accent-low: #dcebe2;
+  --sl-color-accent: #0b6b4a;
+  --sl-color-accent-high: #08573c;
+  --sl-color-bg-nav: #eef2ed;
+  --sl-color-bg-sidebar: #eef2ed;
+  --sl-color-hairline: #d9e0d9;
+  --sl-color-hairline-shade: #d9e0d9;
+  --pulso-mark: #0b6b4a;
+  --pulso-ink: #17201b;
+  --pulso-sheet: #fbfcfa;
 }
-
 .sl-markdown-content :is(h1, h2, h3),
 h1#_top {
-  letter-spacing: -0.025em;
+  font-weight: 620;
+  font-stretch: 96%;
+  letter-spacing: -0.014em;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  border-top: 1px solid var(--pulso-ink);
+  padding-top: 0.75rem;
+  margin-top: 3rem;
+}
+.sl-markdown-content > .sl-heading-wrapper.level-h2:first-child {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
 }
 .sl-markdown-content a {
   text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+  background: var(--pulso-ink);
+  color: var(--pulso-sheet);
+  border-radius: 3px;
+}
+.expressive-code .frame {
+  --ec-brdRad: 5px;
+  --ec-frm-frameBoxShdCssVal: none;
+  --ec-brdCol: var(--sl-color-hairline);
+  --ec-codeBg: var(--sl-color-gray-6);
+  --ec-frm-trmBg: var(--sl-color-gray-6);
+}
+.expressive-code .frame.is-terminal .header {
+  display: none;
+}
+/* Expressive Code leaves the top edge of a terminal to its title bar, which is hidden here. */
+.expressive-code .frame.is-terminal pre {
+  border-top: 1px solid var(--ec-brdCol);
+  border-radius: var(--ec-brdRad);
 }
 .sl-markdown-content kbd {
-  font-family: var(--__sl-font-mono);
+  font-family: var(--__sl-font);
   font-size: 0.875em;
 }

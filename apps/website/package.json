@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "deploy": "astro build && bunx wrangler@4 deploy"
+    "deploy": "astro build --force && bunx wrangler@4 deploy"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.3",

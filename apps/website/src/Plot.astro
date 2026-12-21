@@ -1,0 +1,61 @@
+---
+// One channel of the recorder, drawn at build time. The drawing stretches to any width and its strokes do not.
+import { ceiling, dayAt, releases, today } from "./demo";
+interface Props {
+  values: number[];
+  /** Position of the first value on the 45-day axis of the demo. */
+  from?: number;
+  kind?: "bars" | "line";
+  tone?: "trace" | "critical";
+  /** Prints the top of the scale. Without it, the plot has no scale. */
+  scale?: (value: number) => string;
+}
+const { values, from = 0, kind = "bars", tone = "trace", scale } = Astro.props;
+const TOP = scale ? 8 : 2;
+const max = ceiling(values);
+const y = (value: number) => +(TOP + (1 - value / max) * (100 - TOP)).toFixed(1);
+const vertical = (index: number) => `M${index + 0.5} 0V100`;
+const bar = (value: number, index: number) => (value ? `M${index + 0.16} 100V${y(value)}h.68V100z` : "");
+const line = (from: number, to: number) =>
+  values
+    .slice(from, to)
+    .map((value, index) => `${index ? "L" : "M"}${from + index + 0.5} ${y(value)}`)
+    .join("");
+const mondays = values.map((_, index) => index).filter((index) => dayAt(from + index).getUTCDay() === 1);
+const flags = releases.map(({ index }) => index - from).filter((index) => index > 0);
+// Today is still in progress, so its bar is paler and its line is dashed.
+const last = values.length - 1;
+const partial = from + last === today;
+const done = partial ? last : values.length;
+---
+
+<div class:list={["plot", tone]}>
+  <div class="track">
+    <svg viewBox={`0 0 ${values.length} 100`} preserveAspectRatio="none" aria-hidden="true">
+      <path class="grid" d={mondays.map(vertical).join("") + (scale ? `M0 ${TOP}H${values.length}` : "")}></path>
+      <path class="release" d={flags.map(vertical).join("")}></path>
+      {
+        kind === "bars" ? (
+          <>
+            <path class="bars" d={values.slice(0, done).map(bar).join("")} />
+            {partial && <path class="bars today" d={bar(values[last]!, last)} />}
+          </>
+        ) : (
+          <>
+            <path class="line" d={line(0, done)} />
+            {partial && <path class="line today" d={line(last - 1, last + 1)} />}
+          </>
+        )
+      }
+    </svg>
+    <slot />
+  </div>
+  {
+    scale && (
+      <div class="scale" aria-hidden="true">
+        <span>{scale(max)}</span>
+        <span>0</span>
+      </div>
+    )
+  }
+</div>
