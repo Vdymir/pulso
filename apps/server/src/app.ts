@@ -364,9 +364,9 @@ export const createApp = (db: DB, config: Config) => {
         const parsed = batchSchema.safeParse(body);
         if (!parsed.success) return json({ error: "invalid batch" }, 400);
         // Invalid events are dropped one by one and the rest is accepted (200) without another round trip.
-        const counts = ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events);
-        health.record(a.id, body, parsed.data.events, counts.accepted, counts.rejected, start);
-        return json(counts);
+        const { accepted, rejected, droppedProps } = ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events);
+        health.record(a.id, body, parsed.data.events, accepted, rejected, start, droppedProps);
+        return json({ accepted, rejected });
       }),
     { limit: 1_000_000 },
   );

@@ -9,6 +9,7 @@ type SDK = {
   language: string;
   accepted: number;
   rejected: number;
+  dropped_props: number;
   last_seen: number;
   latency: number;
   compatibility: string;
@@ -45,6 +46,20 @@ export function HealthTab({ app }: TabProps) {
             {int(r.accepted)} {tr("accepted", "aceptados")} · {int(r.rejected)} {tr("rejected", "rechazados")} ·{" "}
             {r.compatibility === "v1" ? "Protocol v1" : tr("Check SDK metadata", "Revisa los metadatos del SDK")}
           </div>
+          {r.dropped_props > 0 && (
+            <div>
+              <strong>
+                {tr("Properties dropped from reserved events", "Propiedades descartadas en eventos reservados")} ·{" "}
+                {int(r.dropped_props)}
+              </strong>
+              <p className="muted small">
+                {tr(
+                  "Check the fields and types used for campaign and autocapture events. Counts include retries since this counter was enabled.",
+                  "Revisa los campos y tipos de los eventos de campaña y captura automática. El total incluye los reintentos desde que se activó el contador.",
+                )}
+              </p>
+            </div>
+          )}
           {r.update && (
             <strong>
               {tr("Available in this server release", "Disponible en esta versión del servidor")} {r.latest}
