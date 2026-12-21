@@ -4,6 +4,7 @@ import { lastDays } from "../csv.ts";
 import { int, money, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { decimal, tr } from "../locale.ts";
+import { Loading, Section } from "../section.tsx";
 import type { AttributionModel } from "./Attribution.tsx";
 
 export interface Interval {
@@ -45,7 +46,7 @@ export const WINDOWS: Record<AttributionModel, string[]> = { first_user: ["1", "
 export const windowLabel = (model: AttributionModel, value: string) =>
   value === ""
     ? model === "session"
-      ? tr("Same session", "Misma sesión")
+      ? tr("the same session", "la misma sesión")
       : tr("30 days", "30 días")
     : tr(`${value} ${value === "1" ? "day" : "days"}`, `${value} ${value === "1" ? "día" : "días"}`);
 
@@ -74,9 +75,9 @@ export const CampaignConversion = ({
   const params = new URLSearchParams({ days: String(days), model });
   if (goal) params.set("goal", goal);
   if (windowDays) params.set("windowDays", windowDays);
-  const { data, error, loading } = useApi<ConversionReport>(`/api/apps/${appId}/attribution/conversion?${params}`);
+  const { data, error, loading, reload } = useApi<ConversionReport>(`/api/apps/${appId}/attribution/conversion?${params}`);
 
-  const session = model === "session";
+  const session = (data?.model ?? model) === "session";
   // The session model compares sessions; the first-user model compares users.
   const rateOf = (l: ConversionLine) => (session ? l.sessionConversion : l.conversion);
   const lines: Line[] = data
@@ -116,7 +117,7 @@ export const CampaignConversion = ({
             <>
               {" "}
               <span
-                className="badge warn"
+                className="tag"
                 title={tr(
                   `Fewer than ${data?.minUsers ?? 30} users: the interval is wide`,
                   `Menos de ${data?.minUsers ?? 30} usuarios: el intervalo es amplio`,
@@ -175,7 +176,7 @@ export const CampaignConversion = ({
               const rate = rateOf(r);
               return rate ? (
                 <>
-                  {pct(rate.rate)} <span className="muted">{`${pct(rate.low)}–${pct(rate.high)}`}</span>
+                  {pct(rate.rate)} <span className="muted small">{`${pct(rate.low)}–${pct(rate.high)}`}</span>
                 </>
               ) : (
                 "—"
@@ -223,35 +224,46 @@ export const CampaignConversion = ({
     },
   ];
 
+  const title = tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña");
   return (
-    <section className="card" aria-label={tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}>
-      <div className="card-head">
-        <h2>{tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}</h2>
-        {data?.otherRows ? (
-          <span className="sub">
-            {tr(`${int(data.otherRows)} more campaigns not shown`, `${int(data.otherRows)} campañas más sin mostrar`)}
-          </span>
-        ) : null}
-        <span className="spacer" />
-        {data && data.total > 0 && (
+    <Section
+      label={title}
+      title={title}
+      note={
+        data &&
+        data.otherRows > 0 &&
+        tr(`${int(data.otherRows)} more campaigns not shown`, `${int(data.otherRows)} campañas más sin mostrar`)
+      }
+      tools={
+        data &&
+        data.total > 0 && (
           <CsvButton
             report="campaign-conversion"
-            title={tr("Conversion and revenue by campaign", "Conversión e ingresos por campaña")}
+            title={title}
             columns={columns}
             rows={lines}
             range={lastDays(days)}
             disabled={loading || !!error}
           />
-        )}
-      </div>
-      {error && <div className="error-box">{error}</div>}
+        )
+      }
+    >
+      {error && (
+        <div className="error-box" role="alert">
+          {error}{" "}
+          <button type="button" onClick={reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
+        </div>
+      )}
+      {!data && !error && <Loading rows={5} />}
       {data &&
         (data.total === 0 ? (
-          <div className="empty">{tr("No sessions in this period.", "Sin sesiones en este periodo.")}</div>
+          <p className="empty">{tr("No sessions in this period.", "Sin sesiones en este periodo.")}</p>
         ) : (
           <>
-            <DataTable rows={lines} columns={columns} />
-            <p className="sub">
+            <DataTable rows={lines} columns={columns} limit={10} />
+            <p className="sub attribution-note">
               {[
                 data.goal
                   ? tr(
@@ -279,6 +291,6 @@ export const CampaignConversion = ({
             </p>
           </>
         ))}
-    </section>
+    </Section>
   );
 };
