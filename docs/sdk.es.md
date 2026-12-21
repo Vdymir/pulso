@@ -140,28 +140,31 @@ Después guarda el valor actual. Sin `app.version` no hay detección de instalac
 
 ## API
 
-| Método                                                                              | Qué hace                                                                   |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `track(name, props?)` / `screen(name, props?)`                                      | Evento o vista de pantalla                                                 |
-| `setSuperProperties(props)`                                                         | Propiedades que se añaden a todos los eventos                              |
-| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                   | Registra de dónde vino una apertura ([atribución](attribution.es.md))      |
-| `identify(userId \| null, traits?)`                                                 | Asocia el usuario (lo anónimo previo pasa a ser suyo) y reevalúa los flags |
-| `reset()`                                                                           | Cierre de sesión: nuevo id anónimo y nueva sesión                          |
-| `linkRevenueCat(appUserId)`                                                         | Une con RevenueCat si su id no coincide con el tuyo                        |
-| `getFlag(key, fallback?)` / `isEnabled(key)` / `subscribe(fn)`                      | Feature flags                                                              |
-| `captureException(err, { fatal, tags, extra, fingerprint })` / `captureMessage`     | Errores                                                                    |
-| `addBreadcrumb({ category, message, data })`                                        | Contexto para el próximo error                                             |
-| `startSpan(name).end()` / `measure(name, fn)` / `recordMetric(name, value, unit)`   | Rendimiento                                                                |
-| `markAppReady({ startedAt? })`                                                      | Tiempo de arranque (`app.start`)                                           |
-| `beginSpan(name, attrs?, parent?)` / `span.child(name)` / `startScreenLoad(screen)` | Spans en una traza W3C. Ver [rendimiento](performance.es.md)               |
-| `startRequest(method, url, parent?)`                                                | Mide una petición; añade `headers` y llama a `end(status)`                 |
-| `sendFeedback` / `requestFeature` / `reportBug`                                     | Feedback; sin red queda en cola y devuelve `{ queued: true }`              |
-| `setAnalytics(bool)` / `setErrorReporting(bool)`                                    | Consentimiento en caliente (al desactivar, se borra lo pendiente)          |
-| `flush({ keepalive? })` / `close()`                                                 | Enviar ya / liberar                                                        |
+| Método                                                                              | Qué hace                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `track(name, props?)` / `screen(name, props?)`                                      | Evento o vista de pantalla                                                                        |
+| `setSuperProperties(props)`                                                         | Propiedades que se añaden a todos los eventos                                                     |
+| `trackCampaign(campaign)`, `campaignFromUrl(url)`                                   | Registra de dónde vino una apertura ([atribución](attribution.es.md))                             |
+| `identify(userId \| null, traits?)`                                                 | Asocia el usuario (lo anónimo previo pasa a ser suyo) y reevalúa los flags                        |
+| `reset()`                                                                           | Cierre de sesión: nuevo id anónimo y nueva sesión                                                 |
+| `linkRevenueCat(appUserId)`                                                         | Une con RevenueCat si su id no coincide con el tuyo                                               |
+| `getFlag(key, fallback?)` / `isEnabled(key)` / `subscribe(fn)`                      | Feature flags                                                                                     |
+| `captureException(err, { fatal, tags, extra, fingerprint })` / `captureMessage`     | Errores                                                                                           |
+| `addBreadcrumb({ category, message, data })`                                        | Contexto para el próximo error                                                                    |
+| `startSpan(name).end()` / `measure(name, fn)` / `recordMetric(name, value, unit)`   | Rendimiento                                                                                       |
+| `markAppReady({ startedAt? })`                                                      | Tiempo de arranque (`app.start`)                                                                  |
+| `beginSpan(name, attrs?, parent?)` / `span.child(name)` / `startScreenLoad(screen)` | Spans en una traza W3C. Ver [rendimiento](performance.es.md)                                      |
+| `startRequest(method, url, parent?)`                                                | Mide una petición; añade `headers` y llama a `end(status)`                                        |
+| `sendFeedback` / `requestFeature` / `reportBug`                                     | Feedback; sin red queda en cola y devuelve `{ queued: true }`                                     |
+| `surveys()` / `onSurvey(fn)`                                                        | Encuestas que mostrar, o abrir una cuando `track` registra su evento ([encuestas](surveys.es.md)) |
+| `surveyShown(id)` / `dismissSurvey(id)` / `completeSurvey(id, answers)`             | Resultado de una encuesta: `"sent"`, `"queued"`, `"dropped"` o `"ignored"`                        |
+| `setAnalytics(bool)` / `setErrorReporting(bool)`                                    | Consentimiento en caliente (al desactivar, se borra lo pendiente)                                 |
+| `flush({ keepalive? })` / `close()`                                                 | Enviar ya / liberar                                                                               |
 
 Hooks de React: `PulsoProvider`, `usePulso`, `useFlag`, `useFlags`, `useScreen`, `useTrack`,
 `useFeedback`, `useFeatureRequest`, `useBugReport` (`send` nunca rechaza; `state`:
-`idle | sending | sent | queued | error`) y `PulsoErrorBoundary`.
+`idle | sending | sent | queued | error`), `useSurvey` (`{ survey, shown, dismiss, complete }`: la encuesta que
+abrió `onSurvey`, o null, y de nuevo null tras `dismiss()` o `complete(answers)`) y `PulsoErrorBoundary`.
 
 ### Tipar los flags
 

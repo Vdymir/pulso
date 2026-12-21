@@ -279,6 +279,46 @@ export interface FeedbackPayload {
 
 export type FeedbackResult = { queued: false; id: string } | { queued: true; id?: undefined };
 
+// ───────────────────────── Surveys ─────────────────────────
+
+export type SurveyQuestionType = "rating" | "nps" | "single" | "multiple" | "text";
+
+/** One question of a headless survey. Show the questions in the order received. */
+export interface SurveyQuestion {
+  /** Stable ID that keys the answer in `completeSurvey`. */
+  id: string;
+  /** `rating`: 1 to 5 · `nps`: 0 to 10 · `single`: one choice · `multiple`: one or more choices · `text`: free text. */
+  type: SurveyQuestionType;
+  prompt: string;
+  required: boolean;
+  /** The choices of `single` and `multiple` questions. */
+  choices?: string[];
+  /** Labels for the ends of a `rating` or `nps` scale. */
+  lowLabel?: string;
+  highLabel?: string;
+}
+
+/** A survey this person may see. The app draws it with its own components. */
+export interface Survey {
+  id: string;
+  name: string;
+  /** Event that opens the survey through `onSurvey`, or null when the app may show it at any time. */
+  trigger: string | null;
+  questions: SurveyQuestion[];
+}
+
+/** `rating` and `nps`: a whole number · `single` and `text`: a string · `multiple`: a list of choices. */
+export type SurveyAnswer = number | string | string[];
+/** Answers keyed by question ID. Leave out optional questions the person skipped. */
+export type SurveyAnswers = Record<string, SurveyAnswer>;
+
+/**
+ * What happened to a survey outcome: `sent` (the server stored it), `queued` (saved on the device and retried
+ * until the server answers), `dropped` (the server refused it, for example invalid answers or a deleted survey) or
+ * `ignored` (nothing recorded: no analytics consent, a disabled or closed client, or an empty survey ID).
+ */
+export type SurveyOutcomeStatus = "sent" | "queued" | "dropped" | "ignored";
+
 // ───────────────────────── Cliente ─────────────────────────
 
 /** A client with any flag registry, for helpers that accept every client. */
@@ -422,6 +462,26 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
   requestFeature: (payload: Omit<FeedbackPayload, "kind" | "screenshot">) => Promise<FeedbackResult>;
   reportBug: (payload: Omit<FeedbackPayload, "kind">) => Promise<FeedbackResult>;
   pendingFeedback: () => number;
+
+  // Surveys (need analytics consent)
+  /**
+   * Surveys this person may see now, without the ones completed or dismissed on this device. Cached in memory and
+   * refreshed after `refreshIntervalMs` (five minutes by default). Empty without analytics consent.
+   */
+  surveys: () => Promise<Survey[]>;
+  /**
+   * Call `listener` with a survey right after `track` records its trigger event, at most once per survey and process.
+   * Returns a function that removes the listener. Surveys without a trigger never fire; get them from `surveys()`.
+   */
+  onSurvey: (listener: (survey: Survey) => void) => () => void;
+  /** Record that the app displayed the survey. It is still offered until completed or dismissed. */
+  surveyShown: (surveyId: string) => Promise<SurveyOutcomeStatus>;
+  /** Record that the person closed the survey without finishing. It is never offered again on this device. */
+  dismissSurvey: (surveyId: string) => Promise<SurveyOutcomeStatus>;
+  /** Record the answers, keyed by question ID. The survey is never offered again on this device. */
+  completeSurvey: (surveyId: string, answers: SurveyAnswers) => Promise<SurveyOutcomeStatus>;
+  /** Survey outcomes saved on the device that the server has not stored yet. */
+  pendingSurveyResponses: () => number;
 
   /** Send pending events. Browser keepalive requests may outlive the page. */
   flush: (opts?: { keepalive?: boolean }) => Promise<void>;

@@ -200,6 +200,7 @@ jobs:
           path: |
             ${{ env.PULSO_CAPTURE }}
             ${{ env.PULSO_CAPTURE }}.parity
+            ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
 
   kotlin:
@@ -226,6 +227,7 @@ jobs:
           path: |
             ${{ env.PULSO_CAPTURE }}
             ${{ env.PULSO_CAPTURE }}.parity
+            ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
 
   flutter:
@@ -260,6 +262,7 @@ jobs:
           path: |
             ${{ env.PULSO_CAPTURE }}
             ${{ env.PULSO_CAPTURE }}.parity
+            ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
 
   kmp:
@@ -282,6 +285,7 @@ jobs:
           path: |
             ${{ env.PULSO_CAPTURE }}
             ${{ env.PULSO_CAPTURE }}.parity
+            ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
 
   # Required even on documentation-only PRs. A failed prerequisite must never skip this gate.

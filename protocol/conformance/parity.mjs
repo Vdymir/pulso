@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createPulso, memoryStorage } from "../../packages/sdk/dist/index.js";
 import { commerce, revenueCat } from "../../packages/sdk/dist/revenuecat.js";
 import { contracts } from "../../apps/server/src/protocol.ts";
+import { checkSurveys } from "./surveys.mjs";
 
 async function reference() {
   const events = [];
@@ -113,5 +114,50 @@ function check(raw) {
   }
   console.log(sdk.name, "passed shared SDK scenarios");
 }
+/** The JavaScript client's survey requests, in the `<capture>.surveys` shape the native SDK tests write. */
+async function referenceSurveys() {
+  const capture = { request: undefined, responses: [] };
+  const survey = {
+    id: "s_checkout",
+    name: "Checkout",
+    trigger: "checkout_completed",
+    questions: [{ id: "nps", type: "nps", prompt: "How likely are you to recommend us?", required: true }],
+  };
+  const client = createPulso({
+    publicKey: "pk_demo",
+    endpoint: "https://example.invalid",
+    storage: memoryStorage(),
+    captureUnhandled: false,
+    refreshIntervalMs: 0,
+    app: { version: "2.1.0" },
+    fetch: async (url, init) => {
+      const path = new URL(url).pathname;
+      if (path === "/v1/surveys") {
+        capture.request = JSON.parse(init.body);
+        return Response.json({ surveys: [survey] });
+      }
+      if (path === "/v1/surveys/responses") {
+        capture.responses.push(JSON.parse(init.body));
+        return Response.json({ accepted: true });
+      }
+      return Response.json(path === "/v1/flags" ? { flags: {} } : { accepted: 0, rejected: 0 });
+    },
+  });
+  try {
+    await client.identify("tester");
+    const opened = new Promise((resolve) => client.onSurvey(resolve));
+    client.track("checkout_completed");
+    assert.equal((await opened).id, survey.id);
+    assert.equal(await client.surveyShown(survey.id), "sent");
+    assert.equal(await client.dismissSurvey(survey.id), "sent");
+    assert.equal(await client.completeSurvey(survey.id, { nps: 9 }), "sent");
+    assert.deepEqual(await client.surveys(), []);
+    return capture;
+  } finally {
+    client.close();
+  }
+}
+
 check(await reference());
+checkSurveys(await referenceSurveys(), "pulso-js");
 for (const file of process.argv.slice(2)) check(JSON.parse(readFileSync(file, "utf8")));

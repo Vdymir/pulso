@@ -154,6 +154,24 @@ Call `pulso.markAppReady()` when the first useful screen renders.
   `pulso.setConsent({ analytics: true, performance: true })`. Persist the choice yourself.
 - Identity: `await pulso.identify(user.id)` after login; `await pulso.reset()` on logout.
 
+## Surveys
+
+Optional, for in-app surveys created in the dashboard. Mount one component that uses `useSurvey()`
+from `@vdymirlabs/pulso/react` under `PulsoProvider`, and draw the survey with the app's own components
+(a bottom sheet or modal works well). Autotracked events such as `app_open` can be survey triggers:
+
+```tsx
+const { survey, shown, dismiss, complete } = useSurvey();
+useEffect(() => {
+  if (survey) shown();
+}, [survey, shown]);
+// <SurveySheet survey={survey} onClose={dismiss} onSubmit={(answers) => complete(answers)} />
+```
+
+Outcomes are kept in `storage` and retried, so pass a persistent adapter. Without React, use
+`pulso.onSurvey`, `surveyShown`, `dismissSurvey`, `completeSurvey` and `surveys()` as in
+[javascript.md](javascript.md#surveys-only-if-the-user-wants-in-app-surveys).
+
 ## Crashes
 
 - JS: unhandled errors via `ErrorUtils` and Hermes unhandled promise rejections — automatic.

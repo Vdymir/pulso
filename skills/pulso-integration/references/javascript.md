@@ -102,7 +102,7 @@ export const pulso = createPulso({
 
 Autocaptured events follow analytics consent, sampling and `beforeSend` like manual ones.
 
-Other hooks: `usePulso`, `useFlags`, `useFeedback`, `useFeatureRequest`, `useBugReport`.
+Other hooks: `usePulso`, `useFlags`, `useFeedback`, `useFeatureRequest`, `useBugReport`, `useSurvey`.
 Experiments: `useExperiment("paywall_v2")` from `@vdymirlabs/pulso/experiments` at the point of exposure
 (tracks `experiment_exposure`).
 
@@ -138,6 +138,32 @@ await pulso.reset(); // on logout: new anonymous ID and session
 ```
 
 Await `identify()` before recording activity for a newly signed-in account.
+
+## Surveys (only if the user wants in-app surveys)
+
+Surveys are created in the dashboard (**Surveys**); the app draws them with its own components. They
+need analytics consent. Mount one survey component near the root:
+
+```tsx
+import { useEffect } from "react";
+import { useSurvey } from "@vdymirlabs/pulso/react";
+
+export function SurveySheet() {
+  const { survey, shown, dismiss, complete } = useSurvey(); // fed by onSurvey after the trigger event
+  useEffect(() => {
+    if (survey) shown();
+  }, [survey, shown]);
+  if (!survey) return null;
+  return <SurveyForm survey={survey} onClose={dismiss} onSubmit={(answers) => complete(answers)} />;
+}
+```
+
+Without React: `pulso.onSurvey((survey) => …)` returns a stop function; then
+`pulso.surveyShown(id)`, `pulso.dismissSurvey(id)` or `await pulso.completeSurvey(id, answers)`
+(`"sent" | "queued" | "dropped" | "ignored"`). `await pulso.surveys()` lists every survey the person may see,
+including those without a trigger event. Answers are keyed by question ID: a whole number for `rating`
+(1-5) and `nps` (0-10), a string for `single` and `text`, a list of choices for `multiple`. Render the
+questions in order and draw `single`/`multiple` from `question.choices`. See `docs/surveys.md`.
 
 ## Errors, breadcrumbs, performance
 
