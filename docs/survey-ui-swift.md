@@ -105,4 +105,4 @@ Survey names, prompts, choices and scale labels come from the dashboard as you w
 
 ## Other platforms
 
-The other SDKs stay headless: draw the survey with your own components and call the same outcomes, as shown in [Surveys](surveys.md#sdks). The runnable SwiftUI sample in [`examples/swiftui`](../examples/swiftui) shows both ways of opening the form.
+A ready-made survey UI is optional on every platform: with any SDK you can draw the survey with your own components and call the same outcomes, as shown in [Surveys](surveys.md#sdks). The runnable SwiftUI sample in [`examples/swiftui`](../examples/swiftui) shows both ways of opening the form.

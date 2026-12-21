@@ -105,4 +105,4 @@ Los nombres de encuesta, preguntas, opciones y etiquetas de escala vienen del pa
 
 ## Otras plataformas
 
-Los demás SDK siguen siendo headless: dibuja la encuesta con tus propios componentes y registra los mismos resultados, como se muestra en [Encuestas](surveys.es.md#sdk). El ejemplo ejecutable de SwiftUI en [`examples/swiftui`](../examples/swiftui) muestra las dos formas de abrir el formulario.
+Una interfaz de encuesta lista para usar es opcional en todas las plataformas: con cualquier SDK puedes dibujar la encuesta con tus propios componentes y registrar los mismos resultados, como se muestra en [Encuestas](surveys.es.md#sdk). El ejemplo ejecutable de SwiftUI en [`examples/swiftui`](../examples/swiftui) muestra las dos formas de abrir el formulario.
