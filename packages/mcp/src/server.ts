@@ -11,6 +11,8 @@ export const DEFAULT_URL = "http://localhost:4318";
 /** Size limits of POST /api/apps/:appId/plan-check, checked before the request. */
 const MAX_CHECK_EVENTS = 200;
 const MAX_CHECK_PROPS = 50;
+/** The route's body limit in bytes (PLAN_CHECK_LIMIT in apps/server/src/tracking-plan.ts). */
+const MAX_CHECK_BYTES = 256_000;
 
 export interface ServerOptions {
   /** Pulso server base URL. https, or http for localhost only. Defaults to http://localhost:4318. */
@@ -490,7 +492,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         "Compares a tracking plan with the track events the app stored in the last days: planned events that never arrived " +
         "(missing), props that are missing, unplanned or of another type (drift), and stored events outside the plan " +
         "(unexpected). Reads only and stores nothing. The plan is validated like pulso_validate_tracking_plan first and " +
-        `may list at most ${MAX_CHECK_EVENTS} events of ${MAX_CHECK_PROPS} props each.`,
+        `may list at most ${MAX_CHECK_EVENTS} events of ${MAX_CHECK_PROPS} props each, in at most ${MAX_CHECK_BYTES} bytes of JSON.`,
       inputSchema: {
         appId,
         plan: planSchema,
@@ -510,8 +512,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
             ? `Use at most ${MAX_CHECK_PROPS} props per event`
             : undefined;
       if (problem) return { ...json({ valid: false, errors: [problem] }), isError: true };
+      const body = { plan: result.registry, ...(d === undefined ? {} : { days: d }) };
+      // Long names can push a plan within the count limits past the body limit, which the server answers with 413.
+      const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+      if (bytes > MAX_CHECK_BYTES) {
+        const error = `The request would be ${bytes.toLocaleString("en-US")} bytes, over the server's ${MAX_CHECK_BYTES.toLocaleString("en-US")}-byte limit: check fewer events or use shorter names`;
+        return { ...json({ valid: false, errors: [error] }), isError: true };
+      }
       // POST only because the plan travels in the body: the route needs the read scope and changes nothing.
-      return call("read", "POST", `${app(a)}/plan-check`, {}, { plan: result.registry, ...(d === undefined ? {} : { days: d }) });
+      return call("read", "POST", `${app(a)}/plan-check`, {}, body);
     },
   );
 

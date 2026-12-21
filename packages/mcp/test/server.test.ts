@@ -434,6 +434,14 @@ describe("data tools", () => {
       [{ appId: "app1", plan: {} }, "List at least one event"],
       [{ appId: "app1", plan: many(201, (i) => [`e${i}`, {}]) }, "at most 200 events"],
       [{ appId: "app1", plan: { buy: many(51, (i) => [`p${i}`, "string"]) } }, "at most 50 props"],
+      // Within the count limits, but long names make the body about 1.3 MB.
+      [
+        {
+          appId: "app1",
+          plan: many(200, (i) => [`e${i}`.padEnd(120, "x"), many(50, (j) => [`p${j}`.padEnd(120, "x"), "string"])]),
+        },
+        "over the server's 256,000-byte limit",
+      ],
       [{ appId: "app1", plan: { buy: {} }, days: 91 }, ""],
       [{ appId: "app1", plan: { buy: {} }, days: 0 }, ""],
     ];

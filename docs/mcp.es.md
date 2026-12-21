@@ -104,7 +104,7 @@ Encuestas, experimentos y atribución, también de solo lectura y registradas co
 
 Consulta [Encuestas](surveys.es.md), [Experimentos](experiments.es.md) y [Atribución de campañas](attribution.es.md) para el significado de cada campo.
 
-`pulso_check_tracking_plan` valida el plan con las mismas reglas que `pulso_validate_tracking_plan` y con los límites de tamaño del servidor antes de enviar nada, así que un plan no válido nunca llega al servidor. La respuesta es la comparación del servidor tal cual: `summary`, una entrada por evento del plan con `status` `ok`, `drift` o `missing`, y los eventos `unexpected` fuera del plan. Necesita un servidor de Pulso con la ruta de comprobación del plan; uno anterior responde 404.
+`pulso_check_tracking_plan` valida el plan con las mismas reglas que `pulso_validate_tracking_plan` y con los límites de tamaño del servidor (como mucho 200 eventos de 50 propiedades cada uno, en un cuerpo de como mucho 256.000 bytes) antes de enviar nada, así que un plan no válido nunca llega al servidor. La respuesta es la comparación del servidor tal cual: `summary`, una entrada por evento del plan con `status` `ok`, `drift` o `missing`, y los eventos `unexpected` fuera del plan. Necesita un servidor de Pulso con la ruta de comprobación del plan; uno anterior responde 404.
 
 Herramientas de escritura, registradas solo con `PULSO_API_TOKEN` y `PULSO_MCP_WRITES=1`. Ambas exigen `confirm: true`:
 

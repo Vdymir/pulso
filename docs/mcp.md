@@ -104,7 +104,7 @@ Surveys, experiments and attribution, also read-only and registered with a token
 
 See [Surveys](surveys.md), [Experiments](experiments.md) and [Campaign attribution](attribution.md) for what each field means.
 
-`pulso_check_tracking_plan` validates the plan with the same rules as `pulso_validate_tracking_plan` and the server's size limits before it sends anything, so an invalid plan never reaches the server. The answer is the server's comparison as is: `summary`, one entry per planned event with `status` `ok`, `drift` or `missing`, and the `unexpected` events outside the plan. It needs a Pulso server that has the plan check route; an older one answers 404.
+`pulso_check_tracking_plan` validates the plan with the same rules as `pulso_validate_tracking_plan` and the server's size limits (at most 200 events of 50 props each, in a body of at most 256,000 bytes) before it sends anything, so an invalid plan never reaches the server. The answer is the server's comparison as is: `summary`, one entry per planned event with `status` `ok`, `drift` or `missing`, and the `unexpected` events outside the plan. It needs a Pulso server that has the plan check route; an older one answers 404.
 
 Write tools, registered only with `PULSO_API_TOKEN` and `PULSO_MCP_WRITES=1`. Both require `confirm: true`:
 
