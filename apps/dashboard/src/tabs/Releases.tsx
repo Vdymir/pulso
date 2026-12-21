@@ -1,6 +1,8 @@
 import "./metrics.css";
 import type { TabProps } from "../AppView.tsx";
 import { DataTable, Health, Tile } from "../charts.tsx";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
+import { isoTime, lastDays } from "../csv.ts";
 import { compact, date, int, pct } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { decimal, tr } from "../locale.ts";
@@ -82,37 +84,89 @@ const VerdictBadge = ({ release }: { release: Release }) => {
 };
 
 const columns = [
-  { key: "v", label: tr("Version", "Versión"), render: (r: Release) => <strong>{unknown(r.version)}</strong> },
-  { key: "a", label: tr("Adoption", "Adopción"), num: true, render: (r: Release) => pct(r.adoption) },
-  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: Release) => int(r.users) },
-  { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (r: Release) => int(r.sessions) },
+  {
+    key: "v",
+    label: tr("Version", "Versión"),
+    render: (r: Release) => <strong>{unknown(r.version)}</strong>,
+    value: (r: Release) => unknown(r.version),
+  },
+  {
+    key: "a",
+    label: tr("Adoption", "Adopción"),
+    num: true,
+    render: (r: Release) => pct(r.adoption),
+    csvLabel: ratioHeader(tr("Adoption", "Adopción")),
+    value: (r: Release) => r.adoption,
+  },
+  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: Release) => int(r.users), value: (r: Release) => r.users },
+  {
+    key: "s",
+    label: tr("Sessions", "Sesiones"),
+    num: true,
+    render: (r: Release) => int(r.sessions),
+    value: (r: Release) => r.sessions,
+  },
   {
     key: "cfs",
     label: tr("Crash-free sessions", "Sesiones sin fallos"),
     render: (r: Release) => <Health value={r.crashFreeSessions} />,
+    csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
+    value: (r: Release) => r.crashFreeSessions,
   },
   {
     key: "cfu",
     label: tr("Crash-free users", "Usuarios sin fallos"),
     render: (r: Release) => <Health value={r.crashFreeUsers} />,
+    csvLabel: ratioHeader(tr("Crash-free users", "Usuarios sin fallos")),
+    value: (r: Release) => r.crashFreeUsers,
   },
-  { key: "d", label: tr("Change", "Cambio"), num: true, render: (r: Release) => points(r.comparison.sessionsDelta) },
-  { key: "j", label: tr("Verdict", "Veredicto"), render: (r: Release) => <VerdictBadge release={r} /> },
+  {
+    key: "d",
+    label: tr("Change", "Cambio"),
+    num: true,
+    render: (r: Release) => points(r.comparison.sessionsDelta),
+    csvLabel: ratioHeader(tr("Change in crash-free sessions", "Cambio en sesiones sin fallos")),
+    value: (r: Release) => r.comparison.sessionsDelta,
+  },
+  {
+    key: "j",
+    label: tr("Verdict", "Veredicto"),
+    render: (r: Release) => <VerdictBadge release={r} />,
+    value: (r: Release) => VERDICT[r.comparison.verdict][2](),
+    extra: [{ label: tr("Compared with", "Comparada con"), value: (r: Release) => r.comparison.baseline }],
+  },
   {
     key: "f",
     label: tr("Unlinked fatal", "Fatales sin sesión"),
     num: true,
     render: (r: Release) =>
       r.fatal.unlinked ? `${int(r.fatal.unlinked)} (${int(r.fatal.unlinkedUsers)} ${tr("users", "usuarios")})` : "0",
+    value: (r: Release) => r.fatal.unlinked,
+    extra: [
+      { label: tr("Users with unlinked fatal", "Usuarios con fatales sin sesión"), value: (r: Release) => r.fatal.unlinkedUsers },
+    ],
   },
-  { key: "n", label: tr("New issues", "Incidencias nuevas"), num: true, render: (r: Release) => int(r.newIssues) },
+  {
+    key: "n",
+    label: tr("New issues", "Incidencias nuevas"),
+    num: true,
+    render: (r: Release) => int(r.newIssues),
+    value: (r: Release) => r.newIssues,
+  },
   {
     key: "b",
     label: tr("Buyers affected", "Compradores afectados"),
     num: true,
     render: (r: Release) => `${int(r.buyers.affected)} / ${int(r.buyers.users)}`,
+    value: (r: Release) => r.buyers.affected,
+    extra: [{ label: tr("Buyers", "Compradores"), value: (r: Release) => r.buyers.users }],
   },
-  { key: "l", label: tr("Last seen", "Visto por última vez"), render: (r: Release) => date(r.lastSeen) },
+  {
+    key: "l",
+    label: tr("Last seen", "Visto por última vez"),
+    render: (r: Release) => date(r.lastSeen),
+    value: (r: Release) => isoTime(r.lastSeen),
+  },
 ];
 
 export const ReleasesTab = ({ app, days }: TabProps) => {
@@ -188,6 +242,15 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
               {int(p.users)} {tr("users", "usuarios")} · {int(p.sessions)} {tr("sessions", "sesiones")}
               {p.unlinkedFatal > 0 && ` · ${int(p.unlinkedFatal)} ${tr("unlinked fatal reports", "informes fatales sin sesión")}`}
             </span>
+            <span className="spacer" />
+            <CsvButton
+              report={`releases-${p.platform}`}
+              title={unknown(p.platform)}
+              columns={columns}
+              rows={p.releases}
+              range={lastDays(days)}
+              disabled={loading}
+            />
           </div>
           <DataTable rows={p.releases} columns={columns} />
         </section>

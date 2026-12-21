@@ -14,6 +14,7 @@ import {
   type SurveyTextPage,
 } from "../api.ts";
 import { BarList, Tile } from "../charts.tsx";
+import { CsvButton, ratioHeader } from "../CsvButton.tsx";
 import { date, int, pct } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 import { decimal, tr } from "../locale.ts";
@@ -491,6 +492,35 @@ const TextAnswers = ({
   );
 };
 
+/** The counts behind a question's bars. Text answers are what people wrote, so they are never offered. */
+const DistributionCsv = <T extends { count: number }>({
+  q,
+  label,
+  rows,
+  name,
+}: {
+  q: { id: string; prompt: string; answered: number };
+  label: string;
+  rows: T[];
+  name: (row: T) => string | number;
+}) => (
+  <CsvButton
+    report={`survey-${q.id}`}
+    title={q.prompt}
+    rows={rows}
+    columns={[
+      { key: "v", label, render: name, value: name },
+      {
+        key: "c",
+        label: tr("Answers", "Respuestas"),
+        render: (r) => int(r.count),
+        value: (r) => r.count,
+        extra: [{ label: ratioHeader(tr("Share", "Porcentaje")), value: (r) => (q.answered ? r.count / q.answered : null) }],
+      },
+    ]}
+  />
+);
+
 const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: string; q: SurveyQuestionResult }) => {
   const answered = tr(`${int(q.answered)} answered`, `${int(q.answered)} respuestas`);
   return (
@@ -500,6 +530,13 @@ const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: s
         <span className="sub">
           {TYPE_LABEL[q.type]} · {answered}
         </span>
+        <span className="spacer" />
+        {(q.type === "rating" || q.type === "nps") && (
+          <DistributionCsv q={q} label={tr("Rating", "Valoración")} rows={q.distribution} name={(d) => d.value} />
+        )}
+        {(q.type === "single" || q.type === "multiple") && (
+          <DistributionCsv q={q} label={tr("Choice", "Opción")} rows={q.choices} name={(c) => c.choice} />
+        )}
       </div>
       {q.type === "rating" && (
         <>

@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AppInfo } from "./api.ts";
+import { CsvScope } from "./CsvButton.tsx";
 import { go, useApi, useStored } from "./hooks.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
 import { AlertsTab } from "./tabs/Alerts.tsx";
@@ -242,7 +243,9 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
           {current.ranged && <RangeFilter days={days} onChange={setDays} />}
           {current.id !== "users" && <UserSearch key={current.id} appId={app.id} />}
         </div>
-        <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
+        <CsvScope value={app.name}>
+          <Component key={app.id} app={app} days={days} sub={sub} reloadApp={reload} />
+        </CsvScope>
       </section>
     </div>
   );

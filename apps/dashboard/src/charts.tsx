@@ -1,5 +1,7 @@
 import { tr, locale, decimal } from "./locale.ts";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CsvField, CsvValue, DayRange } from "./csv.ts";
+import { CsvButton } from "./CsvButton.tsx";
 import { shortDay } from "./format.ts";
 
 /** Ranuras categóricas en orden fijo (nunca cíclico): la app N siempre tiene el mismo color. */
@@ -81,6 +83,12 @@ export interface Column<T> {
   label: string;
   num?: boolean;
   render: (row: T) => ReactNode;
+  /** Raw value for the CSV download. A column without one (and without `extra`) is not exported. */
+  value?: (row: T) => CsvValue;
+  /** CSV header when it differs from `label`, such as one that names the unit. */
+  csvLabel?: string;
+  /** More CSV columns after this one, such as the bounds of the interval it shows. */
+  extra?: CsvField<T>[];
 }
 
 /** Only add a Tab stop when the table needs horizontal scrolling. */
@@ -144,11 +152,17 @@ export function ChartCard<T>({
   title,
   subtitle,
   table,
+  csv,
+  actions,
   children,
 }: {
   title: string;
   subtitle?: string;
   table?: { rows: T[]; columns: Column<T>[] };
+  /** Offers `table` as a CSV download under this report name. */
+  csv?: { report: string; range?: DayRange; disabled?: boolean };
+  /** More controls for the card header. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const [showTable, setShowTable] = useState(false);
@@ -163,6 +177,8 @@ export function ChartCard<T>({
             {showTable ? tr("Show chart", "Ver gráfico") : tr("Show table", "Ver tabla")}
           </button>
         )}
+        {table && csv && <CsvButton {...csv} title={title} columns={table.columns} rows={table.rows} />}
+        {actions}
       </div>
       {showTable && table ? <DataTable rows={table.rows} columns={table.columns} /> : children}
     </section>

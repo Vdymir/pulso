@@ -5,7 +5,9 @@ import { date, int, money } from "../format.ts";
 import type { TabProps } from "../AppView.tsx";
 import { Definitions } from "../definitions.tsx";
 import { Dialog } from "../Dialog.tsx";
-import { DataTable } from "../charts.tsx";
+import { type Column, DataTable } from "../charts.tsx";
+import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
+import { type DayRange, isoDay } from "../csv.ts";
 import {
   api,
   type ExperimentArm,
@@ -622,7 +624,7 @@ const guardrailAlerts = (r: ExperimentResults) =>
 const rateText = (v: { count: number; n: number; rate: number | null; low: number | null; high: number | null }) =>
   v.rate === null ? "—" : `${pct(v.rate)} [${pct(v.low ?? 0)}, ${pct(v.high ?? 0)}] · ${int(v.count)} / ${int(v.n)}`;
 
-const GuardrailTable = ({ g }: { g: GuardrailResult }) => {
+const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) => {
   const latency = g.type === "latency";
   const unit =
     g.unit === "payers"
@@ -630,6 +632,102 @@ const GuardrailTable = ({ g }: { g: GuardrailResult }) => {
       : latency
         ? tr("slow users / measured users", "usuarios lentos / usuarios medidos")
         : tr("users / exposed users", "usuarios / usuarios expuestos");
+  const columns: Column<(typeof g.variants)[number]>[] = [
+    {
+      key: "variant",
+      label: tr("Variant", "Variante"),
+      render: (v) => `${v.variant}${v.isControl ? ` (${tr("control", "control")})` : ""}`,
+      value: (v) => v.variant,
+      extra: [{ label: tr("Control", "Control"), value: (v) => v.isControl }],
+    },
+    ...(latency
+      ? [
+          {
+            key: "p75",
+            label: "p75",
+            num: true,
+            render: (v: (typeof g.variants)[number]) => (v.p75 == null ? "—" : `${decimal(v.p75, 0)} ms`),
+            csvLabel: "p75 (ms)",
+            value: (v: (typeof g.variants)[number]) => v.p75,
+          },
+          {
+            key: "p75d",
+            label: tr("p75 vs. control", "p75 frente al control"),
+            num: true,
+            render: (v: (typeof g.variants)[number]) =>
+              v.p75Difference == null ? "—" : `${v.p75Difference > 0 ? "+" : ""}${decimal(v.p75Difference, 0)} ms`,
+            csvLabel: `${tr("p75 vs. control", "p75 frente al control")} (ms)`,
+            value: (v: (typeof g.variants)[number]) => v.p75Difference,
+          },
+        ]
+      : []),
+    {
+      key: "rate",
+      label: `${tr("Rate", "Tasa")} (${unit})`,
+      num: true,
+      render: (v) => rateText(v),
+      csvLabel: ratioHeader(`${tr("Rate", "Tasa")} (${unit})`),
+      value: (v) => v.rate,
+      extra: [
+        { label: tr("Count", "Veces"), value: (v) => v.count },
+        { label: tr("Out of", "De un total de"), value: (v) => v.n },
+        { label: ratioHeader(tr("CI 95% low", "IC 95 % inferior")), value: (v) => v.low },
+        { label: ratioHeader(tr("CI 95% high", "IC 95 % superior")), value: (v) => v.high },
+      ],
+    },
+    {
+      key: "difference",
+      label: tr("Difference vs. control (pp, 95% CI)", "Diferencia frente al control (pp, IC 95 %)"),
+      num: true,
+      render: (v) => (v.vsControl ? `${pp(v.vsControl.difference)} [${pp(v.vsControl.low)}, ${pp(v.vsControl.high)}]` : "—"),
+      csvLabel: ratioHeader(tr("Difference vs. control", "Diferencia frente al control")),
+      value: (v) => v.vsControl?.difference,
+      extra: [
+        { label: ratioHeader(tr("Difference CI 95% low", "Diferencia IC 95 % inferior")), value: (v) => v.vsControl?.low },
+        { label: ratioHeader(tr("Difference CI 95% high", "Diferencia IC 95 % superior")), value: (v) => v.vsControl?.high },
+      ],
+    },
+    ...(g.type === "crashes"
+      ? [
+          {
+            key: "sessions",
+            label: tr("Crashed sessions", "Sesiones con cierre"),
+            num: true,
+            render: (v: (typeof g.variants)[number]) =>
+              v.sessionRate == null ? "—" : `${pct(v.sessionRate)} · ${int(v.crashedSessions)} / ${int(v.sessions)}`,
+            csvLabel: ratioHeader(tr("Crashed sessions", "Sesiones con cierre")),
+            value: (v: (typeof g.variants)[number]) => v.sessionRate,
+            extra: [
+              {
+                label: tr("Crashed sessions", "Sesiones con cierre"),
+                value: (v: (typeof g.variants)[number]) => v.crashedSessions,
+              },
+              { label: tr("Sessions", "Sesiones"), value: (v: (typeof g.variants)[number]) => v.sessions },
+            ],
+          },
+        ]
+      : []),
+    {
+      key: "flag",
+      label: tr("Guardrail", "Protección"),
+      render: (v) =>
+        v.isControl
+          ? "—"
+          : v.worse
+            ? tr("worse", "peor")
+            : v.vsControl?.lowSample
+              ? tr("low sample", "muestra baja")
+              : tr("ok", "bien"),
+      value: (v) =>
+        v.isControl
+          ? null
+          : v.worse
+            ? tr("worse", "peor")
+            : v.vsControl?.lowSample
+              ? tr("low sample", "muestra baja")
+              : tr("ok", "bien"),
+    },
+  ];
   return (
     <div className="stack" data-testid={`guardrail-${g.type}${g.name ? `-${g.name}` : ""}`}>
       <h3 style={{ margin: 0 }}>
@@ -641,74 +739,27 @@ const GuardrailTable = ({ g }: { g: GuardrailResult }) => {
           </span>
         )}
       </h3>
-      <DataTable
-        rows={g.variants}
-        columns={[
-          {
-            key: "variant",
-            label: tr("Variant", "Variante"),
-            render: (v) => `${v.variant}${v.isControl ? ` (${tr("control", "control")})` : ""}`,
-          },
-          ...(latency
-            ? [
-                {
-                  key: "p75",
-                  label: "p75",
-                  num: true,
-                  render: (v: (typeof g.variants)[number]) => (v.p75 == null ? "—" : `${decimal(v.p75, 0)} ms`),
-                },
-                {
-                  key: "p75d",
-                  label: tr("p75 vs. control", "p75 frente al control"),
-                  num: true,
-                  render: (v: (typeof g.variants)[number]) =>
-                    v.p75Difference == null ? "—" : `${v.p75Difference > 0 ? "+" : ""}${decimal(v.p75Difference, 0)} ms`,
-                },
-              ]
-            : []),
-          { key: "rate", label: `${tr("Rate", "Tasa")} (${unit})`, num: true, render: (v) => rateText(v) },
-          {
-            key: "difference",
-            label: tr("Difference vs. control (pp, 95% CI)", "Diferencia frente al control (pp, IC 95 %)"),
-            num: true,
-            render: (v) =>
-              v.vsControl ? `${pp(v.vsControl.difference)} [${pp(v.vsControl.low)}, ${pp(v.vsControl.high)}]` : "—",
-          },
-          ...(g.type === "crashes"
-            ? [
-                {
-                  key: "sessions",
-                  label: tr("Crashed sessions", "Sesiones con cierre"),
-                  num: true,
-                  render: (v: (typeof g.variants)[number]) =>
-                    v.sessionRate == null ? "—" : `${pct(v.sessionRate)} · ${int(v.crashedSessions)} / ${int(v.sessions)}`,
-                },
-              ]
-            : []),
-          {
-            key: "flag",
-            label: tr("Guardrail", "Protección"),
-            render: (v) =>
-              v.isControl
-                ? "—"
-                : v.worse
-                  ? tr("worse", "peor")
-                  : v.vsControl?.lowSample
-                    ? tr("low sample", "muestra baja")
-                    : tr("ok", "bien"),
-          },
-        ]}
-      />
+      <div className="row">
+        <span className="spacer" />
+        <CsvButton
+          report={`guardrail-${g.type}${g.name ? `-${g.name}` : ""}`}
+          title={guardrailLabel(g)}
+          columns={columns}
+          rows={g.variants}
+          range={range}
+        />
+      </div>
+      <DataTable rows={g.variants} columns={columns} />
     </div>
   );
 };
 
-const Guardrails = ({ r }: { r: ExperimentResults }) =>
+const Guardrails = ({ r, range }: { r: ExperimentResults; range?: DayRange }) =>
   r.guardrails.length === 0 ? null : (
     <section className="card stack" data-testid="guardrails">
       <h2>{tr("Guardrails", "Métricas de protección")}</h2>
       {r.guardrails.map((g) => (
-        <GuardrailTable key={`${g.type}:${g.name ?? ""}`} g={g} />
+        <GuardrailTable key={`${g.type}:${g.name ?? ""}`} g={g} range={range} />
       ))}
       <p className="muted small" style={{ margin: 0 }}>
         {tr(
@@ -722,6 +773,88 @@ const Guardrails = ({ r }: { r: ExperimentResults }) =>
 
 const ResultsView = ({ r }: { r: ExperimentResults }) => {
   const decided = r.verdict.state !== "collecting" && r.verdict.state !== "srm";
+  const range: DayRange | undefined =
+    r.run.start === null
+      ? undefined
+      : { from: isoDay(r.run.start), to: isoDay(Math.min(r.run.end ?? r.run.computedAt, r.run.computedAt)) };
+  const armColumns: Column<ExperimentArm>[] = [
+    {
+      key: "variant",
+      label: tr("Variant", "Variante"),
+      render: (a) => `${a.variant}${a.isControl ? ` (${tr("control", "control")})` : ""}`,
+      value: (a) => a.variant,
+      extra: [{ label: tr("Control", "Control"), value: (a) => a.isControl ?? false }],
+    },
+    {
+      key: "converted",
+      label: tr("Converted / exposed", "Convertidos / expuestos"),
+      num: true,
+      render: (a) => `${int(a.converted)} / ${int(a.users)}`,
+      csvLabel: tr("Converted", "Convertidos"),
+      value: (a) => a.converted,
+      extra: [{ label: tr("Exposed", "Expuestos"), value: (a) => a.users }],
+    },
+    {
+      key: "rate",
+      label: tr("Conversion (95% CI)", "Conversión (IC 95 %)"),
+      num: true,
+      render: (a) => `${pct(a.rate)} [${pct(a.low)}, ${pct(a.high)}]`,
+      csvLabel: ratioHeader(tr("Conversion", "Conversión")),
+      value: (a) => a.rate,
+      extra: [
+        { label: ratioHeader(tr("Conversion CI 95% low", "Conversión IC 95 % inferior")), value: (a) => a.low },
+        { label: ratioHeader(tr("Conversion CI 95% high", "Conversión IC 95 % superior")), value: (a) => a.high },
+      ],
+    },
+    {
+      key: "difference",
+      label: tr("Difference vs. control (pp, 95% CI)", "Diferencia frente al control (pp, IC 95 %)"),
+      num: true,
+      render: (a) => (a.vsControl ? `${pp(a.vsControl.difference)} [${pp(a.vsControl.low)}, ${pp(a.vsControl.high)}]` : "—"),
+      csvLabel: ratioHeader(tr("Difference vs. control", "Diferencia frente al control")),
+      value: (a) => a.vsControl?.difference,
+      extra: [
+        { label: ratioHeader(tr("Difference CI 95% low", "Diferencia IC 95 % inferior")), value: (a) => a.vsControl?.low },
+        { label: ratioHeader(tr("Difference CI 95% high", "Diferencia IC 95 % superior")), value: (a) => a.vsControl?.high },
+      ],
+    },
+    {
+      key: "arpu",
+      label: tr("Revenue per user", "Ingresos por usuario"),
+      num: true,
+      render: (a) => money(a.arpu),
+      csvLabel: usdHeader(tr("Revenue per user", "Ingresos por usuario")),
+      value: (a) => a.arpu,
+    },
+    ...(decided
+      ? [
+          {
+            key: "verdict",
+            label: tr("Verdict", "Veredicto"),
+            render: (a: ExperimentArm) => {
+              const v = r.verdict.variants[a.variant];
+              return v === "better"
+                ? tr("better", "mejor")
+                : v === "worse"
+                  ? tr("worse", "peor")
+                  : v
+                    ? tr("unclear", "no clara")
+                    : "—";
+            },
+            value: (a: ExperimentArm) => {
+              const v = r.verdict.variants[a.variant];
+              return v === "better"
+                ? tr("better", "mejor")
+                : v === "worse"
+                  ? tr("worse", "peor")
+                  : v
+                    ? tr("unclear", "no clara")
+                    : null;
+            },
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <section className="card stack" data-testid="verdict" aria-live="polite">
@@ -752,60 +885,18 @@ const ResultsView = ({ r }: { r: ExperimentResults }) => {
       </section>
       <SplitCheck r={r} />
       <section className="card stack" data-testid="variants">
-        <h2>{tr("Conversion by variant", "Conversión por variante")}</h2>
-        <DataTable
-          rows={r.arms}
-          columns={[
-            {
-              key: "variant",
-              label: tr("Variant", "Variante"),
-              render: (a) => `${a.variant}${a.isControl ? ` (${tr("control", "control")})` : ""}`,
-            },
-            {
-              key: "converted",
-              label: tr("Converted / exposed", "Convertidos / expuestos"),
-              num: true,
-              render: (a) => `${int(a.converted)} / ${int(a.users)}`,
-            },
-            {
-              key: "rate",
-              label: tr("Conversion (95% CI)", "Conversión (IC 95 %)"),
-              num: true,
-              render: (a) => `${pct(a.rate)} [${pct(a.low)}, ${pct(a.high)}]`,
-            },
-            {
-              key: "difference",
-              label: tr("Difference vs. control (pp, 95% CI)", "Diferencia frente al control (pp, IC 95 %)"),
-              num: true,
-              render: (a) =>
-                a.vsControl ? `${pp(a.vsControl.difference)} [${pp(a.vsControl.low)}, ${pp(a.vsControl.high)}]` : "—",
-            },
-            {
-              key: "arpu",
-              label: tr("Revenue per user", "Ingresos por usuario"),
-              num: true,
-              render: (a) => money(a.arpu),
-            },
-            ...(decided
-              ? [
-                  {
-                    key: "verdict",
-                    label: tr("Verdict", "Veredicto"),
-                    render: (a: ExperimentArm) => {
-                      const v = r.verdict.variants[a.variant];
-                      return v === "better"
-                        ? tr("better", "mejor")
-                        : v === "worse"
-                          ? tr("worse", "peor")
-                          : v
-                            ? tr("unclear", "no clara")
-                            : "—";
-                    },
-                  },
-                ]
-              : []),
-          ]}
-        />
+        <div className="card-head">
+          <h2>{tr("Conversion by variant", "Conversión por variante")}</h2>
+          <span className="spacer" />
+          <CsvButton
+            report={`experiment-${r.experiment.key}`}
+            title={tr("Conversion by variant", "Conversión por variante")}
+            columns={armColumns}
+            rows={r.arms}
+            range={range}
+          />
+        </div>
+        <DataTable rows={r.arms} columns={armColumns} />
         {r.arms.some((a) => (a.crossovers ?? 0) > 0) && (
           <p className="muted small" style={{ margin: 0 }}>
             {int(r.arms.reduce((sum, a) => sum + (a.crossovers ?? 0), 0))}{" "}
@@ -823,7 +914,7 @@ const ResultsView = ({ r }: { r: ExperimentResults }) => {
         </p>
         <Definitions inline metrics={["experimentConversion", "experimentDifference", "experimentSrm", "experimentVerdict"]} />
       </section>
-      <Guardrails r={r} />
+      <Guardrails r={r} range={range} />
     </>
   );
 };
@@ -1010,9 +1101,45 @@ const ExperimentList = ({ appId }: { appId: string }) => {
 
 // ───────── Ad-hoc comparison ─────────
 
+const comparisonColumns: Column<ExperimentArm>[] = [
+  {
+    key: "variant",
+    label: tr("Variant", "Variante"),
+    render: (a) => a.variant,
+    value: (a) => a.variant,
+    extra: [{ label: tr("Control", "Control"), value: (a) => a.isControl ?? false }],
+  },
+  { key: "converted", label: tr("Converted", "Convertidos"), render: (a) => a.converted, value: (a) => a.converted },
+  { key: "users", label: tr("Users", "Usuarios"), render: (a) => a.users, value: (a) => a.users },
+  {
+    key: "rate",
+    label: ratioHeader(tr("Conversion", "Conversión")),
+    render: (a) => pct(a.rate),
+    value: (a) => a.rate,
+    extra: [
+      { label: ratioHeader(tr("Conversion CI 95% low", "Conversión IC 95 % inferior")), value: (a) => a.low },
+      { label: ratioHeader(tr("Conversion CI 95% high", "Conversión IC 95 % superior")), value: (a) => a.high },
+    ],
+  },
+  {
+    key: "revenue",
+    label: usdHeader(tr("Net revenue", "Ingresos netos")),
+    render: (a) => money(a.revenue),
+    value: (a) => a.revenue,
+  },
+  {
+    key: "arpu",
+    label: usdHeader(tr("Revenue per user", "Ingresos por usuario")),
+    render: (a) => money(a.arpu),
+    value: (a) => a.arpu,
+  },
+];
+
 const AdHoc = ({ app, days }: Pick<TabProps, "app" | "days">) => {
   const [query, setQuery] = useState("");
-  const { data, error } = useApi<ExperimentResult[]>(query ? `/api/apps/${app.id}/experiments?days=${days}&${query}` : null);
+  const { data, error, loading } = useApi<ExperimentResult[]>(
+    query ? `/api/apps/${app.id}/experiments?days=${days}&${query}` : null,
+  );
   const comparisons = (data ?? []).filter((r) => r.vsControl);
   const crossovers = (data ?? []).reduce((sum, r) => sum + (r.crossovers ?? 0), 0);
   return (
@@ -1071,6 +1198,18 @@ const AdHoc = ({ app, days }: Pick<TabProps, "app" | "days">) => {
         <button className="primary">{tr("Compare", "Comparar")}</button>
       </form>
       {error && <div className="error-box">{error}</div>}
+      {data && !error && (
+        <div className="row">
+          <span className="spacer" />
+          <CsvButton
+            report={`comparison-${new URLSearchParams(query).get("key") ?? ""}`}
+            title={tr("Quick comparison", "Comparación rápida")}
+            columns={comparisonColumns}
+            rows={data}
+            disabled={loading}
+          />
+        </div>
+      )}
       {data?.length === 0 && <p>{tr("No exposures in this period.", "Sin exposiciones para este período.")}</p>}
       {data?.map((r) => (
         <article key={r.variant} className="stack">

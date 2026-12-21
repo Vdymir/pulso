@@ -2,7 +2,9 @@ import { IncidentCenter } from "./IncidentCenter.tsx";
 import { tr } from "./locale.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import { type AppInfo, api, type Portfolio as PortfolioData } from "./api.ts";
-import { ChartCard, CopyField, DataTable, Health, Hero, LineChart, slot, Tile } from "./charts.tsx";
+import { ChartCard, type Column, CopyField, DataTable, Health, Hero, LineChart, slot, Tile } from "./charts.tsx";
+import { CsvButton, CsvScope, ratioHeader, usdHeader } from "./CsvButton.tsx";
+import { spanOf } from "./csv.ts";
 import { compact, int, money, moneyCompact } from "./format.ts";
 import { go, useApi } from "./hooks.ts";
 import { Dialog } from "./Dialog.tsx";
@@ -115,6 +117,41 @@ export const Portfolio = () => {
   });
   const shown = apps.slice(0, 8);
   const folded = apps.length > 8;
+  const range = spanOf(merged);
+  type App = (typeof apps)[number];
+  const count = (key: string, label: string, value: (a: App) => number): Column<App> => ({
+    key,
+    label,
+    num: true,
+    render: (a) => int(value(a)),
+    value,
+  });
+  const amount = (key: string, label: string, value: (a: App) => number | null): Column<App> => ({
+    key,
+    label,
+    num: true,
+    render: (a) => money(value(a)),
+    csvLabel: usdHeader(label),
+    value,
+  });
+  const appColumns: Column<App>[] = [
+    { key: "name", label: "App", render: (a) => <strong>{a.name}</strong>, value: (a) => a.name },
+    count("au", tr("Active users", "Usuarios activos"), (a) => a.activeUsers),
+    count("mau", "MAU", (a) => a.mau),
+    amount("rev", tr("Net revenue", "Ingresos netos"), (a) => a.netRevenue),
+    amount("mrr", "MRR", (a) => a.mrr),
+    count("subs", tr("Subscriptions", "Suscripciones"), (a) => a.activeSubscriptions),
+    amount("arpu", "ARPU", (a) => a.arpu),
+    {
+      key: "cf",
+      label: tr("Crash-free sessions", "Sesiones sin fallos"),
+      render: (a) => <Health value={a.crashFreeSessions} />,
+      csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
+      value: (a) => a.crashFreeSessions,
+    },
+    count("iss", tr("Open issues", "Incidencias abiertas"), (a) => a.openIssues),
+    count("fb", tr("New feedback", "Feedback nuevo"), (a) => a.newFeedback),
+  ];
 
   return (
     <div className="stack">
@@ -154,80 +191,67 @@ export const Portfolio = () => {
           <section className="card">
             <div className="card-head">
               <h2>Apps</h2>
+              <span className="spacer" />
+              <CsvScope value="portfolio">
+                <CsvButton report="apps" title="Apps" columns={appColumns} rows={apps} range={range} disabled={loading} />
+              </CsvScope>
             </div>
-            <DataTable
-              rows={apps}
-              onRowClick={(a) => go(`/apps/${a.id}/overview`)}
-              columns={[
-                { key: "name", label: "App", render: (a) => <strong>{a.name}</strong> },
-                { key: "au", label: tr("Active users", "Usuarios activos"), num: true, render: (a) => int(a.activeUsers) },
-                { key: "mau", label: "MAU", num: true, render: (a) => int(a.mau) },
-                { key: "rev", label: tr("Net revenue", "Ingresos netos"), num: true, render: (a) => money(a.netRevenue) },
-                { key: "mrr", label: "MRR", num: true, render: (a) => money(a.mrr) },
-                {
-                  key: "subs",
-                  label: tr("Subscriptions", "Suscripciones"),
-                  num: true,
-                  render: (a) => int(a.activeSubscriptions),
-                },
-                { key: "arpu", label: "ARPU", num: true, render: (a) => money(a.arpu) },
-                {
-                  key: "cf",
-                  label: tr("Crash-free sessions", "Sesiones sin fallos"),
-                  render: (a) => <Health value={a.crashFreeSessions} />,
-                },
-                { key: "iss", label: tr("Open issues", "Incidencias abiertas"), num: true, render: (a) => int(a.openIssues) },
-                { key: "fb", label: tr("New feedback", "Feedback nuevo"), num: true, render: (a) => int(a.newFeedback) },
-              ]}
-            />
+            <DataTable rows={apps} onRowClick={(a) => go(`/apps/${a.id}/overview`)} columns={appColumns} />
           </section>
           <IncidentCenter key={days} days={days} />
-          <div className="grid cols-2">
-            <ChartCard
-              title={tr("Net revenue by app", "Ingresos netos por app")}
-              subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
-              table={{
-                rows: merged,
-                columns: [
-                  { key: "day", label: tr("Day", "Día"), render: (r) => r.day },
-                  ...shown.map((a) => ({
-                    key: a.id,
-                    label: a.name,
-                    num: true,
-                    render: (r: (typeof merged)[number]) => money(r[`rev_${a.id}`]),
-                  })),
-                ],
-              }}
-            >
-              <LineChart
-                data={merged}
-                series={shown.map((a, i) => ({ key: `rev_${a.id}`, label: a.name, color: slot(i) }))}
-                format={(v) => money(v)}
-              />
-            </ChartCard>
-            <ChartCard
-              title={tr("Active users by app", "Usuarios activos por app")}
-              subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
-              table={{
-                rows: merged,
-                columns: [
-                  { key: "day", label: tr("Day", "Día"), render: (r) => r.day },
-                  ...shown.map((a) => ({
-                    key: a.id,
-                    label: a.name,
-                    num: true,
-                    render: (r: (typeof merged)[number]) => int(r[`users_${a.id}`]),
-                  })),
-                ],
-              }}
-            >
-              <LineChart
-                data={merged}
-                series={shown.map((a, i) => ({ key: `users_${a.id}`, label: a.name, color: slot(i) }))}
-                format={(v) => int(v)}
-              />
-            </ChartCard>
-          </div>
+          <CsvScope value="portfolio">
+            <div className="grid cols-2">
+              <ChartCard
+                title={tr("Net revenue by app", "Ingresos netos por app")}
+                subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
+                csv={{ report: "revenue-by-app", range, disabled: loading }}
+                table={{
+                  rows: merged,
+                  columns: [
+                    { key: "day", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+                    ...shown.map((a) => ({
+                      key: a.id,
+                      label: a.name,
+                      num: true,
+                      render: (r: (typeof merged)[number]) => money(r[`rev_${a.id}`]),
+                      csvLabel: usdHeader(a.name),
+                      value: (r: (typeof merged)[number]) => r[`rev_${a.id}`],
+                    })),
+                  ],
+                }}
+              >
+                <LineChart
+                  data={merged}
+                  series={shown.map((a, i) => ({ key: `rev_${a.id}`, label: a.name, color: slot(i) }))}
+                  format={(v) => money(v)}
+                />
+              </ChartCard>
+              <ChartCard
+                title={tr("Active users by app", "Usuarios activos por app")}
+                subtitle={folded ? tr("First 8 apps", "8 primeras apps") : tr("per day", "por día")}
+                csv={{ report: "users-by-app", range, disabled: loading }}
+                table={{
+                  rows: merged,
+                  columns: [
+                    { key: "day", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
+                    ...shown.map((a) => ({
+                      key: a.id,
+                      label: a.name,
+                      num: true,
+                      render: (r: (typeof merged)[number]) => int(r[`users_${a.id}`]),
+                      value: (r: (typeof merged)[number]) => r[`users_${a.id}`],
+                    })),
+                  ],
+                }}
+              >
+                <LineChart
+                  data={merged}
+                  series={shown.map((a, i) => ({ key: `users_${a.id}`, label: a.name, color: slot(i) }))}
+                  format={(v) => int(v)}
+                />
+              </ChartCard>
+            </div>
+          </CsvScope>
         </div>
       )}
     </div>
