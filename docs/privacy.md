@@ -162,6 +162,8 @@ RevenueCat webhooks include `subscriber_attributes`, which can hold the customer
 
 Pulso enables SQLite's `secure_delete`, so erased and expired rows are overwritten in the database file instead of lingering in free pages. Backups, copies of the file and snapshots of the volume made before a deletion still contain the data. Give your backups a retention period too, and remember that restoring an old backup brings deleted data back.
 
+[Scheduled backups](../apps/website/src/content/docs/docs/deploy.md#backups) are rotated: with the defaults, deleted data leaves them after 7 days. Copies you store elsewhere, and the `pulso.db.before-restore-…` file a restore leaves, stay until you delete them.
+
 ## Your responsibilities
 
 Pulso is a tool. It helps you collect less, keep it for less time and answer requests, but compliance with the GDPR, the CCPA and similar laws remains the responsibility of whoever runs the server and the apps. That includes choosing a legal basis, asking for consent where it's required, describing Pulso in your privacy policy, securing the server and its backups, and answering requests on time. See the [security policy](../SECURITY.md) to protect your deployment.

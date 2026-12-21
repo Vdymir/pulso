@@ -154,6 +154,9 @@ Store the admin token securely for future restarts. Use it to set Pulso up and a
 | `PULSO_ALERT_DESTINATIONS_FILE`                     | Unset                                                      | Path to a file with the same JSON. Set either this or `PULSO_ALERT_DESTINATIONS`, never both                                 |
 | `PULSO_R8_JAR`, `PULSO_RETRACE`, `PULSO_SYMBOLIZER` | Found on the `PATH`; set in the `native` image             | R8 retrace and `llvm-symbolizer` or `atos` for [native symbolication](docs/symbolication.md) of Android and Apple crashes    |
 | `DATABASE_PATH`                                     | `apps/server/pulso.db` locally, `/data/pulso.db` in Docker | SQLite file                                                                                                                  |
+| `PULSO_BACKUP_DIR`                                  | Unset                                                      | Directory for [scheduled backups](apps/website/src/content/docs/docs/deploy.md#backups). Without it, Pulso makes none        |
+| `PULSO_BACKUP_INTERVAL_HOURS`                       | `24`                                                       | Hours between backups, from 1 to 720                                                                                         |
+| `PULSO_BACKUP_KEEP`                                 | `7`                                                        | How many backups to keep                                                                                                     |
 | `PORT`                                              | `4318`                                                     | HTTP port                                                                                                                    |
 
 ## Development

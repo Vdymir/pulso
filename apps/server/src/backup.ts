@@ -1,0 +1,342 @@
+// Backups of the SQLite database: create, verify, rotate and restore.
+//
+// `VACUUM INTO` copies a consistent snapshot through its own connection, so it works while the server
+// writes. Copying the file by hand does not: recent data lives in the WAL until a checkpoint.
+//
+// A backup only gets its final name after it passes an integrity check, so every `pulso-*.db` in the directory
+// can be restored. The names carry the time, which makes the directory the only state: it survives restarts and
+// restores without a row in the database.
+import { DateTime } from "effect";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- copies, renames and disk syncs run in a worker or in the command line, without an Effect runtime.
+import * as fs from "node:fs";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helpers for the same code.
+import { basename, dirname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { DAY, nowMillis, shortId } from "./util.ts";
+
+const HOUR = 3_600_000;
+const NAME = /^pulso-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z\.db$/;
+/** Private directory where a backup is written and checked before it gets its name. */
+const PARTIAL = /^\.pulso-partial-[\w-]{12}$/;
+/** Tables every Pulso database has had since its first version. */
+const REQUIRED_TABLES = ["apps", "events"];
+const SQLITE_BUSY = 5;
+
+export interface BackupConfig {
+  dir: string;
+  intervalMs: number;
+  /** How many backups to keep. Older ones are deleted after a new one succeeds. */
+  keep: number;
+}
+
+export interface BackupFile {
+  name: string;
+  path: string;
+  /** When it was taken, from its name. */
+  at: number;
+  bytes: number;
+}
+
+/** Backup settings from the environment, or null when PULSO_BACKUP_DIR is unset. */
+export const parseBackupConfig = (env: Record<string, string | undefined>): BackupConfig | null => {
+  const dir = env.PULSO_BACKUP_DIR?.trim();
+  if (!dir) return null;
+  const number = (name: string, fallback: number, min: number, max: number) => {
+    const text = env[name]?.trim();
+    if (!text) return fallback;
+    const value = Number(text);
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new Error(`${name} must be a whole number from ${min} to ${max}`);
+    }
+    return value;
+  };
+  return {
+    dir: resolve(dir),
+    intervalMs: number("PULSO_BACKUP_INTERVAL_HOURS", 24, 1, 720) * HOUR,
+    keep: number("PULSO_BACKUP_KEEP", 7, 1, 1000),
+  };
+};
+
+const stamp = (at: number) => `${DateTime.formatIso(DateTime.makeUnsafe(at)).slice(0, 19).replace(/[-:]/g, "")}Z`;
+
+/** Finished backups in `dir`, newest first. Other files are ignored. */
+export const listBackups = (dir: string): BackupFile[] => {
+  if (!fs.existsSync(dir)) return [];
+  const files: BackupFile[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    const m = NAME.exec(name);
+    if (!m) continue;
+    const at = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
+    const stat = fs.statSync(join(dir, name), { throwIfNoEntry: false });
+    if (Number.isNaN(at) || !stat?.isFile()) continue;
+    files.push({ name, path: join(dir, name), at, bytes: stat.size });
+  }
+  return files.sort((a, b) => b.at - a.at);
+};
+
+/** Flushes a file or directory to disk, so a power cut after the rename cannot leave an empty backup. */
+const sync = (path: string) => {
+  const fd = fs.openSync(path, "r");
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Throws unless `path` is an intact Pulso database. */
+export const verifyBackup = (path: string): void => {
+  if (!fs.existsSync(path)) throw new Error(`${path} does not exist`);
+  let problem: string | undefined;
+  try {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      const rows = db.prepare("PRAGMA integrity_check(1)").all() as { integrity_check: string }[];
+      if (rows[0]?.integrity_check !== "ok") problem = rows[0]?.integrity_check ?? "integrity check returned nothing";
+      const tables = new Set(
+        (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name),
+      );
+      if (!problem && !REQUIRED_TABLES.every((t) => tables.has(t))) problem = "it is not a Pulso database";
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    problem = message(error);
+  }
+  if (problem) throw new Error(`${path} cannot be used as a backup: ${problem}`);
+};
+
+/** Fails before writing when the copy could fill the disk, which may be the one the live database uses. */
+const checkSpace = (dir: string, needed: number) => {
+  const { bavail, bsize } = fs.statfsSync(dir);
+  const free = bavail * bsize;
+  // Leave a tenth of the size as headroom so the server can keep writing.
+  if (free < needed * 1.1) {
+    const mb = (n: number) => `${Math.ceil(n / 1_048_576)} MB`;
+    throw new Error(`Not enough free space in ${dir}: the backup needs up to ${mb(needed * 1.1)} and ${mb(free)} are free`);
+  }
+};
+
+/** Takes one verified backup of the database at `dbPath`. Blocks while it runs: the server calls it in a worker. */
+export const createBackup = (dbPath: string, dir: string, at = nowMillis()): BackupFile => {
+  if (!fs.existsSync(dbPath)) throw new Error(`${dbPath} does not exist`);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // Two backups in the same second must not replace each other.
+  let time = Math.floor(at / 1000) * 1000;
+  while (fs.existsSync(join(dir, `pulso-${stamp(time)}.db`))) time += 1000;
+  const name = `pulso-${stamp(time)}.db`;
+  const path = join(dir, name);
+  const work = join(dir, `.pulso-partial-${shortId()}`);
+  const partial = join(work, name);
+  try {
+    // Not `readOnly`: after a clean stop there is no WAL index, and only a writable connection can create it.
+    const db = new DatabaseSync(dbPath);
+    try {
+      const { size } = db.prepare("SELECT page_count * page_size AS size FROM pragma_page_count(), pragma_page_size()").get() as {
+        size: number;
+      };
+      checkSpace(dir, size);
+      // SQLite creates the file with the default mode, so a private directory protects it from the first byte.
+      fs.mkdirSync(work, { mode: 0o700 });
+      db.prepare("VACUUM INTO ?").run(partial);
+    } finally {
+      db.close();
+    }
+    fs.chmodSync(partial, 0o600);
+    verifyBackup(partial);
+    sync(partial);
+    fs.renameSync(partial, path);
+    sync(dir);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+  return { name, path, at: time, bytes: fs.statSync(path).size };
+};
+
+/** Deletes all but the newest `keep` backups, and what interrupted runs left behind. Never touches other files. */
+export const pruneBackups = (dir: string, keep: number, now = nowMillis()): string[] => {
+  const old = listBackups(dir).slice(Math.max(1, keep));
+  for (const file of old) fs.rmSync(file.path, { force: true });
+  for (const name of fs.readdirSync(dir)) {
+    if (!PARTIAL.test(name)) continue;
+    const path = join(dir, name);
+    // A large backup may still be running from the command line.
+    const stat = fs.statSync(path, { throwIfNoEntry: false });
+    if (stat && now - stat.mtimeMs > DAY) fs.rmSync(path, { recursive: true, force: true });
+  }
+  return old.map((file) => file.name);
+};
+
+/**
+ * Throws when another process has the database open. Leaving WAL mode needs an exclusive lock, which SQLite denies
+ * while any other connection exists, even an idle one. It also moves the WAL into the main file.
+ */
+const claim = (dbPath: string, force: boolean) => {
+  try {
+    const db = new DatabaseSync(dbPath);
+    try {
+      db.exec("PRAGMA busy_timeout = 1000");
+      db.prepare("PRAGMA journal_mode = DELETE").get();
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    if (((error as { errcode?: number }).errcode ?? 0) % 256 === SQLITE_BUSY) {
+      throw new Error("The database is in use. Stop Pulso before you restore a backup", { cause: error });
+    }
+    if (!force) {
+      throw new Error(`The current database cannot be read (${message(error)}). Stop Pulso and use --force to replace it`, {
+        cause: error,
+      });
+    }
+  }
+};
+
+export interface RestoreResult {
+  /** Where the replaced database went, or null when there was none. */
+  previous: string | null;
+}
+
+/**
+ * Replaces the database at `dbPath` with a verified copy of `source`. The server must be stopped. The current
+ * database is renamed, not deleted, and stays in place when anything fails.
+ */
+export const restoreBackup = (
+  source: string,
+  dbPath: string,
+  { force = false, at = nowMillis() }: { force?: boolean; at?: number } = {},
+): RestoreResult => {
+  if (!fs.existsSync(source)) throw new Error(`${source} does not exist`);
+  // Follow a symbolic link, so the database it points to is the one replaced.
+  const target = fs.existsSync(dbPath) ? fs.realpathSync(dbPath) : resolve(dbPath);
+  if (fs.realpathSync(source) === target) throw new Error("The backup and the current database are the same file");
+  const dir = dirname(target);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const current = fs.statSync(target, { throwIfNoEntry: false });
+  const partial = `${target}.${shortId()}.partial`;
+  const suffix = `.before-restore-${stamp(at)}`;
+  const moved: [from: string, to: string][] = [];
+  try {
+    checkSpace(dir, fs.statSync(source).size);
+    fs.copyFileSync(source, partial, fs.constants.COPYFILE_EXCL);
+    fs.chmodSync(partial, current ? current.mode & 0o777 : 0o600);
+    // Run as root, the copy would belong to root and the server could not open it.
+    if (current && process.getuid?.() === 0) fs.chownSync(partial, current.uid, current.gid);
+    // Check the copy, not the source: it is the file the server will use.
+    verifyBackup(partial);
+    sync(partial);
+    if (current) claim(target, force);
+    // A leftover WAL belongs to the old database: next to the restored one, SQLite could apply it.
+    for (const side of ["", "-wal", "-shm"]) {
+      if (!fs.existsSync(target + side)) continue;
+      const to = target + suffix + side;
+      if (fs.existsSync(to)) throw new Error(`${to} already exists`);
+      fs.renameSync(target + side, to);
+      moved.push([target + side, to]);
+    }
+    fs.renameSync(partial, target);
+    sync(dir);
+  } catch (error) {
+    for (const [from, to] of moved.reverse()) fs.renameSync(to, from);
+    fs.rmSync(partial, { force: true });
+    // SQLite may have created these to read the copy.
+    for (const side of ["-wal", "-shm"]) fs.rmSync(partial + side, { force: true });
+    throw new Error(message(error).replaceAll(partial, basename(source)), { cause: error });
+  }
+  return { previous: current ? target + suffix : null };
+};
+
+export type BackupState = "off" | "pending" | "ok" | "stale" | "failed";
+
+export interface BackupStatus {
+  state: BackupState;
+  /** Newest backup in the directory, taken by the server or the command line. */
+  last: { at: number; bytes: number } | null;
+  /** Why the last attempt since the server started failed. */
+  error: { at: number; message: string } | null;
+}
+
+export type WorkerResult = { ok: true; file: BackupFile; removed: string[] } | { ok: false; message: string };
+export interface WorkerJob {
+  dbPath: string;
+  dir: string;
+  keep: number;
+  at: number;
+}
+
+/** Runs one backup in a worker thread: copying a large database would otherwise block every request. */
+const runInWorker = (job: WorkerJob): Promise<WorkerResult> =>
+  new Promise((done) => {
+    const worker = new Worker(new URL("./backup-worker.ts", import.meta.url));
+    const finish = (result: WorkerResult) => {
+      worker.terminate();
+      done(result);
+    };
+    worker.onmessage = (event: MessageEvent<WorkerResult>) => finish(event.data);
+    worker.onerror = (event) => finish({ ok: false, message: event.message || "The backup worker stopped" });
+    worker.postMessage(job);
+  });
+
+/** Scheduled backups of the running server. */
+export const createBackups = (
+  dbPath: string,
+  config: BackupConfig | null,
+  {
+    now = nowMillis,
+    run = runInWorker,
+  }: { now?: () => number; run?: ((job: WorkerJob) => Promise<WorkerResult>) | undefined } = {},
+) => {
+  let error: BackupStatus["error"] = null;
+  let running: Promise<WorkerResult> | null = null;
+
+  /** Newest backup that is not from the future, which a clock change could leave behind. */
+  const newest = (): BackupFile | undefined =>
+    config ? listBackups(config.dir).find((file) => file.at <= now() + 60_000) : undefined;
+
+  const due = (): boolean => {
+    if (!config || running) return false;
+    // After a failure wait an hour, instead of retrying at every tick.
+    if (error) return now() - error.at >= HOUR;
+    const last = newest();
+    return !last || now() - last.at >= config.intervalMs;
+  };
+
+  return {
+    due,
+
+    /** Takes a backup when one is due. Resolves to null when there is nothing to do. */
+    tick: async (): Promise<WorkerResult | null> => {
+      if (!config) return null;
+      let result: WorkerResult;
+      try {
+        if (!due()) return null;
+        running = run({ dbPath, dir: config.dir, keep: config.keep, at: now() });
+        result = await running;
+      } catch (cause) {
+        result = { ok: false, message: message(cause) };
+      } finally {
+        running = null;
+      }
+      error = result.ok ? null : { at: now(), message: result.message };
+      return result;
+    },
+
+    status: (): BackupStatus => {
+      if (!config) return { state: "off", last: null, error: null };
+      let file: BackupFile | undefined;
+      try {
+        file = newest();
+      } catch (cause) {
+        return { state: "failed", last: null, error: error ?? { at: now(), message: message(cause) } };
+      }
+      const last = file ? { at: file.at, bytes: file.bytes } : null;
+      if (error) return { state: "failed", last, error };
+      if (!last) return { state: "pending", last, error };
+      return { state: now() - last.at > 2 * config.intervalMs ? "stale" : "ok", last, error };
+    },
+  };
+};
+
+export type Backups = ReturnType<typeof createBackups>;

@@ -1,0 +1,16 @@
+// Worker thread for scheduled backups. See backup.ts.
+import { createBackup, pruneBackups, type WorkerJob, type WorkerResult } from "./backup.ts";
+
+declare const self: Worker;
+
+self.onmessage = (event: MessageEvent<WorkerJob>) => {
+  const { dbPath, dir, keep, at } = event.data;
+  let result: WorkerResult;
+  try {
+    const file = createBackup(dbPath, dir, at);
+    result = { ok: true, file, removed: pruneBackups(dir, keep, at) };
+  } catch (error) {
+    result = { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+  self.postMessage(result);
+};

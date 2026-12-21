@@ -2,6 +2,7 @@
 //
 // The server reports facts and a level per check; the dashboard owns the wording in each language.
 import type { Audit } from "./audit.ts";
+import type { BackupState, BackupStatus } from "./backup.ts";
 import type { DB } from "./db.ts";
 import { DAY } from "./util.ts";
 
@@ -24,13 +25,24 @@ export interface SecurityContext {
   publicUrl: string;
   adminToken: string;
   adminTokenSource: "env" | "file" | "temporary" | undefined;
+  backupStatus: (() => BackupStatus) | undefined;
   now: () => number;
 }
 
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/;
+/** Off is only a note, because another tool may back the volume up. */
+const BACKUP_LEVEL: Record<BackupState, Level> = { off: "info", pending: "info", ok: "ok", stale: "warn", failed: "warn" };
 const ORDER: Record<Level, number> = { risk: 0, warn: 1, info: 2, ok: 3 };
 
-export const securityChecks = ({ db, audit, publicUrl, adminToken, adminTokenSource, now }: SecurityContext): Check[] => {
+export const securityChecks = ({
+  db,
+  audit,
+  publicUrl,
+  adminToken,
+  adminTokenSource,
+  backupStatus,
+  now,
+}: SecurityContext): Check[] => {
   const at = now();
   const all = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).all(...args) as T[];
   const num = (sql: string, ...args: (string | number)[]) => Number((db.prepare(sql).get(...args) as { n: number }).n);
@@ -110,6 +122,14 @@ export const securityChecks = ({ db, audit, publicUrl, adminToken, adminTokenSou
        AND p.screenshot_days IS NULL AND p.revenue_days IS NULL) ORDER BY a.created_at`,
   );
   checks.push({ id: "retention_unset", level: keepForever.length ? "info" : "ok", count: keepForever.length, apps: keepForever });
+
+  // Backups: failing silently is worse than having none, because nobody looks until the data is gone.
+  const backup = backupStatus?.() ?? { state: "off" as const, last: null, error: null };
+  checks.push({
+    id: "backups",
+    level: BACKUP_LEVEL[backup.state],
+    data: { state: backup.state, lastAt: backup.last?.at ?? null, error: backup.error?.message ?? null },
+  });
 
   // Activity.
   const failed = audit.count("auth.login_failed", at - DAY);

@@ -13,6 +13,10 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-0}
       # Outbound alert destinations (JSON with webhook URLs and API keys). See docs/alerts.md.
       PULSO_ALERT_DESTINATIONS: ${PULSO_ALERT_DESTINATIONS:-}
+      # Scheduled backups, off while the directory is empty. /data/backups works, but copy it to another machine.
+      PULSO_BACKUP_DIR: ${PULSO_BACKUP_DIR:-}
+      PULSO_BACKUP_INTERVAL_HOURS: ${PULSO_BACKUP_INTERVAL_HOURS:-}
+      PULSO_BACKUP_KEEP: ${PULSO_BACKUP_KEEP:-}
     volumes:
       - pulso-data:/data
     read_only: true

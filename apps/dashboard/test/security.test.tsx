@@ -126,6 +126,38 @@ it("explains each recommendation and collapses passing checks", async () => {
   expect(calls.filter((c) => c.path === "/api/security")).toHaveLength(2);
 });
 
+it("explains why backups are missing, failing or old", async () => {
+  const lastAt = Date.UTC(2026, 11, 18, 10, 0);
+  const cases = [
+    {
+      level: "info",
+      data: { state: "off", lastAt: null, error: null },
+      title: "Pulso is not making backups",
+      text: /PULSO_BACKUP_DIR/,
+    },
+    { level: "info", data: { state: "pending", lastAt: null, error: null }, title: /first backup/, text: /few minutes/ },
+    {
+      level: "warn",
+      data: { state: "failed", lastAt: null, error: "disk full" },
+      title: "The last backup failed",
+      text: /disk full/,
+    },
+    { level: "warn", data: { state: "stale", lastAt, error: null }, title: /too old/, text: /last good backup is from .*2026/ },
+  ] as const;
+  for (const { level, data, title, text } of cases) {
+    serve({ "GET /api/security": () => Response.json({ checkedAt: 0, checks: [{ id: "backups", level, data }] }) });
+    renderScreen(admin);
+    const card = (await screen.findByRole("heading", { name: title })).closest("article")!;
+    expect(within(card).getByText(text)).toBeTruthy();
+    expect(
+      within(card)
+        .getByRole("link", { name: /Backup guide/ })
+        .getAttribute("href"),
+    ).toEndWith("/docs/deploy/#backups");
+    cleanup();
+  }
+});
+
 const entry = (overrides: Partial<AuditEntry> & Pick<AuditEntry, "id" | "action">): AuditEntry => ({
   at: Date.now() - 60_000,
   appId: null,
