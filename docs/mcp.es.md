@@ -34,7 +34,7 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 
 - **Dos credenciales que nunca se mezclan.** La clave pública (`pk_…`) es la única credencial que contiene una app. `pulso_send_test_event` solo acepta valores que empiezan por `pk_`, así que no puede enviarse por ahí un secreto ni un token de API. El token de API (`pat_…`, `PULSO_API_TOKEN` aquí) lee datos del panel y nunca debe incluirse en una app.
 - **Mínimo privilegio en el servidor.** Usa un token de API solo con el alcance `read`, limitado a las apps que necesita el agente. El servidor aplica ambas restricciones: las rutas de escritura responden 403 y las demás apps responden 404, envíe lo que envíe el cliente. Los tokens caducan (a los 90 días por defecto), muestran su último uso y se revocan en **Acceso**. `PULSO_ADMIN_TOKEN` (el `ADMIN_TOKEN` del servidor) sigue funcionando si `PULSO_API_TOKEN` no está definido, pero está obsoleto porque da acceso completo, así que `pulso-mcp` muestra un aviso en stderr.
-- **Las herramientas de datos son opcionales y de solo lectura.** Solo se registran cuando hay un token definido y solo hacen peticiones `GET` a una lista fija de rutas. No se expone la creación, rotación, modificación ni el borrado de apps, flags, incidencias, comentarios o usuarios.
+- **Las herramientas de datos son opcionales y de solo lectura.** Solo se registran cuando hay un token definido y solo hacen peticiones `GET` a una lista fija de rutas, más un `POST` que solo lee: `pulso_check_tracking_plan` envía el plan en el cuerpo de `POST /api/apps/:appId/plan-check`, que necesita el alcance `read` y no guarda nada. No se expone la creación, rotación, modificación ni el borrado de apps, flags, incidencias, comentarios o usuarios.
 - **Escribir requiere dos activaciones explícitas.** Las dos herramientas de escritura, `pulso_create_draft_survey` y `pulso_stop_survey`, solo se registran cuando `PULSO_MCP_WRITES=1` está definido junto con `PULSO_API_TOKEN`; nunca se ofrecen con el obsoleto `PULSO_ADMIN_TOKEN`. El token además necesita el alcance `write`, o el servidor responde 403. Cada llamada debe incluir `confirm: true`, que el agente solo indica cuando el usuario pidió ese cambio, y los clientes MCP piden permiso antes de ejecutar una herramienta que no es de solo lectura. Cada herramienta llega a una sola ruta: las encuestas siempre se crean como borrador, que ninguna app recibe, y para iniciar, editar o borrar una encuesta hay que usar el panel. El servidor registra ambos cambios en el registro de auditoría (`survey.create`, `survey.stop`).
 - **El token no entra en la conversación.** Se lee del entorno del proceso, viaja solo en la cabecera `Authorization` y nunca aparece en los argumentos de las herramientas. Se elimina de la salida y de los mensajes de error. Se rechazan las redirecciones para que la cabecera no se reenvíe a otro host. `pulso_list_apps` omite la cabecera de autorización del webhook de RevenueCat.
 - **Comprobaciones de transporte.** `PULSO_URL` debe usar HTTPS. HTTP sin cifrar solo se acepta para `localhost`, `127.0.0.1` y `[::1]`. Se rechazan las URL con credenciales incrustadas.
@@ -67,7 +67,7 @@ curl -X POST https://pulso.example.com/api/access/tokens \
 
 Para las herramientas de escritura, crea otro token con los alcances `read` y `write`, limitado a las mismas apps, y define `PULSO_MCP_WRITES=1` solo donde quieras que el agente cree borradores de encuestas y detenga encuestas. El alcance `write` permite al token cambiar por la API todo lo que un editor puede cambiar en sus apps; el servidor MCP lo reduce a esas dos herramientas.
 
-Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, caducó o fue revocado; HTTP 403, que le falta el alcance `read` (o `write` en una herramienta de escritura); y HTTP 404, que la app o el ID no existen o que la app no está entre las del token. Los errores de validación y de conflicto (400, 409) incluyen el mensaje del servidor, como `Only an active survey can be stopped`.
+Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, caducó o fue revocado; HTTP 403, que le falta el alcance `read` (o `write` en una herramienta de escritura; `pulso_check_tracking_plan` es una lectura aunque use `POST`); y HTTP 404, que la app o el ID no existen o que la app no está entre las del token. Los errores de validación y de conflicto (400, 409) incluyen el mensaje del servidor, como `Only an active survey can be stopped`, y HTTP 413 indica que el plan supera el límite de 256.000 bytes del cuerpo.
 
 ## Referencia de herramientas
 
@@ -80,14 +80,15 @@ Si una herramienta de datos falla, HTTP 401 indica que el token es incorrecto, c
 
 Herramientas de datos, registradas solo con un token:
 
-| Herramienta          | Argumentos                                                               | Ruta de la API del panel                                          |
-| -------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `pulso_list_apps`    | ninguno                                                                  | `GET /api/apps`, solo las apps del token, sin secretos de webhook |
-| `pulso_app_overview` | `appId`, `days?` (1–365, por defecto 30)                                 | `GET /api/apps/:appId/overview`                                   |
-| `pulso_live_events`  | `appId`                                                                  | `GET /api/apps/:appId/live`, los últimos 50 eventos               |
-| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues`                                     |
-| `pulso_sdk_health`   | `appId`                                                                  | `GET /api/apps/:appId/sdk-health`                                 |
-| `pulso_list_flags`   | `appId`                                                                  | `GET /api/apps/:appId/flags`                                      |
+| Herramienta                 | Argumentos                                                                                                         | Ruta de la API del panel                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `pulso_list_apps`           | ninguno                                                                                                            | `GET /api/apps`, solo las apps del token, sin secretos de webhook                                                                      |
+| `pulso_app_overview`        | `appId`, `days?` (1–365, por defecto 30)                                                                           | `GET /api/apps/:appId/overview`                                                                                                        |
+| `pulso_live_events`         | `appId`                                                                                                            | `GET /api/apps/:appId/live`, los últimos 50 eventos                                                                                    |
+| `pulso_list_issues`         | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored`                                           | `GET /api/apps/:appId/issues`                                                                                                          |
+| `pulso_sdk_health`          | `appId`                                                                                                            | `GET /api/apps/:appId/sdk-health`                                                                                                      |
+| `pulso_list_flags`          | `appId`                                                                                                            | `GET /api/apps/:appId/flags`                                                                                                           |
+| `pulso_check_tracking_plan` | `appId`, `plan` (cadena JSON u objeto, de 1 a 200 eventos de hasta 50 propiedades), `days?` (1–90, por defecto 30) | `POST /api/apps/:appId/plan-check` con `{ plan, days? }`: eventos ausentes, desvíos de propiedades y eventos inesperados. Solo lectura |
 
 Encuestas, experimentos y atribución, también de solo lectura y registradas con un token:
 
@@ -102,6 +103,8 @@ Encuestas, experimentos y atribución, también de solo lectura y registradas co
 | `pulso_campaign_conversion` | `appId`, `days?`, `model?`, `goal?`, `windowDays?`                                                                                              | `GET /api/apps/:appId/attribution/conversion`: usuarios, conversión e ingresos por campaña                                        |
 
 Consulta [Encuestas](surveys.es.md), [Experimentos](experiments.es.md) y [Atribución de campañas](attribution.es.md) para el significado de cada campo.
+
+`pulso_check_tracking_plan` valida el plan con las mismas reglas que `pulso_validate_tracking_plan` y con los límites de tamaño del servidor antes de enviar nada, así que un plan no válido nunca llega al servidor. La respuesta es la comparación del servidor tal cual: `summary`, una entrada por evento del plan con `status` `ok`, `drift` o `missing`, y los eventos `unexpected` fuera del plan. Necesita un servidor de Pulso con la ruta de comprobación del plan; uno anterior responde 404.
 
 Herramientas de escritura, registradas solo con `PULSO_API_TOKEN` y `PULSO_MCP_WRITES=1`. Ambas exigen `confirm: true`:
 

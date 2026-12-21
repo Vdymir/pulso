@@ -19,6 +19,7 @@ const DATA_TOOLS = [
   "pulso_app_overview",
   "pulso_attribution",
   "pulso_campaign_conversion",
+  "pulso_check_tracking_plan",
   "pulso_experiment_results",
   "pulso_list_apps",
   "pulso_list_experiments",
@@ -394,6 +395,83 @@ describe("data tools", () => {
     expect(await status({ adminToken: ADMIN }, 401)).toContain("PULSO_ADMIN_TOKEN");
     expect(await status({ apiToken: TOKEN }, 403)).toContain("lacks the read scope");
     expect(await status({ apiToken: TOKEN }, 404)).toContain("limited to other apps");
+  });
+
+  it("checks a tracking plan with one read-only POST", async () => {
+    const comparison = { summary: { plannedEvents: 1, missingEvents: 1 } };
+    const { calls, fetch } = fakeFetch(() => reply(comparison));
+    const { call } = await connect({ url: "https://pulso.example.com", apiToken: TOKEN, fetch });
+    const plan = { purchase_completed: { product: "string", price: "number" } };
+    const asObject = await call("pulso_check_tracking_plan", { appId: "app/1", plan, days: 7 });
+    expect(asObject.result.isError).toBe(false);
+    expect(JSON.parse(asObject.text)).toEqual(comparison);
+    await call("pulso_check_tracking_plan", { appId: "app1", plan: JSON.stringify(plan) });
+    expect(calls.map(({ url, init }) => [init.method, url, JSON.parse(String(init.body))])).toEqual([
+      ["POST", "https://pulso.example.com/api/apps/app%2F1/plan-check", { plan, days: 7 }],
+      ["POST", "https://pulso.example.com/api/apps/app1/plan-check", { plan }],
+    ]);
+    for (const { init } of calls) {
+      expect(init.redirect).toBe("error");
+      const headers = new Headers(init.headers);
+      expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+      expect(headers.get("content-type")).toBe("application/json");
+    }
+    const { tools } = await (await connect({ apiToken: TOKEN })).client.listTools();
+    const tool = tools.find((t) => t.name === "pulso_check_tracking_plan");
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tool?.inputSchema.required).toEqual(["appId", "plan"]);
+  });
+
+  it("validates the plan before checking it", async () => {
+    const { calls, fetch } = fakeFetch(() => reply({}));
+    const { call } = await connect({ apiToken: TOKEN, fetch });
+    const many = (count: number, make: (i: number) => [string, unknown]) =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => make(i)));
+    const cases: [Record<string, unknown>, string][] = [
+      [{ appId: "app1", plan: { "Bad-Name": {} } }, "Bad-Name"],
+      [{ appId: "app1", plan: { buy: { price: "float" } } }, "buy"],
+      [{ appId: "app1", plan: "{not json" }, "Invalid JSON"],
+      [{ appId: "app1", plan: {} }, "List at least one event"],
+      [{ appId: "app1", plan: many(201, (i) => [`e${i}`, {}]) }, "at most 200 events"],
+      [{ appId: "app1", plan: { buy: many(51, (i) => [`p${i}`, "string"]) } }, "at most 50 props"],
+      [{ appId: "app1", plan: { buy: {} }, days: 91 }, ""],
+      [{ appId: "app1", plan: { buy: {} }, days: 0 }, ""],
+    ];
+    for (const [args, message] of cases) {
+      const { result, text } = await call("pulso_check_tracking_plan", args);
+      expect(result.isError).toBe(true);
+      expect(text).toContain(message);
+    }
+    expect(calls).toHaveLength(0);
+    const limits = { appId: "app1", plan: { ...many(199, (i) => [`e${i}`, {}]), buy: many(50, (i) => [`p${i}`, "string"]) } };
+    expect((await call("pulso_check_tracking_plan", { ...limits, days: 90 })).result.isError).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("explains plan check refusals as read failures", async () => {
+    const respond = async (status: number, body: unknown = {}) => {
+      const { call } = await connect({ apiToken: TOKEN, fetch: fakeFetch(() => reply(body, status)).fetch });
+      const outcome = await call("pulso_check_tracking_plan", { appId: "app1", plan: { buy: {} } });
+      expect(outcome.result.isError).toBe(true);
+      return outcome.text;
+    };
+    const forbidden = await respond(403, { error: "forbidden" });
+    expect(forbidden).toContain("lacks the read scope");
+    expect(forbidden).not.toContain("write");
+    expect(await respond(404)).toContain("limited to other apps");
+    expect(await respond(413)).toContain("too large");
+    expect(await respond(400, { error: "Invalid tracking plan", detail: `plan.buy: ${TOKEN}` })).toBe(
+      "Pulso returned HTTP 400 for POST /api/apps/app1/plan-check: Invalid tracking plan: plan.buy: [redacted]",
+    );
+    const { call } = await connect({
+      apiToken: TOKEN,
+      fetch: fakeFetch(() => {
+        throw new Error("offline");
+      }).fetch,
+    });
+    expect((await call("pulso_check_tracking_plan", { appId: "app1", plan: { buy: {} } })).text).toStartWith(
+      "Could not read /api/apps/app1/plan-check",
+    );
   });
 
   it("sends the API token instead of the admin token when both are given", async () => {

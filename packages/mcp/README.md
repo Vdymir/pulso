@@ -121,16 +121,17 @@ Always available:
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`              | File name, usage example and the generated helper source (`track_<event>` helpers).           |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                               | Sends one protocol v1 `track` event to `POST /v1/ingest` and reports whether it was accepted. |
 
-Read-only data tools, registered only when a token is set. They issue `GET` requests to the dashboard API:
+Read-only data tools, registered only when a token is set. They issue `GET` requests to the dashboard API, except `pulso_check_tracking_plan`, which sends the plan in a `POST` that only reads:
 
-| Tool                 | Arguments                                                                 | Result                                                                 |
-| -------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `pulso_list_apps`    | none                                                                      | Apps the token can read: ID, name, public key, RevenueCat webhook URL. |
-| `pulso_app_overview` | `appId`, `days?` (1–365, default 30)                                      | Users, sessions, crash-free rates and revenue summary.                 |
-| `pulso_live_events`  | `appId`                                                                   | The latest 50 events. Use it to verify a new integration.              |
-| `pulso_list_issues`  | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                            |
-| `pulso_sdk_health`   | `appId`                                                                   | Accepted and rejected events, latency and updates by SDK and platform. |
-| `pulso_list_flags`   | `appId`                                                                   | Feature flag definitions with defaults, rules and rollouts.            |
+| Tool                        | Arguments                                                                 | Result                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pulso_list_apps`           | none                                                                      | Apps the token can read: ID, name, public key, RevenueCat webhook URL.                          |
+| `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                      | Users, sessions, crash-free rates and revenue summary.                                          |
+| `pulso_live_events`         | `appId`                                                                   | The latest 50 events. Use it to verify a new integration.                                       |
+| `pulso_list_issues`         | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                                                     |
+| `pulso_sdk_health`          | `appId`                                                                   | Accepted and rejected events, latency and updates by SDK and platform.                          |
+| `pulso_list_flags`          | `appId`                                                                   | Feature flag definitions with defaults, rules and rollouts.                                     |
+| `pulso_check_tracking_plan` | `appId`, `plan`, `days?` (1–90, default 30)                               | Compares the plan with stored `track` events: missing events, prop drift and unexpected events. |
 
 Surveys, experiments and attribution, also read-only:
 
@@ -153,7 +154,7 @@ Write tools, registered only when `PULSO_MCP_WRITES=1` is set with `PULSO_API_TO
 
 `pulso_list_issues` returns issue summaries (message, culprit, counts, releases) as the SDKs sent them, without stacks. Source maps, R8 mappings, dSYMs and ELF symbols are applied only when an issue is opened in the dashboard.
 
-HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool), and 404 an unknown app or ID, or an app outside the token's apps.
+HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool; the plan check is a read), and 404 an unknown app or ID, or an app outside the token's apps.
 
 ### Resources
 
@@ -172,7 +173,7 @@ Bundled documentation, readable without network access:
 
 - **Apps only get the public key.** `pulso_send_test_event` accepts only `pk_…` values, so an API token cannot be sent through it. Never embed an API token or the admin token in an app.
 - **Do not give the agent the admin token.** The server's `ADMIN_TOKEN` grants full access. `PULSO_ADMIN_TOKEN` still works but is deprecated. Use an API token with only the `read` scope, limited to the needed apps; the server rejects writes (403) and other apps (404). Tokens expire (90 days by default) and can be revoked under **Access**.
-- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only send `GET` requests. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
+- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only read: `GET` requests, and the plan check `POST`, which changes nothing. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
 - **The token stays out of the conversation.** It is read from the environment, sent only in the `Authorization` header, never accepted as a tool argument, and scrubbed from tool output. Redirects are refused, and `pulso_list_apps` omits webhook secrets.
 - **Keep it out of source control.** Reference `${PULSO_API_TOKEN}` (or your client's equivalent) in committed config files, and store the value in your shell environment or a secret manager.
 - **Data exposure.** Live events, issues and survey text answers contain whatever your apps and their users send. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
