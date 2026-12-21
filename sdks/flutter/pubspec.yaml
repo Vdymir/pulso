@@ -1,6 +1,6 @@
 name: pulso_sdk
 description: Pulso analytics, identity, performance and feature flags for Flutter.
-version: 0.5.1
+version: 0.6.0
 environment:
   sdk: ">=3.5.0 <4.0.0"
   flutter: ">=3.24.0"

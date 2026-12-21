@@ -95,7 +95,7 @@ test("missing provenance, repository and license fail", () =>
 
 test("the repository declares one version, and tags must match it", () => {
   expect(checkVersions()).toEqual([]);
-  expect(checkVersions("v99.0.0")).toContain("packages/sdk/package.json: 0.5.1, expected 99.0.0 from v99.0.0");
+  expect(checkVersions("v99.0.0")).toContain("packages/sdk/package.json: 0.6.0, expected 99.0.0 from v99.0.0");
   expect(checkVersions("release-1")).toContain("release-1: tags look like v1.2.3");
 });
 

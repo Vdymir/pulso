@@ -926,7 +926,7 @@ class Pulso(
                     put("protocol", 1)
                     put("language", "kotlin")
                     put("name", "pulso-kmp")
-                    put("version", "0.5.1")
+                    put("version", "0.6.0")
                 }
                 put("events", JsonArray(batch))
             }
