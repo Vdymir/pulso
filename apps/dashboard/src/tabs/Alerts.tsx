@@ -564,7 +564,7 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
                       key: "actions",
                       label: tr("Actions", "Acciones"),
                       render: (r: AlertRule) => (
-                        <span className="row">
+                        <span className="row actions">
                           <button
                             type="button"
                             aria-label={tr(`Edit ${r.name}`, `Editar ${r.name}`)}

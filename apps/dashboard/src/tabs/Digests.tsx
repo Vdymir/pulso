@@ -321,7 +321,7 @@ export const Digests = ({
                     key: "actions",
                     label: tr("Actions", "Acciones"),
                     render: (d: Digest) => (
-                      <span className="row">
+                      <span className="row actions">
                         <button
                           type="button"
                           disabled={busy}
