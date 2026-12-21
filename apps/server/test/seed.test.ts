@@ -21,10 +21,11 @@ const totals = () =>
     count(`SELECT COUNT(*) n FROM ${table}`),
   );
 
+// Seeding all three apps can exceed Bun’s five-second default on shared CI runners.
 beforeAll(() => {
   db = openDb(join(dir, "demo.db"));
   first = seedDemo(db, { scale: 0.2 });
-});
+}, 30_000);
 afterAll(() => {
   db.close();
   rmSync(dir, { recursive: true, force: true });
