@@ -6,11 +6,28 @@ Cada SDK nativo reenvía lo que el sistema operativo registró sobre ejecuciones
 
 | Informe                              | Tipo                                 | Fatal | Origen                                                                                          |
 | ------------------------------------ | ------------------------------------ | ----- | ----------------------------------------------------------------------------------------------- |
-| Cierre en Android                    | `AndroidCrash`, `AndroidNativeCrash` | Sí    | ApplicationExitInfo, Android 11+ (sin pila)                                                     |
+| Cierre en Android                    | `AndroidCrash`, `AndroidNativeCrash` | Sí    | ApplicationExitInfo, Android 11+. Fallos nativos en Android 12+: señal e hilo que falló         |
 | ANR en Android                       | `ANR`                                | Sí    | ApplicationExitInfo, Android 11+: el motivo del sistema y el hilo principal del volcado del ANR |
 | Bloqueo del hilo principal (Android) | `AppHang`                            | No    | `monitorHangs()` en la app en ejecución (Kotlin y KMP), con la pila del hilo bloqueado          |
 | Cierre en Apple                      | `MetricKitCrash`                     | Sí    | MetricKit, iOS 14+ y macOS 12+: excepción, señal y frames del hilo que falló                    |
 | Bloqueo en Apple                     | `AppHang`                            | No    | Diagnósticos de bloqueo de MetricKit: duración y frames del hilo principal                      |
+
+## Fallos nativos en Android
+
+En Android 12 y posteriores, Android guarda un tombstone de cada fallo nativo y lo devuelve con el registro de salida. El SDK lo lee en el siguiente arranque y solo envía:
+
+- la señal y su código, la causa que encontró el sistema (como `null pointer dereference`) y los primeros 300 caracteres del mensaje de abort, como mensaje del error;
+- los frames del hilo que falló, con el formato de frames nativos del protocolo: `at <biblioteca> + 0x<offset> {<build ID GNU>} (<función>+<offset>)`. La biblioteca es su nombre de archivo, sin la ruta de instalación.
+
+Los registros, la memoria, los demás hilos, los mapas de memoria, los logs y los archivos abiertos del tombstone nunca se envían. Sube las bibliotecas nativas sin strip y los archivos `.symbols` de Flutter con `pulso upload-symbols` para que el servidor resuelva archivos y líneas ([Simbolización nativa](symbolication.es.md)).
+
+Por ejemplo, un `AndroidNativeCrash` con el mensaje `SIGSEGV (SEGV_MAPERR): null pointer dereference` y este stack:
+
+```text
+  at libcheckout.so + 0x604 {dbfdf43ad8cb33430e9a822e9146121d2cce4a4f} (charge+12)
+  at libcheckout.so + 0x628 {dbfdf43ad8cb33430e9a822e9146121d2cce4a4f} (pay+20)
+  at libc.so + 0x552cc {1b9fecf834d610f77e641f026ca7269b} (__libc_init+116)
+```
 
 ## Builds exactas
 
@@ -62,6 +79,6 @@ En Apple los bloqueos llegan por MetricKit: los captura con menos coste que un v
 
 - MetricKit entrega los informes con retraso, normalmente una vez al día, y los fecha al final de su intervalo. Aquí solo se envía el hilo que falló o se bloqueó.
 - Los diagnósticos de cierres y bloqueos de MetricKit existen desde iOS 14, pero el paquete de Swift, el plugin de Flutter y el módulo de Expo (`@vdymirlabs/pulso-native`) requieren iOS 15.
-- Android solo registra salidas del proceso principal. Las trazas de ANR se recortan al hilo principal y a 10.000 caracteres. Los cierres de Android no traen pila; usa `installCrashHandler()` para los fallos de la JVM.
+- Android solo registra salidas del proceso principal. Las trazas de ANR se recortan al hilo principal y a 10.000 caracteres. Los cierres por fallos de Java no traen pila; usa `installCrashHandler()` para los fallos de la JVM. Los cierres por fallos nativos no traen pila en Android 11.
 - El vigilante de la app captura la pila cuando se supera el umbral, que puede ser después de que empezara el trabajo lento. No existe en Swift, Flutter (isolate de Dart) ni en JavaScript de React Native; ahí se usan los informes del sistema.
 - Ninguno detecta todos los cierres o bloqueos. No cubren las terminaciones del sistema en segundo plano, los cierres por falta de memoria ni los del watchdog durante el arranque.

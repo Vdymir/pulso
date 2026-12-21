@@ -25,16 +25,16 @@ const appleStack = [
   `  at libdyld.dylib + 0x1a2c {${SYSTEM}}`,
 ].join("\n");
 
-// The fixture library's GNU build ID, and addresses of its frames: the faulting load in charge(), then the
-// call instructions in pay() and checkout(), as an Android tombstone reports them (llvm-objdump -d).
+// The fixture library's GNU build ID, and the stack the Android SDKs build from a real tombstone of a crash in
+// it (protocol/fixtures/tombstones/segv.pb): the faulting load in charge(), then the call instructions in pay()
+// and checkout(), already adjusted by the device's unwinder.
 const BUILD_ID = "dbfdf43ad8cb33430e9a822e9146121d2cce4a4f";
-const LIBC = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+const LIBC = "1b9fecf834d610f77e641f026ca7269b";
 const tombstoneStack = [
-  "AndroidNativeCrash: SIGSEGV (SEGV_MAPERR)",
-  `  at libcheckout.so + 0x604 {${BUILD_ID}}`,
-  `  at libcheckout.so + 0x628 {${BUILD_ID}}`,
+  `  at libcheckout.so + 0x604 {${BUILD_ID}} (charge+12)`,
+  `  at libcheckout.so + 0x628 {${BUILD_ID}} (pay+20)`,
   `  at libcheckout.so + 0x664 {${BUILD_ID}} (checkout+40)`,
-  `  at libc.so + 0x5a2c8 {${LIBC}} (__libc_init+92)`,
+  `  at libc.so + 0x552cc {${LIBC}} (__libc_init+116)`,
 ].join("\n");
 // A Dart stack from a Flutter build with --split-debug-info, with the fixture library standing in for the
 // .symbols file: Dart frames carry return addresses, so each points just after its call.
@@ -343,12 +343,11 @@ describe("ELF and Dart symbolication", () => {
       const latest = (await call(`/api/apps/${created.id}/issues/${before.issue_id}`)).body.latest;
       expect(latest.symbolication).toMatchObject({ kind: "elf", status: "partial", missing: [`libc.so ${LIBC}`] });
       expect(latest.stack.split("\n")).toEqual([
-        "AndroidNativeCrash: SIGSEGV (SEGV_MAPERR)",
         "  at charge (checkout.c:3) in libcheckout.so + 0x604",
         // Tombstone addresses of callers already point at the call, so they are not adjusted again.
         "  at pay (checkout.c:5) in libcheckout.so + 0x628",
         "  at checkout (checkout.c:9) in libcheckout.so + 0x664",
-        `  at libc.so + 0x5a2c8 {${LIBC}} (__libc_init+92)`,
+        `  at libc.so + 0x552cc {${LIBC}} (__libc_init+116)`,
       ]);
       expect(latest.rawStack).toBe(tombstoneStack);
     },

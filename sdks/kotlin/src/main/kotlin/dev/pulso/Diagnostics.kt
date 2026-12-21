@@ -60,7 +60,7 @@ object AndroidDiagnostics {
     }
 
     /** InputStream.readNBytes needs Android 13, and ANR exits exist since Android 11. */
-    private fun readAtMost(input: InputStream, limit: Int): String {
+    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (out.size() < limit) {
@@ -68,7 +68,7 @@ object AndroidDiagnostics {
             if (n < 0) break
             out.write(buffer, 0, n)
         }
-        return out.toString("UTF-8")
+        return out.toByteArray()
     }
 
     private fun manager(context: Any): Any =
@@ -117,11 +117,31 @@ object AndroidDiagnostics {
                         } ?: return@mapNotNull null
                     val build = parseSummary(optional("getProcessStateSummary") as? ByteArray)
                     val ts = get("getTimestamp") as Long
+                    if (reason == REASON_CRASH_NATIVE) {
+                        // Android 12+ keeps the tombstone of a native crash; only its crashing thread is sent.
+                        val tombstone =
+                            runCatching {
+                                    (optional("getTraceInputStream") as? InputStream)?.use {
+                                        Tombstone.read(readAtMost(it, 4_000_000))
+                                    }
+                                }
+                                .getOrNull()
+                        return@mapNotNull NativeCrash(
+                            type,
+                            ts,
+                            stack = tombstone?.stack,
+                            version = build?.first,
+                            message = tombstone?.message ?: "Native crash",
+                            build = build?.second,
+                        )
+                    }
                     if (reason != REASON_ANR)
                         return@mapNotNull NativeCrash(type, ts, version = build?.first, build = build?.second)
                     // The system's ANR dump holds every thread; the main thread is the one that hung.
                     val trace =
-                        (optional("getTraceInputStream") as? InputStream)?.use { readAtMost(it, 2_000_000) }
+                        (optional("getTraceInputStream") as? InputStream)?.use {
+                            readAtMost(it, 2_000_000).toString(Charsets.UTF_8)
+                        }
                     val description = (optional("getDescription") as? String)?.take(300)
                     NativeCrash(
                         type,

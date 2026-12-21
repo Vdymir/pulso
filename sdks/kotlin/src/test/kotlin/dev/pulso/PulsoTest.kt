@@ -94,12 +94,13 @@ class PulsoTest {
         val processName: String,
         private val summary: ByteArray? = null,
         private val trace: String? = null,
+        private val bytes: ByteArray? = null,
     ) {
         fun getProcessStateSummary() = summary
 
         fun getDescription() = if (reason == 6) "Input dispatching timed out" else null
 
-        fun getTraceInputStream() = trace?.byteInputStream()
+        fun getTraceInputStream() = (bytes ?: trace?.toByteArray())?.inputStream()
     }
 
     class FakeManager(private val exits: List<FakeExit>) {
@@ -213,6 +214,51 @@ class PulsoTest {
           native: #00 pc 000a1b2c  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+28)
         """
             .trimIndent()
+
+    /** Real tombstones from an Android 15 emulator, shared by the Android SDK tests. */
+    private fun tombstone(name: String) = File("../../protocol/fixtures/tombstones/$name.pb").readBytes()
+
+    @Test
+    fun nativeCrashExitsKeepOnlyTheCrashingThreadOfTheirTombstone() {
+        val library = "dbfdf43ad8cb33430e9a822e9146121d2cce4a4f"
+        val libc = "1b9fecf834d610f77e641f026ca7269b"
+        val context =
+            FakeContext(
+                listOf(
+                    FakeExit(5, 400, "dev.app", AndroidDiagnostics.summary("1.4.0", "42"), bytes = tombstone("segv")),
+                    FakeExit(5, 300, "dev.app", bytes = tombstone("abort")),
+                    FakeExit(5, 200, "dev.app", bytes = byteArrayOf(0x0a, 0x7f, 0x01)),
+                    FakeExit(5, 100, "dev.app"),
+                )
+            )
+        val (segv, abort, broken, missing) = AndroidDiagnostics.exitCrashes(context, sdk = 31)
+        assertEquals("SIGSEGV (SEGV_MAPERR): null pointer dereference", segv.message)
+        // The offsets the server resolves with the library's symbols: rel_pc is already adjusted.
+        assertEquals(
+            listOf(
+                "  at libcheckout.so + 0x604 {$library} (charge+12)",
+                "  at libcheckout.so + 0x628 {$library} (pay+20)",
+                "  at libcheckout.so + 0x664 {$library} (checkout+40)",
+                "  at libc.so + 0x552cc {$libc} (__libc_init+116)",
+            ),
+            segv.stack!!.lines(),
+        )
+        assertEquals("1.4.0" to "42", segv.version to segv.build)
+        assertEquals("SIGABRT (SI_QUEUE): Abort message: 'checkout: negative total'", abort.message)
+        assertEquals("  at libc.so + 0x5b6d4 {$libc} (abort+168)", abort.stack!!.lines().first())
+        assertTrue("  at checkout-abort + 0x7c0 {97302b8e331dbde81159a6a0b523586503ac09e2} (validate+20)" in abort.stack!!)
+        // Only frames of the crashing thread: no paths, registers, memory, maps, other threads or build fingerprint.
+        for (report in listOf(segv, abort))
+            for (secret in listOf("/data/", "/apex/", "x0", "[anon", "google/sdk_gphone", "dev/__properties__"))
+                assertFalse(secret in report.stack!! || secret in report.message, secret)
+        // A malformed or missing tombstone still reports the crash, without a stack.
+        assertEquals("Native crash" to null, broken.message to broken.stack)
+        assertEquals("Native crash" to null, missing.message to missing.stack)
+        // A tombstone cut anywhere never throws, and keeps the frames read before the cut.
+        val bytes = tombstone("segv")
+        for (size in 0..bytes.size step 7) Tombstone.read(bytes.copyOf(size))
+        assertNull(Tombstone.read(ByteArray(0)))
+    }
 
     @Test
     fun anrExitsKeepTheMainThreadAndTheirOwnBuild() {

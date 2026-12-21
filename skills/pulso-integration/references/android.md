@@ -147,7 +147,9 @@ load.end()
   report on the next launch. Install it after other crash SDKs if you want both to run.
 - `collectNativeCrashes(context)` (extension in `dev.pulso`) reads ApplicationExitInfo on
   Android 11+ via reflection: native crashes (`AndroidNativeCrash`) and, only when the handler is
-  not installed, Java crashes (`AndroidCrash`). No stacks; each exit is forwarded once; needs crash
+  not installed, Java crashes (`AndroidCrash`). Java crashes carry no stack; native crashes on
+  Android 12+ carry the signal and the crashing thread's frames from the tombstone (upload
+  unstripped `.so` files with `pulso upload-symbols`). Each exit is forwarded once; needs crash
   consent; not attributed to a user/session. Returns `Future<Int>`. ANRs (`ANR`) are forwarded too,
   with the system's reason and the main thread of the ANR trace. It also stores the running
   version and build with the process exit record, so later reports name the build they ran in.

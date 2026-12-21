@@ -4,13 +4,30 @@ Every native SDK forwards what the operating system recorded about earlier runs:
 
 [Versión en español](native-diagnostics.es.md)
 
-| Report                   | Type                                 | Fatal | Source                                                                                     |
-| ------------------------ | ------------------------------------ | ----- | ------------------------------------------------------------------------------------------ |
-| Android crash            | `AndroidCrash`, `AndroidNativeCrash` | Yes   | ApplicationExitInfo, Android 11+ (no stack)                                                |
-| Android ANR              | `ANR`                                | Yes   | ApplicationExitInfo, Android 11+: the system's reason and the main thread of its ANR dump  |
-| Android main thread hang | `AppHang`                            | No    | `monitorHangs()` in the running app (Kotlin and KMP), with the blocked main thread's stack |
-| Apple crash              | `MetricKitCrash`                     | Yes   | MetricKit, iOS 14+ and macOS 12+: exception, signal and the crashed thread's frames        |
-| Apple hang               | `AppHang`                            | No    | MetricKit hang diagnostics: duration and the main thread's frames                          |
+| Report                   | Type                                 | Fatal | Source                                                                                      |
+| ------------------------ | ------------------------------------ | ----- | ------------------------------------------------------------------------------------------- |
+| Android crash            | `AndroidCrash`, `AndroidNativeCrash` | Yes   | ApplicationExitInfo, Android 11+. Native crashes on Android 12+: signal and crashing thread |
+| Android ANR              | `ANR`                                | Yes   | ApplicationExitInfo, Android 11+: the system's reason and the main thread of its ANR dump   |
+| Android main thread hang | `AppHang`                            | No    | `monitorHangs()` in the running app (Kotlin and KMP), with the blocked main thread's stack  |
+| Apple crash              | `MetricKitCrash`                     | Yes   | MetricKit, iOS 14+ and macOS 12+: exception, signal and the crashed thread's frames         |
+| Apple hang               | `AppHang`                            | No    | MetricKit hang diagnostics: duration and the main thread's frames                           |
+
+## Android native crashes
+
+On Android 12 and later, Android keeps a tombstone for each native crash and returns it with the exit record. The SDK reads it on the next launch and sends only:
+
+- the signal and its code, the cause the system found (such as `null pointer dereference`) and the first 300 characters of the abort message, as the error message;
+- the frames of the crashing thread, in the protocol's native frame format: `at <library> + 0x<offset> {<GNU build ID>} (<function>+<offset>)`. The library is its file name without the install path.
+
+Registers, memory, other threads, memory maps, logs and open files in the tombstone are never sent. Upload the unstripped native libraries and Flutter `.symbols` files with `pulso upload-symbols` so the server can resolve file names and lines ([Native symbolication](symbolication.md)).
+
+For example, an `AndroidNativeCrash` with the message `SIGSEGV (SEGV_MAPERR): null pointer dereference` and this stack:
+
+```text
+  at libcheckout.so + 0x604 {dbfdf43ad8cb33430e9a822e9146121d2cce4a4f} (charge+12)
+  at libcheckout.so + 0x628 {dbfdf43ad8cb33430e9a822e9146121d2cce4a4f} (pay+20)
+  at libc.so + 0x552cc {1b9fecf834d610f77e641f026ca7269b} (__libc_init+116)
+```
 
 ## Exact builds
 
@@ -62,6 +79,6 @@ Apple apps rely on MetricKit for hangs: it captures them with lower overhead tha
 
 - MetricKit delivers reports late, usually once a day, and dates them at the end of its reporting interval. It reports only the crashed or hung thread here.
 - MetricKit crash and hang diagnostics exist since iOS 14, but the Swift package, the Flutter plugin and the Expo module (`@vdymirlabs/pulso-native`) require iOS 15.
-- Android records exits only for the main process. ANR traces are truncated to the main thread and 10,000 characters. Android crash exits carry no stack; use `installCrashHandler()` for JVM crashes.
+- Android records exits only for the main process. ANR traces are truncated to the main thread and 10,000 characters. Java crash exits carry no stack; use `installCrashHandler()` for JVM crashes. Native crash exits carry no stack on Android 11.
 - The in-app watchdog reports the stack at the moment the threshold passes, which may be after the slow work started. It is not available in Swift, Flutter (Dart isolate) or React Native JavaScript; those rely on the operating system reports.
 - None of these report every crash or hang. Background terminations by the system, out-of-memory kills and watchdog kills during launch are not covered.
