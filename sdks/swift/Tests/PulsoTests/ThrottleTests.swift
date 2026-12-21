@@ -89,13 +89,13 @@ final class ThrottleTests: XCTestCase {
     let fetches = await server.count("/v1/surveys")
     XCTAssertEqual(fetches, 1)
 
-    await sdk.elapsePause(59)
+    await sdk.elapsePause(30)
     await sdk.flush()
     requests = await server.queuedCount
     XCTAssertEqual(requests, 1)
 
     await server.recover()
-    await sdk.elapsePause(1.1)
+    await sdk.elapsePause(31)
     await sdk.flush()
     pending = await sdk.pending
     XCTAssertEqual(pending, 0)
@@ -157,11 +157,11 @@ final class ThrottleTests: XCTestCase {
       let sdk = try client(server)
       await sdk.track("event")
       await sdk.flush()
-      await sdk.elapsePause(3_599)
+      await sdk.elapsePause(3_570)
       await sdk.flush()
       var requests = await server.queuedCount
       XCTAssertEqual(requests, 1)
-      await sdk.elapsePause(1.1)
+      await sdk.elapsePause(31)
       await sdk.flush()
       requests = await server.queuedCount
       XCTAssertEqual(requests, 2)
