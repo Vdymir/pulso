@@ -95,6 +95,11 @@ class Pulso(
     private var sent = 0
     private var nativeCursor = 0L
     internal var handlesFatal = false
+    /** Whether the host restored earlier state for this client. */
+    private val preexisting = restored != null
+    private var releaseVersion: String? = null
+    private var releaseBuild: String? = null
+    private var launched = false
     val pending
         get() = events.size
 
@@ -130,6 +135,8 @@ class Pulso(
             crashes = state["crashes"]?.jsonPrimitive?.boolean ?: enabled
             performance = state["performance"]?.jsonPrimitive?.boolean ?: enabled
             nativeCursor = state["nativeCursor"]?.jsonPrimitive?.long ?: 0L
+            releaseVersion = state["appVersion"]?.jsonPrimitive?.contentOrNull
+            releaseBuild = state["appBuild"]?.jsonPrimitive?.contentOrNull
             if (enabled) {
                 anonymous = state.getValue("anonymous").jsonPrimitive.content
                 user = state["user"]?.jsonPrimitive?.content
@@ -154,6 +161,8 @@ class Pulso(
                     put("crashes", crashes)
                     put("performance", performance)
                     put("nativeCursor", nativeCursor)
+                    releaseVersion?.let { put("appVersion", it) }
+                    releaseBuild?.let { put("appBuild", it) }
                     if (enabled) {
                         put("anonymous", anonymous)
                         user?.let { put("user", it) }
@@ -591,6 +600,57 @@ class Pulso(
                 putJsonObject("props") { props.forEach { (key, value) -> put(key, value) } }
             },
         )
+    }
+
+    /** Record a reserved lifecycle event with only its own props: no super properties. */
+    private fun reserved(name: String, props: JsonObject = empty) {
+        if (kotlin.random.Random.nextDouble() >= (eventSampleRates[name] ?: 1.0)) return
+        record(
+            "track",
+            buildJsonObject {
+                put("name", name)
+                put("props", props)
+            },
+        )
+    }
+
+    /**
+     * Once per launch: `app_installed` or `app_updated` when the stored version and build differ from
+     * [appVersion] and [buildNumber], then the cold `app_opened`. Detection needs a known version.
+     */
+    internal fun recordLaunch() {
+        if (launched || closed) return
+        launched = true
+        val current = appVersion
+        if (current != null) {
+            val previous = releaseVersion
+            val previousBuild = releaseBuild
+            val props = buildJsonObject {
+                put("version", current.take(100))
+                buildNumber?.let { put("build", it.take(100)) }
+                if (previous != null) {
+                    put("previousVersion", previous.take(100))
+                    previousBuild?.let { put("previousBuild", it.take(100)) }
+                }
+            }
+            if (previous != null) {
+                if (previous != current || previousBuild != buildNumber) reserved("app_updated", props)
+            } else if (!preexisting) {
+                // Without restored state this is the first launch with Pulso, not an SDK upgrade.
+                reserved("app_installed", props)
+            }
+            releaseVersion = current
+            releaseBuild = buildNumber
+            save()
+        }
+        reserved("app_opened", buildJsonObject { put("fromBackground", false) })
+    }
+
+    internal fun appOpened() = reserved("app_opened", buildJsonObject { put("fromBackground", true) })
+
+    internal fun appBackgrounded() {
+        reserved("app_backgrounded")
+        background()
     }
 
     fun linkRevenueCat(id: String) =

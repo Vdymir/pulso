@@ -56,6 +56,11 @@ class Pulso(
     private val base = endpoint.trimEnd('/')
     private val key = URLEncoder.encode(publicKey, "UTF-8")
     private val file = directory?.let { File(it, "pulso-$key.json") }
+    /** Whether this key had stored state before this process created the client. */
+    private val preexisting = file?.isFile == true
+    private var releaseVersion: String? = null
+    private var releaseBuild: String? = null
+    private var launched = false
     private val worker =
         Executors.newSingleThreadScheduledExecutor { r ->
             Thread(r, "Pulso").apply { isDaemon = true }
@@ -145,6 +150,8 @@ class Pulso(
                 crashes = state.optBoolean("crashes", true)
                 performance = state.optBoolean("performance", true)
                 nativeCursor = state.optLong("nativeCursor", 0)
+                releaseVersion = state.optString("appVersion").ifEmpty { null }
+                releaseBuild = state.optString("appBuild").ifEmpty { null }
                 val messages = state.optJSONArray("feedback") ?: JSONArray()
                 if (enabled) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
                 val saved = state.getJSONArray("events")
@@ -176,6 +183,8 @@ class Pulso(
                     .put("crashes", crashes)
                     .put("performance", performance)
                     .put("nativeCursor", nativeCursor)
+                    .put("appVersion", releaseVersion)
+                    .put("appBuild", releaseBuild)
                     .put("feedback", JSONArray(outbox))
                     .put("events", JSONArray(queue))
                     .toString()
@@ -675,6 +684,47 @@ class Pulso(
     fun trackCampaign(campaign: PulsoCampaign) = enqueue {
         val props = campaign.props() ?: return@enqueue
         record("track", JSONObject().put("name", "campaign_open").put("props", JSONObject(props)))
+    }
+
+    /** Record a reserved lifecycle event with only its own props: no super properties. */
+    private fun reserved(name: String, props: JSONObject) {
+        if (kotlin.random.Random.nextDouble() >= (eventSampleRates[name] ?: 1.0)) return
+        record("track", JSONObject().put("name", name).put("props", props))
+    }
+
+    /**
+     * Once per launch: `app_installed` or `app_updated` when the stored version and build differ from
+     * this client's, then the cold `app_opened`. Detection needs a directory and a version.
+     */
+    internal fun recordLaunch() = enqueue {
+        if (launched) return@enqueue
+        launched = true
+        val current = version
+        if (current != null && file != null) {
+            val props = JSONObject().put("version", current.take(100)).put("build", buildNumber?.take(100))
+            val previous = releaseVersion
+            if (previous != null) {
+                if (previous != current || releaseBuild != buildNumber)
+                    reserved(
+                        "app_updated",
+                        props.put("previousVersion", previous.take(100)).put("previousBuild", releaseBuild?.take(100)),
+                    )
+            } else if (!preexisting) {
+                // Without earlier state this is the first launch with Pulso, not an SDK upgrade.
+                reserved("app_installed", props)
+            }
+            releaseVersion = current
+            releaseBuild = buildNumber
+            persist()
+        }
+        reserved("app_opened", JSONObject().put("fromBackground", false))
+    }
+
+    internal fun appOpened() = enqueue { reserved("app_opened", JSONObject().put("fromBackground", true)) }
+
+    internal fun appBackgrounded() {
+        enqueue { reserved("app_backgrounded", JSONObject()) }
+        background()
     }
 
     fun pendingFeedback() = worker.submit<Int> { outbox.size }

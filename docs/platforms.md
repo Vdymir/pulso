@@ -23,6 +23,34 @@ The new clients are source integrations. See [samples](../examples/README.md) fo
 
 Call these once at startup. Each report is forwarded once, needs crash consent and is not attributed to the current user or session. Android also forwards ANRs with the main thread of their trace, and MetricKit also forwards hangs. On Android, `client.monitorHangs()` (Kotlin) or `monitorMainThreadHangs(worker)` (KMP) reports a blocked main thread while the app runs. Pass the build number (`buildNumber`) so reports match the exact build; see [ANRs, hangs and native stacks](native-diagnostics.md). MetricKit delivers reports late and dates them at the end of its reporting interval. Android Java crash exits carry no stack; native crash exits on Android 12+ carry the signal and the crashing thread's frames. With the Android crash handler active, Java exits are skipped because the handler already sent the stack. None of these guarantee coverage of every native crash.
 
+## Autocapture
+
+Autocapture is off by default. Without it, the clients send exactly what your code records. Turn it on once at launch:
+
+| Client               | Turn it on                                                                              | Screens                                              |
+| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Swift                | `let stop = await client.enableAutocapture()` (or `[.screens]`, `[.lifecycle]`)         | UIKit view controllers; SwiftUI keeps manual screens |
+| Android (Kotlin)     | `val stop = client.enableAutocapture(application, screens = true, lifecycle = true)`    | Resumed activities                                   |
+| Flutter              | `final stop = client.enableAutocapture();`                                              | Already recorded by `navigatorObserver`              |
+| Kotlin Multiplatform | `enableAutocapture(application, worker)` on Android, `enableAutocapture(worker)` on iOS | Resumed activities on Android; manual on iOS         |
+
+Each call returns a function that stops autocapture.
+
+**Screens** are ordinary `screen` events named after the class without its module or generic arguments: `CheckoutViewController` on iOS, `CheckoutActivity` on Android. `excludeScreens` and the usual route normalization apply, and a screen with the same name as the previous one is skipped. On iOS, container controllers (navigation, tab bar, page and split view controllers), `UIHostingController` and classes outside the app bundle are skipped, so SwiftUI apps keep calling `screen`. Kotlin Multiplatform on iOS captures no screens.
+
+**Lifecycle** events are reserved `track` events:
+
+| Event              | Props                                                  | When                                                                    |
+| ------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `app_installed`    | `version`, `build`                                     | First launch with Pulso, before the first `app_opened`                  |
+| `app_updated`      | `version`, `build`, `previousVersion`, `previousBuild` | The version or build differs from the one stored at the previous launch |
+| `app_opened`       | `fromBackground` (boolean)                             | `false` on the cold start, `true` on each return to the foreground      |
+| `app_backgrounded` | none                                                   | The app goes to the background; the client then runs `background()` too |
+
+The clients store the version and build with their other Pulso state. When no version is stored but the client already had state, such as an anonymous ID from an app that used Pulso before autocapture, nothing is sent, so upgrading the SDK never looks like an install. Detection is skipped when the version is unknown: pass `version` (Android), `appVersion` (Flutter, Kotlin Multiplatform) and `buildNumber`; Swift reads `CFBundleShortVersionString` and `CFBundleVersion`. On Android, the cold `app_opened` waits for the first activity, so a process started for background work opens nothing; call `enableAutocapture` in `Application.onCreate`. A configuration change such as a rotation is not a trip to the background. Kotlin Multiplatform hands callbacks to `worker`, which must run them on the client's worker, and detects installs only when the host restores state through `restored` and `persist`.
+
+The values are strings cut to 100 characters, and these events never carry super properties or other props. With lifecycle on, you no longer need to call `background()` yourself. Autocaptured events are analytics: they need analytics consent and follow sampling, `beforeSend`, sessions and `close()` like `track` and `screen`.
+
 ## Share a tracking plan
 
 Edit [events.json](../protocol/events.json). Event and property names must start with a lowercase ASCII letter and contain only lowercase letters, digits or underscores, up to 120 characters. Properties are required and support string, number and boolean. From the repository root run:

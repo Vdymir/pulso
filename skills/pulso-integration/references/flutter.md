@@ -129,6 +129,22 @@ With `observe: true` the client listens to app lifecycle: on `paused` it records
 rotates the session and flushes. Events also flush on a timer. `await pulso.flush()` sends now.
 `pulso.close()` only when the client is no longer needed (removes observers and handlers).
 
+## Autocapture (opt-in)
+
+Off by default. Screens already come from `navigatorObserver`; `enableAutocapture` adds lifecycle:
+
+```dart
+final stop = pulso.enableAutocapture();  // after Pulso.create, once at launch
+stop();                                  // stops autocapture
+```
+
+It sends `app_installed {version, build}` or `app_updated {version, build, previousVersion,
+previousBuild}` (from `appVersion` and `buildNumber`, skipped when `appVersion` is null), then
+`app_opened {fromBackground: false}`; later `app_backgrounded` on `paused` and
+`app_opened {fromBackground: true}` on the next `resumed`, and it ends the session on backgrounding
+even with `observe: false`. No `app_installed` when the app already had Pulso state. Everything needs
+analytics consent and follows sampling and `beforeSend`, like `track`.
+
 ## Feedback and debugging
 
 `await pulso.reportBug('Button does nothing')`, `await pulso.requestFeature('Dark mode')`,

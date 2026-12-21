@@ -135,10 +135,35 @@ MetricKit hangs are forwarded as non-fatal `AppHang` reports. Frames use the pro
 format with the image UUID, and `CFBundleVersion` is sent as the build number, so the exact build
 can be matched.
 
+## Autocapture (opt-in)
+
+Off by default. Turn it on once at launch, after creating the client:
+
+```swift
+// UIKit app: screens and lifecycle (.all = [.screens, .lifecycle])
+let stop = await pulso.enableAutocapture()
+// SwiftUI app: lifecycle only, keep calling screen(_:)
+let stop = await pulso.enableAutocapture([.lifecycle])
+
+stop()  // stops autocapture
+```
+
+- `.screens`: a `screen` event when a UIKit view controller appears, named after its class without
+  module or generic arguments (`CheckoutViewController`). Navigation, tab bar, page and split view
+  controllers, `UIHostingController` and classes outside the app bundle are skipped, so SwiftUI
+  apps keep calling `screen`. `excludeScreens` applies and repeated names are skipped.
+- `.lifecycle`: `app_installed {version, build}` or `app_updated {version, build, previousVersion,
+previousBuild}` (from `CFBundleShortVersionString` / `CFBundleVersion`), then
+  `app_opened {fromBackground: false}`; later `app_backgrounded` and `app_opened {fromBackground: true}`
+  from UIApplication notifications. On backgrounding it runs `background()` for you. No
+  `app_installed` when the app already had Pulso state before enabling it.
+- Everything needs analytics consent and follows sampling and `beforeSend`, like `track`.
+
 ## Flush and lifecycle
 
 Events batch and flush every ~5 s while pending. Call `await pulso.background()` when the scene goes
-to background (records `session_end`, rotates the session, flushes). `await pulso.flush()` sends now.
+to background (records `session_end`, rotates the session, flushes), unless lifecycle autocapture is
+on. `await pulso.flush()` sends now.
 UIKit: call `background()` from `sceneDidEnterBackground` / `applicationDidEnterBackground`.
 
 ## Debugging
