@@ -12,6 +12,9 @@ export interface PageContextValue {
   /** 1 on portfolio-level pages. Inside an app the first heading is the app's name. */
   level: 1 | 2;
   setCounts: (counts: Record<string, SectionCount>) => void;
+  /** Whether the page shows changes from the previous period. See `useCompared`. */
+  compared: boolean;
+  setCompared: (compared: boolean) => void;
 }
 export const PageContext = createContext<PageContextValue | null>(null);
 
@@ -29,10 +32,22 @@ export const PageHead = ({ title, children }: { title: string; children?: ReactN
   );
 };
 
-/** "Nov 22 to Dec 21": what the figures on the page cover. Add `compared` only on pages that show changes. */
-export const Period = ({ days, compared }: { days: number; compared?: boolean }) => (
-  <span className="period">{periodText(days, compared)}</span>
+/** "Nov 22 to Dec 21": what the figures on the page cover, and what they are compared with after `useCompared(true)`. */
+export const Period = ({ days }: { days: number }) => (
+  <span className="period">{periodText(days, useContext(PageContext)?.compared)}</span>
 );
+
+/**
+ * Tells `Period` whether the calling page shows changes. Pass true once there is a previous period to compare with, so
+ * a new app never claims a comparison it does not show.
+ */
+export const useCompared = (compared: boolean) => {
+  const setCompared = useContext(PageContext)?.setCompared;
+  useEffect(() => {
+    setCompared?.(compared);
+    return () => setCompared?.(false);
+  }, [setCompared, compared]);
+};
 
 export interface SectionCount {
   n: number;

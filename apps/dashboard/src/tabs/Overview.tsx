@@ -13,7 +13,7 @@ import { useApi, useExtra, usePrevious, useReleases } from "../hooks.ts";
 import { LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
 import { type Channel, crashFreeDomain, Recorder, RecorderTable } from "../recorder.tsx";
-import { Change, Facts, Loading, Section, useSectionCounts } from "../section.tsx";
+import { Change, Facts, Loading, Section, useCompared, useSectionCounts } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 
 type Day = Overview["daily"][number];
@@ -122,6 +122,7 @@ const Loaded = ({ app, data, loading }: { app: TabProps["app"]; data: Overview; 
   const revenue = useExtra(first ? `${base}/revenue?days=${days}` : null, isRevenue);
   const alerts = useExtra(first ? `${base}/alerts` : null, isAlerts);
   const sources = [releases, issues, payers, revenue, alerts];
+  useCompared(Object.keys(previous?.change ?? {}).length > 0);
 
   useSectionCounts({
     errors: {

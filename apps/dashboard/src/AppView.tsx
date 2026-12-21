@@ -50,8 +50,6 @@ const legacyTabs: Record<string, string> = {
 interface AppSection extends Omit<NavItem, "href"> {
   /** Shows the date range. */
   ranged?: boolean;
-  /** Its figures show how they changed, so the period says what they are compared with. */
-  compared?: boolean;
   Component: (props: TabProps) => React.ReactNode;
 }
 
@@ -60,7 +58,7 @@ const groups: { label: string | null; sections: AppSection[] }[] = [
   {
     label: null,
     sections: [
-      { id: "overview", en: "Overview", es: "Resumen", ranged: true, compared: true, Component: OverviewTab },
+      { id: "overview", en: "Overview", es: "Resumen", ranged: true, Component: OverviewTab },
       { id: "reports", en: "Reports", es: "Informes", Component: ReportsTab },
       { id: "live", en: "Live", es: "En vivo", Component: LiveTab },
     ],
@@ -133,7 +131,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
       tools={
         current.ranged && (
           <>
-            <Period days={days} compared={current.compared} />
+            <Period days={days} />
             <RangeFilter days={days} onChange={setDays} />
           </>
         )

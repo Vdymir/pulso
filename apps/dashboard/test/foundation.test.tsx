@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "bun:test";
 import { useState } from "react";
 import { DataTable } from "../src/charts.tsx";
 import { usePrevious, useReleases } from "../src/hooks.ts";
-import { Change, Menu, PageHead, Period, Section, Tabs, useSectionCounts } from "../src/section.tsx";
+import { Change, Menu, PageHead, Period, Section, Tabs, useCompared, useSectionCounts } from "../src/section.tsx";
 import { AccountContext, findItems, type NavGroup, PortfolioShell, Shell } from "../src/shell.tsx";
 
 afterEach(() => {
@@ -167,6 +167,25 @@ it("keeps the section when the app changes, and describes counts apart from the 
   await screen.findByRole("option", { name: "Other" });
   fireEvent.change(screen.getByRole("combobox", { name: "Switch app" }), { target: { value: "other" } });
   expect(window.location.hash).toBe("#/apps/other/errors");
+});
+
+it("names a comparison only while the page has one", () => {
+  vi.stubGlobal("fetch", async () => Response.json([]));
+  const Page = ({ compared }: { compared: boolean }) => {
+    useCompared(compared);
+    return null;
+  };
+  const shell = (compared: boolean) => (
+    <Shell app={{ id: "demo", name: "Demo" }} nav={nav} current="overview" title="Overview" tools={<Period days={7} />}>
+      <Page compared={compared} />
+    </Shell>
+  );
+  const { rerender } = render(shell(false));
+  expect(screen.queryByText(/compared with/)).toBeNull();
+  rerender(shell(true));
+  expect(screen.getByText(/compared with the 7 days before$/)).toBeTruthy();
+  rerender(shell(false));
+  expect(screen.queryByText(/compared with/)).toBeNull();
 });
 
 it("lists sections and the user while typing, and clears with Escape", () => {

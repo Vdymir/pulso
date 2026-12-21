@@ -74,6 +74,7 @@ export const Shell = ({
   children: ReactNode;
 }) => {
   const [counts, setCounts] = useState<Record<string, SectionCount>>({});
+  const [compared, setCompared] = useState(false);
   const id = useId();
   const list = useRef<HTMLElement>(null);
   const inApp = !!app;
@@ -117,8 +118,8 @@ export const Shell = ({
           )}
         </select>
       ) : null;
-    return { picker, level: inApp ? (2 as const) : (1 as const), setCounts };
-  }, [nav, current, label, inApp]);
+    return { picker, level: inApp ? (2 as const) : (1 as const), setCounts, compared, setCompared };
+  }, [nav, current, label, inApp, compared]);
 
   return (
     <div className="app">
