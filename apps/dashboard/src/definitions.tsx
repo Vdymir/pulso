@@ -162,13 +162,13 @@ export type MetricId = keyof typeof DEFINITIONS;
 /** What the reserved events that SDKs send on their own mean. Keep in sync with protocol/README.md. */
 const RESERVED_EVENTS: Record<string, () => string> = {
   campaign_open: () => tr("Campaign that brought this app open", "Campaña que trajo esta apertura de la app"),
-  app_installed: () => tr("First launch after install (autocapture)", "Primer arranque tras instalar (captura automática)"),
+  app_installed: () => tr("First launch after install (reserved name)", "Primer arranque tras instalar (nombre reservado)"),
   app_updated: () =>
-    tr("First launch after an app update (autocapture)", "Primer arranque tras actualizar la app (captura automática)"),
+    tr("First launch after an app update (reserved name)", "Primer arranque tras actualizar la app (nombre reservado)"),
   app_opened: () =>
-    tr("App opened or back from the background (autocapture)", "App abierta o de vuelta del segundo plano (captura automática)"),
-  app_backgrounded: () => tr("App sent to the background (autocapture)", "App enviada al segundo plano (captura automática)"),
-  element_clicked: () => tr("Click on a web link or button (autocapture)", "Clic en un enlace o botón web (captura automática)"),
+    tr("App opened or back from the background (reserved name)", "App abierta o de vuelta del segundo plano (nombre reservado)"),
+  app_backgrounded: () => tr("App sent to the background (reserved name)", "App enviada al segundo plano (nombre reservado)"),
+  element_clicked: () => tr("Click on a web link or button (reserved name)", "Clic en un enlace o botón web (nombre reservado)"),
 };
 
 /** A short description of a reserved event, or undefined for the app's own events. */

@@ -25,6 +25,8 @@ Call these once at startup. Each report is forwarded once, needs crash consent a
 
 ## Autocapture
 
+**Reserved names.** Pulso filters properties on `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` and `element_clicked` even when autocapture is off. This applies to manual `track` calls too. Only the documented fields survive. If you use these names for custom events, rename them before upgrading and update any funnels and survey triggers that use them. A screen with the same name is unaffected.
+
 Autocapture is off by default. Without it, the clients send exactly what your code records. Turn it on once at launch:
 
 | Client               | Turn it on                                                                              | Screens                                              |
