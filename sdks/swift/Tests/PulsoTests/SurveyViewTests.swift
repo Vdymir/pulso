@@ -4,14 +4,19 @@
 
   @testable import Pulso
 
-  /// Records the survey outcomes the client sends.
+  /// Records the survey outcomes the client sends. With `hold`, each outcome request stays in flight
+  /// until `release()`.
   private actor Outcomes {
     var items: [Properties] = []
-    func handle(_ request: URLRequest) throws -> Data {
+    private let hold: Bool
+    private var held: [CheckedContinuation<Void, Never>] = []
+    init(hold: Bool = false) { self.hold = hold }
+    func handle(_ request: URLRequest) async throws -> Data {
       let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Properties
       switch request.url!.path {
       case "/v1/surveys/responses":
         items.append(body)
+        if hold { await withCheckedContinuation { held.append($0) } }
         return Data(#"{"accepted":true}"#.utf8)
       case "/v1/surveys": return Data(#"{"surveys":[]}"#.utf8)
       case "/v1/ingest":
@@ -21,6 +26,11 @@
       }
     }
     var kinds: [String] { items.compactMap { $0["kind"] as? String } }
+    var inFlight: Int { held.count }
+    func release() {
+      for continuation in held { continuation.resume() }
+      held = []
+    }
   }
 
   private let survey = PulsoSurvey(
@@ -88,7 +98,7 @@
       let model = PulsoSurveyModel(client: try client(server), survey: survey)
       let q = survey.questions
       model.setNumber(5, q[0])
-      let sent = await model.submit()
+      let sent = model.submit()
       XCTAssertFalse(sent)
       XCTAssertEqual(model.missing, ["nps", "uses"])
       XCTAssertNil(model.outcome)
@@ -100,10 +110,11 @@
       XCTAssertEqual(model.missing, ["uses"])
       model.choose("Alerts", q[3])
       XCTAssertEqual(model.missing, [])
-      let completed = await model.submit()
+      let completed = model.submit()
       XCTAssertTrue(completed)
       XCTAssertEqual(
         model.outcome, .completed(["stars": .number(5), "nps": .number(10), "uses": .choices(["Alerts"])]))
+      await model.recorded()
       let items = await server.items
       XCTAssertEqual(items.count, 1)
       XCTAssertEqual(items[0]["kind"] as? String, "completed")
@@ -121,12 +132,12 @@
       let model = PulsoSurveyModel(client: sdk, survey: survey)
       await model.appear()
       await model.appear()
-      await model.dismiss()
-      await model.dismiss()
+      XCTAssertTrue(model.dismiss())
+      XCTAssertFalse(model.dismiss())
       model.setNumber(3, survey.questions[0])  // locked after the outcome
-      let completed = await model.submit()
-      XCTAssertFalse(completed)
+      XCTAssertFalse(model.submit())
       await model.appear()
+      await model.recorded()
       XCTAssertEqual(model.outcome, .dismissed)
       XCTAssertNil(model.answers["stars"])
       let kinds = await server.kinds
@@ -141,7 +152,8 @@
       await sdk.setConsent(false)
       let model = PulsoSurveyModel(client: sdk, survey: survey)
       await model.appear()
-      await model.dismiss()
+      XCTAssertTrue(model.dismiss())
+      await model.recorded()
       XCTAssertEqual(model.outcome, .dismissed)  // the view still closes
       await sdk.setConsent(true)
       let after = PulsoSurveyModel(client: sdk, survey: survey)
@@ -151,6 +163,77 @@
       XCTAssertTrue(items.isEmpty)
       let pending = await sdk.pendingSurveyResponses
       XCTAssertEqual(pending, 0)
+    }
+
+    /// Waits until `count` outcome requests are blocked in the transport.
+    private func waitInFlight(_ server: Outcomes, _ count: Int) async throws {
+      for _ in 0..<500 where await server.inFlight < count { try await Task.sleep(nanoseconds: 2_000_000) }
+      let inFlight = await server.inFlight
+      XCTAssertEqual(inFlight, count)
+    }
+
+    func testSwipeWhileSubmitIsInFlightRecordsOnlyCompleted() async throws {
+      let server = Outcomes(hold: true)
+      let sdk = try client(server)
+      let sheet = PulsoSurveySheetState()
+      let model = PulsoSurveyModel(client: sdk, survey: survey)
+      sheet.opened(survey)
+      let q = survey.questions
+      model.setNumber(5, q[0])
+      model.setNumber(9, q[1])
+      model.choose("Charts", q[3])
+      // Submit decides the outcome before the request leaves, as the form's onFinish does.
+      XCTAssertTrue(model.submit())
+      sheet.finished(model.outcome!)
+      try await waitInFlight(server, 1)
+      // The person swipes the sheet down while the request waits for the network.
+      let outcome = sheet.closed(client: sdk)
+      XCTAssertEqual(outcome, model.outcome)
+      XCTAssertNil(sheet.recording)
+      XCTAssertNil(sheet.open)
+      await server.release()
+      await model.recorded()
+      let kinds = await server.kinds
+      XCTAssertEqual(kinds, ["completed"])
+    }
+
+    func testNotNowThenCloseRecordsOneDismissal() async throws {
+      let server = Outcomes(hold: true)
+      let sdk = try client(server)
+      let sheet = PulsoSurveySheetState()
+      let model = PulsoSurveyModel(client: sdk, survey: survey)
+      sheet.opened(survey)
+      XCTAssertTrue(model.dismiss())
+      sheet.finished(.dismissed)
+      try await waitInFlight(server, 1)
+      XCTAssertEqual(sheet.closed(client: sdk), .dismissed)
+      XCTAssertNil(sheet.recording)
+      XCTAssertNil(sheet.closed(client: sdk))  // a second close does nothing
+      await server.release()
+      await model.recorded()
+      let kinds = await server.kinds
+      XCTAssertEqual(kinds, ["dismissed"])
+    }
+
+    func testSwipeBeforeAnOutcomeRecordsADismissal() async throws {
+      let server = Outcomes()
+      let sdk = try client(server)
+      let sheet = PulsoSurveySheetState()
+      sheet.opened(survey)
+      XCTAssertEqual(sheet.closed(client: sdk), .dismissed)
+      await sheet.recording?.value
+      let kinds = await server.kinds
+      XCTAssertEqual(kinds, ["dismissed"])
+
+      // An outcome decided for one survey does not carry over to the next one.
+      let next = PulsoSurvey(id: "onboarding", name: "", questions: survey.questions)
+      sheet.opened(survey)
+      sheet.finished(.dismissed)
+      sheet.opened(next)
+      XCTAssertEqual(sheet.closed(client: sdk), .dismissed)
+      await sheet.recording?.value
+      let items = await server.items
+      XCTAssertEqual(items.last?["surveyId"] as? String, "onboarding")
     }
 
     func testLabelsFollowPreferredLanguage() {
@@ -174,6 +257,7 @@
         XCTAssertGreaterThan(host.fittingSize.height, 0)
       #endif
       _ = Text("").pulsoSurveys(sdk)
+      _ = Text("").pulsoSurvey(item: .constant(nil), client: sdk) { _ in }
     }
   }
 #endif

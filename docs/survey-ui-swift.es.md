@@ -37,7 +37,7 @@ Se abre una encuesta a la vez. Una encuesta que se dispara mientras otra está a
 
 ## Mostrar una encuesta tú mismo
 
-Las encuestas sin disparador nunca se abren solas. Obtenlas con `surveys()` y presenta `PulsoSurveyView` donde convenga en tu app. Quita la vista en `onFinish`:
+Las encuestas sin disparador nunca se abren solas. Obtenlas con `surveys()` y muéstralas con `pulsoSurvey(item:client:)`, que abre `PulsoSurveyView` en una hoja y vuelve a poner el elemento en `nil` cuando termina la encuesta:
 
 ```swift
 struct FeedbackButton: View {
@@ -48,14 +48,14 @@ struct FeedbackButton: View {
     Button("Danos tu opinión") {
       Task { survey = await client.surveys().first { $0.trigger == nil } }
     }
-    .sheet(item: $survey) { survey in
-      PulsoSurveyView(client: client, survey: survey) { outcome in
-        self.survey = nil  // .completed(answers) o .dismissed
-      }
+    .pulsoSurvey(item: $survey, client: client) { outcome in
+      print(outcome)  // .completed(answers) o .dismissed, cuando la hoja ya se cerró
     }
   }
 }
 ```
+
+Deslizar la hoja para cerrarla, o poner tú el elemento en `nil` antes de un resultado, registra la encuesta como descartada. Si en cambio colocas `PulsoSurveyView` en tu propio contenedor, quítala en `onFinish` y llama a `dismissSurvey` cuando la persona cierre el contenedor antes de que se ejecute `onFinish`; si no, la encuesta solo queda registrada como mostrada y se vuelve a ofrecer.
 
 ## Qué hace el formulario
 
@@ -69,7 +69,7 @@ struct FeedbackButton: View {
 
 - **Mostrada una vez.** `surveyShown` se registra una sola vez cuando aparece el formulario, aunque SwiftUI lo redibuje.
 - **Preguntas obligatorias.** Las preguntas obligatorias muestran «Obligatoria». **Enviar** las comprueba primero: si alguna no tiene respuesta, no se envía nada, la pregunta muestra un error y el formulario se desplaza hasta ella. Un texto en blanco y una opción múltiple vacía cuentan como sin respuesta.
-- **Un solo resultado.** **Enviar** registra `completeSurvey` con las preguntas respondidas y omite las opcionales sin responder. **Ahora no** registra `dismissSurvey`. Después de cualquiera de los dos, los botones se desactivan y los toques posteriores no hacen nada, así que una encuesta nunca queda completada y descartada a la vez.
+- **Un solo resultado.** **Enviar** registra `completeSurvey` con las preguntas respondidas y omite las opcionales sin responder. **Ahora no** registra `dismissSurvey`. Cualquiera de los dos decide el resultado al instante y llama a `onFinish` enseguida, mientras el cliente guarda el resultado y lo envía en segundo plano, así que el formulario nunca espera a la red. Después de cualquiera de los dos, los botones se desactivan, los toques posteriores no hacen nada y deslizar la hoja ya no registra nada más, así que una encuesta nunca queda completada y descartada a la vez.
 - **Consentimiento y ciclo de vida.** Los resultados pasan por el cliente, así que siguen el consentimiento de analítica y `close()` igual que las llamadas headless: sin consentimiento se ignoran, y el formulario llama igualmente a `onFinish` para que tu app lo cierre. Los resultados se guardan en el dispositivo y se reintentan como los headless.
 
 ## Accesibilidad

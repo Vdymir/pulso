@@ -37,7 +37,7 @@ One survey is open at a time. A survey that fires while another is open isn't sh
 
 ## Show a survey yourself
 
-Surveys without a trigger never open by themselves. Get them from `surveys()` and present `PulsoSurveyView` wherever it suits your app. Remove the view in `onFinish`:
+Surveys without a trigger never open by themselves. Get them from `surveys()` and show them with `pulsoSurvey(item:client:)`, which opens `PulsoSurveyView` in a sheet and sets the item back to `nil` when the survey ends:
 
 ```swift
 struct FeedbackButton: View {
@@ -48,14 +48,14 @@ struct FeedbackButton: View {
     Button("Give feedback") {
       Task { survey = await client.surveys().first { $0.trigger == nil } }
     }
-    .sheet(item: $survey) { survey in
-      PulsoSurveyView(client: client, survey: survey) { outcome in
-        self.survey = nil  // .completed(answers) or .dismissed
-      }
+    .pulsoSurvey(item: $survey, client: client) { outcome in
+      print(outcome)  // .completed(answers) or .dismissed, once the sheet is closed
     }
   }
 }
 ```
+
+Swiping the sheet away, or setting the item to `nil` yourself before an outcome, records the survey as dismissed. If you place `PulsoSurveyView` in your own container instead, remove it in `onFinish`, and call `dismissSurvey` when the person closes the container before `onFinish` runs, or the survey is only recorded as shown and is offered again.
 
 ## What the form does
 
@@ -69,7 +69,7 @@ struct FeedbackButton: View {
 
 - **Shown once.** `surveyShown` is recorded once when the form appears, however often SwiftUI redraws it.
 - **Required questions.** Required questions show "Required". **Submit** checks them first: when one has no answer, nothing is sent, the question shows an error and the form scrolls to it. Blank text and an empty multiple choice count as no answer.
-- **One outcome.** **Submit** records `completeSurvey` with the answered questions and leaves out the skipped optional ones. **Not now** records `dismissSurvey`. After either, the buttons are disabled and later taps do nothing, so a survey is never both completed and dismissed.
+- **One outcome.** **Submit** records `completeSurvey` with the answered questions and leaves out the skipped optional ones. **Not now** records `dismissSurvey`. Either one decides the outcome at once and calls `onFinish` right away, while the client stores the outcome and sends it in the background, so the form never waits for the network. After either, the buttons are disabled, later taps do nothing and swiping the sheet away records nothing more, so a survey is never both completed and dismissed.
 - **Consent and lifecycle.** Outcomes go through the client, so they follow analytics consent and `close()` exactly like the headless calls: without consent they are ignored, and the form still calls `onFinish` so your app can close it. Outcomes are stored on the device and retried like the headless ones.
 
 ## Accessibility

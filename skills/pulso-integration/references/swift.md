@@ -154,8 +154,9 @@ client, so consent still applies. Labels are English or Spanish (`.automatic`) o
 
 ```swift
 ContentView().pulsoSurveys(pulso)  // opens triggered surveys in a sheet; swipe away = dismiss
-PulsoSurveyView(client: pulso, survey: survey, labels: .automatic) { outcome in
-  presented = nil  // .completed(answers) or .dismissed
+// A survey from surveys(): opens in a sheet, back to nil when it ends; swipe away = dismiss.
+FeedbackButton().pulsoSurvey(item: $survey, client: pulso, labels: .automatic) { outcome in
+  print(outcome)  // .completed(answers) or .dismissed
 }
 ```
 

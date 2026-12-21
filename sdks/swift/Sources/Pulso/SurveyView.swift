@@ -132,36 +132,53 @@
       return result
     }
 
+    /// The outcome call, which runs in the background: the client stores the outcome at once and then
+    /// waits for a flush, and the form must not wait for the network to close.
+    private var recording: Task<Void, Never>?
+
     /// Records that the survey is on screen, once.
     func appear() async {
       guard !reportedShown, outcome == nil else { return }
       reportedShown = true
       await client.surveyShown(survey.id)
     }
-    /// Checks the required questions and records the answers. Returns false, and fills `missing`,
-    /// when a required question has no answer.
+    /// Checks the required questions and decides the outcome at once; the client records it in the
+    /// background. Returns false, and fills `missing`, when a required question has no answer.
     @discardableResult
-    func submit() async -> Bool {
+    func submit() -> Bool {
       guard outcome == nil else { return false }
       missing = Set(survey.questions.filter { $0.required && answer($0) == nil }.map(\.id))
       guard missing.isEmpty else { return false }
-      let answers = self.answers
+      let (id, answers) = (survey.id, self.answers)
       outcome = .completed(answers)
-      await client.completeSurvey(survey.id, answers: answers)
+      send { await $0.completeSurvey(id, answers: answers) }
       return true
     }
-    /// Records that the person closed the survey. Does nothing once it completed or was dismissed.
-    func dismiss() async {
-      guard outcome == nil else { return }
+    /// Decides that the person closed the survey; the client records it in the background. Returns
+    /// false, and records nothing, once it completed or was dismissed.
+    @discardableResult
+    func dismiss() -> Bool {
+      guard outcome == nil else { return false }
       outcome = .dismissed
-      await client.dismissSurvey(survey.id)
+      let id = survey.id
+      send { await $0.dismissSurvey(id) }
+      return true
+    }
+    /// Waits until the client recorded the outcome (tests).
+    func recorded() async { await recording?.value }
+
+    private func send(_ call: @escaping @Sendable (Pulso) async -> Void) {
+      let client = client
+      recording = Task { await call(client) }
     }
   }
 
   /// A ready-to-use form for a `PulsoSurvey`, with every question type, the required check and
   /// accessible controls. It records `surveyShown` once when it appears, and `completeSurvey` or
   /// `dismissSurvey` through the client, which follow analytics consent like the headless calls.
-  /// `onFinish` runs after the outcome is recorded: remove the view there.
+  /// `onFinish` runs as soon as Submit or Not now decides the outcome, while the client records it in
+  /// the background: remove the view there. To show it in a sheet, prefer `pulsoSurvey(item:client:)`,
+  /// which also records a dismissal when the person swipes the sheet away.
   public struct PulsoSurveyView: View {
     @StateObject private var model: PulsoSurveyModel
     private let labels: PulsoSurveyLabels
@@ -187,14 +204,13 @@
               PulsoSurveyQuestionView(model: model, question: question, labels: labels).id(question.id)
             }
             HStack {
-              Button(labels.dismiss) { finish { await model.dismiss() } }
+              Button(labels.dismiss) { if model.dismiss() { onFinish(.dismissed) } }
               Spacer()
               Button(labels.submit) {
-                finish {
-                  let sent = await model.submit()
-                  if !sent, let first = model.survey.questions.first(where: { model.missing.contains($0.id) }) {
-                    withAnimation { proxy.scrollTo(first.id, anchor: .top) }
-                  }
+                if model.submit(), let outcome = model.outcome {
+                  onFinish(outcome)
+                } else if let first = model.survey.questions.first(where: { model.missing.contains($0.id) }) {
+                  withAnimation { proxy.scrollTo(first.id, anchor: .top) }
                 }
               }
               .font(.body.weight(.semibold))
@@ -205,14 +221,6 @@
         }
       }
       .task { await model.appear() }
-    }
-
-    private func finish(_ action: @escaping @MainActor () async -> Void) {
-      Task { @MainActor in
-        let before = model.outcome
-        await action()
-        if before == nil, let outcome = model.outcome { onFinish(outcome) }
-      }
     }
   }
 
@@ -327,25 +335,82 @@
     public func pulsoSurveys(_ client: Pulso, labels: PulsoSurveyLabels = .automatic) -> some View {
       modifier(PulsoSurveyPresenter(client: client, labels: labels))
     }
+
+    /// Shows `item` in a sheet with `PulsoSurveyView` and sets it back to nil when the survey ends.
+    /// Swiping the sheet away records a dismissal, so every survey it shows ends completed or
+    /// dismissed, never both. `onFinish` runs once the sheet is closed, with the outcome.
+    public func pulsoSurvey(
+      item: Binding<PulsoSurvey?>, client: Pulso, labels: PulsoSurveyLabels = .automatic,
+      onFinish: @escaping @MainActor (PulsoSurveyOutcome) -> Void = { _ in }
+    ) -> some View {
+      modifier(PulsoSurveySheet(item: item, client: client, labels: labels, onFinish: onFinish))
+    }
+  }
+
+  /// What the survey sheet decided, kept until the sheet is gone so a swipe can tell whether the
+  /// survey still needs a dismissal.
+  @MainActor
+  final class PulsoSurveySheetState: ObservableObject {
+    private(set) var open: PulsoSurvey?
+    private var outcome: PulsoSurveyOutcome?
+    /// The dismissal a swipe recorded (tests).
+    private(set) var recording: Task<Void, Never>?
+
+    /// The form for `survey` is on screen.
+    func opened(_ survey: PulsoSurvey) {
+      if open?.id != survey.id { outcome = nil }
+      open = survey
+    }
+    /// The form decided its outcome with Submit or Not now.
+    func finished(_ outcome: PulsoSurveyOutcome) { self.outcome = outcome }
+    /// The sheet is gone. Without an outcome the person swiped it away: record a dismissal. Returns
+    /// the outcome, or nil when no form was open.
+    func closed(client: Pulso) -> PulsoSurveyOutcome? {
+      guard let survey = open else { return nil }
+      let result = outcome ?? .dismissed
+      if outcome == nil {
+        let id = survey.id
+        recording = Task { await client.dismissSurvey(id) }
+      }
+      open = nil
+      outcome = nil
+      return result
+    }
+  }
+
+  struct PulsoSurveySheet: ViewModifier {
+    @Binding var item: PulsoSurvey?
+    let client: Pulso
+    let labels: PulsoSurveyLabels
+    let onFinish: @MainActor (PulsoSurveyOutcome) -> Void
+    @StateObject private var state = PulsoSurveySheetState()
+
+    func body(content: Content) -> some View {
+      content.sheet(item: $item, onDismiss: closed) { survey in
+        PulsoSurveyView(client: client, survey: survey, labels: labels) { outcome in
+          state.finished(outcome)
+          item = nil
+        }
+        .onAppear { state.opened(survey) }
+      }
+    }
+
+    @MainActor private func closed() {
+      if let outcome = state.closed(client: client) { onFinish(outcome) }
+    }
   }
 
   struct PulsoSurveyPresenter: ViewModifier {
     let client: Pulso
     let labels: PulsoSurveyLabels
-    /// The survey in the sheet, and whether it already recorded an outcome.
     @State private var survey: PulsoSurvey?
+    /// The survey on screen, until its sheet is gone.
     @State private var presented: PulsoSurvey?
-    @State private var recorded = false
 
     func body(content: Content) -> some View {
       content
         .task { await listen() }
-        .sheet(item: $survey, onDismiss: closed) { survey in
-          PulsoSurveyView(client: client, survey: survey, labels: labels) { _ in
-            recorded = true
-            self.survey = nil
-          }
-        }
+        .pulsoSurvey(item: $survey, client: client, labels: labels) { _ in presented = nil }
     }
 
     /// Opens one survey at a time until the view goes away; a survey that fires while another is open
@@ -354,21 +419,11 @@
       var continuation: AsyncStream<PulsoSurvey>.Continuation?
       let stream = AsyncStream<PulsoSurvey> { continuation = $0 }
       let token = await client.onSurvey { [continuation] in continuation?.yield($0) }
-      for await next in stream where survey == nil && presented == nil {
+      for await next in stream where presented == nil {
         presented = next
-        recorded = false
         survey = next
       }
       await client.removeSurveyListener(token)
-    }
-
-    /// Swiped away before an outcome: the person closed it.
-    @MainActor private func closed() {
-      if let presented, !recorded {
-        let id = presented.id
-        Task { await client.dismissSurvey(id) }
-      }
-      presented = nil
     }
   }
 #endif

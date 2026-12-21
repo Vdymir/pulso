@@ -17,9 +17,7 @@ import Pulso
         Button("Complete checkout") { Task { await client.track("checkout_completed") } }
         // Or show a survey without a trigger yourself.
         Button("Give feedback") { Task { survey = await client.surveys().first { $0.trigger == nil } } }
-      }.padding().pulsoSurveys(client).sheet(item: $survey) { survey in
-        PulsoSurveyView(client: client, survey: survey) { _ in self.survey = nil }
-      }.onOpenURL { url in
+      }.padding().pulsoSurveys(client).pulsoSurvey(item: $survey, client: client).onOpenURL { url in
         if let campaign = PulsoCampaign(url: url) {
           Task { await client.trackCampaign(campaign) }
         }
