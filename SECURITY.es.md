@@ -163,6 +163,7 @@ Pulso registra cada acción del panel o de la API que cambia algo y termina bien
 | `issue.update`, `feedback.update`                                 | Cambia el estado de una incidencia o de un reporte de feedback                                                                                                   |
 | `survey.create`, `survey.update`, `survey.delete`                 | Se crea, cambia o borra una encuesta. Los detalles guardan su nombre, estado y número de preguntas, nunca preguntas ni respuestas                                |
 | `survey.start`, `survey.stop`                                     | Una encuesta empieza o deja de enviarse a las apps                                                                                                               |
+| `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | Se crea, cambia o borra un resumen programado, o se envía con «Enviar ahora». Los detalles guardan su nombre, frecuencia e IDs de destino, nunca sus cifras      |
 | `sourcemap.upload`                                                | Se sube un source map                                                                                                                                            |
 
 Pulso nunca registra:

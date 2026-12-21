@@ -385,8 +385,9 @@ describe("alert_rules migration", () => {
     const after = snapshot(migrated);
     const added = { metric: null, event_name: null, condition: null, min_baseline: null };
     expect(after.rules).toEqual(before.rules.map((r) => ({ ...r, ...added })));
-    expect(after.deliveries).toEqual(before.deliveries);
-    expect(after.schema.map((s) => s.name)).toEqual(before.schema.map((s) => s.name));
+    // Digests added a nullable column, a table and indexes afterwards; nothing that was there is lost.
+    expect(after.deliveries).toEqual(before.deliveries.map((d) => ({ ...d, digest_id: null })));
+    expect(after.schema.map((s) => s.name)).toEqual(expect.arrayContaining(before.schema.map((s) => s.name)));
     expect(migrated.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(migrated.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     expect(migrated.prepare("PRAGMA foreign_key_list(alert_deliveries)").all()).toContainEqual(

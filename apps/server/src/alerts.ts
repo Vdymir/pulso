@@ -1,5 +1,6 @@
 // Outbound alerts: rules per app that notify server-configured destinations about new issues,
 // regressions, crash-free sessions dropping below a threshold and changes in usage or revenue metrics.
+// Scheduled digests (digests.ts) send through the same destinations, renderer and outbox.
 //
 // Destinations (webhook, Slack, Discord, email) are configured only by whoever runs the server, through
 // PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
@@ -208,18 +209,56 @@ export type AlertRule = ReturnType<typeof ruleOf>;
 
 // ───────── Notifications ─────────
 
-export type NotificationKind = AlertKind | "crash_free_recovered" | "metric_recovered" | "test";
+export type NotificationKind = AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
 
-/** What a notification says, kept apart from how each destination type formats it. Never holds PII. */
-export interface Notification {
-  kind: NotificationKind;
+/**
+ * A number of a digest and the same one for the previous period. `null` means there is no data, never zero.
+ * `change` is a percentage of `previous` (percentage points for rates), or null when it cannot be told.
+ */
+export interface DigestNumber {
+  value: number | null;
+  previous: number | null;
+  change: number | null;
+}
+
+/** What a digest reports: aggregates of one app, never anything about a single user. */
+export interface DigestFacts {
+  digestId: string;
+  frequency: "daily" | "weekly";
+  timeZone: string;
+  /** First and last day of the period in `timeZone`, as YYYY-MM-DD. */
+  from: string;
+  to: string;
+  /** Sent with "Send now". */
+  test: boolean;
+  activeUsers: DigestNumber;
+  sessions: DigestNumber;
+  /** Percentage of sessions without a crash. */
+  crashFreeSessions: DigestNumber;
+  newIssues: DigestNumber;
+  /** Absent when the app has no RevenueCat production data. */
+  netRevenue?: DigestNumber;
+  topIssues: { type: string; title: string; users: number }[];
+  topEvents: (DigestNumber & { name: string })[];
+}
+
+type NotificationBase = {
   app: { id: string; name: string };
-  /** Facts the text is built from: issue type, scrubbed message, release, rate… */
-  facts: Record<string, string | number | null>;
   /** Dashboard link to the issue or app. */
   url: string;
   at: number;
-}
+};
+
+/** What a notification says, kept apart from how each destination type formats it. Never holds PII. */
+export type Notification = NotificationBase &
+  (
+    | {
+        kind: Exclude<NotificationKind, "digest">;
+        /** Facts the text is built from: issue type, scrubbed message, release, rate… */
+        facts: Record<string, string | number | null>;
+      }
+    | { kind: "digest"; facts: DigestFacts }
+  );
 
 const TEXT = {
   en: {
@@ -247,6 +286,26 @@ const TEXT = {
     change: { drops: (t: number) => `alerts on a drop of ${t}%`, rises: (t: number) => `alerts on a rise of ${t}%` },
     release: "Release",
     open: "Open in Pulso",
+    digest: {
+      daily: "Daily digest",
+      weekly: "Weekly digest",
+      test: "test",
+      period: (from: string, to: string, zone: string) => (from === to ? `${from} (${zone})` : `${from} to ${to} (${zone})`),
+      compared: { daily: "Changes are against the day before.", weekly: "Changes are against the 7 days before." },
+      activeUsers: "Active users",
+      sessions: "Sessions",
+      crashFreeSessions: "Crash-free sessions",
+      newIssues: "New issues",
+      netRevenue: "Net revenue (USD)",
+      topIssues: "New issues that reached most users:",
+      users: (n: number) => (n === 1 ? "1 user" : `${n} users`),
+      topEvents: "Top events:",
+      noData: "no data",
+      noComparison: "no earlier data",
+      previous: (value: string) => `before: ${value}`,
+      versus: (change: string, value: string) => `${change} from ${value}`,
+      points: "points",
+    },
   },
   es: {
     new_issue: "Nueva incidencia",
@@ -273,11 +332,63 @@ const TEXT = {
     change: { drops: (t: number) => `avisa al bajar un ${t}%`, rises: (t: number) => `avisa al subir un ${t}%` },
     release: "Versión",
     open: "Abrir en Pulso",
+    digest: {
+      daily: "Resumen diario",
+      weekly: "Resumen semanal",
+      test: "prueba",
+      period: (from: string, to: string, zone: string) => (from === to ? `${from} (${zone})` : `Del ${from} al ${to} (${zone})`),
+      compared: { daily: "Cambios respecto al día anterior.", weekly: "Cambios respecto a los 7 días anteriores." },
+      activeUsers: "Usuarios activos",
+      sessions: "Sesiones",
+      crashFreeSessions: "Sesiones sin crashes",
+      newIssues: "Nuevas incidencias",
+      netRevenue: "Ingresos netos (USD)",
+      topIssues: "Nuevas incidencias que llegaron a más usuarios:",
+      users: (n: number) => (n === 1 ? "1 usuario" : `${n} usuarios`),
+      topEvents: "Eventos principales:",
+      noData: "sin datos",
+      noComparison: "sin datos anteriores",
+      previous: (value: string) => `antes: ${value}`,
+      versus: (change: string, value: string) => `${change} desde ${value}`,
+      points: "puntos",
+    },
   },
 } as const;
 
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** Title and lines of a digest. The first line states the period, and is what the delivery history shows. */
+const describeDigest = (app: string, f: DigestFacts, locale: "en" | "es") => {
+  const t = TEXT[locale].digest;
+  /** "120 (+20% from 100)", or why there is nothing to compare with. */
+  const show = (n: DigestNumber, unit = "") => {
+    if (n.value === null) return t.noData;
+    const value = `${n.value}${unit}`;
+    if (n.previous === null) return `${value} (${t.noComparison})`;
+    const previous = `${n.previous}${unit}`;
+    if (n.change === null) return `${value} (${t.previous(previous)})`;
+    const change = unit ? `${signed(n.change)} ${t.points}` : `${signed(n.change)}%`;
+    return `${value} (${t.versus(change, previous)})`;
+  };
+  const lines = [
+    t.period(f.from, f.to, f.timeZone),
+    t.compared[f.frequency],
+    `${t.activeUsers}: ${show(f.activeUsers)}`,
+    `${t.sessions}: ${show(f.sessions)}`,
+    `${t.crashFreeSessions}: ${show(f.crashFreeSessions, "%")}`,
+    `${t.newIssues}: ${show(f.newIssues)}`,
+    ...(f.netRevenue ? [`${t.netRevenue}: ${show(f.netRevenue)}`] : []),
+  ];
+  if (f.topIssues.length > 0)
+    lines.push(t.topIssues, ...f.topIssues.map((i, k) => `${k + 1}. ${i.type}: ${i.title} (${t.users(i.users)})`));
+  if (f.topEvents.length > 0) lines.push(t.topEvents, ...f.topEvents.map((e, k) => `${k + 1}. ${e.name}: ${show(e)}`));
+  const title = `[${app}] ${t[f.frequency]}${f.test ? ` (${t.test})` : ""}`;
+  return { title, lines, open: TEXT[locale].open };
+};
+
 /** Title and plain-text lines of a notification in the destination's language. */
 export const describe = (n: Notification, locale: "en" | "es" = "en") => {
+  if (n.kind === "digest") return describeDigest(n.app.name, n.facts, locale);
   const t = TEXT[locale];
   const f = n.facts;
   const title = `[${n.app.name}] ${t[n.kind]}`;
@@ -360,7 +471,7 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
               description: lines.map(discordEscape).join("\n").slice(0, 4000),
               url: n.url,
               timestamp: DateTime.formatIso(DateTime.makeUnsafe(n.at)),
-              color: n.kind.endsWith("_recovered") || n.kind === "test" ? 0x2e9e6b : 0xd64545,
+              color: n.kind.endsWith("_recovered") || n.kind === "test" || n.kind === "digest" ? 0x2e9e6b : 0xd64545,
             },
           ],
         }),
@@ -412,6 +523,7 @@ type DeliveryRow = {
   last_error: string | null;
   created_at: number;
   sent_at: number | null;
+  digest_id: string | null;
 };
 
 /** Fetch-compatible function. Tests inject one so no notification leaves the process. */
@@ -444,15 +556,22 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       `INSERT OR IGNORE INTO alert_deliveries (id, app_id, rule_id, destination, kind, dedup_key, payload, status, attempts, next_attempt_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ),
+    insertDigest: db.prepare(
+      `INSERT OR IGNORE INTO alert_deliveries (id, app_id, digest_id, destination, kind, dedup_key, payload, status, attempts, next_attempt_at, created_at)
+       VALUES (?, ?, ?, ?, 'digest', ?, ?, 'pending', 0, ?, ?)`,
+    ),
     ruleSentSince: db.prepare(
       "SELECT COUNT(DISTINCT dedup_key) n FROM alert_deliveries WHERE rule_id = ? AND created_at >= ? AND status != 'suppressed'",
     ),
-    testsSince: db.prepare("SELECT COUNT(*) n FROM alert_deliveries WHERE destination = ? AND kind = 'test' AND created_at >= ?"),
+    // Test notifications and digests sent with "Send now": their dedup keys start with "test:".
+    testsSince: db.prepare(
+      "SELECT COUNT(*) n FROM alert_deliveries WHERE destination = ? AND dedup_key GLOB 'test:*' AND created_at >= ?",
+    ),
     due: db.prepare(
       "SELECT * FROM alert_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
     ),
     deliveries: db.prepare(
-      `SELECT id, rule_id, destination, kind, status, attempts, next_attempt_at, last_error, created_at, sent_at, payload
+      `SELECT id, rule_id, digest_id, destination, kind, status, attempts, next_attempt_at, last_error, created_at, sent_at, payload
        FROM alert_deliveries WHERE app_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     ),
     sessions: db.prepare(
@@ -792,9 +911,29 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
   const deleteRule = (appId: string, id: string) =>
     Number(db.prepare("DELETE FROM alert_rules WHERE app_id = ? AND id = ?").run(appId, id).changes) > 0;
 
+  const testLimited = (destination: string) =>
+    Number((q.testsSince.get(destination, now() - 10 * 60_000) as { n: number }).n) >= TEST_LIMIT;
+
+  /**
+   * Queues a digest for its destinations, once per destination and `key`. Call it inside the transaction that
+   * moves the digest's schedule forward.
+   */
+  const enqueueDigest = (appId: string, digestId: string, destinations: readonly string[], key: string, facts: DigestFacts) => {
+    const n: Notification = {
+      kind: "digest",
+      app: appOf(appId),
+      facts,
+      url: `${base}/#/apps/${encodeURIComponent(appId)}/overview`,
+      at: now(),
+    };
+    const payload = JSON.stringify(n);
+    for (const destination of destinations)
+      q.insertDigest.run(shortId(), appId, digestId, destination, key, payload, now(), now());
+  };
+
   /** Queues a test notification. Returns false when the destination already got too many tests recently. */
   const test = (appId: string, destination: string) => {
-    if (Number((q.testsSince.get(destination, now() - 10 * 60_000) as { n: number }).n) >= TEST_LIMIT) return null;
+    if (testLimited(destination)) return null;
     const key = `test:${shortId()}`;
     enqueue(appId, null, [destination], key, {
       kind: "test",
@@ -813,6 +952,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       return {
         id: r.id,
         ruleId: r.rule_id,
+        digestId: r.digest_id,
         destination: r.destination,
         kind: r.kind,
         status: r.status,
@@ -842,6 +982,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     deleteRule,
     unknownDestination,
     test,
+    testLimited,
+    enqueueDigest,
     listDeliveries,
     prune,
   };
