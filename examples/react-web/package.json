@@ -1,0 +1,22 @@
+{
+  "name": "@vdymirlabs/pulso-example-react-web",
+  "description": "React web sample with Pulso's ready-to-use survey UI.",
+  "version": "0.4.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun ./index.html",
+    "build": "bun check && bun build ./index.html --outdir dist --minify"
+  },
+  "dependencies": {
+    "@vdymirlabs/pulso": "workspace:^",
+    "@vdymirlabs/pulso-react": "workspace:^",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
+  }
+}

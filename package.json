@@ -19,7 +19,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "examples/react-web"
   ],
   "packageManager": "bun@1.5.0",
   "devDependencies": {

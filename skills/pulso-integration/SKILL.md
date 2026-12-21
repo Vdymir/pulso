@@ -182,6 +182,9 @@ when one is on screen, then record the outcome:
 keyed by question ID: a whole number for `rating` and `nps`, a string for `single` and `text`, a
 list of choices for `multiple`. Swift listeners run on the client actor and Android listeners on
 the SDK's worker thread: switch to the main thread before touching the UI. Details: `docs/surveys.md` in the Pulso repo.
+For React on the web, if the user wants a ready-made card instead of their own components, render
+`<PulsoSurvey />` from `@vdymirlabs/pulso-react/surveys` once inside `PulsoProvider` (`locale="es"` for
+Spanish); it records the outcomes itself. Details: `docs/survey-ui-react.md`.
 
 ### 11. Flush on background
 

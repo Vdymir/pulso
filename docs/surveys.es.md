@@ -2,7 +2,7 @@
 
 [English](surveys.md) · Español · [Privacidad](privacy.es.md) · [Protocolo](../protocol/README.md#surveys)
 
-Las encuestas hacen a tus usuarios unas pocas preguntas breves dentro de tu app, como «¿Qué probabilidad hay de que nos recomiendes?» después de una compra. Son **headless**: Pulso guarda la encuesta, decide quién la recibe y registra las respuestas, y tu app la dibuja con sus propios componentes, así que siempre encaja con tu diseño.
+Las encuestas hacen a tus usuarios unas pocas preguntas breves dentro de tu app, como «¿Qué probabilidad hay de que nos recomiendes?» después de una compra. Son **headless**: Pulso guarda la encuesta, decide quién la recibe y registra las respuestas, y tu app la dibuja con sus propios componentes, así que siempre encaja con tu diseño. Las apps React en la web también pueden usar la [interfaz de encuestas lista para usar](survey-ui-react.es.md), que es opcional.
 
 ## Conceptos
 

@@ -2,7 +2,7 @@
 
 English · [Español](surveys.es.md) · [Privacy](privacy.md) · [Protocol](../protocol/README.md#surveys)
 
-Surveys ask your users a few short questions inside your app, such as "How likely are you to recommend us?" after a purchase. They are **headless**: Pulso stores the survey, decides who receives it and records the answers, and your app draws it with its own components, so it always matches your design.
+Surveys ask your users a few short questions inside your app, such as "How likely are you to recommend us?" after a purchase. They are **headless**: Pulso stores the survey, decides who receives it and records the answers, and your app draws it with its own components, so it always matches your design. React apps on the web can also use the optional [ready-to-use survey UI](survey-ui-react.md).
 
 ## Concepts
 

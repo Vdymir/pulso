@@ -47,6 +47,20 @@
         "astro": "^7.5.2",
       },
     },
+    "examples/react-web": {
+      "name": "@vdymirlabs/pulso-example-react-web",
+      "version": "0.4.0",
+      "dependencies": {
+        "@vdymirlabs/pulso": "workspace:^",
+        "@vdymirlabs/pulso-react": "workspace:^",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+      "devDependencies": {
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+      },
+    },
     "packages/cli": {
       "name": "@vdymirlabs/pulso-cli",
       "version": "0.4.0",
@@ -841,6 +855,8 @@
     "@vdymirlabs/pulso-dashboard": ["@vdymirlabs/pulso-dashboard@workspace:apps/dashboard"],
 
     "@vdymirlabs/pulso-devtools": ["@vdymirlabs/pulso-devtools@workspace:packages/devtools"],
+
+    "@vdymirlabs/pulso-example-react-web": ["@vdymirlabs/pulso-example-react-web@workspace:examples/react-web"],
 
     "@vdymirlabs/pulso-experiments": ["@vdymirlabs/pulso-experiments@workspace:packages/experiments"],
 
