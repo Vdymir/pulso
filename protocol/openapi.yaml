@@ -60,6 +60,19 @@
           "413": {
             "description": "Payload too large"
           },
+          "429": {
+            "description": "The app is over its ingest limit. Keep the queue and send it after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
           "default": {
             "description": "Invalid request or server error"
           }
@@ -199,6 +212,19 @@
           },
           "413": {
             "description": "Payload too large"
+          },
+          "429": {
+            "description": "The app is over its ingest limit. Keep the queue and send it after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
           },
           "default": {
             "description": "Invalid request or server error"
@@ -541,6 +567,19 @@
           },
           "422": {
             "description": "Invalid request or answers that do not match the survey"
+          },
+          "429": {
+            "description": "The app is over its ingest limit. Keep the queue and send it after Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
           },
           "default": {
             "description": "Invalid request or server error"

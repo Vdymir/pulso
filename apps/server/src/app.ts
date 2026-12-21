@@ -68,6 +68,7 @@ import {
   surveysRequestSchema,
 } from "./surveys.ts";
 import { createSystem } from "./system.ts";
+import { createIngestLimits, ingestLimitSchema } from "./ingest-limits.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { createTrackingPlan, PLAN_CHECK_LIMIT, planCheckSchema } from "./tracking-plan.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -95,6 +96,8 @@ export interface Config {
   symbolCacheDir?: string;
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
+  /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */
+  ingestLimit?: number | null;
 }
 
 type AppRow = {
@@ -162,6 +165,7 @@ export const createApp = (db: DB, config: Config) => {
     ...(config.alertFetch ? { fetch: config.alertFetch } : {}),
   });
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
+  const limits = createIngestLimits(db, { serverDefault: config.ingestLimit ?? null, now });
   const metrics = createMetrics(db);
   const explore = createExplore(db);
   const symbols = createSymbolicator(db, {
@@ -233,6 +237,8 @@ export const createApp = (db: DB, config: Config) => {
     options: {
       limit?: number;
       tooLarge?: () => Response;
+      /** Checked before the body is read. A response ends the request. */
+      admit?: (query: URLSearchParams, header: (name: string) => string | undefined) => Response | null;
       guard?: Guard;
       /** Audit action recorded when the request succeeds, such as "flag.update". */
       audit?: string;
@@ -276,6 +282,8 @@ export const createApp = (db: DB, config: Config) => {
           }
         }
       }
+      const refused = options.admit?.(url.searchParams, header);
+      if (refused) return refused;
       if (Number(header("content-length") ?? 0) > limit) return tooLarge();
       const bytes = request.arrayBuffer.pipe(
         Effect.map((buffer) => new Uint8Array(buffer)),
@@ -351,6 +359,23 @@ export const createApp = (db: DB, config: Config) => {
     return key ? ((appByKey.get(key) as AppRow | undefined) ?? null) : null;
   };
 
+  /**
+   * Answers 429 while an app is over its ingest limit. Only on routes that store data: flags and survey
+   * definitions keep working, because an app must not change its behavior when its analytics are throttled.
+   */
+  const underLimit = (query: URLSearchParams, header: (name: string) => string | undefined): Response | null => {
+    const key = query.get("key") ?? header("x-pulso-key");
+    const a = key ? (appByKey.get(key) as AppRow | undefined) : undefined;
+    const wait = a ? limits.retryAfter(a.id) : null;
+    return wait === null
+      ? null
+      : json({ error: "rate limit exceeded" }, 429).pipe(
+          HttpServerResponse.setHeaders({ "retry-after": String(wait), "access-control-expose-headers": "Retry-After" }),
+        );
+  };
+  /** Feedback counts as one event plus one per 20 KB, about the largest event, because of its screenshots. */
+  const feedbackCost = (bytes: number) => 1 + Math.floor(bytes / 20_000);
+
   post(
     "/v1/ingest",
     (c) =>
@@ -365,17 +390,24 @@ export const createApp = (db: DB, config: Config) => {
             Effect.flatMap(decodeJson),
             Effect.option,
           );
-          if (Option.isNone(decoded)) return json({ error: "invalid gzip batch" }, 400);
+          if (Option.isNone(decoded)) {
+            limits.charge(a.id, 1);
+            return json({ error: "invalid gzip batch" }, 400);
+          }
           body = decoded.value;
         } else body = yield* c.body;
         const parsed = batchSchema.safeParse(body);
-        if (!parsed.success) return json({ error: "invalid batch" }, 400);
+        if (!parsed.success) {
+          limits.charge(a.id, 1);
+          return json({ error: "invalid batch" }, 400);
+        }
+        limits.charge(a.id, parsed.data.events.length);
         // Invalid events are dropped one by one and the rest is accepted (200) without another round trip.
         const { accepted, rejected, droppedProps } = ingest.ingestEvents(a.id, parsed.data.device, parsed.data.events);
         health.record(a.id, body, parsed.data.events, accepted, rejected, start, droppedProps);
         return json({ accepted, rejected });
       }),
-    { limit: 1_000_000 },
+    { limit: 1_000_000, admit: underLimit },
   );
 
   post("/v1/flags", (c) =>
@@ -397,11 +429,12 @@ export const createApp = (db: DB, config: Config) => {
       Effect.gen(function* () {
         const a = sdkApp(c);
         if (!a) return json({ message: "invalid key" }, 401);
+        limits.charge(a.id, feedbackCost((yield* c.bytes).byteLength));
         const parsed = feedbackSchema.safeParse(yield* c.body);
         if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
         return json(ingest.ingestFeedback(a.id, parsed.data));
       }),
-    { tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
+    { admit: underLimit, tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
   );
 
   // ───────── Headless surveys (see surveys.ts and docs/surveys.md) ─────────
@@ -431,6 +464,7 @@ export const createApp = (db: DB, config: Config) => {
       Effect.gen(function* () {
         const a = sdkApp(c);
         if (!a) return json({ error: "invalid key" }, 401);
+        limits.charge(a.id, 1);
         const parsed = surveyResponseSchema.safeParse(yield* c.body);
         if (!parsed.success) return json({ error: "Invalid survey response", detail: firstIssue(parsed.error) }, 422);
         const outcome = surveys.record(a.id, parsed.data);
@@ -438,7 +472,7 @@ export const createApp = (db: DB, config: Config) => {
         if ("problem" in outcome) return json({ error: "Invalid answers", detail: outcome.problem }, 422);
         return json(outcome);
       }),
-    { limit: 100_000 },
+    { limit: 100_000, admit: underLimit },
   );
 
   // ───────── RevenueCat ─────────
@@ -1138,6 +1172,22 @@ export const createApp = (db: DB, config: Config) => {
       }),
     { guard: "manage", audit: "privacy.update" },
   );
+  scoped("limits", (_c, a) => json(limits.settings(a.id)));
+  add(
+    "PUT",
+    "/api/apps/:appId/limits",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = ingestLimitSchema.safeParse(yield* c.body);
+        if (!body.success) return json({ error: "Invalid ingest limit" }, 400);
+        limits.save(a.id, body.data.eventsPerMinute);
+        c.audit.details = body.data;
+        return json(limits.settings(a.id));
+      }),
+    { guard: "manage", audit: "app.limits" },
+  );
   scoped("feedback", (c, a) => {
     const status = c.query("status");
     const rows = db
@@ -1816,6 +1866,7 @@ export const createApp = (db: DB, config: Config) => {
           adminToken: config.adminToken,
           adminTokenSource: config.adminTokenSource,
           backupStatus: config.backupStatus,
+          limitOf: (appId) => limits.settings(appId),
           now,
         }),
       }).pipe(HttpServerResponse.setHeaders(noStore)),

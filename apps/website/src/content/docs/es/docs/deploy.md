@@ -114,6 +114,16 @@ Ensaya una restauración en otra máquina de vez en cuando, y usa `verify ARCHIV
 
 Conserva el volumen al reemplazar el contenedor.
 
+## Límites de ingesta
+
+La clave pública va dentro de tu app, así que cualquiera puede copiarla y enviar eventos con ella. Un error que envía en bucle tiene el mismo efecto. Sin un límite, ambos pueden llenar el disco.
+
+`PULSO_INGEST_LIMIT` define cuántos eventos por minuto puede enviar cada app. Una app puede tener su propio límite, o ninguno, en **Ajustes → Límite de ingesta**. Por defecto no hay límite.
+
+El límite es una media. Tras un periodo tranquilo, una app puede enviar de golpe lo equivalente a diez minutos, y al menos 1.000 eventos, para que los dispositivos que recuperan la conexión entreguen lo que guardaron. El feedback cuenta como un evento más otro por cada 20 KB de captura, y una respuesta de encuesta cuenta como uno. Los flags y las definiciones de encuestas nunca se limitan. Los webhooks de RevenueCat tampoco.
+
+Por encima del límite, Pulso responde 429 e indica cuándo volver a intentarlo. Los dispositivos guardan sus eventos y los envían después, pero sus colas son pequeñas: si una app sigue por encima del límite, descartan los más antiguos. Elige un límite bastante por encima de tu minuto de más tráfico. **Seguridad** te avisa cuando una app lo ha superado en las últimas 24 horas.
+
 ## Conservación de datos
 
 Pulso lo conserva todo hasta que lo borres. En su sección **Privacidad**, cada app puede hacer caducar la analítica, los errores, el feedback, las capturas y los ingresos tras un número de días, y limpiar los datos personales antes de guardarlos. Las copias de seguridad hechas antes de un borrado siguen conteniendo los datos borrados, así que define también un plazo para ellas. Consulta [Privacidad y protección de datos](/es/docs/reference/privacy/).

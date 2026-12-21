@@ -25,10 +25,19 @@ const responses = {
   surveyResponses: object({ accepted: { const: true } }),
 };
 /** Status codes a route documents beyond 200, 401, 413 and default. */
+const throttled = {
+  429: {
+    description: "The app is over its ingest limit. Keep the queue and send it after Retry-After",
+    headers: { "Retry-After": { description: "Seconds to wait", schema: { type: "integer", minimum: 1, maximum: 3600 } } },
+  },
+};
 const extra = {
+  ingest: throttled,
+  feedback: throttled,
   surveys: { 422: { description: "Invalid request" } },
   surveyResponses: {
     404: { description: "Unknown, draft or deleted survey" },
+    ...throttled,
     422: { description: "Invalid request or answers that do not match the survey" },
   },
 };

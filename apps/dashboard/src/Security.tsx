@@ -317,6 +317,38 @@ const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = {
     ),
     appSection: "privacy",
   }),
+  ingest_unlimited: (_c, n) => ({
+    title: tr(
+      `${plural(n, "app has", "apps have")} no ingest limit`,
+      `${plural(n, "app no tiene", "apps no tienen")} límite de ingesta`,
+    ),
+    passed: tr("Every app has an ingest limit", "Todas las apps tienen un límite de ingesta"),
+    why: tr(
+      "The public key travels inside the app, so anyone can copy it and send events until the disk is full. A bug that sends in a loop does the same.",
+      "La clave pública va dentro de la app, así que cualquiera puede copiarla y enviar eventos hasta llenar el disco. Un error que envía en bucle hace lo mismo.",
+    ),
+    fix: tr(
+      "Set a limit well above your busiest minute in the Settings of each app, or PULSO_INGEST_LIMIT for all of them.",
+      "Define un límite bastante por encima de tu minuto de más tráfico en los Ajustes de cada app, o PULSO_INGEST_LIMIT para todas.",
+    ),
+    appSection: "settings",
+  }),
+  ingest_throttled: (_c, n) => ({
+    title: tr(
+      `${plural(n, "app", "apps")} went over the ingest limit in the last 24 hours`,
+      `${plural(n, "app superó", "apps superaron")} el límite de ingesta en las últimas 24 horas`,
+    ),
+    passed: tr("No app went over its ingest limit in the last 24 hours", "Ninguna app superó su límite en las últimas 24 horas"),
+    why: tr(
+      "Devices keep what Pulso refuses and send it later, but their queues are small. If this goes on, they drop the oldest events.",
+      "Los dispositivos guardan lo que Pulso rechaza y lo envían después, pero sus colas son pequeñas. Si se alarga, descartan los eventos más antiguos.",
+    ),
+    fix: tr(
+      "Look for an event that repeats too much in the Events section. Raise the limit if the traffic is real, or rotate the public key if someone is misusing it.",
+      "Busca un evento que se repita demasiado en la sección Eventos. Sube el límite si el tráfico es real, o rota la clave pública si alguien abusa de ella.",
+    ),
+    appSection: "settings",
+  }),
   backups: (c) => {
     const { state, lastAt, error } = c.data ?? {};
     const last = typeof lastAt === "number" ? fullDate(lastAt) : null;
@@ -862,6 +894,15 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       ].filter((c): c is string => !!c);
       return tr(`Changed privacy settings: ${changes.join(", ")}`, `Cambió los ajustes de privacidad: ${changes.join(", ")}`);
     }
+    case "app.limits":
+      return d.eventsPerMinute === null
+        ? tr("Set the ingest limit to the server default", "Puso el límite de ingesta por defecto del servidor")
+        : d.eventsPerMinute === 0
+          ? tr("Removed the ingest limit", "Quitó el límite de ingesta")
+          : tr(
+              `Set the ingest limit to ${int(Number(d.eventsPerMinute))} events per minute`,
+              `Puso el límite de ingesta en ${int(Number(d.eventsPerMinute))} eventos por minuto`,
+            );
     case "issue.update":
       return tr(
         `Marked issue ${target} as ${word(ISSUE_STATUS, d.status)}`,

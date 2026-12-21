@@ -26,6 +26,7 @@ export interface SecurityContext {
   adminToken: string;
   adminTokenSource: "env" | "file" | "temporary" | undefined;
   backupStatus: (() => BackupStatus) | undefined;
+  limitOf: (appId: string) => { effective: number | null; lastThrottledAt: number | null };
   now: () => number;
 }
 
@@ -41,6 +42,7 @@ export const securityChecks = ({
   adminToken,
   adminTokenSource,
   backupStatus,
+  limitOf,
   now,
 }: SecurityContext): Check[] => {
   const at = now();
@@ -122,6 +124,16 @@ export const securityChecks = ({
        AND p.screenshot_days IS NULL AND p.revenue_days IS NULL) ORDER BY a.created_at`,
   );
   checks.push({ id: "retention_unset", level: keepForever.length ? "info" : "ok", count: keepForever.length, apps: keepForever });
+
+  // Ingest limits: anyone can copy the public key of an app and send events with it.
+  const limited = all<{ id: string; name: string }>("SELECT id, name FROM apps ORDER BY created_at").map((a) => ({
+    a,
+    ...limitOf(a.id),
+  }));
+  const unlimited = limited.filter((l) => l.effective === null).map((l) => l.a);
+  checks.push({ id: "ingest_unlimited", level: unlimited.length ? "info" : "ok", count: unlimited.length, apps: unlimited });
+  const throttled = limited.filter((l) => l.lastThrottledAt !== null && at - l.lastThrottledAt < DAY).map((l) => l.a);
+  checks.push({ id: "ingest_throttled", level: throttled.length ? "warn" : "ok", count: throttled.length, apps: throttled });
 
   // Backups: failing silently is worse than having none, because nobody looks until the data is gone.
   const backup = backupStatus?.() ?? { state: "off" as const, last: null, error: null };

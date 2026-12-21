@@ -285,6 +285,13 @@ CREATE TABLE IF NOT EXISTS app_privacy (
   updated_at INTEGER NOT NULL,
   last_sweep_at INTEGER
 );
+-- Events per minute per app. NULL follows the server's default and 0 means no limit.
+CREATE TABLE IF NOT EXISTS ingest_limits (
+  app_id TEXT PRIMARY KEY REFERENCES apps(id) ON DELETE CASCADE,
+  events_per_minute INTEGER,
+  throttled INTEGER NOT NULL DEFAULT 0,
+  last_throttled_at INTEGER
+);
 CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
 CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
 -- Session timelines read one session at a time. events_app_session is shared with session path exploration.

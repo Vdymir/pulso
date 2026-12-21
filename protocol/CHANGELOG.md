@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## Unreleased
+
+Documented ingest limits ([README](README.md#throttling)): `/v1/ingest`, `/v1/feedback` and `/v1/surveys/responses` may answer 429 with `Retry-After` in whole seconds, and clients pause those queues until then. No body or schema change. Clients already keep their queue on 429, so older versions lose nothing sooner than before.
+
 ## 1.3.0
 
 Added the tracking plan format as a schema, `trackingPlan.json`, and the read-only admin route `POST /api/apps/:appId/plan-check` ([README](README.md#tracking-plans)), whose body follows `planCheck.json`. It compares a plan with stored `track` events and returns counts only. No client change: SDKs never call it.
