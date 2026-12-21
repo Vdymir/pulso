@@ -214,6 +214,34 @@ void main() {
     expect(server.kinds, ['shown']);
   });
 
+  testWidgets('text answers fit the server limit in UTF-16 code units, even with emoji', (tester) async {
+    final (server, client) = await start(tester);
+    final short = PulsoSurvey(
+      id: 's',
+      name: '',
+      questions: const [
+        PulsoSurveyQuestion(id: 'why', type: PulsoSurveyQuestionType.text, prompt: 'Why?', required: true),
+      ],
+    );
+    PulsoSurveyOutcome? outcome;
+    await tester.pumpWidget(app(PulsoSurveyForm(client: client, survey: short, onFinish: (o) => outcome = o)));
+    // 1,500 characters, but 3,001 UTF-16 code units: the server counts the latter.
+    await tester.enterText(find.byType(TextField), 'a${'😀' * 1500}');
+    final field = tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    expect(field.length, lessThanOrEqualTo(2000));
+    expect(field.length, 1999);
+    await tester.ensureVisible(find.text('Submit'));
+    await tester.tap(find.text('Submit'));
+    await settle(tester);
+
+    final answer = (outcome! as PulsoSurveyCompleted).answers['why']! as String;
+    expect(answer.length, lessThanOrEqualTo(2000));
+    expect(answer, 'a${'😀' * 999}');
+    // Well formed: no surrogate half was cut off, so it survives a UTF-8 round trip.
+    expect(utf8.decode(utf8.encode(answer)), answer);
+    expect(server.outcomes.last['answers'], {'why': answer});
+  });
+
   testWidgets('Not now dismisses once', (tester) async {
     final (server, client) = await start(tester);
     final finished = <PulsoSurveyOutcome>[];
