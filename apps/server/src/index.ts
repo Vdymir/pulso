@@ -7,6 +7,7 @@ import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
 import { createBackups, parseBackupConfig } from "./backup.ts";
 import { databasePath, openDb } from "./db.ts";
+import { parseIngestLimit } from "./ingest-limits.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
 import { token } from "./util.ts";
 
@@ -67,6 +68,7 @@ const app = createApp(db, {
   publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
   alertDestinations,
   backupStatus: backups.status,
+  ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
 
 // Serve the built dashboard (apps/dashboard/dist) from the same origin, with SPA fallback.

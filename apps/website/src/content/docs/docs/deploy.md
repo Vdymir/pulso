@@ -114,6 +114,16 @@ Practise a restore on another machine from time to time, and use `verify FILE` t
 
 Keep the volume when you replace the container.
 
+## Ingest limits
+
+The public key travels inside your app, so anyone can copy it and send events with it. A bug that sends in a loop has the same effect. Without a limit, either can fill the disk.
+
+`PULSO_INGEST_LIMIT` sets the events per minute each app may send. An app can have its own limit, or none, under **Settings → Ingest limit**. There is no limit by default.
+
+The limit is an average. After a quiet period, an app can send ten minutes' worth at once, and at least 1,000 events, so devices that come back online can deliver what they saved. Feedback counts as one event plus one for every 20 KB of screenshot, and a survey outcome counts as one. Flags and survey definitions are never limited. RevenueCat webhooks aren't either.
+
+Over the limit, Pulso answers 429 and says when to try again. Devices keep their events and send them later, but their queues are small: if an app stays over the limit, they drop the oldest events. Choose a limit well above your busiest minute. **Security** warns you when an app has gone over it in the last 24 hours.
+
 ## Data retention
 
 Pulso keeps everything until you delete it. In its **Privacy** section, each app can expire analytics, errors, feedback, screenshots and revenue after a number of days, and scrub personal data before storing it. Backups made before a deletion still hold the deleted data, so give them a retention period too. See [Privacy and data protection](/docs/reference/privacy/).

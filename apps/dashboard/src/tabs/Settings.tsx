@@ -4,6 +4,7 @@ import type { TabProps } from "../AppView.tsx";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
 import { DebugFiles } from "../DebugFiles.tsx";
+import { IngestLimitCard } from "../IngestLimit.tsx";
 import { useAccess } from "../session.tsx";
 
 const Snippet = ({ code }: { code: string }) => {
@@ -121,6 +122,7 @@ useScreen("Paywall");`;
           </div>
         )}
       </section>
+      <IngestLimitCard appId={app.id} />
       <section className="card stack">
         <h2>Web / Node</h2>
         <Snippet code={web} />

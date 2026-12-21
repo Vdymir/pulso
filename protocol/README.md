@@ -6,6 +6,14 @@ POST UTF-8 JSON over HTTPS with the public key in the key query parameter or x-p
 
 Flags use a string context and optional etag in the body. Keep cached values scoped to that context. Feedback accepts a message that is nonempty after trimming. Screenshots have an 8,000,000 character limit. The feedback envelope limit is 10 MB. Use opaque IDs and clear cached identity on logout. RevenueCat amounts come from server webhooks only.
 
+## Throttling
+
+A server can limit how many events per minute each app stores. Over the limit, `/v1/ingest`, `/v1/feedback` and `/v1/surveys/responses` answer 429 with `{ "error": "rate limit exceeded" }` and `Retry-After`, a whole number of seconds from 1 to 3600. The server refuses the request before it reads the body, so nothing in it was stored.
+
+Keep everything queued with the same IDs and send nothing to those three routes until that time passes, also when the queue fills up, on an explicit flush or when the app goes to the background. The pause lives in memory. Treat a 503 with `Retry-After` the same way. Cap longer waits at one hour, and with a missing or invalid header use your usual backoff. Clients that ignore `Retry-After` lose nothing by it, but keep asking a server that is already busy.
+
+`/v1/flags` and `/v1/surveys` are never throttled, because an app must not change its behavior when its analytics are.
+
 ## Campaign attribution
 
 Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
@@ -103,6 +111,7 @@ A question has `id` (`[a-z0-9_-]{1,40}`, unique in the survey), `type`, `prompt`
 | 404    | `{ "error": "unknown survey" }`        | The survey was deleted, never existed or is still a draft. Stopped surveys keep accepting outcomes from late queues |
 | 413    | `{ "error": "payload too large" }`     | The body is over 100,000 bytes                                                                                      |
 | 422    | `{ "error": "…", "detail": "why: …" }` | Invalid body (`Invalid survey response`) or answers that don't match the questions (`Invalid answers`)              |
+| 429    | `{ "error": "rate limit exceeded" }`   | The app is over its ingest limit: keep the outcome and [wait](#throttling)                                          |
 
 Queue outcomes offline like feedback, and retry network errors, 408, 429 and 5xx with backoff. Drop an outcome on any other 4xx. Each person sees a survey at most once: remember the IDs of completed and dismissed surveys on the device, so a survey is never offered again even before the server knows. The server also leaves out what the same `userId` or `anonymousId` (or the user it is linked to with `identify`) already completed or dismissed. `shown` alone doesn't exclude a survey.
 

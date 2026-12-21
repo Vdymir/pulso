@@ -61,6 +61,7 @@ const messages: Record<string, string> = {
   "Enter a name and at least one scope": tr("Enter a name and at least one scope", "Introduce un nombre y al menos un permiso"),
   "Unknown app": tr("One of the selected apps no longer exists", "Una de las apps elegidas ya no existe"),
   "Invalid privacy settings": tr("Invalid privacy settings", "Ajustes de privacidad no válidos"),
+  "Invalid ingest limit": tr("Enter a whole number from 60 to 10,000,000", "Escribe un número entero entre 60 y 10.000.000"),
   "Invalid alert rule": tr("Check the alert rule fields", "Revisa los campos de la regla de alerta"),
   "Unknown destination": tr(
     "That destination is not configured on this server",
@@ -280,6 +281,22 @@ export type PrivacyDeleted = Record<
 
 export interface PrivacySaved extends PrivacyState {
   deleted: PrivacyDeleted;
+}
+
+// ───────── Ingest limits (apps/server/src/ingest-limits.ts) ─────────
+
+/** What GET /api/apps/:appId/limits returns. PUT takes only `eventsPerMinute`. */
+export interface IngestLimit {
+  /** null follows the server's default, 0 means no limit. */
+  eventsPerMinute: number | null;
+  serverDefault: number | null;
+  /** The limit in force, or null without one. */
+  effective: number | null;
+  /** Events the app may send at once after being quiet. */
+  burst: number | null;
+  /** Requests refused so far. */
+  throttled: number;
+  lastThrottledAt: number | null;
 }
 
 // ───────── Saved reports (apps/server/src/reports.ts) ─────────
