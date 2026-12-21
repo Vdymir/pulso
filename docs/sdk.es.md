@@ -94,6 +94,50 @@ await pulso.flush(); // antes de terminar un script o una función serverless
 Usa `uncaughtExceptionMonitor`, así que no cambia el comportamiento de Node: el proceso sigue
 terminando ante un error no capturado.
 
+## Captura automática
+
+La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes.
+
+```ts
+const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  autocapture: true, // o { screens: true, lifecycle: true, clicks: true }
+});
+```
+
+`true` activa todos los interruptores que aplican a la plataforma. Un objeto activa solo los que valen `true`.
+
+| Interruptor | Dónde                               | Qué registra                                                                                                                                                                 |
+| ----------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screens`   | Navegador                           | Un evento `screen` con el nombre de `location.pathname`, al cargar y cuando `pushState`, `replaceState` o `popstate` cambian la ruta. Si repite el nombre anterior, se omite |
+| `lifecycle` | React Native y Expo, con `appState` | `app_installed` y `app_updated` (`version`, `build`, `previousVersion`, `previousBuild`), `app_opened` (`fromBackground`) y `app_backgrounded`. Nunca en la web              |
+| `clicks`    | Navegador                           | `element_clicked` en enlaces, botones, `input[type=button\|submit\|reset]`, `[role=button]` y elementos `[data-pulso]`, solo con `tag`, `name`, `id` y `route`               |
+
+**Pantallas.** Los segmentos de la ruta numéricos, UUID, hexadecimales de 16 o más caracteres o que contienen `@` pasan a ser `:id`, así que `/users/42/orders` se registra como `/users/:id/orders`. Después se aplican `excludeScreens` y `normalizeScreen` a ese nombre, igual que con `screen()`. La query y el hash nunca se envían. React Native no tiene pantallas automáticas: sigue llamando a `pulso.screen()` desde el listener de navegación, `useScreen` o la [integración de Expo Router](integraciones.md#expo-router).
+
+**Ciclo de vida.** `app_opened` lleva `fromBackground: false` en un arranque en frío y `true` cada vez que la app vuelve al primer plano. El SDK sigue haciendo su propia gestión del segundo plano, así que las sesiones y los envíos con `keepalive` funcionan como antes. Una vez por arranque compara `app.version` y `app.buildNumber` con los valores que guardó la última vez:
+
+- Sin valor guardado ni datos previos de Pulso en el dispositivo: `app_installed`.
+- Sin valor guardado, pero la app ya usaba Pulso antes de activar la captura automática: nada, para no contar instalaciones falsas al actualizar.
+- Un valor distinto: `app_updated`.
+
+Después guarda el valor actual. Sin `app.version` no hay detección de instalación ni de actualización. Con [Expo](integraciones.md#expo-router), `createExpoPulso` ya pasa `appState`; desactiva sus interruptores `opens` e `install` si usas la captura del ciclo de vida, para no contar las aperturas dos veces.
+
+**Clics.** Añade `data-pulso="checkout"` para nombrar un elemento: el valor se envía como `name`. Un clic dentro de `data-pulso-ignore` nunca se registra:
+
+```html
+<button data-pulso="checkout">Pagar</button>
+<div data-pulso-ignore><button>Borrar mi cuenta</button></div>
+```
+
+**Privacidad.** Los eventos capturados automáticamente son analítica: necesitan el consentimiento de analítica y siguen `eventSampleRates`, `beforeSend` y las sesiones igual que los manuales.
+
+- Las pantallas envían solo la ruta normalizada, nunca la query, el hash ni la URL completa.
+- Los eventos de ciclo de vida envían solo las propiedades de la tabla. Los clics envían solo el nombre de la etiqueta en minúsculas, el valor de `data-pulso`, el ID del elemento y el nombre de la pantalla actual.
+- Los eventos de ciclo de vida y de clic nunca envían texto, `href`, valores de campos, clases, otros atributos ni superpropiedades.
+- Cada valor se recorta y se corta a 100 caracteres, y se descarta si contiene `@` o `://`. El servidor aplica las mismas reglas.
+
 ## API
 
 | Método                                                                              | Qué hace                                                                   |

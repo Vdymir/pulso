@@ -177,6 +177,28 @@ export interface PerformanceOptions {
   tracePropagationTargets?: (string | RegExp)[];
 }
 
+/**
+ * Autocapture switches. Every event follows analytics consent, sampling, `beforeSend` and sessions like a manual one.
+ */
+export interface AutocaptureOptions {
+  /**
+   * Browsers only: a `screen` event named after `location.pathname` on load, `pushState`, `replaceState` and
+   * `popstate` when the path changes. Numeric, UUID, long hexadecimal and email-like segments become `:id`, then
+   * `excludeScreens` and `normalizeScreen` apply. Query and hash are never sent.
+   */
+  screens?: boolean;
+  /**
+   * React Native with the `appState` option only: `app_installed`, `app_updated`, `app_opened` and
+   * `app_backgrounded` events. Needs `app.version` for install and update detection.
+   */
+  lifecycle?: boolean;
+  /**
+   * Browsers only: an `element_clicked` event for links, buttons, `[role=button]` and `[data-pulso]` elements with
+   * only `tag`, `name` (the `data-pulso` value), `id` and `route`. Clicks inside `[data-pulso-ignore]` are skipped.
+   */
+  clicks?: boolean;
+}
+
 export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   /** Public key (pk_…). A missing or secret key disables the client. */
   publicKey?: string | null;
@@ -215,6 +237,11 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   appState?: AppStateLike;
   /** Set to false to avoid persisting an anonymous ID. */
   anonymousId?: boolean;
+  /**
+   * Record screens, app lifecycle and clicks without manual calls. Off by default. `true` turns on everything that
+   * applies to the platform; an object turns on only the switches set to `true`. See {@link AutocaptureOptions}.
+   */
+  autocapture?: boolean | AutocaptureOptions;
 
   // Errores
   reportErrors?: boolean;

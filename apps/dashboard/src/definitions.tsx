@@ -159,6 +159,22 @@ const DEFINITIONS = {
 
 export type MetricId = keyof typeof DEFINITIONS;
 
+/** What the reserved events that SDKs send on their own mean. Keep in sync with protocol/README.md. */
+const RESERVED_EVENTS: Record<string, () => string> = {
+  campaign_open: () => tr("Campaign that brought this app open", "Campaña que trajo esta apertura de la app"),
+  app_installed: () => tr("First launch after install (autocapture)", "Primer arranque tras instalar (captura automática)"),
+  app_updated: () =>
+    tr("First launch after an app update (autocapture)", "Primer arranque tras actualizar la app (captura automática)"),
+  app_opened: () =>
+    tr("App opened or back from the background (autocapture)", "App abierta o de vuelta del segundo plano (captura automática)"),
+  app_backgrounded: () => tr("App sent to the background (autocapture)", "App enviada al segundo plano (captura automática)"),
+  element_clicked: () => tr("Click on a web link or button (autocapture)", "Clic en un enlace o botón web (captura automática)"),
+};
+
+/** A short description of a reserved event, or undefined for the app's own events. */
+export const reservedEvent = (name: string): string | undefined =>
+  Object.hasOwn(RESERVED_EVENTS, name) ? RESERVED_EVENTS[name]!() : undefined;
+
 /** A collapsible list of metric definitions, with optional data coverage below it. `inline` drops the card frame. */
 export function Definitions({ metrics, inline, children }: { metrics: MetricId[]; inline?: boolean; children?: ReactNode }) {
   return (

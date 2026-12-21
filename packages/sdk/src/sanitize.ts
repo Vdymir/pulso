@@ -97,3 +97,23 @@ export const safeAttrs = (attrs: Record<string, unknown> | undefined): Record<st
   }
   return Object.keys(out).length > 0 ? out : undefined;
 };
+
+/**
+ * A prop of a reserved autocapture event: trimmed and cut to 100 characters. Undefined when it is not a string, is
+ * empty, or contains `@` or `://`, so an email or URL is never sent.
+ */
+export const reservedValue = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const clean = value.trim();
+  return clean && !/@|:\/\//.test(clean) ? clean.slice(0, 100).trim() : undefined;
+};
+
+/** Props of a reserved autocapture event, without the values that {@link reservedValue} drops. */
+export const reservedProps = (props: Record<string, string | null | undefined>): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(props)) {
+    const clean = reservedValue(value);
+    if (clean !== undefined) out[key] = clean;
+  }
+  return out;
+};

@@ -114,14 +114,16 @@ before tracking anything. To send nothing at all before consent, delay creating 
 | Platform         | Mechanism                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------- |
 | Expo Router      | `PulsoProvider` from `@vdymirlabs/pulso-expo` at the root layout (auto screens + durations) |
-| React (web)      | `useScreen("Name")` or `pulso.screen(pathname)` on route change                             |
+| React (web)      | `useScreen("Name")`, `pulso.screen(pathname)` on route change, or opt-in `autocapture`      |
 | React Navigation | `pulso.screen(route.name)` in `NavigationContainer.onStateChange`                           |
 | Swift            | `await pulso.screen("Name")` in `.task`/`.onAppear`                                         |
 | Android          | `pulso.screen("Name")` per destination/activity                                             |
 | Flutter          | `navigatorObservers: [pulso.navigatorObserver]` (named routes only)                         |
 
 Use route templates, not raw URLs with IDs. Numeric/UUID segments are normalized to `[id]`.
-Never track the same screen both automatically and manually.
+Never track the same screen both automatically and manually. Autocapture is opt-in: ask before
+turning it on (see `references/javascript.md` for the web and `references/expo-react-native.md` for
+lifecycle events).
 
 ### 7. Identity
 

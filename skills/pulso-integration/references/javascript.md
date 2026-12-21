@@ -82,6 +82,26 @@ export function ScreenTracker() {
 }
 ```
 
+Autocapture (opt-in, off by default) can replace the tracker above in browsers. Ask the user before
+turning it on and pick only the switches they want:
+
+```ts
+export const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  autocapture: { screens: true, clicks: true }, // `true` turns on everything for the platform
+});
+```
+
+- `screens`: a screen view per `location.pathname` on load and on history changes. Numeric, UUID,
+  long hex and email-like segments become `:id`, then `normalizeScreen`/`excludeScreens` apply. Do not
+  also call `pulso.screen()` or `useScreen` for the same pages.
+- `clicks`: `element_clicked` with only `tag`, `name` (the `data-pulso` attribute), `id` and `route`;
+  never text, `href` or input values. Mark private areas with `data-pulso-ignore`.
+- `lifecycle` applies only to React Native with `appState` (see `expo-react-native.md`).
+
+Autocaptured events follow analytics consent, sampling and `beforeSend` like manual ones.
+
 Other hooks: `usePulso`, `useFlags`, `useFeedback`, `useFeatureRequest`, `useBugReport`.
 Experiments: `useExperiment("paywall_v2")` from `@vdymirlabs/pulso/experiments` at the point of exposure
 (tracks `experiment_exposure`).

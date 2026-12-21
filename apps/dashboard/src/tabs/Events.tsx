@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import type { EventDetail, EventStat } from "../api.ts";
 import { BarList, ChartCard, DataTable, LineChart } from "../charts.tsx";
+import { reservedEvent } from "../definitions.tsx";
 import { ago, compact, int } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
 
@@ -18,6 +19,7 @@ const Detail = ({ appId, name, days }: { appId: string; name: string; days: numb
       <div className="row">
         <button onClick={() => go(`/apps/${appId}/events`)}>{tr("← Events", "← Eventos")}</button>
         <h2>{name}</h2>
+        {reservedEvent(name) && <span className="muted">{reservedEvent(name)}</span>}
       </div>
       <ChartCard
         title={tr("Occurrences", "Ocurrencias")}
@@ -79,7 +81,21 @@ export const EventsTab = ({ app, days, sub }: TabProps) => {
   if (error) return <div className="error-box">{error}</div>;
   if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
   const columns = [
-    { key: "n", label: tr("Name", "Nombre"), render: (r: EventStat) => r.name },
+    {
+      key: "n",
+      label: tr("Name", "Nombre"),
+      render: (r: EventStat) => {
+        const description = reservedEvent(r.name);
+        return description ? (
+          <>
+            {r.name}
+            <div className="muted small">{description}</div>
+          </>
+        ) : (
+          r.name
+        );
+      },
+    },
     { key: "c", label: tr("Count", "Veces"), num: true, render: (r: EventStat) => int(r.count) },
     { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: EventStat) => int(r.users) },
     { key: "l", label: tr("Last seen", "Último"), num: true, render: (r: EventStat) => ago(r.last_seen) },
