@@ -595,3 +595,164 @@ h3.report-kpi {
     grid-column: 1 / -1;
   }
 }
+
+/* ───────── Rules that read as sentences ───────── */
+
+.explore-fold > summary {
+  width: fit-content;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--control);
+  border-radius: var(--r-2);
+  font-weight: 560;
+  line-height: 20px;
+  list-style: none;
+  cursor: pointer;
+}
+.explore-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.explore-fold > summary:hover {
+  background: var(--well);
+}
+.explore-fold > form {
+  margin-top: 8px;
+}
+.explore-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.explore-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.explore-rule-name {
+  min-width: 52px;
+  padding-top: 7px;
+  font-weight: 560;
+}
+.explore-rule > select {
+  width: 200px;
+}
+.explore-where {
+  display: grid;
+  flex: 1 1 320px;
+  justify-items: start;
+  gap: 8px;
+}
+.explore-where > .link-button {
+  min-height: 34px;
+}
+.explore-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.explore-sentence input {
+  width: 150px;
+}
+.explore-sentence input.explore-number {
+  width: 76px;
+}
+
+/* ───────── Funnels and paths ───────── */
+
+.funnel,
+.funnel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.funnel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr) 104px 56px;
+  align-items: center;
+  gap: 0 16px;
+  padding: 5px 0;
+}
+.funnel-row > .name {
+  overflow-wrap: anywhere;
+}
+.funnel-track {
+  height: 22px;
+  background: var(--rule-soft);
+}
+.funnel-users,
+.funnel-share {
+  text-align: right;
+  white-space: nowrap;
+}
+.funnel-share {
+  font-weight: 560;
+}
+.funnel-gap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-left: 276px;
+  padding: 2px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.funnel-gap strong {
+  font-weight: 520;
+}
+.funnel-gap.worst strong {
+  color: var(--critical);
+  font-weight: 600;
+}
+.path-result {
+  margin-top: 16px;
+}
+.path-result .funnel-track {
+  height: 5px;
+}
+:is(.path-end, .path-other) > .name {
+  color: var(--ink-2);
+  font-style: normal;
+}
+:is(.path-end, .path-other) .bar {
+  background: var(--ghost);
+}
+
+@media (max-width: 900px) {
+  /* The name of a step and its button first, then the event and its conditions, each over the full width. */
+  .explore-rule {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .explore-rule:not(:first-child) {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .explore-rule-name {
+    padding: 0;
+  }
+  .explore-rule > .quiet {
+    order: 1;
+  }
+  .explore-rule > :is(select, .explore-where, .explore-sentence) {
+    flex: 1 1 100%;
+    order: 2;
+    min-width: 0;
+  }
+  .funnel-row {
+    grid-template-columns: minmax(0, 1fr) auto 52px;
+    gap: 4px 12px;
+  }
+  .funnel-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 16px;
+  }
+  .funnel-gap {
+    margin-left: 0;
+    padding: 2px 0 8px;
+  }
+}
