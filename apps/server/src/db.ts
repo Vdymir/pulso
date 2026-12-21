@@ -355,7 +355,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free')),
+  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free', 'metric')),
   destinations TEXT NOT NULL,
   fatal_only INTEGER NOT NULL DEFAULT 0,
   threshold REAL,
@@ -367,7 +367,12 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   last_evaluated_at INTEGER,
   last_fired_at INTEGER,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  -- Only metric rules use these.
+  metric TEXT,
+  event_name TEXT,
+  condition TEXT,
+  min_baseline REAL
 );
 CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind);
 
@@ -479,6 +484,10 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["perf", "span_id", "TEXT"],
   ["perf", "parent_span_id", "TEXT"],
   ["perf", "status", "TEXT"],
+  ["alert_rules", "metric", "TEXT"],
+  ["alert_rules", "event_name", "TEXT"],
+  ["alert_rules", "condition", "TEXT"],
+  ["alert_rules", "min_baseline", "REAL"],
 ];
 const INDEXES_ON_ADDED_COLUMNS = `
 CREATE INDEX IF NOT EXISTS perf_app_trace ON perf(app_id, trace_id) WHERE trace_id IS NOT NULL;
@@ -504,10 +513,37 @@ CREATE INDEX IF NOT EXISTS debug_files_build ON debug_files(app_id, kind, releas
   });
 };
 
+/**
+ * Widens the alert_rules kind check for metric rules, rebuilding the table like `allowElfDebugFiles`.
+ * alert_deliveries references alert_rules with ON DELETE CASCADE, so foreign keys must be off while the old
+ * table is dropped or every delivery would go with it. The pragma does nothing inside a transaction, hence
+ * the order. New columns are added afterwards through ADDED_COLUMNS.
+ */
+const allowMetricRules = (db: DB) => {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'alert_rules'").get() as
+    { sql: string } | undefined;
+  if (!table || table.sql.includes("'metric'")) return;
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    tx(db, () => {
+      db.exec(table.sql.replace("alert_rules", "alert_rules_metric").replace("'crash_free')", "'crash_free', 'metric')"));
+      db.exec("INSERT INTO alert_rules_metric SELECT * FROM alert_rules");
+      db.exec("DROP TABLE alert_rules");
+      db.exec("ALTER TABLE alert_rules_metric RENAME TO alert_rules");
+      db.exec("CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind)");
+      if (db.prepare("PRAGMA foreign_key_check(alert_deliveries)").all().length > 0)
+        throw new Error("Rebuilding alert_rules would break alert_deliveries");
+    });
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
+  }
+};
+
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
   allowElfDebugFiles(db);
+  allowMetricRules(db);
   for (const [table, column, type] of ADDED_COLUMNS) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

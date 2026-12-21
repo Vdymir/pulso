@@ -1,5 +1,5 @@
 // Outbound alerts: rules per app that notify server-configured destinations about new issues,
-// regressions and crash-free sessions dropping below a threshold.
+// regressions, crash-free sessions dropping below a threshold and changes in usage or revenue metrics.
 //
 // Destinations (webhook, Slack, Discord, email) are configured only by whoever runs the server, through
 // PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
@@ -93,8 +93,18 @@ export const publicDestination = (d: Destination) => ({ id: d.id, name: d.name, 
 
 // ───────── Rules (dashboard configuration) ─────────
 
-export const ALERT_KINDS = ["new_issue", "regression", "crash_free"] as const;
+export const ALERT_KINDS = ["new_issue", "regression", "crash_free", "metric"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
+
+export const ALERT_METRICS = ["events", "sessions", "active_users", "errors", "revenue"] as const;
+export type AlertMetric = (typeof ALERT_METRICS)[number];
+export const ALERT_CONDITIONS = ["above", "below", "drops", "rises"] as const;
+export type AlertCondition = (typeof ALERT_CONDITIONS)[number];
+/** `drops` and `rises` are not evaluated when the earlier window holds less than this (events, users, USD…). */
+export const DEFAULT_MIN_BASELINE = 20;
+/** `drops` and `rises` compare a window with the same one this long before, so weekday and hour match. */
+const BASELINE_OFFSET_MS = 7 * 86_400_000;
+const comparesWindows = (condition: AlertCondition) => condition === "drops" || condition === "rises";
 
 const ruleBase = {
   name: z.string().trim().min(1).max(80),
@@ -117,6 +127,27 @@ export const ruleSchema = z.discriminatedUnion("kind", [
     /** Below this many sessions in the window the rate is too noisy to alert on. */
     minSessions: z.int().min(1).max(1_000_000).default(100),
   }),
+  z
+    .object({
+      ...ruleBase,
+      kind: z.literal("metric"),
+      metric: z.enum(ALERT_METRICS),
+      /** Only tracked events with this name. */
+      eventName: z.string().trim().min(1).max(200).optional(),
+      condition: z.enum(ALERT_CONDITIONS),
+      /** A value for `above` and `below`; a percentage for `drops` and `rises`. */
+      threshold: z.number().min(-1e12).max(1e12),
+      windowHours: z.int().min(1).max(168).default(24),
+      minBaseline: z.number().min(1).max(1e12).optional(),
+    })
+    .superRefine((r, ctx) => {
+      const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+      if (r.eventName !== undefined && r.metric !== "events") issue("eventName", "only for the events metric");
+      if (comparesWindows(r.condition)) {
+        if (r.threshold <= 0 || r.threshold > (r.condition === "drops" ? 100 : 100_000))
+          issue("threshold", "percentage out of range");
+      } else if (r.threshold < 0 && r.metric !== "revenue") issue("threshold", "must not be negative");
+    }),
 ]);
 export type RuleInput = z.infer<typeof ruleSchema>;
 
@@ -137,6 +168,22 @@ type RuleRow = {
   last_fired_at: number | null;
   created_at: number;
   updated_at: number;
+  metric: AlertMetric | null;
+  event_name: string | null;
+  condition: AlertCondition | null;
+  min_baseline: number | null;
+};
+
+const metricSettings = (r: RuleRow) => {
+  const condition = r.condition ?? "above";
+  return {
+    metric: r.metric ?? "events",
+    ...(r.event_name === null ? {} : { eventName: r.event_name }),
+    condition,
+    threshold: r.threshold ?? 0,
+    windowHours: r.window_hours ?? 24,
+    ...(comparesWindows(condition) ? { minBaseline: r.min_baseline ?? DEFAULT_MIN_BASELINE } : {}),
+  };
 };
 
 const ruleOf = (r: RuleRow) => ({
@@ -147,7 +194,9 @@ const ruleOf = (r: RuleRow) => ({
   enabled: r.enabled === 1,
   ...(r.kind === "crash_free"
     ? { threshold: r.threshold ?? 99, windowHours: r.window_hours ?? 24, minSessions: r.min_sessions ?? 100 }
-    : { fatalOnly: r.fatal_only === 1 }),
+    : r.kind === "metric"
+      ? metricSettings(r)
+      : { fatalOnly: r.fatal_only === 1 }),
   state: r.state,
   lastValue: r.last_value,
   lastEvaluatedAt: r.last_evaluated_at,
@@ -159,7 +208,7 @@ export type AlertRule = ReturnType<typeof ruleOf>;
 
 // ───────── Notifications ─────────
 
-export type NotificationKind = AlertKind | "crash_free_recovered" | "test";
+export type NotificationKind = AlertKind | "crash_free_recovered" | "metric_recovered" | "test";
 
 /** What a notification says, kept apart from how each destination type formats it. Never holds PII. */
 export interface Notification {
@@ -178,10 +227,24 @@ const TEXT = {
     regression: "Regression",
     crash_free: "Crash-free sessions below threshold",
     crash_free_recovered: "Crash-free sessions recovered",
+    metric: "Metric alert",
+    metric_recovered: "Metric back to normal",
     test: "Test notification",
     testBody: "Alerts from Pulso reach this destination.",
     rate: (rate: number, threshold: number, sessions: number, hours: number) =>
       `${rate}% crash-free sessions (threshold ${threshold}%) over ${sessions} sessions in the last ${hours} h`,
+    metrics: {
+      events: "Events",
+      sessions: "Sessions",
+      active_users: "Active users",
+      errors: "Errors",
+      revenue: "Net revenue (USD)",
+    },
+    window: (metric: string, hours: number, value: number) => `${metric} in the last ${hours} h: ${value}`,
+    limit: { above: (t: number) => `alerts above ${t}`, below: (t: number) => `alerts below ${t}` },
+    compared: (change: number, baseline: number) =>
+      `${change < 0 ? "down" : "up"} ${Math.abs(change)}% from ${baseline} a week earlier`,
+    change: { drops: (t: number) => `alerts on a drop of ${t}%`, rises: (t: number) => `alerts on a rise of ${t}%` },
     release: "Release",
     open: "Open in Pulso",
   },
@@ -190,10 +253,24 @@ const TEXT = {
     regression: "Regresión",
     crash_free: "Sesiones sin crashes por debajo del umbral",
     crash_free_recovered: "Sesiones sin crashes recuperadas",
+    metric: "Alerta de métrica",
+    metric_recovered: "Métrica de vuelta a la normalidad",
     test: "Notificación de prueba",
     testBody: "Las alertas de Pulso llegan a este destino.",
     rate: (rate: number, threshold: number, sessions: number, hours: number) =>
       `${rate}% de sesiones sin crashes (umbral ${threshold}%) en ${sessions} sesiones de las últimas ${hours} h`,
+    metrics: {
+      events: "Eventos",
+      sessions: "Sesiones",
+      active_users: "Usuarios activos",
+      errors: "Errores",
+      revenue: "Ingresos netos (USD)",
+    },
+    window: (metric: string, hours: number, value: number) => `${metric} en las últimas ${hours} h: ${value}`,
+    limit: { above: (t: number) => `avisa por encima de ${t}`, below: (t: number) => `avisa por debajo de ${t}` },
+    compared: (change: number, baseline: number) =>
+      `${change < 0 ? "bajan" : "suben"} un ${Math.abs(change)}% desde ${baseline} una semana antes`,
+    change: { drops: (t: number) => `avisa al bajar un ${t}%`, rises: (t: number) => `avisa al subir un ${t}%` },
     release: "Versión",
     open: "Abrir en Pulso",
   },
@@ -211,6 +288,16 @@ export const describe = (n: Notification, locale: "en" | "es" = "en") => {
     if (f.release) lines.push(`${t.release}: ${f.release}`);
   } else if (n.kind === "crash_free" || n.kind === "crash_free_recovered") {
     lines.push(t.rate(Number(f.rate), Number(f.threshold), Number(f.sessions), Number(f.windowHours)));
+  } else if (n.kind === "metric" || n.kind === "metric_recovered") {
+    const name = t.metrics[f.metric as AlertMetric];
+    const label = f.eventName ? `${name} “${f.eventName}”` : name;
+    const condition = f.condition as AlertCondition;
+    const current = t.window(label, Number(f.windowHours), Number(f.value));
+    lines.push(
+      condition === "above" || condition === "below"
+        ? `${current} (${t.limit[condition](Number(f.threshold))})`
+        : `${current}, ${t.compared(Number(f.change), Number(f.baseline))} (${t.change[condition](Number(f.threshold))})`,
+    );
   } else lines.push(t.testBody);
   return { title, lines, open: t.open };
 };
@@ -273,7 +360,7 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
               description: lines.map(discordEscape).join("\n").slice(0, 4000),
               url: n.url,
               timestamp: DateTime.formatIso(DateTime.makeUnsafe(n.at)),
-              color: n.kind === "crash_free_recovered" || n.kind === "test" ? 0x2e9e6b : 0xd64545,
+              color: n.kind.endsWith("_recovered") || n.kind === "test" ? 0x2e9e6b : 0xd64545,
             },
           ],
         }),
@@ -304,8 +391,10 @@ export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 
 export const RULE_HOURLY_LIMIT = 20;
 /** At most this many test notifications per destination every 10 minutes. */
 export const TEST_LIMIT = 5;
-/** Minimum time between two crash-free alerts of the same rule. */
+/** Minimum time between two crash-free or metric alerts of the same rule. */
 export const CRASH_FREE_COOLDOWN_MS = 3_600_000;
+/** A metric rule is evaluated at most this often: its queries read every row of its windows. */
+export const METRIC_INTERVAL_MS = 5 * 60_000;
 export const DELIVERY_RETENTION_MS = 30 * 86_400_000;
 const REQUEST_TIMEOUT = "10 seconds";
 
@@ -348,6 +437,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     rule: db.prepare("SELECT * FROM alert_rules WHERE app_id = ? AND id = ?"),
     activeRules: db.prepare("SELECT * FROM alert_rules WHERE app_id = ? AND kind = ? AND enabled = 1"),
     crashRules: db.prepare("SELECT * FROM alert_rules WHERE kind = 'crash_free' AND enabled = 1"),
+    metricRules: db.prepare("SELECT * FROM alert_rules WHERE kind = 'metric' AND enabled = 1"),
+    appCreatedAt: db.prepare("SELECT created_at FROM apps WHERE id = ?"),
     appName: db.prepare("SELECT name FROM apps WHERE id = ?"),
     insertDelivery: db.prepare(
       `INSERT OR IGNORE INTO alert_deliveries (id, app_id, rule_id, destination, kind, dedup_key, payload, status, attempts, next_attempt_at, created_at)
@@ -367,6 +458,51 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     sessions: db.prepare(
       "SELECT COUNT(*) sessions, COALESCE(SUM(crashed), 0) crashed FROM sessions WHERE app_id = ? AND started_at >= ?",
     ),
+  };
+
+  // Metric values over (from, to], with the meaning metrics.ts and reports.ts give them. Each is a range scan on
+  // an (app_id, time) index; `+kind` keeps SQLite from picking the (app_id, kind, name, ts) one, which would read
+  // the app's whole history when no name narrows it.
+  const production = "(environment IS NULL OR environment = 'PRODUCTION')";
+  const range = (select: string, table: string, ts: string, extra = "") =>
+    db.prepare(`SELECT ${select} v FROM ${table} WHERE app_id = ? AND ${ts} > ? AND ${ts} <= ?${extra}`);
+  const values = {
+    events: range("COUNT(*)", "events", "ts", " AND +kind IN ('track', 'screen')"),
+    namedEvents: range("COUNT(*)", "events", "ts", " AND kind = 'track' AND name = ?"),
+    sessions: range("COUNT(*)", "sessions", "started_at"),
+    active_users: range("COUNT(DISTINCT user_key)", "sessions", "started_at"),
+    errors: range("COUNT(*)", "errors", "ts"),
+    revenue: range("TOTAL(price_usd)", "revenue_events", "ts", ` AND ${production}`),
+  };
+  /** Oldest data of an app: its telemetry, or its production revenue for revenue rules. */
+  const oldest = {
+    telemetry: ["sessions.started_at", "events.ts", "errors.ts"].map((source) => {
+      const [table, column] = source.split(".");
+      return db.prepare(`SELECT MIN(${column}) v FROM ${table} WHERE app_id = ?`);
+    }),
+    revenue: [db.prepare(`SELECT MIN(ts) v FROM revenue_events WHERE app_id = ? AND ${production}`)],
+  };
+
+  const metricValue = (rule: RuleRow, from: number, to: number) => {
+    const metric = rule.metric ?? "events";
+    const row =
+      metric === "events" && rule.event_name !== null
+        ? values.namedEvents.get(rule.app_id, from, to, rule.event_name)
+        : values[metric].get(rule.app_id, from, to);
+    return Math.round(Number((row as { v: number }).v) * 100) / 100;
+  };
+
+  /**
+   * Whether the app was already sending data at `since`. Without this, a new app reads as a drop to nothing.
+   * Offline queues can carry timestamps older than the app, so its creation time bounds the answer.
+   */
+  const sendingSince = (rule: RuleRow, since: number) => {
+    const created = (q.appCreatedAt.get(rule.app_id) as { created_at: number } | undefined)?.created_at;
+    if (created === undefined || created > since) return false;
+    return oldest[rule.metric === "revenue" ? "revenue" : "telemetry"].some((statement) => {
+      const first = (statement.get(rule.app_id) as { v: number | null }).v;
+      return first !== null && first <= since;
+    });
   };
 
   const appOf = (appId: string) => ({
@@ -398,7 +534,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
 
   const overLimit = (ruleId: string) => {
     const rule = db.prepare("SELECT kind FROM alert_rules WHERE id = ?").get(ruleId) as { kind: AlertKind } | undefined;
-    if (rule?.kind === "crash_free") return false;
+    if (rule?.kind === "crash_free" || rule?.kind === "metric") return false;
     return Number((q.ruleSentSince.get(ruleId, now() - 3_600_000) as { n: number }).n) >= RULE_HOURLY_LIMIT;
   };
 
@@ -441,45 +577,42 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     }
   };
 
-  /** Checks every crash-free rule; fires on the way below the threshold and notifies on recovery. */
-  const evaluate = () => {
-    const at = now();
-    for (const rule of q.crashRules.all() as RuleRow[]) {
-      const hours = rule.window_hours ?? 24;
-      const threshold = rule.threshold ?? 99;
-      const stats = q.sessions.get(rule.app_id, at - hours * 3_600_000) as { sessions: number; crashed: number };
-      const sessions = Number(stats.sessions);
-      const enough = sessions >= (rule.min_sessions ?? 100);
-      const rate = sessions > 0 ? Math.round((1 - Number(stats.crashed) / sessions) * 10_000) / 100 : null;
-      let state = rule.state;
-      let firedAt = rule.last_fired_at;
-      if (enough && rate !== null) {
-        const breach = rate < threshold;
-        const cooled = firedAt === null || at - firedAt >= CRASH_FREE_COOLDOWN_MS;
-        if (breach && state === "ok" && cooled) {
-          state = "firing";
-          firedAt = at;
-          notifyCrashFree(rule, "crash_free", `crash_free:${at}`, { rate, threshold, sessions, windowHours: hours });
-        } else if (!breach && state === "firing") {
-          state = "ok";
-          notifyCrashFree(rule, "crash_free_recovered", `recovered:${at}`, { rate, threshold, sessions, windowHours: hours });
-        }
-      }
-      db.prepare("UPDATE alert_rules SET state = ?, last_value = ?, last_evaluated_at = ?, last_fired_at = ? WHERE id = ?").run(
-        state,
-        rate,
-        at,
-        firedAt,
-        rule.id,
-      );
+  /**
+   * The state machine of threshold rules: notifies once when a breach starts, once when it ends, and at most one
+   * alert per cooldown. `breach` is null when there is not enough data to tell, which leaves the state alone.
+   */
+  const settle = (
+    rule: RuleRow,
+    at: number,
+    breach: boolean | null,
+    value: number | null,
+    facts: Record<string, string | number>,
+  ) => {
+    let state = rule.state;
+    let firedAt = rule.last_fired_at;
+    const kind = rule.kind === "metric" ? "metric" : "crash_free";
+    if (breach === true && state === "ok" && (firedAt === null || at - firedAt >= CRASH_FREE_COOLDOWN_MS)) {
+      state = "firing";
+      firedAt = at;
+      notify(rule, kind, `${kind}:${at}`, facts);
+    } else if (breach === false && state === "firing") {
+      state = "ok";
+      notify(rule, `${kind}_recovered`, `recovered:${at}`, facts);
     }
+    db.prepare("UPDATE alert_rules SET state = ?, last_value = ?, last_evaluated_at = ?, last_fired_at = ? WHERE id = ?").run(
+      state,
+      value,
+      at,
+      firedAt,
+      rule.id,
+    );
   };
 
-  const notifyCrashFree = (
+  const notify = (
     rule: RuleRow,
-    kind: "crash_free" | "crash_free_recovered",
+    kind: "crash_free" | "crash_free_recovered" | "metric" | "metric_recovered",
     key: string,
-    facts: Record<string, number>,
+    facts: Record<string, string | number>,
   ) =>
     enqueue(rule.app_id, rule.id, parse<string[]>(rule.destinations) ?? [], key, {
       kind,
@@ -488,6 +621,45 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       url: `${base}/#/apps/${encodeURIComponent(rule.app_id)}/overview`,
       at: now(),
     });
+
+  const evaluateCrashFree = (rule: RuleRow, at: number) => {
+    const hours = rule.window_hours ?? 24;
+    const threshold = rule.threshold ?? 99;
+    const stats = q.sessions.get(rule.app_id, at - hours * 3_600_000) as { sessions: number; crashed: number };
+    const sessions = Number(stats.sessions);
+    const enough = sessions >= (rule.min_sessions ?? 100);
+    const rate = sessions > 0 ? Math.round((1 - Number(stats.crashed) / sessions) * 10_000) / 100 : null;
+    const breach = enough && rate !== null ? rate < threshold : null;
+    settle(rule, at, breach, rate, { rate: rate ?? 0, threshold, sessions, windowHours: hours });
+  };
+
+  const evaluateMetric = (rule: RuleRow, at: number) => {
+    const { metric, eventName, condition, threshold, windowHours, minBaseline } = metricSettings(rule);
+    const from = at - windowHours * 3_600_000;
+    const facts = { metric, ...(eventName ? { eventName } : {}), condition, threshold, windowHours };
+    // `above` needs no history: what is there already is over the line or not.
+    const earliest = comparesWindows(condition) ? from - BASELINE_OFFSET_MS : from;
+    if (condition !== "above" && !sendingSince(rule, earliest)) return settle(rule, at, null, null, facts);
+    const value = metricValue(rule, from, at);
+    if (!comparesWindows(condition)) {
+      const breach = condition === "above" ? value > threshold : value < threshold;
+      return settle(rule, at, breach, value, { ...facts, value });
+    }
+    const baseline = metricValue(rule, from - BASELINE_OFFSET_MS, at - BASELINE_OFFSET_MS);
+    if (baseline < (minBaseline ?? DEFAULT_MIN_BASELINE)) return settle(rule, at, null, null, facts);
+    const change = ((value - baseline) / baseline) * 100;
+    const shown = Math.round(change * 10) / 10;
+    const breach = (condition === "drops" ? -change : change) >= threshold;
+    settle(rule, at, breach, shown, { ...facts, value, baseline, change: shown });
+  };
+
+  /** Checks every crash-free rule, and every metric rule not checked in the last METRIC_INTERVAL_MS. */
+  const evaluate = () => {
+    const at = now();
+    for (const rule of q.crashRules.all() as RuleRow[]) evaluateCrashFree(rule, at);
+    for (const rule of q.metricRules.all() as RuleRow[])
+      if (rule.last_evaluated_at === null || at - rule.last_evaluated_at >= METRIC_INTERVAL_MS) evaluateMetric(rule, at);
+  };
 
   /** Sends one delivery and records the outcome. Errors keep only a status or a short reason, never a URL. */
   const deliver = Effect.fn("alerts.deliver")(function* (row: DeliveryRow) {
@@ -567,15 +739,31 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     const at = now();
     const existing = q.rule.get(appId, id) as RuleRow | undefined;
     const crash = input.kind === "crash_free" ? input : null;
-    const issue = input.kind === "crash_free" ? null : input;
+    const metric = input.kind === "metric" ? input : null;
+    const issue = input.kind === "new_issue" || input.kind === "regression" ? input : null;
+    const threshold = crash?.threshold ?? metric?.threshold ?? null;
+    const windowHours = crash?.windowHours ?? metric?.windowHours ?? null;
+    const minBaseline = metric && comparesWindows(metric.condition) ? (metric.minBaseline ?? DEFAULT_MIN_BASELINE) : null;
     // Changing what a rule watches starts its state over.
-    const reset = !existing || existing.kind !== input.kind || existing.threshold !== (crash?.threshold ?? null);
+    const reset =
+      !existing ||
+      existing.kind !== input.kind ||
+      existing.threshold !== threshold ||
+      (metric !== null &&
+        (existing.metric !== metric.metric ||
+          existing.event_name !== (metric.eventName ?? null) ||
+          existing.condition !== metric.condition ||
+          existing.window_hours !== windowHours ||
+          existing.min_baseline !== minBaseline));
     db.prepare(
-      `INSERT INTO alert_rules (id, app_id, name, kind, destinations, fatal_only, threshold, window_hours, min_sessions, enabled, state, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)
+      `INSERT INTO alert_rules (id, app_id, name, kind, destinations, fatal_only, threshold, window_hours, min_sessions,
+         metric, event_name, condition, min_baseline, enabled, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, destinations = excluded.destinations,
          fatal_only = excluded.fatal_only, threshold = excluded.threshold, window_hours = excluded.window_hours,
-         min_sessions = excluded.min_sessions, enabled = excluded.enabled, updated_at = excluded.updated_at,
+         min_sessions = excluded.min_sessions, metric = excluded.metric, event_name = excluded.event_name,
+         condition = excluded.condition, min_baseline = excluded.min_baseline,
+         enabled = excluded.enabled, updated_at = excluded.updated_at,
          state = CASE WHEN ? THEN 'ok' ELSE alert_rules.state END`,
     ).run(
       id,
@@ -584,14 +772,20 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       input.kind,
       JSON.stringify(input.destinations),
       issue?.fatalOnly ? 1 : 0,
-      crash?.threshold ?? null,
-      crash?.windowHours ?? null,
+      threshold,
+      windowHours,
       crash?.minSessions ?? null,
+      metric?.metric ?? null,
+      metric?.eventName ?? null,
+      metric?.condition ?? null,
+      minBaseline,
       input.enabled ? 1 : 0,
       at,
       at,
       reset ? 1 : 0,
     );
+    // A metric rule that now watches something else is checked at the next pass, not after its interval.
+    if (metric && reset) db.prepare("UPDATE alert_rules SET last_value = NULL, last_evaluated_at = NULL WHERE id = ?").run(id);
     return getRule(appId, id) as AlertRule;
   };
 

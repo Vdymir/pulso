@@ -1,9 +1,11 @@
 import { useId, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import {
+  type AlertCondition,
   type AlertDelivery,
   type AlertDestination,
   type AlertKind,
+  type AlertMetric,
   type AlertRule,
   type AlertRuleInput,
   type AlertsState,
@@ -19,12 +21,31 @@ import { useAccess } from "../session.tsx";
 
 /** Same limits as `ruleSchema` in apps/server/src/alerts.ts. */
 const MAX_DESTINATIONS = 5;
+const DEFAULT_MIN_BASELINE = 20;
 
 export const KIND_LABEL: Record<AlertKind, string> = {
   new_issue: tr("New issue", "Nueva incidencia"),
   regression: tr("Regression", "Regresión"),
   crash_free: tr("Crash-free sessions", "Sesiones sin crashes"),
+  metric: tr("Usage or revenue metric", "Métrica de uso o ingresos"),
 };
+
+const METRIC_LABEL: Record<AlertMetric, string> = {
+  events: tr("Events", "Eventos"),
+  sessions: tr("Sessions", "Sesiones"),
+  active_users: tr("Active users", "Usuarios activos"),
+  errors: tr("Errors", "Errores"),
+  revenue: tr("Net revenue (USD)", "Ingresos netos (USD)"),
+};
+
+const CONDITION_LABEL: Record<AlertCondition, string> = {
+  above: tr("Goes above", "Sube por encima de"),
+  below: tr("Falls below", "Baja por debajo de"),
+  drops: tr("Drops week over week", "Cae respecto a la semana anterior"),
+  rises: tr("Rises week over week", "Sube respecto a la semana anterior"),
+};
+
+const comparesWindows = (c: AlertCondition) => c === "drops" || c === "rises";
 
 const KIND_HINT: Record<AlertKind, string> = {
   new_issue: tr("When an error or crash with a new fingerprint arrives.", "Cuando llega un error o crash con una huella nueva."),
@@ -35,6 +56,10 @@ const KIND_HINT: Record<AlertKind, string> = {
   crash_free: tr(
     "When the share of sessions without a crash falls below a threshold, and again when it recovers.",
     "Cuando el porcentaje de sesiones sin crash baja de un umbral, y otra vez cuando se recupera.",
+  ),
+  metric: tr(
+    "When usage or revenue crosses a limit or changes against the same window 7 days earlier, and again when it is back to normal. Checked every 5 minutes.",
+    "Cuando el uso o los ingresos cruzan un límite o cambian respecto a la misma ventana 7 días antes, y otra vez cuando vuelven a la normalidad. Se comprueba cada 5 minutos.",
   ),
 };
 
@@ -48,6 +73,7 @@ const TYPE_LABEL: Record<DestinationType, string> = {
 const DELIVERY_KIND: Record<AlertDelivery["kind"], string> = {
   ...KIND_LABEL,
   crash_free_recovered: tr("Recovered", "Recuperado"),
+  metric_recovered: tr("Recovered", "Recuperado"),
   test: tr("Test", "Prueba"),
 };
 
@@ -60,16 +86,38 @@ const DELIVERY_STATUS: Record<AlertDelivery["status"], string> = {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+const metricCondition = (rule: Extract<AlertRuleInput, { kind: "metric" }>) => {
+  const name = METRIC_LABEL[rule.metric];
+  const what = rule.eventName ? `${name} "${rule.eventName}"` : name;
+  const window = `${rule.windowHours} h`;
+  if (rule.condition === "above")
+    return tr(`${what} above ${rule.threshold} over ${window}`, `${what} por encima de ${rule.threshold} en ${window}`);
+  if (rule.condition === "below")
+    return tr(`${what} below ${rule.threshold} over ${window}`, `${what} por debajo de ${rule.threshold} en ${window}`);
+  const least = rule.minBaseline ?? DEFAULT_MIN_BASELINE;
+  return rule.condition === "drops"
+    ? tr(
+        `${what} down ${rule.threshold}% or more over ${window} against a week earlier (baseline at least ${least})`,
+        `${what}: caída del ${rule.threshold}% o más en ${window} respecto a una semana antes (base mínima ${least})`,
+      )
+    : tr(
+        `${what} up ${rule.threshold}% or more over ${window} against a week earlier (baseline at least ${least})`,
+        `${what}: subida del ${rule.threshold}% o más en ${window} respecto a una semana antes (base mínima ${least})`,
+      );
+};
+
 /** A short sentence describing when a rule fires. */
 export const condition = (rule: AlertRuleInput) =>
-  rule.kind === "crash_free"
-    ? tr(
-        `Below ${rule.threshold}% over ${rule.windowHours} h (at least ${rule.minSessions} sessions)`,
-        `Por debajo del ${rule.threshold}% en ${rule.windowHours} h (al menos ${rule.minSessions} sesiones)`,
-      )
-    : rule.fatalOnly
-      ? tr("Crashes only", "Solo crashes")
-      : tr("Errors and crashes", "Errores y crashes");
+  rule.kind === "metric"
+    ? metricCondition(rule)
+    : rule.kind === "crash_free"
+      ? tr(
+          `Below ${rule.threshold}% over ${rule.windowHours} h (at least ${rule.minSessions} sessions)`,
+          `Por debajo del ${rule.threshold}% en ${rule.windowHours} h (al menos ${rule.minSessions} sesiones)`,
+        )
+      : rule.fatalOnly
+        ? tr("Crashes only", "Solo crashes")
+        : tr("Errors and crashes", "Errores y crashes");
 
 type Draft = {
   name: string;
@@ -80,6 +128,12 @@ type Draft = {
   threshold: string;
   windowHours: string;
   minSessions: string;
+  metric: AlertMetric;
+  eventName: string;
+  condition: AlertCondition;
+  /** Separate from the crash-free threshold, whose default makes no sense for a metric. */
+  limit: string;
+  minBaseline: string;
 };
 
 const blank = (destinations: AlertDestination[]): Draft => ({
@@ -91,18 +145,40 @@ const blank = (destinations: AlertDestination[]): Draft => ({
   threshold: "99",
   windowHours: "24",
   minSessions: "100",
+  metric: "events",
+  eventName: "",
+  condition: "drops",
+  limit: "50",
+  minBaseline: String(DEFAULT_MIN_BASELINE),
 });
 
-const draftOf = (rule: AlertRule): Draft => ({
-  name: rule.name,
-  kind: rule.kind,
-  destinations: rule.destinations,
-  enabled: rule.enabled,
-  fatalOnly: rule.kind === "crash_free" ? false : rule.fatalOnly,
-  threshold: rule.kind === "crash_free" ? String(rule.threshold) : "99",
-  windowHours: rule.kind === "crash_free" ? String(rule.windowHours) : "24",
-  minSessions: rule.kind === "crash_free" ? String(rule.minSessions) : "100",
-});
+const draftOf = (rule: AlertRule): Draft => {
+  const draft: Draft = {
+    ...blank([]),
+    name: rule.name,
+    kind: rule.kind,
+    destinations: rule.destinations,
+    enabled: rule.enabled,
+  };
+  if (rule.kind === "crash_free")
+    return {
+      ...draft,
+      threshold: String(rule.threshold),
+      windowHours: String(rule.windowHours),
+      minSessions: String(rule.minSessions),
+    };
+  if (rule.kind === "metric")
+    return {
+      ...draft,
+      metric: rule.metric,
+      eventName: rule.eventName ?? "",
+      condition: rule.condition,
+      limit: String(rule.threshold),
+      windowHours: String(rule.windowHours),
+      minBaseline: String(rule.minBaseline ?? DEFAULT_MIN_BASELINE),
+    };
+  return { ...draft, fatalOnly: rule.fatalOnly };
+};
 
 /** Why a draft cannot be saved, or the request body when it can. */
 export const toInput = (d: Draft): { problem: string } | { input: AlertRuleInput } => {
@@ -115,14 +191,43 @@ export const toInput = (d: Draft): { problem: string } | { input: AlertRuleInput
       problem: tr(`Choose up to ${MAX_DESTINATIONS} destinations.`, `Elige como máximo ${MAX_DESTINATIONS} destinos.`),
     };
   const base = { name, destinations: d.destinations, enabled: d.enabled };
+  const windowHours = Number(d.windowHours);
+  const windowProblem =
+    !Number.isInteger(windowHours) || windowHours < 1 || windowHours > 168
+      ? { problem: tr("Use a window of 1 to 168 hours.", "Usa una ventana de 1 a 168 horas.") }
+      : null;
+  if (d.kind === "metric") {
+    const threshold = Number(d.limit);
+    const minBaseline = Number(d.minBaseline);
+    const relative = comparesWindows(d.condition);
+    const most = d.condition === "drops" ? 100 : 100_000;
+    if (relative && !(threshold > 0 && threshold <= most))
+      return { problem: tr(`Use a percentage above 0, up to ${most}.`, `Usa un porcentaje mayor que 0, hasta ${most}.`) };
+    if (!relative && (!d.limit.trim() || !Number.isFinite(threshold) || (threshold < 0 && d.metric !== "revenue")))
+      return { problem: tr("Enter a threshold of 0 or more.", "Escribe un umbral de 0 o más.") };
+    if (windowProblem) return windowProblem;
+    if (relative && !(minBaseline >= 1))
+      return { problem: tr("Use a minimum baseline of 1 or more.", "Usa una base mínima de 1 o más.") };
+    const eventName = d.metric === "events" ? d.eventName.trim() : "";
+    return {
+      input: {
+        ...base,
+        kind: d.kind,
+        metric: d.metric,
+        ...(eventName ? { eventName } : {}),
+        condition: d.condition,
+        threshold,
+        windowHours,
+        ...(relative ? { minBaseline } : {}),
+      },
+    };
+  }
   if (d.kind !== "crash_free") return { input: { ...base, kind: d.kind, fatalOnly: d.fatalOnly } };
   const threshold = Number(d.threshold);
-  const windowHours = Number(d.windowHours);
   const minSessions = Number(d.minSessions);
   if (!Number.isFinite(threshold) || threshold < 50 || threshold > 100)
     return { problem: tr("Use a threshold from 50 to 100%.", "Usa un umbral de 50 a 100 %.") };
-  if (!Number.isInteger(windowHours) || windowHours < 1 || windowHours > 168)
-    return { problem: tr("Use a window of 1 to 168 hours.", "Usa una ventana de 1 a 168 horas.") };
+  if (windowProblem) return windowProblem;
   if (!Number.isInteger(minSessions) || minSessions < 1 || minSessions > 1_000_000)
     return { problem: tr("Use a whole number of sessions.", "Usa un número entero de sesiones.") };
   return { input: { ...base, kind: "crash_free", threshold, windowHours, minSessions } };
@@ -195,7 +300,62 @@ const RuleForm = ({
           {KIND_HINT[draft.kind]}
         </small>
       </label>
-      {draft.kind === "crash_free" ? (
+      {draft.kind === "metric" ? (
+        <div className="grid retention-grid">
+          <label className="field">
+            <span>{tr("Metric", "Métrica")}</span>
+            <select value={draft.metric} onChange={(e) => update({ metric: e.target.value as AlertMetric })}>
+              {(Object.keys(METRIC_LABEL) as AlertMetric[]).map((m) => (
+                <option key={m} value={m}>
+                  {METRIC_LABEL[m]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {draft.metric === "events" && (
+            <label className="field">
+              <span>{tr("Event name (optional)", "Nombre del evento (opcional)")}</span>
+              <input value={draft.eventName} maxLength={200} onChange={(e) => update({ eventName: e.target.value })} />
+            </label>
+          )}
+          <label className="field">
+            <span>{tr("Condition", "Condición")}</span>
+            <select value={draft.condition} onChange={(e) => update({ condition: e.target.value as AlertCondition })}>
+              {(Object.keys(CONDITION_LABEL) as AlertCondition[]).map((c) => (
+                <option key={c} value={c}>
+                  {CONDITION_LABEL[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{comparesWindows(draft.condition) ? tr("Change (%)", "Cambio (%)") : tr("Threshold", "Umbral")}</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              value={draft.limit}
+              onChange={(e) => update({ limit: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>{tr("Window (hours)", "Ventana (horas)")}</span>
+            <input
+              type="number"
+              min={1}
+              max={168}
+              value={draft.windowHours}
+              onChange={(e) => update({ windowHours: e.target.value })}
+            />
+          </label>
+          {comparesWindows(draft.condition) && (
+            <label className="field">
+              <span>{tr("Minimum baseline", "Base mínima")}</span>
+              <input type="number" min={1} value={draft.minBaseline} onChange={(e) => update({ minBaseline: e.target.value })} />
+            </label>
+          )}
+        </div>
+      ) : draft.kind === "crash_free" ? (
         <div className="grid retention-grid">
           <label className="field">
             <span>{tr("Threshold (%)", "Umbral (%)")}</span>
@@ -389,7 +549,9 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
                   !r.enabled ? (
                     <span className="badge">{tr("Paused", "En pausa")}</span>
                   ) : r.state === "firing" ? (
-                    <span className="badge">{tr("Below threshold", "Bajo el umbral")}</span>
+                    <span className="badge">
+                      {r.kind === "metric" ? tr("Triggered", "Disparada") : tr("Below threshold", "Bajo el umbral")}
+                    </span>
                   ) : (
                     <span className="badge">{tr("Active", "Activa")}</span>
                   ),

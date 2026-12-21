@@ -183,6 +183,11 @@ it("validates crash-free thresholds like the server", () => {
     threshold: "99.5",
     windowHours: "12",
     minSessions: "50",
+    metric: "events" as const,
+    eventName: "",
+    condition: "drops" as const,
+    limit: "50",
+    minBaseline: "20",
   };
   expect(toInput(draft)).toEqual({
     input: {
@@ -200,4 +205,85 @@ it("validates crash-free thresholds like the server", () => {
   expect(condition({ kind: "regression", name: "R", destinations: [], enabled: true, fatalOnly: false })).toBe(
     "Errors and crashes",
   );
+});
+
+it("creates a metric rule and shows only the fields its condition uses", async () => {
+  const metricRule: AlertRule = {
+    ...crashRule,
+    id: "r3",
+    name: "Checkouts",
+    kind: "metric",
+    metric: "events",
+    eventName: "checkout",
+    condition: "drops",
+    threshold: 40,
+    windowHours: 6,
+    minBaseline: 30,
+  };
+  const calls = serve({
+    "GET /api/apps/app_1": () => Response.json(app),
+    "GET /api/apps/app_1/alerts": () => Response.json(state({ rules: [metricRule] })),
+    "POST /api/apps/app_1/alerts": (call) => Response.json({ ...call.body, id: "r4", state: "ok" }, { status: 201 }),
+  });
+  renderTab(admin);
+  expect(
+    await screen.findByText('Events "checkout" down 40% or more over 6 h against a week earlier (baseline at least 30)'),
+  ).toBeTruthy();
+  expect(screen.getByText("Triggered")).toBeTruthy();
+
+  await click(screen.getByRole("button", { name: "New rule" }));
+  const form = screen.getByRole("form", { name: "New alert rule" });
+  const choose = (name: string, value: string) =>
+    fireEvent.change(within(form).getByRole("combobox", { name }), { target: { value } });
+  fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "Low sales" } });
+  fireEvent.change(within(form).getByRole("combobox", { name: /Notify on/ }), { target: { value: "metric" } });
+  expect(within(form).getByRole("textbox", { name: "Event name (optional)" })).toBeTruthy();
+  expect(within(form).getByRole("spinbutton", { name: "Minimum baseline" })).toBeTruthy();
+  choose("Metric", "revenue");
+  choose("Condition", "below");
+  expect(within(form).queryByRole("textbox", { name: "Event name (optional)" })).toBeNull();
+  expect(within(form).queryByRole("spinbutton", { name: "Minimum baseline" })).toBeNull();
+  fireEvent.change(within(form).getByRole("spinbutton", { name: "Threshold" }), { target: { value: "100" } });
+  fireEvent.click(within(form).getByRole("checkbox", { name: /On-call/ }));
+  await click(within(form).getByRole("button", { name: "Create rule" }));
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    name: "Low sales",
+    kind: "metric",
+    destinations: ["oncall"],
+    enabled: true,
+    metric: "revenue",
+    condition: "below",
+    threshold: 100,
+    windowHours: 24,
+  });
+});
+
+it("validates metric rules like the server", () => {
+  const draft = {
+    name: "M",
+    kind: "metric" as const,
+    destinations: ["slack"],
+    enabled: true,
+    fatalOnly: false,
+    threshold: "99",
+    windowHours: "24",
+    minSessions: "100",
+    metric: "events" as const,
+    eventName: " checkout ",
+    condition: "drops" as const,
+    limit: "50",
+    minBaseline: "20",
+  };
+  const base = { name: "M", kind: "metric", destinations: ["slack"], enabled: true, windowHours: 24 } as const;
+  expect(toInput(draft)).toEqual({
+    input: { ...base, metric: "events", eventName: "checkout", condition: "drops", threshold: 50, minBaseline: 20 },
+  });
+  expect(toInput({ ...draft, limit: "101" })).toEqual({ problem: "Use a percentage above 0, up to 100." });
+  expect(toInput({ ...draft, condition: "above", limit: "" })).toEqual({ problem: "Enter a threshold of 0 or more." });
+  expect(toInput({ ...draft, windowHours: "200" })).toEqual({ problem: "Use a window of 1 to 168 hours." });
+  expect(toInput({ ...draft, minBaseline: "0" })).toEqual({ problem: "Use a minimum baseline of 1 or more." });
+  // The event name is dropped for other metrics.
+  expect(toInput({ ...draft, metric: "sessions", condition: "rises", limit: "300" })).toEqual({
+    input: { ...base, metric: "sessions", condition: "rises", threshold: 300, minBaseline: 20 },
+  });
 });

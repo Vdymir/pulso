@@ -2,13 +2,14 @@
 
 [English](alerts.md) · Español · [Privacidad](privacy.es.md) · [Política de seguridad](../SECURITY.es.md)
 
-Pulso puede avisar a un webhook, a un canal de Slack o Discord o a una dirección de email cuando algo va mal en una app:
+Pulso puede avisar a un webhook, a un canal de Slack o Discord o a una dirección de email cuando algo va mal en una app, o cuando cambian su uso o sus ingresos:
 
-| Regla                | Se dispara cuando                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Nueva incidencia     | Llega un error o crash con una huella que Pulso no había visto antes en esa app                               |
-| Regresión            | Llega una nueva aparición de una incidencia marcada como resuelta                                             |
-| Sesiones sin crashes | El porcentaje de sesiones sin crash en una ventana de tiempo baja de un umbral, y otra vez cuando se recupera |
+| Regla                | Se dispara cuando                                                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nueva incidencia     | Llega un error o crash con una huella que Pulso no había visto antes en esa app                                                                                  |
+| Regresión            | Llega una nueva aparición de una incidencia marcada como resuelta                                                                                                |
+| Sesiones sin crashes | El porcentaje de sesiones sin crash en una ventana de tiempo baja de un umbral, y otra vez cuando se recupera                                                    |
+| Métrica              | Los eventos, sesiones, usuarios activos, errores o ingresos netos cruzan un límite o cambian respecto a la semana anterior, y otra vez al volver a la normalidad |
 
 Los destinos los define quien administra el servidor. Quien gestiona una app elige a qué destinos avisa cada regla en la sección **Alertas** de la app. El panel y la API solo muestran el ID, el nombre y el tipo de cada destino, nunca su URL, su clave de API ni sus destinatarios.
 
@@ -86,12 +87,18 @@ Abre una app y ve a **Configuración › Alertas**. Quien tiene el permiso **man
 
 Quien puede leer la app ve sus reglas, su estado y las últimas 50 notificaciones con su estado, intentos y último error.
 
-| Ajuste           | Reglas                      | Por defecto | Rango      |
-| ---------------- | --------------------------- | ----------- | ---------- |
-| Solo crashes     | Nueva incidencia, regresión | No          |            |
-| Umbral           | Sesiones sin crashes        | 99 %        | 50 a 100 % |
-| Ventana          | Sesiones sin crashes        | 24 h        | 1 a 168 h  |
-| Sesiones mínimas | Sesiones sin crashes        | 100         | 1 o más    |
+| Ajuste            | Reglas                      | Por defecto | Rango                                                                         |
+| ----------------- | --------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| Solo crashes      | Nueva incidencia, regresión | No          |                                                                               |
+| Umbral            | Sesiones sin crashes        | 99 %        | 50 a 100 %                                                                    |
+| Ventana           | Sesiones sin crashes        | 24 h        | 1 a 168 h                                                                     |
+| Sesiones mínimas  | Sesiones sin crashes        | 100         | 1 o más                                                                       |
+| Métrica           | Métrica                     |             | `events`, `sessions`, `active_users`, `errors`, `revenue`                     |
+| Nombre del evento | Métrica (`events`)          | Todos       | 1 a 200 caracteres                                                            |
+| Condición         | Métrica                     |             | `above`, `below`, `drops`, `rises`                                            |
+| Umbral            | Métrica                     |             | Un valor en `above` y `below`; un porcentaje en `drops` (hasta 100) y `rises` |
+| Ventana           | Métrica                     | 24 h        | 1 a 168 h                                                                     |
+| Base mínima       | Métrica (`drops`, `rises`)  | 20          | 1 o más                                                                       |
 
 La misma API sirve al panel:
 
@@ -110,13 +117,39 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
   -d '{"name":"Sin crashes 99,5 %","kind":"crash_free","destinations":["slack-alertas"],"threshold":99.5,"windowHours":24,"minSessions":200}'
 ```
 
-`kind` es `new_issue` o `regression` (con `fatalOnly` opcional), o `crash_free` (con `threshold`, `windowHours` y `minSessions`).
+`kind` es `new_issue` o `regression` (con `fatalOnly` opcional), `crash_free` (con `threshold`, `windowHours` y `minSessions`), o `metric` (con `metric`, `condition`, `threshold` y, opcionalmente, `eventName`, `windowHours` y `minBaseline`).
+
+## Reglas de métrica
+
+Una regla de métrica lee un número de las últimas `windowHours` horas:
+
+| `metric`       | Valor                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `events`       | Eventos registrados y vistas de pantalla. Con `eventName`, solo los eventos registrados con ese nombre |
+| `sessions`     | Sesiones iniciadas en la ventana                                                                       |
+| `active_users` | Usuarios distintos con una sesión iniciada en la ventana                                               |
+| `errors`       | Informes de errores y crashes                                                                          |
+| `revenue`      | Ingresos netos en USD de RevenueCat: compras menos reembolsos, sin transacciones de sandbox            |
+
+`above` y `below` comparan ese valor con `threshold`. `drops` y `rises` lo comparan con la misma ventana exactamente 7 días antes, lo que anula los patrones por día de la semana y hora, y se disparan cuando el cambio es de al menos `threshold` por ciento. Por ejemplo, esta regla avisa cuando dejan de llegar eventos tras una versión:
+
+```sh
+curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
+  -H "authorization: Bearer $PULSO_TOKEN" \
+  -d '{"name":"Caída de eventos","kind":"metric","destinations":["slack-alertas"],"metric":"events","condition":"drops","threshold":50,"windowHours":6}'
+```
+
+- Una regla de métrica se comprueba cada 5 minutos, y justo después de cambiar lo que vigila.
+- `drops` y `rises` no se evalúan mientras la ventana anterior tenga menos de `minBaseline` (20 por defecto, en la unidad de la métrica), porque los porcentajes de números diminutos son ruido.
+- `below`, `drops` y `rises` no se evalúan hasta que la app lleve enviando datos todo el tramo que leen: una ventana en `below`, 7 días más una ventana en las otras. En ingresos cuentan los eventos de producción de RevenueCat. Con un [periodo de retención](privacy.es.md) menor que ese tramo, estas reglas no se evalúan.
+- Mientras una regla no se puede evaluar conserva su estado. Así, una regla `drops` disparada sigue así si, una semana después, su base es la propia caída; se recupera cuando las dos ventanas se pueden comparar otra vez.
+- Las apps que encolan datos sin conexión los entregan tarde, así que las ventanas muy cortas pueden leer de menos durante un rato.
 
 ## Envío, deduplicación y reintentos
 
 Pulso guarda cada notificación en una bandeja de salida dentro de la misma transacción de base de datos que los datos que la provocan, y una tarea en segundo plano envía las pendientes cada 30 segundos. Las notificaciones sobreviven a un reinicio.
 
-- **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes avisa al bajar del umbral, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el porcentaje recupera el umbral.
+- **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes o de métrica avisa al empezar a dispararse, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el valor vuelve a la normalidad.
 - **Límite de avalancha.** Una regla de nuevas incidencias o regresiones envía como mucho 20 notificaciones por hora. El resto se guarda como `suppressed`, visible en el panel, y no se envía.
 - **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
 - **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
@@ -130,7 +163,8 @@ Las notificaciones describen la app, no a sus usuarios:
 
 - el nombre de la app y un enlace a la incidencia o a la app en el panel (a partir de `PUBLIC_URL`);
 - en incidencias: el tipo de error, el mensaje, el origen y la versión. El mensaje y el origen pasan por el mismo filtro que la [limpieza en el servidor](privacy.es.md#limpieza-en-el-servidor), sean cuales sean los ajustes de privacidad de la app, y se recortan a 300 y 200 caracteres;
-- en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana.
+- en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana;
+- en reglas de métrica: la métrica, el nombre del evento, la condición, el umbral, la ventana, el valor y, en `drops` y `rises`, el valor anterior y el cambio.
 
 Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.
 
@@ -153,7 +187,7 @@ Un webhook genérico recibe un `POST` JSON:
 }
 ```
 
-`kind` es `new_issue`, `regression`, `crash_free`, `crash_free_recovered` o `test`. Usa la cabecera `x-pulso-delivery` para ignorar un reintento que ya procesaste. Si el destino tiene `secret`, `x-pulso-signature` vale `sha256=` seguido del HMAC-SHA256 en hexadecimal de `${x-pulso-timestamp}.${cuerpo sin modificar}`:
+`kind` es `new_issue`, `regression`, `crash_free`, `crash_free_recovered`, `metric`, `metric_recovered` o `test`. Usa la cabecera `x-pulso-delivery` para ignorar un reintento que ya procesaste. Si el destino tiene `secret`, `x-pulso-signature` vale `sha256=` seguido del HMAC-SHA256 en hexadecimal de `${x-pulso-timestamp}.${cuerpo sin modificar}`:
 
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";
