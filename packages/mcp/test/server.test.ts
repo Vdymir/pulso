@@ -17,12 +17,20 @@ const PUBLIC_TOOLS = [
 ];
 const DATA_TOOLS = [
   "pulso_app_overview",
+  "pulso_attribution",
+  "pulso_campaign_conversion",
+  "pulso_experiment_results",
   "pulso_list_apps",
+  "pulso_list_experiments",
   "pulso_list_flags",
   "pulso_list_issues",
+  "pulso_list_surveys",
   "pulso_live_events",
   "pulso_sdk_health",
+  "pulso_survey_results",
+  "pulso_survey_text_answers",
 ];
+const WRITE_TOOLS = ["pulso_create_draft_survey", "pulso_stop_survey"];
 
 type Call = { url: string; init: RequestInit };
 function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
@@ -70,6 +78,39 @@ describe("configuration", () => {
     expect(await names({ apiToken: "  ", adminToken: " " })).toEqual(PUBLIC_TOOLS);
     expect(await names({ apiToken: TOKEN })).toEqual([...PUBLIC_TOOLS, ...DATA_TOOLS].sort());
     expect(await names({ adminToken: ADMIN })).toEqual([...PUBLIC_TOOLS, ...DATA_TOOLS].sort());
+  });
+
+  it("registers write tools only with an explicit opt-in and an API token", async () => {
+    const names = async (options: ServerOptions) =>
+      (await (await connect(options)).client.listTools()).tools.map((t) => t.name).sort();
+    const read = [...PUBLIC_TOOLS, ...DATA_TOOLS].sort();
+    expect(await names({ allowWrites: true })).toEqual(PUBLIC_TOOLS);
+    expect(await names({ apiToken: TOKEN, allowWrites: false })).toEqual(read);
+    expect(await names({ adminToken: ADMIN, allowWrites: true })).toEqual(read);
+    expect(await names({ apiToken: TOKEN, allowWrites: true })).toEqual([...read, ...WRITE_TOOLS].sort());
+    const { tools } = await (await connect({ apiToken: TOKEN, allowWrites: true })).client.listTools();
+    for (const tool of tools) {
+      const writes = WRITE_TOOLS.includes(tool.name);
+      if (DATA_TOOLS.includes(tool.name)) expect(tool.annotations?.readOnlyHint).toBe(true);
+      if (writes) expect(tool.annotations?.readOnlyHint).toBe(false);
+      expect(tool.inputSchema.required?.includes("confirm") ?? false).toBe(writes);
+    }
+  });
+
+  it("reads the write opt-in from PULSO_MCP_WRITES", () => {
+    for (const value of ["1", "true", " TRUE "])
+      expect(credentialsFromEnv({ PULSO_API_TOKEN: TOKEN, PULSO_MCP_WRITES: value })).toEqual({
+        apiToken: TOKEN,
+        allowWrites: true,
+      });
+    for (const value of ["0", "yes", ""])
+      expect(credentialsFromEnv({ PULSO_API_TOKEN: TOKEN, PULSO_MCP_WRITES: value })).toEqual({ apiToken: TOKEN });
+    const legacy = credentialsFromEnv({ PULSO_ADMIN_TOKEN: ADMIN, PULSO_MCP_WRITES: "1" });
+    expect(legacy.allowWrites).toBeUndefined();
+    expect(legacy.warning).toContain("PULSO_MCP_WRITES is ignored");
+    expect(credentialsFromEnv({ PULSO_MCP_WRITES: "1" })).toEqual({
+      warning: "PULSO_MCP_WRITES is ignored: write tools need PULSO_API_TOKEN with the write scope.",
+    });
   });
 
   it("prefers PULSO_API_TOKEN and warns about PULSO_ADMIN_TOKEN", () => {
@@ -259,6 +300,67 @@ describe("data tools", () => {
     }
   });
 
+  it("reads surveys, experiments and attribution through their GET routes", async () => {
+    const { calls, fetch } = fakeFetch(() => reply({ ok: true }));
+    const { call } = await connect({ url: "https://pulso.example.com", apiToken: TOKEN, fetch });
+    const results = [
+      await call("pulso_list_surveys", { appId: "app1" }),
+      await call("pulso_survey_results", { appId: "app1", surveyId: "s/1" }),
+      await call("pulso_survey_text_answers", { appId: "app1", surveyId: "s1", questionId: "why" }),
+      await call("pulso_survey_text_answers", {
+        appId: "app1",
+        surveyId: "s1",
+        questionId: "why",
+        cursor: "1765990000000.abc",
+        limit: 50,
+      }),
+      await call("pulso_list_experiments", { appId: "app1" }),
+      await call("pulso_experiment_results", { appId: "app1", experimentId: "e1" }),
+      await call("pulso_experiment_results", { appId: "app1", experimentId: "e1", days: 14 }),
+      await call("pulso_attribution", { appId: "app1" }),
+      await call("pulso_attribution", {
+        appId: "app1",
+        days: 7,
+        model: "session",
+        by: "campaign",
+        goal: "purchase_completed",
+        windowDays: 3,
+      }),
+      await call("pulso_campaign_conversion", { appId: "app1", goal: "purchase_completed", windowDays: 7 }),
+    ];
+    for (const { result } of results) expect(result.isError).toBe(false);
+    expect(calls.map((c) => c.url.replace("https://pulso.example.com", ""))).toEqual([
+      "/api/apps/app1/surveys",
+      "/api/apps/app1/surveys/s%2F1/results",
+      "/api/apps/app1/surveys/s1/answers/why",
+      "/api/apps/app1/surveys/s1/answers/why?cursor=1765990000000.abc&limit=50",
+      "/api/apps/app1/experiments/saved",
+      "/api/apps/app1/experiments/saved/e1/results",
+      "/api/apps/app1/experiments/saved/e1/results?days=14",
+      "/api/apps/app1/attribution",
+      "/api/apps/app1/attribution?days=7&model=session&by=campaign&goal=purchase_completed&windowDays=3",
+      "/api/apps/app1/attribution/conversion?goal=purchase_completed&windowDays=7",
+    ]);
+    for (const { init } of calls) {
+      expect(init.method ?? "GET").toBe("GET");
+      expect(init.body).toBeUndefined();
+    }
+  });
+
+  it("validates read arguments before calling the server", async () => {
+    const { calls, fetch } = fakeFetch(() => reply({}));
+    const { call } = await connect({ apiToken: TOKEN, fetch });
+    for (const [name, args] of [
+      ["pulso_attribution", { appId: "app1", model: "last_click" }],
+      ["pulso_attribution", { appId: "app1", by: "country" }],
+      ["pulso_campaign_conversion", { appId: "app1", windowDays: 0 }],
+      ["pulso_survey_text_answers", { appId: "app1", surveyId: "s1", questionId: "Why?" }],
+      ["pulso_survey_text_answers", { appId: "app1", surveyId: "s1", questionId: "why", limit: 500 }],
+    ] as const)
+      expect((await call(name, args)).result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+  });
+
   it("never returns the token in output or errors", async () => {
     for (const [options, secret] of [
       [{ apiToken: TOKEN }, TOKEN],
@@ -299,6 +401,91 @@ describe("data tools", () => {
     const { call } = await connect({ apiToken: TOKEN, adminToken: ADMIN, fetch });
     await call("pulso_list_apps");
     expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+});
+
+describe("write tools", () => {
+  const survey = {
+    appId: "app1",
+    name: "Checkout feedback",
+    questions: [
+      { id: "nps", type: "nps", prompt: "How likely are you to recommend us?", required: true },
+      { id: "why", type: "text", prompt: "Anything else?" },
+    ],
+    targeting: { event: "checkout_completed", sample: 50 },
+  };
+  const writer = (
+    respond: (call: Call) => Response = ({ init }) => reply({ id: "s1", status: "draft" }, init.method === "POST" ? 201 : 200),
+  ) => {
+    const fake = fakeFetch(respond);
+    return {
+      ...fake,
+      connected: connect({ url: "https://pulso.example.com", apiToken: TOKEN, allowWrites: true, fetch: fake.fetch }),
+    };
+  };
+
+  it("creates a draft survey with one POST", async () => {
+    const { calls, connected } = writer();
+    const { call } = await connected;
+    const { result, text } = await call("pulso_create_draft_survey", { ...survey, confirm: true });
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(text)).toEqual({ id: "s1", status: "draft" });
+    const [{ url, init }] = calls as [Call];
+    expect(url).toBe("https://pulso.example.com/api/apps/app1/surveys");
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("error");
+    const headers = new Headers(init.headers);
+    expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(headers.get("content-type")).toBe("application/json");
+    const { appId: _, ...body } = survey;
+    expect(JSON.parse(String(init.body))).toEqual(body);
+  });
+
+  it("stops a survey with one POST and no body", async () => {
+    const { calls, connected } = writer(() => reply({ id: "s/1", status: "stopped" }));
+    const { call } = await connected;
+    const { result } = await call("pulso_stop_survey", { appId: "app1", surveyId: "s/1", confirm: true });
+    expect(result.isError).toBe(false);
+    expect(calls.map((c) => [c.init.method, c.url, c.init.body])).toEqual([
+      ["POST", "https://pulso.example.com/api/apps/app1/surveys/s%2F1/stop", undefined],
+    ]);
+  });
+
+  it("refuses to write without confirm: true or with an invalid survey", async () => {
+    const { calls, connected } = writer();
+    const { call } = await connected;
+    for (const confirm of [undefined, false, "true"]) {
+      expect((await call("pulso_create_draft_survey", { ...survey, confirm })).result.isError).toBe(true);
+      expect((await call("pulso_stop_survey", { appId: "app1", surveyId: "s1", confirm })).result.isError).toBe(true);
+    }
+    for (const questions of [
+      [],
+      [{ id: "q", type: "rating", prompt: "Rate", choices: ["a", "b"] }],
+      [{ id: "q", type: "single", prompt: "Pick", choices: ["only"] }],
+      [{ id: "Q 1", type: "text", prompt: "Hi" }],
+    ])
+      expect((await call("pulso_create_draft_survey", { ...survey, questions, confirm: true })).result.isError).toBe(true);
+    expect((await call("pulso_create_draft_survey", { ...survey, status: "active", confirm: true })).result.isError).toBe(false);
+    // Unknown top-level arguments such as status are dropped: the request still only carries the draft definition.
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String(calls[0]?.init.body)).status).toBeUndefined();
+  });
+
+  it("explains server refusals without the token", async () => {
+    const respond = (status: number, body: unknown) => {
+      const { connected } = writer(() => reply(body, status));
+      return connected.then(({ call }) => call("pulso_stop_survey", { appId: "app1", surveyId: "s1", confirm: true }));
+    };
+    const forbidden = await respond(403, { error: "forbidden" });
+    expect(forbidden.result.isError).toBe(true);
+    expect(forbidden.text).toContain("lacks the write scope");
+    const conflict = await respond(409, { error: "Only an active survey can be stopped" });
+    expect(conflict.text).toBe(
+      "Pulso returned HTTP 409 for POST /api/apps/app1/surveys/s1/stop: Only an active survey can be stopped",
+    );
+    const invalid = await respond(400, { error: "Invalid survey", detail: `questions.1.choices: ${TOKEN}` });
+    expect(invalid.text).toContain("Invalid survey: questions.1.choices");
+    expect(invalid.text).not.toContain(TOKEN);
   });
 });
 

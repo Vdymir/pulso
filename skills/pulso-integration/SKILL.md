@@ -33,18 +33,20 @@ compiles.
 If tools named `pulso_*` are available (Pulso MCP server, see `docs/mcp.md` in the Pulso repo),
 prefer them over manual steps:
 
-| Need                                          | Tool (arguments)                                                                                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Platform guide (cross-check with references/) | `pulso_integration_guide` (`platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter`, `kmp`)                                 |
-| Check / generate the tracking plan            | `pulso_validate_tracking_plan` (`plan`), `pulso_generate_typed_events` (`plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp`, `dart`) |
-| Prove the endpoint + key work                 | `pulso_send_test_event` (`publicKey`, `name?`)                                                                                              |
-| Find the app ID                               | `pulso_list_apps`                                                                                                                           |
-| Verify the app's own events arrived           | `pulso_live_events` (`appId`), `pulso_sdk_health` (`appId`)                                                                                 |
-| After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_list_flags` (`appId`)                                                                     |
+| Need                                          | Tool (arguments)                                                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform guide (cross-check with references/) | `pulso_integration_guide` (`platform`: `web`, `react-native`, `expo`, `swift`, `android`, `flutter`, `kmp`)                                          |
+| Check / generate the tracking plan            | `pulso_validate_tracking_plan` (`plan`), `pulso_generate_typed_events` (`plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp`, `dart`)          |
+| Prove the endpoint + key work                 | `pulso_send_test_event` (`publicKey`, `name?`)                                                                                                       |
+| Find the app ID                               | `pulso_list_apps`                                                                                                                                    |
+| Verify the app's own events arrived           | `pulso_live_events` (`appId`), `pulso_sdk_health` (`appId`)                                                                                          |
+| After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_list_flags` (`appId`)                                                                              |
+| Surveys, experiments, campaigns               | `pulso_list_surveys`, `pulso_survey_results`, `pulso_list_experiments`, `pulso_experiment_results`, `pulso_attribution`, `pulso_campaign_conversion` |
 
 The `pulso_list_*`, `pulso_live_events`, `pulso_sdk_health` and `pulso_app_overview` tools exist
 only when the MCP server has an API token (`PULSO_API_TOKEN`, `read` scope); that token stays in the
-agent's environment and must never be copied into the app. If a tool is missing, use the manual steps below (curl, dashboard).
+agent's environment and must never be copied into the app. `pulso_create_draft_survey` and `pulso_stop_survey` exist only
+when the server also has `PULSO_MCP_WRITES=1`; call them only when the user asked for that change, with `confirm: true`. If a tool is missing, use the manual steps below (curl, dashboard).
 
 ## Workflow
 
