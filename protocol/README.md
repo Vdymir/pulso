@@ -33,6 +33,12 @@ SDKs can record screens, app lifecycle and web clicks without manual calls. Auto
 
 String props of these reserved events are trimmed and cut to 100 characters, and a value that contains `@` or `://` is dropped. `fromBackground` is a boolean. Never send other props, super properties or URLs with them. The server applies the same rules, keeps only the listed props with the listed types and stores nothing else from these events. Older servers store them as ordinary events.
 
+## Tracking plans
+
+A tracking plan maps custom `track` event names to their props and prop types: `{ "<event>": { "<prop>": "string" | "number" | "boolean" } }`, as in [events.json](events.json). Event and prop names match `^[a-z][a-z0-9_]{0,119}$`. `protocol/events.mjs` generates typed helpers for every SDK from it ([docs/platforms.md](../docs/platforms.md#share-a-tracking-plan)). The plan does not change the wire format, and the ingestion API still accepts unplanned events. The schema is [trackingPlan.json](schemas/trackingPlan.json); Pulso servers accept plans of up to 200 events with up to 50 props each.
+
+Servers compare a plan with stored events through the read-only admin route `POST /api/apps/:appId/plan-check`, which needs read access to the app ([docs/tracking-plan.md](../docs/tracking-plan.md)). Its body, `{ plan, days? }` with `days` from 1 to 90 (default 30), follows [planCheck.json](schemas/planCheck.json). The answer has counts and names only, never prop values or identities: planned events never stored in the window, unplanned `track` events, and missing, unplanned or mistyped props on at most the 1,000 newest events of each planned event. The reserved `campaign_open` and autocapture events are never reported as unplanned.
+
 ## Native stack frames
 
 Error events keep `stack` as free text, so existing clients stay valid. Native SDKs format frames so the server can symbolicate them with the debug files of the exact build ([docs/symbolication.md](../docs/symbolication.md)):

@@ -83,4 +83,4 @@ Pass a registry path and output directory as positional arguments to use your ow
 | Kotlin / KMP | `client.track_purchase_completed(p_product = "premium", p_price = 9.99)`     |
 | Dart         | `client.track_purchase_completed(p_product: 'premium', p_price: 9.99)`       |
 
-The registry generates client helpers. The ingestion API continues to accept unregistered custom events. CI checks generated files and validates captured SDK requests. Version tags beginning with v also produce downloadable source and npm artifacts. Registry publication is separate.
+The registry generates client helpers. The ingestion API continues to accept unregistered custom events; [check the plan against stored events](tracking-plan.md) to find drift. CI checks generated files and validates captured SDK requests. Version tags beginning with v also produce downloadable source and npm artifacts. Registry publication is separate.

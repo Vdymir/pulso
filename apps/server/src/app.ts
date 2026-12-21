@@ -67,6 +67,7 @@ import {
   surveysRequestSchema,
 } from "./surveys.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
+import { createTrackingPlan, PLAN_CHECK_LIMIT, planCheckSchema } from "./tracking-plan.ts";
 import { nowMillis, shortId, token } from "./util.ts";
 
 export interface Config {
@@ -174,6 +175,7 @@ export const createApp = (db: DB, config: Config) => {
     flag: (appId, key) => loadFlags(appId).find((f) => f.key === key) ?? null,
   });
   const surveys = createSurveys(db, { now });
+  const trackingPlan = createTrackingPlan(db, { now });
   const access = createAccess(db, config.adminToken, now);
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
@@ -1282,6 +1284,10 @@ export const createApp = (db: DB, config: Config) => {
     visibility: r.visibility,
     widgets: r.definition.widgets.length,
   });
+  const issueOf = (error: z.ZodError) => {
+    const issue = error.issues[0];
+    return issue ? `${issue.path.join(".")}${issue.path.length ? ": " : ""}${issue.message}` : undefined;
+  };
   const invalidReport = (issues: readonly { message: string }[]) =>
     json({ error: "Invalid report", detail: issues[0]?.message ?? null }, 400);
 
@@ -1309,6 +1315,21 @@ export const createApp = (db: DB, config: Config) => {
         return json(reports.run(a.id, parsed.data));
       }),
     { guard: "read", limit: 32_000 },
+  );
+
+  // Comparing a tracking plan with stored events only reads data, even though the plan travels in a POST body.
+  add(
+    "POST",
+    "/api/apps/:appId/plan-check",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const parsed = planCheckSchema.safeParse(yield* c.body);
+        if (!parsed.success) return json({ error: "Invalid tracking plan", detail: issueOf(parsed.error) ?? null }, 400);
+        return json(trackingPlan.check(a.id, parsed.data));
+      }),
+    { guard: "read", limit: PLAN_CHECK_LIMIT },
   );
 
   add(
@@ -1450,10 +1471,6 @@ export const createApp = (db: DB, config: Config) => {
   // Definitions are per app; members are computed on read, one bounded page at a time (see cohorts.ts).
 
   /** The first validation problem, as "definition.conditions.0.value: value is required", for API clients. */
-  const issueOf = (error: z.ZodError) => {
-    const issue = error.issues[0];
-    return issue ? `${issue.path.join(".")}${issue.path.length ? ": " : ""}${issue.message}` : undefined;
-  };
   const invalidCohort = (error: z.ZodError) => json({ error: "Invalid cohort", detail: issueOf(error) }, 400);
   const cohortAudit = (input: {
     name: string;
