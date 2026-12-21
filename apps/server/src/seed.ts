@@ -1023,7 +1023,17 @@ function seedSurveys(
   at: { start: number; now: number },
 ): number {
   let clock = at.now;
-  const surveys = createSurveys(db, { now: () => clock });
+  // Sampling buckets users by survey ID, so a random ID would sample different people on every run and change every
+  // outcome drawn after it. The IDs follow the app instead, skipping any already taken in this database.
+  const taken = db.prepare("SELECT 1 FROM surveys WHERE id = ?");
+  let surveyCount = 0;
+  const surveyId = () => {
+    let next: string;
+    do next = `${prefix}-survey-${(++surveyCount).toString(36)}`;
+    while (taken.get(next));
+    return next;
+  };
+  const surveys = createSurveys(db, { now: () => clock, id: surveyId });
   const byTime = [...moments].sort((a, b) => a.ts - b.ts);
   let recorded = 0;
   for (const seed of spec.surveys) {
@@ -1071,7 +1081,7 @@ function seedSurveys(
         anonymousId: m.anonymousId,
         ...(m.userId ? { userId: m.userId } : {}),
       };
-      const id = () => `${prefix}-survey-${survey.id}-${(++outcome).toString(36)}`;
+      const id = () => `${survey.id}-${(++outcome).toString(36)}`;
       record({ ...who, id: id(), kind: "shown", ts: ts + 500 });
       const r = surveyRand();
       if (r < seed.completeRate) {
