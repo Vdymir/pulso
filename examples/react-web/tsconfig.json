@@ -1,5 +1,16 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "jsx": "react-jsx", "module": "ESNext", "moduleResolution": "Bundler", "noEmit": true, "types": [] },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@vdymirlabs/pulso": ["../../packages/sdk/src/index.ts"],
+      "@vdymirlabs/pulso/react": ["../../packages/sdk/src/react.tsx"],
+      "@vdymirlabs/pulso/survey-ui": ["../../packages/sdk/src/survey-ui.tsx"]
+    }
+  },
   "include": ["src"]
 }
