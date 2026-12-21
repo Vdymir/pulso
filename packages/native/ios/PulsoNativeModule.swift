@@ -112,7 +112,8 @@ struct PayloadReports: Codable {
   }
 }
 
-/// Receives the payloads MetricKit delivers while the app runs, usually once a day and often at launch.
+/// Receives the payloads MetricKit delivers while the app runs: crashes shortly after the next launch, hangs
+/// up to a day later.
 final class DiagnosticSubscriber: NSObject, MXMetricManagerSubscriber {
   func didReceive(_ payloads: [MXDiagnosticPayload]) {
     DiagnosticStore.keep(payloads)

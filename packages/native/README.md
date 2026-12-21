@@ -57,7 +57,7 @@ With EAS, create a new development or production build instead (`eas build`). An
      --release 1.4.0 --build 42 --file android/app/build/outputs/mapping/release/mapping.txt
    ```
 
-5. Test on an Android 11+ device or emulator, or a physical iOS device: crash or freeze the app, relaunch it, and open **Errors** in the dashboard. MetricKit decides when iOS reports become available, usually about once a day.
+5. Test on an Android 11+ device or emulator, or a physical iOS device: crash or freeze the app, relaunch it, and open **Errors** in the dashboard. On iOS, MetricKit delivers a crash report a few seconds after the next launch and the module forwards it on the launch after that, so relaunch twice; hang reports can take up to a day.
 
 ## Usage
 
@@ -98,7 +98,7 @@ export const pulso = createPulso({
 
 ### Limitations
 
-- MetricKit delivers reports late and dates them at the end of its reporting interval, not at the moment of the crash or hang. It reports only the crashed or hung thread.
+- MetricKit delivers a crash report a few seconds after the next launch, dated at the time of the crash. Because the module reads reports once at client start, that report is forwarded on the following launch. Hang reports can take up to a day and are dated at the end of MetricKit's reporting interval. It reports only the crashed or hung thread.
 - Java crash exits carry no stack, and native crash exits carry none on Android 11. Android records exits only for the main process.
 - On Android, the build is stored in the exit record when `nativeCrashes()` runs. Exits of a run where it did not run (no crash consent, or an older version of this package) carry no build and are not symbolicated.
 - There is no in-app hang watchdog for React Native; hangs come from MetricKit on iOS and ANRs from Android.

@@ -177,8 +177,8 @@ Outcomes are kept in `storage` and retried, so pass a persistent adapter. Withou
 - JS: unhandled errors via `ErrorUtils` and Hermes unhandled promise rejections — automatic.
   Use `pulso.captureException(error, { tags })` for handled errors.
 - Native/OS: `nativeCrashes()` from `@vdymirlabs/pulso-native` in `integrations` reads Android 11+
-  ApplicationExitInfo (Java crashes without stack, native crashes with the tombstone's crashing thread on Android 12+) and iOS MetricKit reports (delivered
-  late, dated at the end of the reporting interval). Reports are not attributed to a user or session
+  ApplicationExitInfo (Java crashes without stack, native crashes with the tombstone's crashing thread on Android 12+) and iOS MetricKit reports (crashes
+  delivered shortly after the next launch and read on the launch after; hangs up to a day later). Reports are not attributed to a user or session
   and need crash consent. Android ANRs and iOS MetricKit hangs are forwarded too. Pass
   `app: { version, buildNumber }` so reports match the exact build. Expo Go ignores the module silently.
 - Source maps: upload from CI with `PULSO_API_TOKEN` (`sourcemaps` scope only) in the CI env. Use `updateId` as `--release`

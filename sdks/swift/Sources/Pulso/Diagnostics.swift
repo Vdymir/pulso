@@ -112,8 +112,10 @@ public enum NativeFormat {
 
 extension Pulso {
   /// Subscribe to MetricKit crash and hang diagnostics on iOS 14+ and macOS 12+ and forward reports
-  /// delivered since the previous launch. Crashes are fatal, hangs are not. Other platforms
-  /// return 0. Requires crash consent.
+  /// delivered since the previous launch. Crashes are fatal, hangs are not. Requires crash consent.
+  /// Returns how many reports were already waiting; MetricKit usually hands a crash report over a
+  /// few seconds after launch, and those are forwarded as they arrive without being counted here.
+  /// Other platforms return 0.
   @discardableResult
   public func collectNativeCrashes() -> Int {
     #if canImport(MetricKit) && (os(iOS) || os(macOS))
