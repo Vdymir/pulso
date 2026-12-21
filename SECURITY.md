@@ -161,6 +161,8 @@ Pulso records every state-changing dashboard and API action that succeeds, plus 
 | `user.export`, `user.erase`                                       | An end user's data is exported or erased                                                                                                              |
 | `flag.update`, `flag.delete`                                      | A feature flag is created, changed or deleted                                                                                                         |
 | `issue.update`, `feedback.update`                                 | An issue's or a feedback report's status changes                                                                                                      |
+| `survey.create`, `survey.update`, `survey.delete`                 | A survey is created, changed or deleted. Details hold its name, status and number of questions, never its questions or answers                        |
+| `survey.start`, `survey.stop`                                     | A survey starts or stops being delivered to apps                                                                                                      |
 | `sourcemap.upload`                                                | A source map is uploaded                                                                                                                              |
 
 Pulso never records:

@@ -129,7 +129,7 @@ const fromRow = (r: PrivacyRow | undefined): PrivacySettings & { lastSweepAt: nu
     : { ...DEFAULT_PRIVACY, lastSweepAt: null };
 
 export type SweepResult = Record<
-  "events" | "sessions" | "perf" | "users" | "errors" | "issues" | "feedback" | "screenshots" | "revenue",
+  "events" | "sessions" | "perf" | "users" | "surveyResponses" | "errors" | "issues" | "feedback" | "screenshots" | "revenue",
   number
 >;
 
@@ -191,6 +191,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
       sessions: 0,
       perf: 0,
       users: 0,
+      surveyResponses: 0,
       errors: 0,
       issues: 0,
       feedback: 0,
@@ -203,6 +204,8 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
       result.sessions = deleteOlder("sessions", "last_seen", appId, analytics);
       result.perf = deleteOlder("perf", "ts", appId, analytics);
       result.users = deleteOlder("users", "last_seen", appId, analytics);
+      // Survey answers are kept like the events they come with.
+      result.surveyResponses = deleteOlder("survey_responses", "ts", appId, analytics);
       deleteOlder("identities", "updated_at", appId, analytics);
     }
     const errors = cutoff(r.errorsDays);
@@ -252,7 +255,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
             Object.entries(row).map(([k, v]) => [
               k,
               typeof v === "string" &&
-              ["props", "traits", "tags", "extra", "breadcrumbs", "device", "attrs", "metadata"].includes(k)
+              ["props", "traits", "tags", "extra", "breadcrumbs", "device", "attrs", "metadata", "answers"].includes(k)
                 ? parse(v)
                 : v,
             ]),
@@ -293,6 +296,12 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
         feedback: rows(
           `SELECT id, kind, message, email, screenshot IS NOT NULL has_screenshot, session_id, platform, app_version, metadata, status, created_at
            FROM feedback WHERE app_id = ? AND user_key IN (${marks}) ORDER BY created_at`,
+          appId,
+          ...keys,
+        ),
+        surveyResponses: rows(
+          `SELECT id, survey_id, kind, answers, ts, session_id, platform, app_version
+           FROM survey_responses WHERE app_id = ? AND user_key IN (${marks}) ORDER BY ts`,
           appId,
           ...keys,
         ),

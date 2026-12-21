@@ -1,0 +1,12 @@
+{
+  "id": "5f0c6a52-3e2b-4f7a-8d1c-9b6e2a4f1c3d",
+  "surveyId": "srv_checkout",
+  "kind": "completed",
+  "ts": 1766000000000,
+  "answers": { "stars": 4, "nps": 9, "plan": "Pro", "uses": ["Charts", "Alerts"], "why": "Faster charts" },
+  "userId": "buyer",
+  "anonymousId": "8a1f2c4e-6b7d-4e3a-9c1b-2d5e7f9a0b1c",
+  "sessionId": "s_123",
+  "platform": "ios",
+  "appVersion": "2.1.0"
+}

@@ -4,7 +4,7 @@ import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 const fixture = (kind: string, name: string) =>
   Bun.file(new URL("../../../protocol/fixtures/" + kind + "/" + name + ".json", import.meta.url)).json();
-for (const name of ["batch", "feedback", "flags"] as const) {
+for (const name of ["batch", "feedback", "flags", "surveys", "surveyResponse"] as const) {
   it("checks shared " + name + " examples", async () => {
     expect(contracts[name].safeParse(await fixture("valid", name)).success).toBe(true);
     expect(contracts[name].safeParse(await fixture("invalid", name)).success).toBe(false);

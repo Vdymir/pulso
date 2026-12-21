@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   ChartSpline,
   CircleAlert,
+  ClipboardList,
   Flag,
   FlaskConical,
   Funnel,
@@ -47,6 +48,7 @@ import { ReportsTab } from "./tabs/Reports.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
 import { SettingsTab } from "./tabs/Settings.tsx";
+import { SurveysTab } from "./tabs/Surveys.tsx";
 import { UsersTab } from "./tabs/Users.tsx";
 
 export interface TabProps {
@@ -118,6 +120,7 @@ const groups: { label: string; sections: Section[] }[] = [
       { id: "releases", label: tr("Releases", "Versiones"), icon: Rocket, ranged: true, Component: ReleasesTab },
       { id: "performance", label: tr("Performance", "Rendimiento"), icon: Gauge, ranged: true, Component: PerformanceTab },
       { id: "feedback", label: "Feedback", icon: MessagesSquare, ranged: false, Component: FeedbackTab },
+      { id: "surveys", label: tr("Surveys", "Encuestas"), icon: ClipboardList, ranged: false, Component: SurveysTab },
     ],
   },
   {

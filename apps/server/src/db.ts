@@ -420,6 +420,47 @@ CREATE TABLE IF NOT EXISTS experiments (
   updated_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS experiments_app_name ON experiments(app_id, name COLLATE NOCASE);
+
+-- Headless surveys (see surveys.ts). questions and targeting are JSON; questions are frozen once a survey leaves draft.
+CREATE TABLE IF NOT EXISTS surveys (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'active', 'stopped')),
+  questions TEXT NOT NULL,
+  targeting TEXT NOT NULL,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  started_at INTEGER,
+  stopped_at INTEGER
+);
+-- Delivery reads only the app's active surveys.
+CREATE INDEX IF NOT EXISTS surveys_app_status ON surveys(app_id, status, started_at);
+
+-- One row per survey outcome sent by a client, idempotent by the client's ID. answers is JSON, only for completed.
+-- user_key follows the events convention (user ID, or anon:<anonymous ID>) so erasure, export and linking find them.
+CREATE TABLE IF NOT EXISTS survey_responses (
+  id TEXT PRIMARY KEY,
+  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  survey_id TEXT NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('shown', 'dismissed', 'completed')),
+  answers TEXT,
+  ts INTEGER NOT NULL,
+  received_at INTEGER NOT NULL,
+  user_key TEXT,
+  user_id TEXT,
+  anonymous_id TEXT,
+  session_id TEXT,
+  platform TEXT,
+  app_version TEXT
+);
+-- Delivery excludes what an identity completed or dismissed; erasure, export and identity linking read by user_key.
+CREATE INDEX IF NOT EXISTS survey_responses_user ON survey_responses(app_id, user_key, kind, survey_id);
+-- Results and text answer pages, newest first. Also serves the cascade when a survey is deleted.
+CREATE INDEX IF NOT EXISTS survey_responses_survey ON survey_responses(survey_id, kind, ts, id);
+-- Retention deletes by time, like events.
+CREATE INDEX IF NOT EXISTS survey_responses_app_ts ON survey_responses(app_id, ts);
 `;
 
 /**

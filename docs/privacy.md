@@ -17,6 +17,7 @@ Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in 
 | User profiles        | User ID, traits sent with `identify`, first and last seen                                                                                                                                                                                                                    | `analyticsDays`   |
 | Anonymous ID links   | Which anonymous IDs belong to which user ID                                                                                                                                                                                                                                  | `analyticsDays`   |
 | Performance          | Metric name, value, unit and attributes                                                                                                                                                                                                                                      | `analyticsDays`   |
+| Survey responses     | Shown, dismissed or completed, the answers, user ID, anonymous ID, session, platform and app version                                                                                                                                                                         | `analyticsDays`   |
 | Errors and crashes   | Type, message, stack, tags, extra data, breadcrumbs and device info. Issues group them and keep counters                                                                                                                                                                     | `errorsDays`      |
 | Feedback             | Message, optional contact email, optional screenshot and metadata                                                                                                                                                                                                            | `feedbackDays`    |
 | Feedback screenshots | The image attached to a feedback report                                                                                                                                                                                                                                      | `screenshotDays`  |
@@ -87,7 +88,7 @@ By default nothing expires. In the app's **Privacy** section, choose how long to
 
 | Setting          | Deletes                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `analyticsDays`  | Events and performance samples by time, and sessions, user profiles and anonymous ID links by their last activity                        |
+| `analyticsDays`  | Events, performance samples and survey responses by time, and sessions, user profiles and anonymous ID links by their last activity      |
 | `errorsDays`     | Error and crash occurrences. An issue is removed once none of its occurrences remain                                                     |
 | `feedbackDays`   | Feedback reports, including the message, contact email and screenshot                                                                    |
 | `screenshotDays` | Only the screenshot of each feedback report. The report stays                                                                            |
@@ -121,7 +122,7 @@ export PULSO_TOKEN="pat_..."
 APP_ID="APP_ID"
 USER_ID="user_123"
 
-# Export: profile, anonymous IDs, sessions, events, errors, performance, feedback and purchases
+# Export: profile, anonymous IDs, sessions, events, errors, performance, feedback, survey responses and purchases
 curl -fsS "$PULSO_URL/api/apps/$APP_ID/users/$USER_ID/export" \
   -H "Authorization: Bearer $PULSO_TOKEN" -o "pulso-$USER_ID.json"
 
@@ -133,7 +134,7 @@ curl -fsS -X DELETE "$PULSO_URL/api/apps/$APP_ID/users/$USER_ID" \
 
 The export includes the user's anonymous activity before sign-in. Feedback screenshots appear as `has_screenshot` instead of the image. An unknown user ID returns an export with empty lists, so check the ID if the file is empty. HTTP 403 means the token lacks the `manage` scope, and HTTP 404 means an unknown app or one outside the token's apps.
 
-Erasure removes the user's events, sessions, errors, performance samples, feedback, profile, anonymous ID links and local revenue, and recalculates the affected issues. It doesn't reach backups, personal data inside free text of other records, data on the device or data in RevenueCat. If the app keeps sending events for that user, Pulso creates a new profile, so stop tracking them in the app too. To erase their data in RevenueCat, use RevenueCat's own deletion tools.
+Erasure removes the user's events, sessions, errors, performance samples, feedback, survey responses, profile, anonymous ID links and local revenue, and recalculates the affected issues. It doesn't reach backups, personal data inside free text of other records, data on the device or data in RevenueCat. If the app keeps sending events for that user, Pulso creates a new profile, so stop tracking them in the app too. To erase their data in RevenueCat, use RevenueCat's own deletion tools.
 
 The same settings are available through the API. Reading them needs the `read` scope. Saving needs `manage`, takes the full object and returns how many rows were deleted right away:
 

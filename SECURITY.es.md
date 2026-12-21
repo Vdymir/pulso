@@ -161,6 +161,8 @@ Pulso registra cada acción del panel o de la API que cambia algo y termina bien
 | `user.export`, `user.erase`                                       | Se exportan o se borran los datos de un usuario final                                                                                                            |
 | `flag.update`, `flag.delete`                                      | Se crea, cambia o elimina un feature flag                                                                                                                        |
 | `issue.update`, `feedback.update`                                 | Cambia el estado de una incidencia o de un reporte de feedback                                                                                                   |
+| `survey.create`, `survey.update`, `survey.delete`                 | Se crea, cambia o borra una encuesta. Los detalles guardan su nombre, estado y número de preguntas, nunca preguntas ni respuestas                                |
+| `survey.start`, `survey.stop`                                     | Una encuesta empieza o deja de enviarse a las apps                                                                                                               |
 | `sourcemap.upload`                                                | Se sube un source map                                                                                                                                            |
 
 Pulso nunca registra:
