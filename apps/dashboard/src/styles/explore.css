@@ -538,6 +538,10 @@ h3.report-kpi {
   margin-right: 4px;
   font-size: 13px;
 }
+/* The tools of a section reach past its edge so that their text lines up with it; a box should not. */
+.tools > .explore-tool-select:last-child {
+  margin-right: 8px;
+}
 .live th:first-child {
   width: 45%;
 }
@@ -755,4 +759,33 @@ h3.report-kpi {
     margin-left: 0;
     padding: 2px 0 8px;
   }
+}
+
+/* ───────── Retention ───────── */
+
+.cohort tbody th {
+  vertical-align: middle;
+  font-weight: 400;
+}
+.cohort td.open,
+.retention-key .open {
+  outline: 1px dashed var(--control);
+  outline-offset: -3px;
+  color: var(--ink-2);
+}
+.retention-key {
+  display: flex;
+  gap: 8px;
+  max-width: 80ch;
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.retention-key .open {
+  flex: none;
+  width: 22px;
+  height: 16px;
+  margin-top: 1px;
+  outline-offset: -1px;
 }
