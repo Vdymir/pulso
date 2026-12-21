@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the demo seeds into a throwaway database file.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,10 +21,19 @@ const totals = () =>
     count(`SELECT COUNT(*) n FROM ${table}`),
   );
 
+// The demo fills its 60 days up to the moment it runs, so what it draws depends on the time of day. At this scale an
+// NPS survey only gets a handful of answers, so the tests seed at a fixed time to check the same data on every run.
+const SEEDED_AT = Date.UTC(2026, 0, 15, 12);
+
 // Seeding all three apps can exceed Bun’s five-second default on shared CI runners.
 beforeAll(() => {
   db = openDb(join(dir, "demo.db"));
-  first = seedDemo(db, { scale: 0.2 });
+  setSystemTime(SEEDED_AT);
+  try {
+    first = seedDemo(db, { scale: 0.2 });
+  } finally {
+    setSystemTime();
+  }
 }, 30_000);
 afterAll(() => {
   db.close();

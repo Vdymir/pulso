@@ -267,8 +267,9 @@ export const SQL = {
     ORDER BY ts DESC, id DESC LIMIT ?`,
 };
 
-export const createSurveys = (db: DB, options: { now?: () => number } = {}) => {
+export const createSurveys = (db: DB, options: { now?: () => number; id?: () => string } = {}) => {
   const now = options.now ?? nowMillis;
+  const newId = options.id ?? shortId;
   const q = {
     list: db.prepare("SELECT * FROM surveys WHERE app_id = ? ORDER BY created_at DESC, id"),
     get: db.prepare("SELECT * FROM surveys WHERE app_id = ? AND id = ?"),
@@ -310,7 +311,7 @@ export const createSurveys = (db: DB, options: { now?: () => number } = {}) => {
   const full = (appId: string) => Number((q.count.get(appId) as { n: number }).n) >= MAX_SURVEYS;
 
   const create = (appId: string, input: SurveyInput, createdBy: string | null) => {
-    const id = shortId();
+    const id = newId();
     const at = now();
     q.insert.run(id, appId, input.name, JSON.stringify(input.questions), JSON.stringify(input.targeting), createdBy, at, at);
     return get(appId, id) as Survey;
