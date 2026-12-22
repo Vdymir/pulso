@@ -713,6 +713,15 @@ const FEEDBACK_STATUS: Record<string, string> = {
   done: tr("done", "hecho"),
   dismissed: tr("dismissed", "descartado"),
 };
+const RUN_STATUS: Record<string, string> = {
+  draft: tr("draft", "borrador"),
+  running: tr("running", "en curso"),
+  stopped: tr("stopped", "detenido"),
+};
+const FREQUENCY: Record<string, string> = {
+  daily: tr("daily", "diario"),
+  weekly: tr("weekly", "semanal"),
+};
 const RETENTION: Record<string, string> = {
   analyticsDays: tr("analytics", "analítica"),
   errorsDays: tr("errors", "errores"),
@@ -726,6 +735,16 @@ const word = (table: Record<string, string>, value: unknown) => {
 };
 const str = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : null);
 
+/** What people save in an app: its name in English, and in Spanish with its article. */
+const SAVED: Record<string, [en: string, es: string]> = {
+  report: ["report", "el informe"],
+  cohort: ["cohort", "la cohorte"],
+  experiment: ["experiment", "el experimento"],
+  survey: ["survey", "la encuesta"],
+  alert: ["alert rule", "la regla de alerta"],
+  digest: ["digest", "el resumen"],
+};
+
 /** A readable sentence for an audit entry. Unknown actions read as their name and target. */
 export const describeEntry = (entry: AuditEntry, appName: (id: string) => string | null): string => {
   const d = entry.details ?? {};
@@ -738,6 +757,9 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       : Array.isArray(ids) && ids.length
         ? list(ids.map((id) => appName(String(id)) ?? String(id)))
         : tr("no apps", "ninguna app");
+  const name = quote(str(d.name) ?? target);
+  const destinations = Array.isArray(d.destinations) ? list(d.destinations.map(String)) : "";
+  const saved = SAVED[entry.action.split(".")[0]!] ?? ["", ""];
 
   switch (entry.action) {
     case "auth.login":
@@ -779,7 +801,6 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         typeof d.expiresAt === "number"
           ? tr(`expires ${date(d.expiresAt)}`, `caduca el ${date(d.expiresAt)}`)
           : tr("never expires", "no caduca");
-      const name = quote(str(d.name) ?? target);
       return tr(
         `Created API token ${name}: ${scopes} on ${appsText(d.appIds ?? null)}, ${expires}`,
         `Creó el token de API ${name}: ${scopes} en ${appsText(d.appIds ?? null)}, ${expires}`,
@@ -895,6 +916,65 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       const where = app ? tr(` in ${app}`, ` en ${app}`) : "";
       return tr(`Deleted flag ${target}${where}`, `Borró el flag ${target}${where}`);
     }
+    case "report.create":
+    case "cohort.create":
+    case "experiment.create":
+    case "survey.create":
+      return tr(`Created ${saved[0]} ${name}`, `Creó ${saved[1]} ${name}`);
+    case "report.update":
+    case "cohort.update":
+    case "survey.update":
+      return tr(`Changed ${saved[0]} ${name}`, `Cambió ${saved[1]} ${name}`);
+    case "experiment.update": {
+      const status =
+        d.previousStatus === undefined
+          ? ""
+          : tr(
+              `: from ${word(RUN_STATUS, d.previousStatus)} to ${word(RUN_STATUS, d.status)}`,
+              `: de ${word(RUN_STATUS, d.previousStatus)} a ${word(RUN_STATUS, d.status)}`,
+            );
+      return tr(`Changed ${saved[0]} ${name}${status}`, `Cambió ${saved[1]} ${name}${status}`);
+    }
+    case "report.delete":
+    case "cohort.delete":
+    case "experiment.delete":
+    case "survey.delete":
+    case "alert.delete":
+    case "digest.delete":
+      return tr(`Deleted ${saved[0]} ${name}`, `Borró ${saved[1]} ${name}`);
+    case "survey.start":
+      return tr(`Started survey ${name}`, `Puso en marcha la encuesta ${name}`);
+    case "survey.stop":
+      return tr(`Stopped survey ${name}`, `Detuvo la encuesta ${name}`);
+    case "alert.create":
+    case "alert.update":
+    case "digest.create":
+    case "digest.update": {
+      const settings = [
+        d.enabled === false && tr("paused", "en pausa"),
+        d.frequency !== undefined && word(FREQUENCY, d.frequency),
+        destinations && tr(`sent to ${destinations}`, `con envío a ${destinations}`),
+      ].filter((c): c is string => !!c);
+      const detail = settings.length ? `: ${settings.join(", ")}` : "";
+      return entry.action.endsWith(".create")
+        ? tr(`Created ${saved[0]} ${name}${detail}`, `Creó ${saved[1]} ${name}${detail}`)
+        : tr(`Changed ${saved[0]} ${name}${detail}`, `Cambió ${saved[1]} ${name}${detail}`);
+    }
+    case "alert.test":
+      return tr(`Sent a test notification to ${target}`, `Envió una notificación de prueba a ${target}`);
+    case "digest.test":
+      return tr(
+        `Sent digest ${name} now${destinations ? ` to ${destinations}` : ""}`,
+        `Envió ahora el resumen ${name}${destinations ? ` a ${destinations}` : ""}`,
+      );
+    case "alert.failed": {
+      const attempts = typeof d.attempts === "number" ? d.attempts : 1;
+      const error = str(d.error) ? `: ${str(d.error)}` : "";
+      return tr(
+        `Could not deliver a notification to ${target} after ${plural(attempts, "attempt", "attempts")}${error}`,
+        `No pudo entregar una notificación a ${target} tras ${plural(attempts, "intento", "intentos")}${error}`,
+      );
+    }
     case "access.denied": {
       const request = `${str(d.method) ?? ""} ${str(d.route) ?? ""}`.trim();
       const reason =
@@ -918,6 +998,8 @@ const ACTOR_KINDS: Record<string, string> = {
 
 const Who = ({ entry }: { entry: AuditEntry }) => {
   const actor = entry.actor;
+  // Deliveries fail in the background: nobody asked for them.
+  if (!actor && entry.action === "alert.failed") return <strong>Pulso</strong>;
   if (!actor) return <span>{tr("Unknown", "Desconocido")}</span>;
   const kind = word(ACTOR_KINDS, actor.kind);
   const name = actor.kind === "owner" ? tr("Owner", "Propietario") : (actor.name ?? actor.id ?? kind);

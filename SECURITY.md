@@ -162,10 +162,16 @@ Pulso records every state-changing dashboard and API action that succeeds, plus 
 | `user.export`, `user.erase`                                       | An end user's data is exported or erased                                                                                                              |
 | `flag.update`, `flag.delete`                                      | A feature flag is created, changed or deleted                                                                                                         |
 | `issue.update`, `feedback.update`                                 | An issue's or a feedback report's status changes                                                                                                      |
+| `report.create`, `report.update`, `report.delete`                 | A saved report is created, changed or deleted                                                                                                         |
+| `cohort.create`, `cohort.update`, `cohort.delete`                 | A cohort is created, changed or deleted. Details hold the types of its conditions, never their values                                                 |
+| `experiment.create`, `experiment.update`, `experiment.delete`     | An experiment is created, changed (also when it starts or stops) or deleted                                                                           |
 | `survey.create`, `survey.update`, `survey.delete`                 | A survey is created, changed or deleted. Details hold its name, status and number of questions, never its questions or answers                        |
 | `survey.start`, `survey.stop`                                     | A survey starts or stops being delivered to apps                                                                                                      |
+| `alert.create`, `alert.update`, `alert.delete`, `alert.test`      | An alert rule is created, changed or deleted, or someone sends a test notification to a destination                                                   |
+| `alert.failed`                                                    | Pulso gives up on a notification. The target is the destination's ID, and details hold the number of attempts and the last error                      |
 | `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | A scheduled digest is created, changed or deleted, or sent with "Send now". Details hold its name, frequency and destination IDs, never its numbers   |
 | `sourcemap.upload`                                                | A source map is uploaded                                                                                                                              |
+| `debugfile.upload`, `debugfile.delete`                            | A debug file (R8 mapping, dSYM or ELF symbols) is uploaded or deleted                                                                                 |
 
 Pulso never records:
 
