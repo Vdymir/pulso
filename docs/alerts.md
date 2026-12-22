@@ -52,21 +52,21 @@ Set `PULSO_ALERT_DESTINATIONS` to a JSON array, or put the same JSON in a file a
 ]
 ```
 
-| Field      | Types   | Notes                                                                                                                        |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | All     | 1-40 lowercase letters, digits, `_` or `-`. Rules reference it, so keep it stable                                            |
-| `name`     | All     | Shown in the dashboard                                                                                                       |
-| `type`     | All     | `webhook`, `slack`, `teams`, `discord` or `email`                                                                            |
-| `locale`   | All     | `en` (default) or `es`: language of the notification text                                                                    |
-| `url`      | Webhook | Any `https://` URL                                                                                                           |
-| `secret`   | Webhook | Optional, 16 characters or more. Signs every request (see [Verify webhooks](#verify-webhooks))                               |
-| `url`      | Slack   | An [incoming webhook](https://api.slack.com/messaging/webhooks) on `hooks.slack.com`                                         |
-| `url`      | Teams   | The URL of a Workflows webhook on `api.powerplatform.com` (see [Microsoft Teams](#microsoft-teams))                          |
-| `url`      | Discord | A channel webhook on `discord.com/api/webhooks/…`                                                                            |
-| `endpoint` | Email   | `https://` URL of an HTTP email API that accepts `{ from, to, subject, text }` with a bearer key, such as Resend's `/emails` |
-| `apiKey`   | Email   | Sent as `Authorization: Bearer …`                                                                                            |
-| `from`     | Email   | Sender address the email API accepts                                                                                         |
-| `to`       | Email   | 1 to 20 recipients                                                                                                           |
+| Field      | Types   | Notes                                                                                                                                                        |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | All     | 1-40 lowercase letters, digits, `_` or `-`. Rules reference it, so keep it stable                                                                            |
+| `name`     | All     | Shown in the dashboard                                                                                                                                       |
+| `type`     | All     | `webhook`, `slack`, `teams`, `discord` or `email`                                                                                                            |
+| `locale`   | All     | `en` (default) or `es`: language of the notification text                                                                                                    |
+| `url`      | Webhook | Any `https://` URL                                                                                                                                           |
+| `secret`   | Webhook | Optional, 16 characters or more. Signs every request (see [Verify webhooks](#verify-webhooks))                                                               |
+| `url`      | Slack   | An [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) on `hooks.slack.com`, or `hooks.slack-gov.com` for GovSlack |
+| `url`      | Teams   | The URL of a Workflows webhook on `api.powerplatform.com` (see [Microsoft Teams](#microsoft-teams))                                                          |
+| `url`      | Discord | A channel webhook on `discord.com/api/webhooks/…`                                                                                                            |
+| `endpoint` | Email   | `https://` URL of an HTTP email API that accepts `{ from, to, subject, text }` with a bearer key, such as Resend's `/emails`                                 |
+| `apiKey`   | Email   | Sent as `Authorization: Bearer …`                                                                                                                            |
+| `from`     | Email   | Sender address the email API accepts                                                                                                                         |
+| `to`       | Email   | 1 to 20 recipients                                                                                                                                           |
 
 Pulso checks the configuration at start and refuses to run when it is invalid. The error names the entry and field, never its value. Every URL must use HTTPS; Slack, Teams and Discord URLs must be on their official hosts.
 
@@ -274,7 +274,7 @@ Notifications carry facts about the app, not about its users:
 - for crash-free rules: the rate, threshold, number of sessions and window;
 - for metric rules: the metric, event name, condition, threshold, window, value and, for `drops` and `rises`, the earlier value and the change.
 
-They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Teams shows it without formatting, and Discord messages cannot mention `@everyone`, roles or users.
+They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Slack turns no address in it into a link, Teams shows it without formatting, and Discord messages cannot mention `@everyone`, roles or users.
 
 ## Verify webhooks
 
