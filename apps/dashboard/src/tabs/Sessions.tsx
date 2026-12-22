@@ -74,7 +74,7 @@ export const userPath = (appId: string, userKey: string) =>
 export const sessionPath = (appId: string, userKey: string, sessionId: string) =>
   `/apps/${appId}/users/${encodeURIComponent(userKey)}/sessions/${encodeURIComponent(sessionId)}`;
 
-/** Whole seconds that have passed, as on the rows of a session. Rounding would turn 59.6 s into "60 s". */
+/** Whole seconds that have passed, as on the rows of a session. Rounding would count one that has not. */
 const lengthOf = (ms: number) => seconds(Math.floor(ms / 1000));
 
 const base = (appId: string, userKey: string) =>
