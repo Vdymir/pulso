@@ -193,7 +193,7 @@ describe("metric rules", () => {
     expect(kinds()).toEqual(["metric"]);
     await Effect.runPromise(app.alerts.dispatch());
     expect(sent[0]?.body.embeds[0].description).toBe(
-      "Usuarios activos en las últimas 24 h: 4, suben un 100% desde 2 una semana antes \\(avisa al subir un 100%\\)",
+      "Usuarios activos en las últimas 24 h: 4, suben un 100\u00a0% desde 2 una semana antes \\(avisa al subir un 100\u00a0%\\)",
     );
   });
 

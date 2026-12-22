@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "bun:test";
 import {
   CRASH_FREE_COOLDOWN_MS,
+  describe as describeNotification,
   type Destination,
   type Notification,
   parseDestinations,
@@ -353,6 +354,58 @@ describe("when an issue rule last alerted", () => {
     db.exec("UPDATE alert_rules SET last_fired_at = NULL");
     createApp(db, { adminToken: ADMIN, publicUrl: "https://pulso.example.invalid/", alertDestinations: destinations });
     expect(await lastFired()).toBe(clock);
+  });
+});
+
+describe("numbers in the text", () => {
+  const texts = (n: Pick<Notification, "kind" | "facts">) =>
+    (["en", "es"] as const).map(
+      (locale) => describeNotification({ app: { id: "a", name: "Shop" }, url: "", at: 0, ...n } as Notification, locale).lines[0],
+    );
+
+  it("follow the language of the destination", () => {
+    expect(texts({ kind: "crash_free", facts: { rate: 97.52, threshold: 99.5, sessions: 12345, windowHours: 24 } })).toEqual([
+      "97.52% crash-free sessions (threshold 99.5%) over 12345 sessions in the last 24 h",
+      "97,52\u00a0% de sesiones sin crashes (umbral 99,5\u00a0%) en 12.345 sesiones de las últimas 24 h",
+    ]);
+    const revenue = { metric: "revenue", threshold: 20.5, windowHours: 24, value: 955.54 };
+    expect(texts({ kind: "metric", facts: { ...revenue, condition: "below" } })).toEqual([
+      "Net revenue (USD) in the last 24 h: 955.54 (alerts below 20.5)",
+      "Ingresos netos (USD) en las últimas 24 h: 955,54 (avisa por debajo de 20,5)",
+    ]);
+    expect(texts({ kind: "metric", facts: { ...revenue, condition: "drops", baseline: 1200.5, change: -20.4 } })[1]).toBe(
+      "Ingresos netos (USD) en las últimas 24 h: 955,54, bajan un 20,4\u00a0% desde 1200,5 una semana antes (avisa al bajar un 20,5\u00a0%)",
+    );
+  });
+
+  it("follow it in digests too, with changes of a rate in points", () => {
+    const facts = {
+      digestId: "d",
+      frequency: "weekly",
+      timeZone: "UTC",
+      from: "2026-06-03",
+      to: "2026-06-09",
+      test: false,
+      activeUsers: { value: 12_576, previous: 12_755, change: -1.4 },
+      sessions: { value: 1310, previous: null, change: null },
+      crashFreeSessions: { value: 99.93, previous: 99.86, change: 0.07 },
+      newIssues: { value: 1, previous: 0, change: null },
+      topIssues: [],
+      topEvents: [],
+    } as const;
+    const lines = (locale: "en" | "es") =>
+      describeNotification(
+        { kind: "digest", app: { id: "a", name: "Shop" }, url: "", at: 0, facts: { ...facts } } as never,
+        locale,
+      )
+        .lines.slice(2)
+        .join("\n");
+    expect(lines("en")).toBe(
+      "Active users: 12576 (-1.4% from 12755)\nSessions: 1310 (no earlier data)\nCrash-free sessions: 99.93% (+0.07 points from 99.86%)\nNew issues: 1 (before: 0)",
+    );
+    expect(lines("es")).toBe(
+      "Usuarios activos: 12.576 (-1,4\u00a0% desde 12.755)\nSesiones: 1310 (sin datos anteriores)\nSesiones sin crashes: 99,93\u00a0% (+0,07 puntos desde 99,86\u00a0%)\nNuevas incidencias: 1 (antes: 0)",
+    );
   });
 });
 
