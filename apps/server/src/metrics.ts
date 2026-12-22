@@ -126,7 +126,7 @@ export const createMetrics = (db: DB) => {
     all(
       `SELECT name, COUNT(*) count, COUNT(DISTINCT user_key) users, MAX(ts) last_seen
        FROM events WHERE app_id = ? AND ${byTime ? "+kind" : "kind"} = ? AND ts BETWEEN ? AND ?
-       GROUP BY name ORDER BY count DESC LIMIT ?`,
+       GROUP BY name ORDER BY count DESC, name LIMIT ?`,
       appId,
       kind,
       r.from,
@@ -222,8 +222,8 @@ export const createMetrics = (db: DB) => {
 
   /** SQL condition on an `errors` row: its user has made a production purchase at any time (a historical buyer). */
   const boughtEver = (e: string) =>
-    `${e}.user_key IN (SELECT user_key FROM revenue_events WHERE app_id = ${e}.app_id AND price_usd > 0
-       AND coalesce(environment, 'PRODUCTION') = 'PRODUCTION')`;
+    `EXISTS (SELECT 1 FROM revenue_events b WHERE b.app_id = ${e}.app_id AND b.user_key = ${e}.user_key AND b.price_usd > 0
+       AND coalesce(b.environment, 'PRODUCTION') = 'PRODUCTION')`;
   /**
    * SQL condition on an `errors` row: when it happened, its user was inside a paid production subscription period
    * (purchase or renewal whose expiration is later than the error) that had not been refunded before the error.
@@ -543,7 +543,8 @@ export const createMetrics = (db: DB) => {
 
   const subscriptions = (appId: string, includeSandbox: boolean, now = nowMillis()) => {
     const rows = all(
-      `SELECT * FROM revenue_events WHERE app_id = ? ${includeSandbox ? "" : "AND (environment IS NULL OR environment = 'PRODUCTION')"} ORDER BY ts`,
+      `SELECT type, app_user_id, user_key, product_id, period_type, store, price_usd, ts, purchased_at, expiration_at, original_transaction_id
+       FROM revenue_events WHERE app_id = ? ${includeSandbox ? "" : "AND (environment IS NULL OR environment = 'PRODUCTION')"} ORDER BY ts`,
       appId,
     );
     type Sub = {
@@ -616,7 +617,13 @@ export const createMetrics = (db: DB) => {
 
   const revenue = (appId: string, r: Range, includeSandbox = false) => {
     const env = includeSandbox ? "" : "AND (environment IS NULL OR environment = 'PRODUCTION')";
-    const inRange = all(`SELECT * FROM revenue_events WHERE app_id = ? AND ts BETWEEN ? AND ? ${env}`, appId, r.from, r.to);
+    const inRange = all(
+      `SELECT type, user_key, product_id, period_type, store, country, price_usd, tax_pct, commission_pct, is_trial_conversion, ts
+       FROM revenue_events WHERE app_id = ? AND ts BETWEEN ? AND ? ${env}`,
+      appId,
+      r.from,
+      r.to,
+    );
     let gross = 0;
     let refunds = 0;
     let proceeds = 0;
@@ -669,47 +676,48 @@ export const createMetrics = (db: DB) => {
     );
     const net = gross + refunds;
 
-    // Cruce con uso: plataforma de cada pagador y pagadores afectados por crashes.
+    // Usage of each buyer in the period: whether they appear in this app's sessions, and their latest platform.
+    // Looked up once per user, because large apps have many purchases per user.
     const payerList = [...payers];
+    const hasSession = db.prepare("SELECT 1 FROM sessions WHERE app_id = ? AND user_key = ? LIMIT 1");
     const platformOf = db.prepare(
       "SELECT platform FROM sessions WHERE app_id = ? AND user_key = ? AND platform IS NOT NULL ORDER BY last_seen DESC LIMIT 1",
     );
+    const usageOf = new Map<string, { linked: boolean; platform: string | null }>();
+    const usageOfBuyer = (userKey: string) => {
+      let found = usageOf.get(userKey);
+      if (!found) {
+        const linked = hasSession.get(appId, userKey) !== undefined;
+        const latest = linked ? (platformOf.get(appId, userKey) as Row | undefined) : undefined;
+        found = { linked, platform: latest?.platform ?? null };
+        usageOf.set(userKey, found);
+      }
+      return found;
+    };
     const byPlatform = new Map<string, number>();
+    // Coverage: production revenue rows in the period whose buyer also appears in this app's sessions. RevenueCat
+    // anonymous IDs and users who never opened an instrumented build cannot be joined with usage.
+    let linkedRevenueEvents = 0;
     for (const e of inRange) {
+      const buyer = e.user_key === null ? null : usageOfBuyer(e.user_key);
+      if (buyer?.linked) linkedRevenueEvents++;
       if (!(e.price_usd > 0)) continue;
-      const platform = e.user_key
-        ? ((platformOf.get(appId, e.user_key) as Row | undefined)?.platform ?? "No usage data")
-        : "No usage data";
+      const platform = buyer?.platform ?? "No usage data";
       byPlatform.set(platform, (byPlatform.get(platform) ?? 0) + e.price_usd);
     }
-    const activeKeys = active.map((s) => s.userKey).filter((k): k is string => !!k);
-    const crashedPayers = activeKeys.length
-      ? Number(
-          get(
-            `SELECT COUNT(DISTINCT user_key) n FROM sessions WHERE app_id = ? AND crashed = 1 AND started_at BETWEEN ? AND ?
-             AND user_key IN (${activeKeys.map(() => "?").join(",")})`,
-            appId,
-            r.from,
-            r.to,
-            ...activeKeys,
-          ).n ?? 0,
-        )
+    // Compared here and not in SQL, where the query would carry one parameter per active subscriber.
+    const activeKeys = new Set(active.map((s) => s.userKey).filter((k) => !!k));
+    const crashedPayers = activeKeys.size
+      ? all(
+          `SELECT DISTINCT user_key FROM sessions WHERE app_id = ? AND crashed = 1 AND started_at BETWEEN ? AND ?`,
+          appId,
+          r.from,
+          r.to,
+        ).filter((x) => activeKeys.has(x.user_key)).length
       : 0;
     const atRiskMrr = active
       .filter((s) => s.billingIssue || !s.willRenew)
       .reduce((sum, s) => sum + (s.lastPrice && s.periodDays ? (s.lastPrice * 30.4375) / s.periodDays : 0), 0);
-
-    // Coverage: production revenue rows in the period whose buyer also appears in this app's sessions. RevenueCat
-    // anonymous IDs and users who never opened an instrumented build cannot be joined with usage.
-    const revenueLinks = get(
-      `SELECT COUNT(*) total,
-              SUM(CASE WHEN r.user_key IS NOT NULL AND EXISTS (SELECT 1 FROM sessions s WHERE s.app_id = r.app_id AND s.user_key = r.user_key)
-                  THEN 1 ELSE 0 END) linked
-       FROM revenue_events r WHERE r.app_id = ? AND r.ts BETWEEN ? AND ? ${env}`,
-      appId,
-      r.from,
-      r.to,
-    );
 
     const sortDesc = (m: Map<string, number>) =>
       [...m.entries()]
@@ -751,8 +759,8 @@ export const createMetrics = (db: DB) => {
       byCountry: sortDesc(byCountry).slice(0, 15),
       byPlatform: sortDesc(byPlatform),
       coverage: {
-        revenueEvents: Number(revenueLinks.total ?? 0),
-        linkedRevenueEvents: Number(revenueLinks.linked ?? 0),
+        revenueEvents: inRange.length,
+        linkedRevenueEvents,
       },
       recent: all(
         `SELECT id, type, app_user_id, user_key, product_id, period_type, store, environment, price_usd, currency, price_local, country, cancel_reason, ts
@@ -899,7 +907,7 @@ export const createMetrics = (db: DB) => {
     const s = get(
       `SELECT COUNT(*) sessions, MIN(started_at) first_seen, MAX(last_seen) last_seen, SUM(crashed) crashes,
               GROUP_CONCAT(DISTINCT platform) platforms, GROUP_CONCAT(DISTINCT app_version) versions
-       FROM sessions WHERE app_id = ? AND user_key = ?`,
+       FROM (SELECT * FROM sessions WHERE app_id = ? AND user_key = ? ORDER BY started_at)`,
       appId,
       userKey,
     );

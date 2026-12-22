@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_received ON events(app_id,received_at);
 CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
-CREATE INDEX IF NOT EXISTS events_app_name_ts ON events(app_id, kind, name, ts);
+-- user_key is in the index so that counting the users of every event name does not read the table.
+CREATE INDEX IF NOT EXISTS events_app_name_ts_user ON events(app_id, kind, name, ts, user_key);
 CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);
 -- Session path exploration reads whole sessions in order.
 CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
@@ -106,8 +107,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_app_started ON sessions(app_id, started_at);
 CREATE INDEX IF NOT EXISTS sessions_anon ON sessions(app_id, anonymous_id);
--- Última plataforma conocida de cada pagador en el informe de ingresos.
-CREATE INDEX IF NOT EXISTS sessions_user_latest ON sessions(app_id, user_key, last_seen DESC) WHERE platform IS NOT NULL;
+-- A user's sessions, latest first: which buyers use the app, and on which platform.
+CREATE INDEX IF NOT EXISTS sessions_app_user ON sessions(app_id, user_key, last_seen DESC);
 
 CREATE TABLE IF NOT EXISTS issues (
   id TEXT PRIMARY KEY,
@@ -271,6 +272,8 @@ CREATE TABLE IF NOT EXISTS revenue_events (
 );
 CREATE INDEX IF NOT EXISTS revenue_app_ts ON revenue_events(app_id, ts);
 CREATE INDEX IF NOT EXISTS revenue_app_user ON revenue_events(app_id, app_user_id);
+-- Errors look up the purchases of the user they happened to.
+CREATE INDEX IF NOT EXISTS revenue_app_user_ts ON revenue_events(app_id, user_key, ts);
 
 -- Privacy settings per app. No row means the defaults: scrubbing on, nothing expires.
 CREATE TABLE IF NOT EXISTS app_privacy (
@@ -499,6 +502,12 @@ CREATE INDEX IF NOT EXISTS survey_responses_survey ON survey_responses(survey_id
 CREATE INDEX IF NOT EXISTS survey_responses_app_ts ON survey_responses(app_id, ts);
 `;
 
+/** Indexes that a wider one in SCHEMA replaced. Keeping both would make every write pay for the old one. */
+const REPLACED_INDEXES = `
+DROP INDEX IF EXISTS events_app_name_ts;
+DROP INDEX IF EXISTS sessions_user_latest;
+`;
+
 /**
  * Data migrations that are safe to run on every start. RevenueCat webhooks used to be stored whole,
  * including subscriber attributes (email, phone, name) that Pulso never reads.
@@ -576,6 +585,7 @@ const allowMetricRules = (db: DB) => {
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowMetricRules(db);
   for (const [table, column, type] of ADDED_COLUMNS) {
