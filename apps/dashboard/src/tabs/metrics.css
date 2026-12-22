@@ -1,17 +1,5 @@
 /* Styles of single screens, over the ones they share in ../styles.css. */
 
-/* A chart beside a narrow list of secondary figures. */
-.metrics-lead {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 32px 40px;
-}
-@media (max-width: 1100px) {
-  .metrics-lead {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Secondary figures: label and hint at the left, figure at the right. */
 .metric-list > div {
   display: grid;
@@ -87,43 +75,6 @@
   }
 }
 
-/* Funnel step filters and session path trees. */
-.funnel-step {
-  gap: 6px;
-}
-.filter-list {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding-left: 62px;
-}
-.filter-row input {
-  width: 150px;
-}
-.path-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.path-tree .path-tree {
-  margin-top: 6px;
-  padding-left: 18px;
-  border-left: 1px solid var(--rule);
-}
-.path-end .name,
-.path-other .name {
-  color: var(--ink-2);
-  font-style: italic;
-}
-.path-other .bar,
-.path-end .bar {
-  opacity: 0.5;
-}
-
 /* LTV by cohort: complete cells use the heat scale. Cells that not every user has reached are hatched and
    show their denominator, so they never read as a finished number. */
 .ltv .ltv-total td {
@@ -148,20 +99,4 @@
   width: 14px;
   height: 10px;
   border: 1px dashed var(--control);
-}
-/* The figures of a path sit beside its bar, which is drawn relative to the first step. */
-.path-node .bar-track {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: auto;
-  margin-top: 0;
-  background: none;
-}
-.path-node .bar {
-  flex: none;
-  height: 5px;
-}
-.path-node .bar-value {
-  white-space: nowrap;
 }

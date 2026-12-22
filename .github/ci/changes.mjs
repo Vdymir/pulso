@@ -18,6 +18,8 @@ export function select(paths, full = false) {
       )
     )
       jobs.add("dependencies");
+    // A dashboard test compares its design tokens with the ones of the website.
+    if (path === "apps/website/src/tokens.css") jobs.add("dashboard");
     if (/^(docs\/(sdk|integrations|integraciones|mcp)|skills\/README|SECURITY)(\.es)?\.md$/.test(path)) jobs.add("website");
     else if (path.startsWith("apps/website/")) jobs.add("website");
     else if (path.endsWith(".md") || /^(docs\/|LICENSE$|\.github\/ISSUE_TEMPLATE\/)/.test(path)) continue;
