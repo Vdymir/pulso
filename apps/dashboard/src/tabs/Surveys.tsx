@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import "../styles/setup.css";
+import { type RefObject, useId, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { Dialog } from "../Dialog.tsx";
 import {
@@ -13,12 +14,15 @@ import {
   type SurveySummary,
   type SurveyTextPage,
 } from "../api.ts";
-import { BarList, Tile } from "../charts.tsx";
+import { BarList, type Column, DataTable } from "../charts.tsx";
 import { CsvButton, ratioHeader } from "../CsvButton.tsx";
 import { date, int, pct } from "../format.ts";
 import { go, useApi } from "../hooks.ts";
+import { LevelIcon } from "../level.tsx";
 import { decimal, tr } from "../locale.ts";
+import { Loading, Readings, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
+import { useFormFocus } from "./Settings.tsx";
 
 // Headless surveys: the app draws them with its own UI, Pulso stores the definitions and the answers.
 // Routes: #/apps/:appId/surveys, /new, /:id and /:id/edit. Same limits as apps/server/src/surveys.ts.
@@ -106,17 +110,26 @@ export const draftOf = (s: SurveyInput): Draft => ({
   })),
 });
 
-/** Converts a draft into the API body, or explains the first problem. */
-export const toInput = (draft: Draft): { input: SurveyInput } | { problem: string } => {
+type Field = "name" | "sample" | "version" | "id" | "prompt" | "choices" | "lowLabel" | "highLabel";
+/** The first thing to correct in a draft, and where: the field, and the question it belongs to. */
+export interface Problem {
+  text: string;
+  field?: Field;
+  question?: number;
+}
+
+/** Converts a draft into the API body, or finds the first problem. */
+export const checkDraft = (draft: Draft): { input: SurveyInput } | { problem: Problem } => {
+  const problem = (text: string, field?: Field) => ({ problem: { text, field } });
   const name = draft.name.trim();
-  if (!name) return { problem: tr("Give the survey a name.", "Ponle un nombre a la encuesta.") };
-  if (draft.questions.length === 0) return { problem: tr("Add at least one question.", "Añade al menos una pregunta.") };
+  if (!name) return problem(tr("Give the survey a name.", "Ponle un nombre a la encuesta."), "name");
+  if (draft.questions.length === 0) return problem(tr("Add at least one question.", "Añade al menos una pregunta."));
   const sample = Number(draft.sample);
   if (!Number.isInteger(sample) || sample < 1 || sample > 100)
-    return { problem: tr("The sample must be from 1 to 100%.", "La muestra debe ser del 1 al 100 %.") };
+    return problem(tr("The sample must be from 1 to 100%.", "La muestra debe ser del 1 al 100 %."), "sample");
   const minAppVersion = draft.minAppVersion.trim();
   if (minAppVersion && !VERSION.test(minAppVersion))
-    return { problem: tr("Use a minimum version such as 2.1.0.", "Usa una versión mínima como 2.1.0.") };
+    return problem(tr("Use a minimum version such as 2.1.0.", "Usa una versión mínima como 2.1.0."), "version");
   const platforms = [
     ...new Set(
       draft.platforms
@@ -128,22 +141,27 @@ export const toInput = (draft: Draft): { input: SurveyInput } | { problem: strin
   const questions: SurveyQuestion[] = [];
   const ids = new Set<string>();
   for (const [i, q] of draft.questions.entries()) {
-    const at = (text: string) => ({ problem: `${tr("Question", "Pregunta")} ${i + 1}: ${text}` });
+    const at = (field: Field, text: string) => ({
+      problem: { text: `${tr("Question", "Pregunta")} ${i + 1}: ${text}`, field, question: i },
+    });
     const id = q.id.trim();
     if (!QUESTION_ID.test(id))
-      return at(tr("use an ID of lowercase letters, digits, _ or -.", "usa un ID con minúsculas, números, _ o -."));
-    if (ids.has(id)) return at(tr("another question already uses this ID.", "otra pregunta ya usa este ID."));
+      return at("id", tr("use an ID of lowercase letters, digits, _ or -.", "usa un ID con minúsculas, números, _ o -."));
+    if (ids.has(id)) return at("id", tr("another question already uses this ID.", "otra pregunta ya usa este ID."));
     ids.add(id);
     const prompt = q.prompt.trim();
-    if (!prompt) return at(tr("write the question.", "escribe la pregunta."));
-    if (prompt.length > 300) return at(tr("use at most 300 characters.", "usa como máximo 300 caracteres."));
+    if (!prompt) return at("prompt", tr("write the question.", "escribe la pregunta."));
+    if (prompt.length > 300) return at("prompt", tr("use at most 300 characters.", "usa como máximo 300 caracteres."));
     switch (q.type) {
       case "rating":
       case "nps": {
         const lowLabel = q.lowLabel.trim();
         const highLabel = q.highLabel.trim();
         if (lowLabel.length > 60 || highLabel.length > 60)
-          return at(tr("labels use at most 60 characters.", "las etiquetas usan como máximo 60 caracteres."));
+          return at(
+            lowLabel.length > 60 ? "lowLabel" : "highLabel",
+            tr("labels use at most 60 characters.", "las etiquetas usan como máximo 60 caracteres."),
+          );
         questions.push({
           id,
           type: q.type,
@@ -161,10 +179,10 @@ export const toInput = (draft: Draft): { input: SurveyInput } | { problem: strin
           .map((c) => c.trim())
           .filter(Boolean);
         if (choices.length < 2 || choices.length > MAX_CHOICES)
-          return at(tr("list 2 to 10 choices, one per line.", "escribe de 2 a 10 opciones, una por línea."));
-        if (new Set(choices).size !== choices.length) return at(tr("repeat no choice.", "no repitas opciones."));
+          return at("choices", tr("list 2 to 10 choices, one per line.", "escribe de 2 a 10 opciones, una por línea."));
+        if (new Set(choices).size !== choices.length) return at("choices", tr("repeat no choice.", "no repitas opciones."));
         if (choices.some((c) => c.length > 100))
-          return at(tr("choices use at most 100 characters.", "las opciones usan como máximo 100 caracteres."));
+          return at("choices", tr("choices use at most 100 characters.", "las opciones usan como máximo 100 caracteres."));
         questions.push({ id, type: q.type, prompt, required: q.required, choices });
         break;
       }
@@ -187,6 +205,12 @@ export const toInput = (draft: Draft): { input: SurveyInput } | { problem: strin
   };
 };
 
+/** Converts a draft into the API body, or explains the first problem. */
+export const toInput = (draft: Draft): { input: SurveyInput } | { problem: string } => {
+  const checked = checkDraft(draft);
+  return "problem" in checked ? { problem: checked.problem.text } : checked;
+};
+
 /** One line about who gets the survey and when. */
 export const describeTargeting = (t: Survey["targeting"]) =>
   [
@@ -206,11 +230,21 @@ const surveyPath = (appId: string, id: string) => `/apps/${appId}/surveys/${enco
 
 // ───────── Editor ─────────
 
+/** What is wrong with one field, under it. The alert at the end of the form says it aloud. */
+const FieldProblem = ({ text }: { text: string | null }) =>
+  text && (
+    <span className="field-error set-problem">
+      <LevelIcon level="act" size={12} />
+      {text}
+    </span>
+  );
+
 const QuestionFields = ({
   question: q,
   index,
   count,
   locked,
+  problem,
   onChange,
   onMove,
   onRemove,
@@ -219,85 +253,137 @@ const QuestionFields = ({
   index: number;
   count: number;
   locked: boolean;
+  /** Set when the first problem of the form is in this question. */
+  problem: Problem | null;
   onChange: (next: DraftQuestion) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }) => {
   const set = (next: Partial<DraftQuestion>) => onChange({ ...q, ...next });
   const label = `${tr("Question", "Pregunta")} ${index + 1}`;
+  const invalid = (field: Field) => problem?.field === field || undefined;
+  const under = (field: Field) => <FieldProblem text={invalid(field) ? (problem?.text ?? null) : null} />;
   return (
-    <fieldset className="card stack" style={{ margin: 0 }} disabled={locked}>
+    <fieldset className="plain set-question" disabled={locked}>
       <legend>{label}</legend>
-      <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
-        <label className="field">
-          <span>{tr("Type", "Tipo")}</span>
-          <select value={q.type} onChange={(e) => set({ type: e.target.value as SurveyQuestionType })}>
-            {(Object.keys(TYPE_LABEL) as SurveyQuestionType[]).map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABEL[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>ID</span>
-          <input value={q.id} maxLength={40} onChange={(e) => set({ id: e.target.value })} />
-        </label>
-        <label className="row">
-          <input type="checkbox" checked={q.required} onChange={(e) => set({ required: e.target.checked })} />
-          {tr("Required", "Obligatoria")}
-        </label>
-      </div>
-      <label className="field">
-        <span>{tr("Question text", "Texto de la pregunta")}</span>
-        <input value={q.prompt} maxLength={300} onChange={(e) => set({ prompt: e.target.value })} />
-      </label>
-      {(q.type === "single" || q.type === "multiple") && (
-        <label className="field">
-          <span>{tr("Choices, one per line", "Opciones, una por línea")}</span>
-          <textarea rows={4} value={q.choices} onChange={(e) => set({ choices: e.target.value })} />
-        </label>
-      )}
-      {(q.type === "rating" || q.type === "nps") && (
-        <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div className="set-fields">
+        <div className="set-wide">
           <label className="field">
-            <span>{tr("Low end label (optional)", "Etiqueta del extremo bajo (opcional)")}</span>
-            <input value={q.lowLabel} maxLength={60} onChange={(e) => set({ lowLabel: e.target.value })} />
+            <span>{tr("Question text", "Texto de la pregunta")}</span>
+            <input
+              value={q.prompt}
+              maxLength={300}
+              aria-invalid={invalid("prompt")}
+              onChange={(e) => set({ prompt: e.target.value })}
+            />
           </label>
+          {under("prompt")}
+        </div>
+        <div className="set-line set-top">
           <label className="field">
-            <span>{tr("High end label (optional)", "Etiqueta del extremo alto (opcional)")}</span>
-            <input value={q.highLabel} maxLength={60} onChange={(e) => set({ highLabel: e.target.value })} />
+            <span>{tr("Type", "Tipo")}</span>
+            <select value={q.type} onChange={(e) => set({ type: e.target.value as SurveyQuestionType })}>
+              {(Object.keys(TYPE_LABEL) as SurveyQuestionType[]).map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div>
+            <label className="field">
+              <span>ID</span>
+              <input
+                value={q.id}
+                maxLength={40}
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-invalid={invalid("id")}
+                onChange={(e) => set({ id: e.target.value })}
+              />
+            </label>
+            {under("id")}
+          </div>
+          <label className="choice set-inline">
+            <input type="checkbox" checked={q.required} onChange={(e) => set({ required: e.target.checked })} />
+            <span>{tr("Required", "Obligatoria")}</span>
           </label>
         </div>
-      )}
-      {!locked && (
-        <div className="row">
-          <button type="button" disabled={index === 0} onClick={() => onMove(-1)}>
-            {tr("Move up", "Subir")}
-          </button>
-          <button type="button" disabled={index === count - 1} onClick={() => onMove(1)}>
-            {tr("Move down", "Bajar")}
-          </button>
-          {count > 1 && (
+        {(q.type === "single" || q.type === "multiple") && (
+          <div className="set-wide">
+            <label className="field">
+              <span>{tr("Choices, one per line", "Opciones, una por línea")}</span>
+              <textarea
+                rows={4}
+                value={q.choices}
+                aria-invalid={invalid("choices")}
+                onChange={(e) => set({ choices: e.target.value })}
+              />
+            </label>
+            {under("choices")}
+          </div>
+        )}
+        {(q.type === "rating" || q.type === "nps") && (
+          <div className="set-line set-top">
+            <div>
+              <label className="field">
+                <span>{tr("Low end label (optional)", "Etiqueta del extremo bajo (opcional)")}</span>
+                <input
+                  value={q.lowLabel}
+                  maxLength={60}
+                  aria-invalid={invalid("lowLabel")}
+                  onChange={(e) => set({ lowLabel: e.target.value })}
+                />
+              </label>
+              {under("lowLabel")}
+            </div>
+            <div>
+              <label className="field">
+                <span>{tr("High end label (optional)", "Etiqueta del extremo alto (opcional)")}</span>
+                <input
+                  value={q.highLabel}
+                  maxLength={60}
+                  aria-invalid={invalid("highLabel")}
+                  onChange={(e) => set({ highLabel: e.target.value })}
+                />
+              </label>
+              {under("highLabel")}
+            </div>
+          </div>
+        )}
+        {!locked && count > 1 && (
+          <div className="set-acts set-flush">
+            <button type="button" className="quiet" disabled={index === 0} onClick={() => onMove(-1)}>
+              {tr("Move up", "Subir")}
+            </button>
+            <button type="button" className="quiet" disabled={index === count - 1} onClick={() => onMove(1)}>
+              {tr("Move down", "Bajar")}
+            </button>
             <button
               type="button"
+              className="quiet danger"
               onClick={onRemove}
               aria-label={tr(`Remove ${label.toLowerCase()}`, `Quitar ${label.toLowerCase()}`)}
             >
               {tr("Remove", "Quitar")}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </fieldset>
   );
 };
 
+/** After React has marked the wrong field. */
+const focusProblem = (form: RefObject<HTMLFormElement | null>) =>
+  setTimeout(() => form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus());
+
 export const SurveyEditor = ({ appId, survey }: { appId: string; survey: Survey | null }) => {
   const [draft, setDraft] = useState<Draft>(() => (survey ? draftOf(survey) : blankDraft()));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   const titleId = useId();
+  const form = useFormFocus();
   // Clients may have cached the questions, so they are frozen once the survey leaves draft.
   const locked = !!survey && survey.status !== "draft";
   const update = (next: Partial<Draft>) => {
@@ -311,10 +397,16 @@ export const SurveyEditor = ({ appId, survey }: { appId: string; survey: Survey 
     if (moved) next.splice(i + by, 0, moved);
     setQuestions(next);
   };
+  const invalid = (field: Field) => (error?.question === undefined && error?.field === field) || undefined;
+  const under = (field: Field) => <FieldProblem text={invalid(field) ? (error?.text ?? null) : null} />;
 
   const save = async () => {
-    const checked = toInput(draft);
-    if ("problem" in checked) return setError(checked.problem);
+    const checked = checkDraft(draft);
+    if ("problem" in checked) {
+      setError(checked.problem);
+      focusProblem(form);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -324,109 +416,146 @@ export const SurveyEditor = ({ appId, survey }: { appId: string; survey: Survey 
       });
       go(surveyPath(appId, saved.id));
     } catch (err) {
-      setError(errorText(err));
+      setError({ text: errorText(err) });
       setBusy(false);
     }
   };
 
   return (
     <form
-      className="card stack"
+      ref={form}
+      className="set-form"
       aria-labelledby={titleId}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy) void save();
       }}
     >
-      <h2 id={titleId}>{survey ? tr("Edit survey", "Editar encuesta") : tr("New survey", "Nueva encuesta")}</h2>
-      <label className="field">
-        <span>{tr("Name", "Nombre")}</span>
-        <input value={draft.name} maxLength={100} required onChange={(e) => update({ name: e.target.value })} />
-      </label>
-      <fieldset className="stack panel">
-        <legend>{tr("Who sees it", "Quién la ve")}</legend>
-        <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div className="set-fields">
+        <h2 id={titleId}>{survey ? tr("Edit survey", "Editar encuesta") : tr("New survey", "Nueva encuesta")}</h2>
+        <div className="set-name">
           <label className="field">
-            <span>{tr("Trigger event (optional)", "Evento que la abre (opcional)")}</span>
+            <span>{tr("Name", "Nombre")}</span>
             <input
-              value={draft.event}
-              maxLength={120}
-              placeholder="checkout_completed"
-              onChange={(e) => update({ event: e.target.value })}
+              value={draft.name}
+              maxLength={100}
+              required
+              aria-invalid={invalid("name")}
+              onChange={(e) => update({ name: e.target.value })}
             />
           </label>
-          <label className="field">
-            <span>{tr("Platforms (optional)", "Plataformas (opcional)")}</span>
-            <input value={draft.platforms} placeholder="ios, android" onChange={(e) => update({ platforms: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>{tr("Minimum app version (optional)", "Versión mínima de la app (opcional)")}</span>
-            <input
-              value={draft.minAppVersion}
-              maxLength={40}
-              placeholder="2.1.0"
-              onChange={(e) => update({ minAppVersion: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>{tr("Sample (% of users)", "Muestra (% de usuarios)")}</span>
-            <input type="number" min={1} max={100} value={draft.sample} onChange={(e) => update({ sample: e.target.value })} />
-          </label>
+          {under("name")}
         </div>
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr(
-            "Without a trigger event the app may show the survey at any time. Each person sees a survey at most once.",
-            "Sin evento, la app puede mostrar la encuesta en cualquier momento. Cada persona ve una encuesta como mucho una vez.",
-          )}
-        </p>
-      </fieldset>
-      {locked && (
-        <div className="notice">
-          {tr(
-            "This survey has started, so its questions can no longer change. You can still rename it and change who sees it.",
-            "Esta encuesta ya empezó, así que sus preguntas no pueden cambiar. Aún puedes renombrarla y cambiar quién la ve.",
-          )}
-        </div>
-      )}
-      {draft.questions.map((q, i) => (
-        <QuestionFields
-          key={i}
-          question={q}
-          index={i}
-          count={draft.questions.length}
-          locked={locked}
-          onChange={(next) => setQuestions(draft.questions.map((x, j) => (j === i ? next : x)))}
-          onMove={(by) => move(i, by)}
-          onRemove={() => setQuestions(draft.questions.filter((_, j) => j !== i))}
-        />
-      ))}
-      {!locked && draft.questions.length < MAX_QUESTIONS && (
-        <div className="row">
-          <button type="button" onClick={() => setQuestions([...draft.questions, blankQuestion(draft.questions)])}>
-            {tr("Add question", "Añadir pregunta")}
+        <fieldset className="plain set-question">
+          <legend>{tr("Who sees it", "Quién la ve")}</legend>
+          <div className="set-grid">
+            <label className="field">
+              <span>{tr("Trigger event (optional)", "Evento que la abre (opcional)")}</span>
+              <input
+                value={draft.event}
+                maxLength={120}
+                placeholder="checkout_completed"
+                autoCapitalize="off"
+                spellCheck={false}
+                onChange={(e) => update({ event: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>{tr("Platforms (optional)", "Plataformas (opcional)")}</span>
+              <input
+                value={draft.platforms}
+                placeholder="ios, android"
+                autoCapitalize="off"
+                spellCheck={false}
+                onChange={(e) => update({ platforms: e.target.value })}
+              />
+            </label>
+            <div>
+              <label className="field">
+                <span>{tr("Minimum app version (optional)", "Versión mínima de la app (opcional)")}</span>
+                <input
+                  value={draft.minAppVersion}
+                  maxLength={40}
+                  placeholder="2.1.0"
+                  aria-invalid={invalid("version")}
+                  onChange={(e) => update({ minAppVersion: e.target.value })}
+                />
+              </label>
+              {under("version")}
+            </div>
+            <div>
+              <label className="field">
+                <span>{tr("Sample (% of users)", "Muestra (% de usuarios)")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={draft.sample}
+                  aria-invalid={invalid("sample")}
+                  onChange={(e) => update({ sample: e.target.value })}
+                />
+              </label>
+              {under("sample")}
+            </div>
+          </div>
+          <p className="sub set-after">
+            {tr(
+              "Without a trigger event the app may show the survey at any time. Each person sees a survey at most once.",
+              "Sin evento, la app puede mostrar la encuesta en cualquier momento. Cada persona ve una encuesta como mucho una vez.",
+            )}
+          </p>
+        </fieldset>
+        {locked && (
+          <div className="notice">
+            {tr(
+              "This survey has started, so its questions can no longer change. You can still rename it and change who sees it.",
+              "Esta encuesta ya empezó, así que sus preguntas no pueden cambiar. Aún puedes renombrarla y cambiar quién la ve.",
+            )}
+          </div>
+        )}
+        {draft.questions.map((q, i) => (
+          <QuestionFields
+            key={i}
+            question={q}
+            index={i}
+            count={draft.questions.length}
+            locked={locked}
+            problem={error?.question === i ? error : null}
+            onChange={(next) => setQuestions(draft.questions.map((x, j) => (j === i ? next : x)))}
+            onMove={(by) => move(i, by)}
+            onRemove={() => setQuestions(draft.questions.filter((_, j) => j !== i))}
+          />
+        ))}
+        {!locked && draft.questions.length < MAX_QUESTIONS && (
+          <div className="set-acts">
+            <button type="button" onClick={() => setQuestions([...draft.questions, blankQuestion(draft.questions)])}>
+              {tr("Add question", "Añadir pregunta")}
+            </button>
+          </div>
+        )}
+        {error && (
+          <div className="error-box" role="alert">
+            {error.text}
+          </div>
+        )}
+        <div className="set-acts">
+          <button className="primary" aria-disabled={busy}>
+            {busy
+              ? tr("Saving…", "Guardando…")
+              : survey
+                ? tr("Save survey", "Guardar encuesta")
+                : tr("Create survey", "Crear encuesta")}
+          </button>
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => go(survey ? surveyPath(appId, survey.id) : `/apps/${appId}/surveys`)}
+          >
+            {tr("Cancel", "Cancelar")}
           </button>
         </div>
-      )}
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row">
-        <button className="primary" aria-disabled={busy}>
-          {busy
-            ? tr("Saving…", "Guardando…")
-            : survey
-              ? tr("Save survey", "Guardar encuesta")
-              : tr("Create survey", "Crear encuesta")}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => go(survey ? surveyPath(appId, survey.id) : `/apps/${appId}/surveys`)}
-        >
-          {tr("Cancel", "Cancelar")}
-        </button>
       </div>
     </form>
   );
@@ -465,14 +594,14 @@ const TextAnswers = ({
     }
   };
   const items = all.flatMap((p) => p.items);
-  if (items.length === 0) return <div className="empty">{tr("No answers yet.", "Todavía no hay respuestas.")}</div>;
+  if (items.length === 0) return <p className="empty">{tr("No answers yet.", "Todavía no hay respuestas.")}</p>;
   return (
     <>
-      <ul className="stack" style={{ gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
+      <ul className="set-answers">
         {items.map((a) => (
           <li key={a.id}>
-            <div style={{ whiteSpace: "pre-wrap" }}>{a.text}</div>
-            <div className="muted small">{[date(a.ts), a.platform, a.appVersion].filter(Boolean).join(" · ")}</div>
+            <div className="set-quote">{a.text}</div>
+            <div className="sub">{[date(a.ts), a.platform, a.appVersion].filter(Boolean).join(" · ")}</div>
           </li>
         ))}
       </ul>
@@ -482,8 +611,8 @@ const TextAnswers = ({
         </div>
       )}
       {cursor && (
-        <div className="row">
-          <button type="button" aria-disabled={more.busy} onClick={() => void loadMore()}>
+        <div>
+          <button type="button" className="more" aria-disabled={more.busy} onClick={() => void loadMore()}>
             {more.busy ? tr("Loading…", "Cargando…") : tr("Load more", "Cargar más")}
           </button>
         </div>
@@ -521,92 +650,106 @@ const DistributionCsv = <T extends { count: number }>({
   />
 );
 
-const QuestionResultCard = ({ appId, surveyId, q }: { appId: string; surveyId: string; q: SurveyQuestionResult }) => {
-  const answered = tr(`${int(q.answered)} answered`, `${int(q.answered)} respuestas`);
-  return (
-    <section className="card stack" data-testid={`question-${q.id}`}>
-      <div className="card-head">
-        <h3 style={{ margin: 0 }}>{q.prompt}</h3>
-        <span className="sub">
-          {TYPE_LABEL[q.type]} · {answered}
-        </span>
-        <span className="spacer" />
-        {(q.type === "rating" || q.type === "nps") && (
+/** Promoters, passives and detractors as parts of one bar. The figures above it say the same. */
+const NpsBar = ({ q }: { q: Extract<SurveyQuestionResult, { type: "nps" }> }) => (
+  <div className="set-nps" aria-hidden="true">
+    {(["promoters", "passives", "detractors"] as const).map(
+      (part) => q[part] > 0 && <span key={part} className={part} style={{ flexGrow: q[part] }} />,
+    )}
+  </div>
+);
+
+const QuestionResult = ({ appId, surveyId, q }: { appId: string; surveyId: string; q: SurveyQuestionResult }) => (
+  <div data-testid={`question-${q.id}`}>
+    <Section
+      title={q.prompt}
+      note={`${TYPE_LABEL[q.type]} · ${tr(`${int(q.answered)} answered`, `${int(q.answered)} respuestas`)}`}
+      tools={
+        q.type === "rating" || q.type === "nps" ? (
           <DistributionCsv q={q} label={tr("Rating", "Valoración")} rows={q.distribution} name={(d) => d.value} />
+        ) : (
+          (q.type === "single" || q.type === "multiple") && (
+            <DistributionCsv q={q} label={tr("Choice", "Opción")} rows={q.choices} name={(c) => c.choice} />
+          )
+        )
+      }
+    >
+      <div className="set-result">
+        {q.type === "rating" && (
+          <>
+            <p>
+              {q.average === null
+                ? tr("No ratings yet.", "Todavía no hay valoraciones.")
+                : tr(`Average ${decimal(q.average, 2)} of 5`, `Media de ${decimal(q.average, 2)} sobre 5`)}
+            </p>
+            <BarList
+              rows={q.distribution}
+              label={(d) => String(d.value)}
+              value={(d) => d.count}
+              format={(v) => `${int(v)}${share(v, q.answered)}`}
+              hideZeroBars
+            />
+          </>
+        )}
+        {q.type === "nps" && (
+          <>
+            <Readings
+              items={[
+                { label: "NPS", value: q.score === null ? "—" : String(q.score), note: tr("−100 to 100", "de −100 a 100") },
+                {
+                  label: tr("Promoters (9–10)", "Promotores (9–10)"),
+                  value: `${int(q.promoters)}${share(q.promoters, q.answered)}`,
+                },
+                { label: tr("Passives (7–8)", "Pasivos (7–8)"), value: `${int(q.passives)}${share(q.passives, q.answered)}` },
+                {
+                  label: tr("Detractors (0–6)", "Detractores (0–6)"),
+                  value: `${int(q.detractors)}${share(q.detractors, q.answered)}`,
+                },
+              ]}
+            />
+            {q.answered > 0 && <NpsBar q={q} />}
+            <BarList
+              rows={q.distribution}
+              label={(d) => String(d.value)}
+              value={(d) => d.count}
+              format={(v) => `${int(v)}${share(v, q.answered)}`}
+              hideZeroBars
+            />
+          </>
         )}
         {(q.type === "single" || q.type === "multiple") && (
-          <DistributionCsv q={q} label={tr("Choice", "Opción")} rows={q.choices} name={(c) => c.choice} />
+          <BarList
+            rows={q.choices}
+            label={(c) => c.choice}
+            value={(c) => c.count}
+            format={(v) => `${int(v)}${share(v, q.answered)}`}
+            hideZeroBars
+          />
         )}
+        {q.type === "text" && <TextAnswers appId={appId} surveyId={surveyId} questionId={q.id} first={q.answers} />}
       </div>
-      {q.type === "rating" && (
-        <>
-          <p style={{ margin: 0 }}>
-            {q.average === null
-              ? tr("No ratings yet.", "Todavía no hay valoraciones.")
-              : tr(`Average ${decimal(q.average, 2)} of 5`, `Media de ${decimal(q.average, 2)} sobre 5`)}
-          </p>
-          <BarList
-            rows={q.distribution}
-            label={(d) => String(d.value)}
-            value={(d) => d.count}
-            format={(v) => `${int(v)}${share(v, q.answered)}`}
-            hideZeroBars
-          />
-        </>
-      )}
-      {q.type === "nps" && (
-        <>
-          <div className="grid tiles">
-            <Tile label="NPS" value={q.score === null ? "—" : String(q.score)} hint={tr("−100 to 100", "de −100 a 100")} />
-            <Tile
-              label={tr("Promoters (9–10)", "Promotores (9–10)")}
-              value={`${int(q.promoters)}${share(q.promoters, q.answered)}`}
-            />
-            <Tile label={tr("Passives (7–8)", "Pasivos (7–8)")} value={`${int(q.passives)}${share(q.passives, q.answered)}`} />
-            <Tile
-              label={tr("Detractors (0–6)", "Detractores (0–6)")}
-              value={`${int(q.detractors)}${share(q.detractors, q.answered)}`}
-            />
-          </div>
-          <BarList
-            rows={q.distribution}
-            label={(d) => String(d.value)}
-            value={(d) => d.count}
-            format={(v) => `${int(v)}${share(v, q.answered)}`}
-            hideZeroBars
-          />
-        </>
-      )}
-      {(q.type === "single" || q.type === "multiple") && (
-        <BarList
-          rows={q.choices}
-          label={(c) => c.choice}
-          value={(c) => c.count}
-          format={(v) => `${int(v)}${share(v, q.answered)}`}
-          hideZeroBars
-        />
-      )}
-      {q.type === "text" && <TextAnswers appId={appId} surveyId={surveyId} questionId={q.id} first={q.answers} />}
-    </section>
-  );
-};
+    </Section>
+  </div>
+);
 
 export const ResultsView = ({ appId, r }: { appId: string; r: SurveyResults }) => (
   <>
-    <section className="card stack" data-testid="survey-outcomes">
-      <div className="grid tiles">
-        <Tile label={tr("Shown", "Mostrada")} value={int(r.shown)} />
-        <Tile label={tr("Completed", "Completada")} value={int(r.completed)} />
-        <Tile label={tr("Dismissed", "Descartada")} value={int(r.dismissed)} />
-        <Tile
-          label={tr("Completion rate", "Tasa de finalización")}
-          value={pct(r.completionRate)}
-          hint={tr("Completed ÷ shown", "Completadas ÷ mostradas")}
-        />
-      </div>
-    </section>
+    <div data-testid="survey-outcomes">
+      <Readings
+        items={[
+          { label: tr("Shown", "Mostrada"), value: int(r.shown) },
+          { label: tr("Completed", "Completada"), value: int(r.completed) },
+          { label: tr("Dismissed", "Descartada"), value: int(r.dismissed) },
+          {
+            label: tr("Completion rate", "Tasa de finalización"),
+            value: pct(r.completionRate),
+            note: tr("Completed ÷ shown", "Completadas ÷ mostradas"),
+          },
+        ]}
+      />
+    </div>
     {r.questions.map((q) => (
-      <QuestionResultCard key={q.id} appId={appId} surveyId={r.survey.id} q={q} />
+      <QuestionResult key={q.id} appId={appId} surveyId={r.survey.id} q={q} />
     ))}
   </>
 );
@@ -649,25 +792,48 @@ const SurveyDetail = ({ appId, survey }: { appId: string; survey: Survey }) => {
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>
-            {current.name} <span className="badge">{STATUS_LABEL[current.status]}</span>
-          </h2>
-          <a href={`#/apps/${appId}/surveys`}>{tr("All surveys", "Todas las encuestas")}</a>
-        </div>
-        <p className="muted small" style={{ margin: 0 }}>
-          {describeTargeting(current.targeting)}
-          {current.startedAt !== null && ` · ${tr("started", "empezó")} ${date(current.startedAt)}`}
-          {current.status === "stopped" &&
-            current.stoppedAt !== null &&
-            ` · ${tr("stopped", "se detuvo")} ${date(current.stoppedAt)}`}
-        </p>
-        <ol style={{ margin: 0 }}>
+      <p className="set-back">
+        <a href={`#/apps/${appId}/surveys`}>{tr("All surveys", "Todas las encuestas")}</a>
+      </p>
+      <Section
+        title={current.name}
+        note={
+          <>
+            <strong>{STATUS_LABEL[current.status]}</strong> · {describeTargeting(current.targeting)}
+            {current.startedAt !== null && ` · ${tr("started", "empezó")} ${date(current.startedAt)}`}
+            {current.status === "stopped" &&
+              current.stoppedAt !== null &&
+              ` · ${tr("stopped", "se detuvo")} ${date(current.stoppedAt)}`}
+          </>
+        }
+        tools={
+          canWrite && (
+            <>
+              {current.status !== "active" && (
+                <button type="button" className="primary" disabled={busy} onClick={() => void change("start")}>
+                  {current.status === "draft" ? tr("Start", "Empezar") : tr("Resume", "Reanudar")}
+                </button>
+              )}
+              {current.status === "active" && (
+                <button type="button" disabled={busy} onClick={() => void change("stop")}>
+                  {tr("Stop", "Detener")}
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => go(`${surveyPath(appId, current.id)}/edit`)}>
+                {tr("Edit", "Editar")}
+              </button>
+              <button type="button" className="quiet danger" disabled={busy} onClick={() => setDeleting(true)}>
+                {tr("Delete", "Borrar")}
+              </button>
+            </>
+          )
+        }
+      >
+        <ol className="set-steps">
           {current.questions.map((q) => (
             <li key={q.id}>
               {q.prompt}{" "}
-              <span className="muted small">
+              <span className="muted">
                 · {TYPE_LABEL[q.type]}
                 {q.required ? ` · ${tr("required", "obligatoria")}` : ""}
               </span>
@@ -675,32 +841,20 @@ const SurveyDetail = ({ appId, survey }: { appId: string; survey: Survey }) => {
           ))}
         </ol>
         {error && (
-          <div className="error-box" role="alert">
+          <div className="error-box set-after" role="alert">
             {error}
           </div>
         )}
-        {canWrite && (
-          <div className="row">
-            {current.status !== "active" && (
-              <button type="button" className="primary" disabled={busy} onClick={() => void change("start")}>
-                {current.status === "draft" ? tr("Start", "Empezar") : tr("Resume", "Reanudar")}
-              </button>
-            )}
-            {current.status === "active" && (
-              <button type="button" disabled={busy} onClick={() => void change("stop")}>
-                {tr("Stop", "Detener")}
-              </button>
-            )}
-            <button type="button" disabled={busy} onClick={() => go(`${surveyPath(appId, current.id)}/edit`)}>
-              {tr("Edit", "Editar")}
-            </button>
-            <button type="button" className="danger" disabled={busy} onClick={() => setDeleting(true)}>
-              {tr("Delete", "Borrar")}
-            </button>
-          </div>
-        )}
-      </section>
-      {results.error && <div className="error-box">{results.error}</div>}
+      </Section>
+      {results.error && (
+        <div className="error-box" role="alert">
+          {results.error}{" "}
+          <button type="button" onClick={results.reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
+        </div>
+      )}
+      {!results.data && !results.error && <Loading height={56} />}
       {results.data && results.data.survey.id === current.id && <ResultsView appId={appId} r={results.data} />}
       {deleting && (
         <Dialog
@@ -710,13 +864,13 @@ const SurveyDetail = ({ appId, survey }: { appId: string; survey: Survey }) => {
           }}
         >
           <h2 id={deleteTitle}>{tr(`Delete "${current.name}"?`, `¿Borrar «${current.name}»?`)}</h2>
-          <p style={{ margin: 0 }}>
+          <p>
             {tr(
               "The survey and all its answers are deleted. Apps stop receiving it, and answers still queued on devices are dropped. To keep the answers, stop the survey instead.",
               "Se borran la encuesta y todas sus respuestas. Las apps dejan de recibirla y las respuestas que queden pendientes en los dispositivos se descartan. Para conservar las respuestas, detén la encuesta.",
             )}
           </p>
-          <div className="row">
+          <div className="set-acts">
             <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>
               {busy ? tr("Deleting…", "Borrando…") : tr("Delete survey", "Borrar encuesta")}
             </button>
@@ -746,8 +900,13 @@ const SurveyPage = ({ appId, id, editing }: { appId: string; id: string; editing
       );
     if (isNew) return <SurveyEditor appId={appId} survey={null} />;
   }
-  if (error) return <div className="error-box">{error}</div>;
-  if (!data || data.id !== id) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+  if (error)
+    return (
+      <div className="error-box" role="alert">
+        {error}
+      </div>
+    );
+  if (!data || data.id !== id) return <Loading height={56} />;
   return editing ? (
     <SurveyEditor key={data.id} appId={appId} survey={data} />
   ) : (
@@ -761,48 +920,70 @@ const SurveyList = ({ appId }: { appId: string }) => {
   const canWrite = useAccess().can("write");
   const { data, error, reload } = useApi<{ surveys: SurveySummary[] }>(base(appId));
   const list = data?.surveys;
-  // The tab header above already says "Surveys", so the list repeats no heading of its own.
+  const columns: Column<SurveySummary>[] = [
+    {
+      key: "n",
+      label: tr("Name", "Nombre"),
+      render: (s) => (
+        <>
+          <a className="set-link" href={`#${surveyPath(appId, s.id)}`}>
+            {s.name}
+          </a>
+          <div className="sub">{describeTargeting(s.targeting)}</div>
+        </>
+      ),
+    },
+    { key: "s", label: tr("Status", "Estado"), render: (s) => STATUS_LABEL[s.status] },
+    {
+      key: "a",
+      label: tr("Answers", "Respuestas"),
+      render: (s) =>
+        tr(
+          `${int(s.counts.shown)} shown · ${int(s.counts.completed)} completed · ${int(s.counts.dismissed)} dismissed`,
+          `${int(s.counts.shown)} mostradas · ${int(s.counts.completed)} completadas · ${int(s.counts.dismissed)} descartadas`,
+        ),
+    },
+    {
+      key: "r",
+      label: tr("Completion rate", "Tasa de finalización"),
+      num: true,
+      render: (s) => (s.counts.shown ? pct(s.counts.completed / s.counts.shown) : "—"),
+    },
+  ];
   return (
-    <section className="card stack" aria-label={tr("Survey list", "Lista de encuestas")}>
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr(
-            "Ask short questions inside your app. The SDK delivers each survey to the right people and your app shows it with its own design.",
-            "Haz preguntas breves dentro de tu app. El SDK entrega cada encuesta a las personas adecuadas y tu app la muestra con su propio diseño.",
-          )}
-        </p>
-        {canWrite && (
+    <Section
+      title={tr("Survey list", "Lista de encuestas")}
+      note={tr("Your app shows them with its own design", "Tu app las muestra con su propio diseño")}
+      tools={
+        canWrite && (
           <button type="button" className="primary" onClick={() => go(`/apps/${appId}/surveys/new`)}>
             {tr("New survey", "Nueva encuesta")}
           </button>
-        )}
-      </div>
+        )
+      }
+    >
       {error && (
         <div className="error-box" role="alert">
-          {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
+          {error}{" "}
+          <button type="button" onClick={reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
         </div>
       )}
-      {list && list.length === 0 && <div className="empty">{tr("No surveys yet.", "Todavía no hay encuestas.")}</div>}
-      {list && list.length > 0 && (
-        <ul className="stack" style={{ gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
-          {list.map((s) => (
-            <li key={s.id}>
-              <a href={`#${surveyPath(appId, s.id)}`}>
-                <strong>{s.name}</strong>
-              </a>{" "}
-              <span className="badge">{STATUS_LABEL[s.status]}</span>
-              <div className="muted small">
-                {tr(
-                  `${int(s.counts.shown)} shown · ${int(s.counts.completed)} completed · ${int(s.counts.dismissed)} dismissed`,
-                  `${int(s.counts.shown)} mostradas · ${int(s.counts.completed)} completadas · ${int(s.counts.dismissed)} descartadas`,
-                )}{" "}
-                · {describeTargeting(s.targeting)}
-              </div>
-            </li>
-          ))}
-        </ul>
+      {!list && !error && <Loading height={56} />}
+      {list && list.length === 0 && (
+        <div className="set-empty">
+          <h3>{tr("No surveys yet.", "Todavía no hay encuestas.")}</h3>
+          <p>
+            {tr(
+              "Ask short questions inside your app. The SDK delivers each survey to the right people and your app shows it with its own design.",
+              "Haz preguntas breves dentro de tu app. El SDK entrega cada encuesta a las personas adecuadas y tu app la muestra con su propio diseño.",
+            )}
+          </p>
+        </div>
       )}
-    </section>
+      {list && list.length > 0 && <DataTable rows={list} columns={columns} />}
+    </Section>
   );
 };
 
