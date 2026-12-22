@@ -54,13 +54,18 @@ endpoint=$(compose port pulso 4318)
 printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
   curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"Container test"}' "http://$endpoint/api/apps" >/dev/null
 compose restart pulso
-check | grep -q 'Container test'
+# Read whole outputs before looking at them. `head` and `grep -q` leave early, and then the command that is still
+# writing fails, which `pipefail` turns into a failed check.
+apps=$(check)
+grep -q 'Container test' <<<"$apps"
 
 # Back up while the server runs, then restore with it stopped. The scheduled backup ran at the first start.
 backup() { compose exec -T pulso bun apps/server/src/backup-cli.ts "$@"; }
-backup list | grep -q '^pulso-'
+backups=$(backup list)
+grep -q '^pulso-' <<<"$backups"
 backup create
-name=$(backup list | head -n 1 | cut -d ' ' -f 1)
+backups=$(backup list)
+name=${backups%% *}
 if backup restore "$name"; then
   echo "Restored over a running server" >&2
   exit 1
