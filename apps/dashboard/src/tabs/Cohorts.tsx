@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import "../styles/explore.css";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
 import {
   api,
@@ -10,12 +11,14 @@ import {
 } from "../api.ts";
 import { DataTable } from "../charts.tsx";
 import { ago, date, int, pct } from "../format.ts";
-import { go, useApi } from "../hooks.ts";
+import { go, useApi, useExtra } from "../hooks.ts";
 import { tr } from "../locale.ts";
+import { Loading, PageAction, Readings, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
+import { userPath } from "./Sessions.tsx";
 
-// Saved dynamic cohorts, shown inside the Users section: a list under the user search, and one page per
-// cohort at #/apps/:appId/users/cohorts/:cohortId (or /new). Members are computed by the server on read.
+// Saved dynamic cohorts, shown inside the Users section: a list in its own tab, links beside the people, and one page
+// per cohort at #/apps/:appId/users/cohorts/:cohortId (or /new). Members are computed by the server on read.
 
 type ConditionType = CohortCondition["type"];
 
@@ -256,32 +259,53 @@ export const describeDefinition = (d: CohortDefinition) =>
     `Usuarios activos en los últimos ${d.activeDays} días que cumplen ${d.match === "all" ? "todas" : "alguna"} de estas condiciones:`,
   );
 
+/** Every condition of a cohort in one line. */
+const summaryOf = (d: CohortDefinition) =>
+  d.conditions.map(describeCondition).join(d.match === "all" ? " · " : tr(" or ", " o "));
+
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const base = (appId: string) => `/api/apps/${encodeURIComponent(appId)}/cohorts`;
-const cohortPath = (appId: string, id: string) => `/apps/${appId}/users/cohorts/${encodeURIComponent(id)}`;
+const listPath = (appId: string) => `/apps/${appId}/users/cohorts`;
+const cohortPath = (appId: string, id: string) => `${listPath(appId)}/${encodeURIComponent(id)}`;
 
-/** Size and member table of a membership page. */
+const BackLink = ({ appId }: { appId: string }) => (
+  <a className="explore-back" href={`#${listPath(appId)}`}>
+    {tr("← All cohorts", "← Todas las cohortes")}
+  </a>
+);
+
+/** Member table of a membership page. */
 const MembersTable = ({ appId, members }: { appId: string; members: CohortMembership["members"] }) => (
   <DataTable
     rows={members}
-    onRowClick={(m) => go(`/apps/${appId}/users/${encodeURIComponent(m.userKey)}`)}
     columns={[
-      { key: "u", label: tr("User", "Usuario"), render: (m) => <code>{m.userKey}</code> },
-      { key: "f", label: tr("First seen", "Primera vez"), render: (m) => date(m.firstSeen) },
-      { key: "l", label: tr("Last seen", "Última vez"), render: (m) => ago(m.lastSeen) },
+      {
+        key: "u",
+        label: tr("User", "Usuario"),
+        render: (m) => (
+          <a className="go" href={`#${userPath(appId, m.userKey)}`}>
+            <code>{m.userKey}</code>
+          </a>
+        ),
+      },
+      { key: "l", label: tr("Last seen", "Última vez"), num: true, render: (m) => ago(m.lastSeen) },
       { key: "s", label: tr("Sessions", "Sesiones"), num: true, render: (m) => int(m.sessions) },
+      { key: "f", label: tr("First seen", "Primera vez"), num: true, render: (m) => ago(m.firstSeen) },
     ]}
   />
 );
 
+const shareOf = (m: CohortMembership) => pct(m.population ? m.size / m.population : null);
 const sizeText = (m: CohortMembership) =>
   tr(
-    `${int(m.size)} of ${int(m.population)} active users (${pct(m.population ? m.size / m.population : null)})`,
-    `${int(m.size)} de ${int(m.population)} usuarios activos (${pct(m.population ? m.size / m.population : null)})`,
+    `${int(m.size)} of ${int(m.population)} active users (${shareOf(m)})`,
+    `${int(m.size)} de ${int(m.population)} usuarios activos (${shareOf(m)})`,
   );
+const isMembership = (x: unknown): x is CohortMembership => typeof (x as CohortMembership | null)?.size === "number";
 
 // ───────── Editor ─────────
 
+/** One condition as a sentence with its controls inside, such as "[did] [the event] [purchase] [3] or more times…". */
 const ConditionFields = ({
   condition: c,
   index,
@@ -295,125 +319,222 @@ const ConditionFields = ({
   onRemove: () => void;
   removable: boolean;
 }) => {
+  const [filtering, setFiltering] = useState(false);
   const set = (next: Partial<DraftCondition>) => onChange({ ...c, ...next });
   const label = `${tr("Condition", "Condición")} ${index + 1}`;
-  const daysField = (
-    <label className="field">
-      <span>{tr("Days", "Días")}</span>
-      <input type="number" min={1} max={365} value={c.days} onChange={(e) => set({ days: e.target.value })} />
-    </label>
+  const named = (text: string) => `${label} · ${text}`;
+  const filtered = filtering || c.whereKey !== "" || c.whereValue !== "";
+  const days = (
+    <input
+      type="number"
+      className="explore-number"
+      min={1}
+      max={365}
+      value={c.days}
+      aria-label={named(tr("Days", "Días"))}
+      onChange={(e) => set({ days: e.target.value })}
+    />
   );
   return (
-    <fieldset className="card stack" style={{ margin: 0 }}>
-      <legend>{label}</legend>
-      <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
-        <label className="field">
-          <span>{tr("Type", "Tipo")}</span>
-          <select value={c.type} onChange={(e) => onChange(blankCondition(e.target.value as ConditionType))}>
+    <div className="explore-rule" role="group" aria-label={label}>
+      <span className="explore-rule-name">{label}</span>
+      <div className="explore-where">
+        <div className="explore-sentence">
+          <select
+            value={c.type}
+            aria-label={named(tr("Type", "Tipo"))}
+            onChange={(e) => {
+              setFiltering(false);
+              onChange(blankCondition(e.target.value as ConditionType));
+            }}
+          >
             {(Object.keys(TYPE_LABEL) as ConditionType[]).map((t) => (
               <option key={t} value={t}>
                 {TYPE_LABEL[t]}
               </option>
             ))}
           </select>
-        </label>
-        {c.type === "trait" && (
-          <label className="field">
-            <span>{tr("Trait", "Rasgo")}</span>
-            <input value={c.key} maxLength={64} placeholder="plan" onChange={(e) => set({ key: e.target.value })} />
-          </label>
-        )}
-        {c.type === "event" && (
-          <label className="field">
-            <span>{tr("Kind", "Clase")}</span>
-            <select value={c.kind} onChange={(e) => set({ kind: e.target.value as "track" | "screen" })}>
-              <option value="track">{tr("Event", "Evento")}</option>
-              <option value="screen">{tr("Screen", "Pantalla")}</option>
-            </select>
-          </label>
-        )}
-        <label className="field">
-          <span>{tr("Condition", "Condición")}</span>
-          <select value={c.op} onChange={(e) => set({ op: e.target.value })}>
+          {c.type === "trait" && (
+            <input
+              value={c.key}
+              maxLength={64}
+              placeholder="plan"
+              aria-label={named(tr("Trait", "Rasgo"))}
+              onChange={(e) => set({ key: e.target.value })}
+            />
+          )}
+          <select value={c.op} aria-label={named(tr("Comparison", "Comparación"))} onChange={(e) => set({ op: e.target.value })}>
             {Object.entries(OPS[c.type]).map(([op, text]) => (
               <option key={op} value={op}>
                 {text}
               </option>
             ))}
           </select>
-        </label>
-        {c.type === "trait" && c.op !== "exists" && c.op !== "not_exists" && (
-          <label className="field">
-            <span>{tr("Value", "Valor")}</span>
+          {c.type === "trait" && c.op !== "exists" && c.op !== "not_exists" && (
             <input
               value={c.value}
               maxLength={200}
+              placeholder={c.op === "gt" || c.op === "lt" ? "18" : "pro"}
               inputMode={c.op === "gt" || c.op === "lt" ? "decimal" : undefined}
+              aria-label={named(tr("Value", "Valor"))}
               onChange={(e) => set({ value: e.target.value })}
             />
-          </label>
-        )}
-        {(c.type === "platform" || c.type === "app_version") && (
-          <label className="field">
-            <span>{tr("Value", "Valor")}</span>
+          )}
+          {(c.type === "platform" || c.type === "app_version") && (
             <input
               value={c.value}
               maxLength={40}
               placeholder={c.type === "platform" ? "ios" : "1.2.0"}
+              aria-label={named(tr("Value", "Valor"))}
               onChange={(e) => set({ value: e.target.value })}
             />
-          </label>
+          )}
+          {c.type === "first_seen" && (
+            <>
+              {days} <span>{c.op === "before" ? tr("days ago", "días") : tr("days", "días")}</span>
+            </>
+          )}
+          {c.type === "revenue" && (
+            <>
+              <span>{tr("in the last", "en los últimos")}</span> {days} <span>{tr("days", "días")}</span>
+            </>
+          )}
+          {c.type === "event" && (
+            <>
+              <select
+                value={c.kind}
+                aria-label={named(tr("Kind", "Clase"))}
+                onChange={(e) => set({ kind: e.target.value as "track" | "screen" })}
+              >
+                <option value="track">{tr("the event", "el evento")}</option>
+                <option value="screen">{tr("the screen", "la pantalla")}</option>
+              </select>
+              <input
+                value={c.name}
+                maxLength={120}
+                placeholder="purchase"
+                aria-label={named(
+                  c.kind === "screen" ? tr("Screen name", "Nombre de la pantalla") : tr("Event name", "Nombre del evento"),
+                )}
+                onChange={(e) => set({ name: e.target.value })}
+              />
+              <input
+                type="number"
+                className="explore-number"
+                min={1}
+                max={10000}
+                value={c.count}
+                aria-label={named(tr("Times", "Veces"))}
+                onChange={(e) => set({ count: e.target.value })}
+              />
+              <span>{tr("or more times in the last", "veces o más en los últimos")}</span> {days}{" "}
+              <span>{tr("days", "días")}</span>
+            </>
+          )}
+        </div>
+        {c.type === "event" && filtered && (
+          <div className="explore-sentence">
+            <span>{tr("where", "donde")}</span>
+            <input
+              value={c.whereKey}
+              maxLength={64}
+              placeholder={tr("property", "propiedad")}
+              aria-label={named(tr("Property (optional)", "Propiedad (opcional)"))}
+              onChange={(e) => set({ whereKey: e.target.value })}
+            />
+            <span>{tr("is", "es")}</span>
+            <input
+              value={c.whereValue}
+              maxLength={200}
+              placeholder={tr("value", "valor")}
+              aria-label={named(tr("Property value", "Valor de la propiedad"))}
+              onChange={(e) => set({ whereValue: e.target.value })}
+            />
+            <button
+              type="button"
+              className="quiet"
+              aria-label={named(tr("Remove filter", "Quitar filtro"))}
+              onClick={() => {
+                setFiltering(false);
+                set({ whereKey: "", whereValue: "" });
+              }}
+            >
+              {tr("Remove", "Quitar")}
+            </button>
+          </div>
         )}
-        {c.type === "event" && (
-          <>
-            <label className="field">
-              <span>
-                {c.kind === "screen" ? tr("Screen name", "Nombre de la pantalla") : tr("Event name", "Nombre del evento")}
-              </span>
-              <input value={c.name} maxLength={120} placeholder="purchase" onChange={(e) => set({ name: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>
-                {c.op === "did" ? tr("At least (times)", "Al menos (veces)") : tr("Fewer than (times)", "Menos de (veces)")}
-              </span>
-              <input type="number" min={1} max={10000} value={c.count} onChange={(e) => set({ count: e.target.value })} />
-            </label>
-          </>
-        )}
-        {(c.type === "first_seen" || c.type === "revenue" || c.type === "event") && daysField}
-        {removable && (
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={tr(`Remove ${label.toLowerCase()}`, `Quitar ${label.toLowerCase()}`)}
-          >
-            {tr("Remove", "Quitar")}
+        {c.type === "event" && !filtered && (
+          <button type="button" className="link-button" onClick={() => setFiltering(true)}>
+            {tr("+ Filter by property", "+ Filtrar por propiedad")}
           </button>
         )}
       </div>
-      {c.type === "event" && (
-        <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
-          <label className="field">
-            <span>{tr("Where property (optional)", "Con la propiedad (opcional)")}</span>
-            <input value={c.whereKey} maxLength={64} placeholder="plan" onChange={(e) => set({ whereKey: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>{tr("equals", "igual a")}</span>
-            <input value={c.whereValue} maxLength={200} placeholder="pro" onChange={(e) => set({ whereValue: e.target.value })} />
-          </label>
-        </div>
+      {removable && (
+        <button
+          type="button"
+          className="quiet"
+          onClick={onRemove}
+          aria-label={tr(`Remove ${label.toLowerCase()}`, `Quitar ${label.toLowerCase()}`)}
+        >
+          {tr("Remove", "Quitar")}
+        </button>
       )}
-    </fieldset>
+    </div>
   );
 };
 
 const MAX_CONDITIONS = 10;
+/** How long someone stops typing before the count is asked for again. */
+const SETTLE = 500;
+
+/** The definition of a draft that could be saved, whether or not it has a name yet. */
+export const definitionOf = (draft: Draft): CohortDefinition | null => {
+  const checked = toInput({ ...draft, name: draft.name || "-" });
+  return "input" in checked ? checked.input.definition : null;
+};
+
+/** Which condition stops a draft from being saved, or -1 when the problem is not in one of them. */
+export const badCondition = (draft: Draft) =>
+  draft.conditions.findIndex((condition) => !definitionOf({ ...draft, activeDays: "1", conditions: [condition] }));
+
+/** How many people the draft matches while it is being written. */
+const LiveCount = ({ appId, definition }: { appId: string; definition: CohortDefinition | null }) => {
+  const text = definition && JSON.stringify(definition);
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), SETTLE);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const current = settled === text ? settled : null;
+  const answer = useExtra(current ? `${base(appId)}/preview` : null, isMembership, {
+    definition: current ? JSON.parse(current) : null,
+    limit: 10,
+  });
+  return (
+    <p className={answer.data ? "cohort-count" : "sub"} aria-live="polite">
+      {!text
+        ? tr(
+            "Complete the conditions to see how many people match.",
+            "Completa las condiciones para ver cuántas personas las cumplen.",
+          )
+        : answer.data
+          ? sizeText(answer.data)
+          : current && answer.failed
+            ? tr(
+                "Could not count them. Use Preview to try again.",
+                "No se pudieron contar. Usa Vista previa para intentarlo otra vez.",
+              )
+            : tr("Counting…", "Contando…")}
+    </p>
+  );
+};
 
 export const CohortEditor = ({ appId, cohort }: { appId: string; cohort: Cohort | null }) => {
   const [draft, setDraft] = useState<Draft>(() => (cohort ? draftOf(cohort) : blankDraft()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CohortMembership | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const titleId = useId();
   const update = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
@@ -426,9 +547,22 @@ export const CohortEditor = ({ appId, cohort }: { appId: string; cohort: Cohort 
         next === null ? draft.conditions.filter((_, j) => j !== i) : draft.conditions.map((c, j) => (j === i ? next : c)),
     });
 
+  /** Moves the focus to the first field that has to change, so the message at the end is not the only clue. */
+  const focusProblem = () => {
+    const el = form.current;
+    if (!el) return;
+    if (!draft.name.trim()) return el.querySelector<HTMLElement>("[data-field=name]")?.focus();
+    if (wholeDays(draft.activeDays) === null) return el.querySelector<HTMLElement>("[data-field=active]")?.focus();
+    const inputs = [...(el.querySelectorAll(".explore-rule")[badCondition(draft)]?.querySelectorAll("input") ?? [])];
+    (inputs.find((input) => input.value.trim() === "" || !input.checkValidity()) ?? inputs[0])?.focus();
+  };
+
   const run = async (action: (input: CohortInput) => Promise<void>) => {
     const checked = toInput(draft);
-    if ("problem" in checked) return setError(checked.problem);
+    if ("problem" in checked) {
+      setError(checked.problem);
+      return focusProblem();
+    }
     setBusy(true);
     setError(null);
     try {
@@ -459,7 +593,8 @@ export const CohortEditor = ({ appId, cohort }: { appId: string; cohort: Cohort 
 
   return (
     <form
-      className="card stack"
+      ref={form}
+      className="card cohort-form"
       aria-labelledby={titleId}
       onSubmit={(e) => {
         e.preventDefault();
@@ -467,75 +602,112 @@ export const CohortEditor = ({ appId, cohort }: { appId: string; cohort: Cohort 
       }}
     >
       <h2 id={titleId}>{cohort ? tr("Edit cohort", "Editar cohorte") : tr("New cohort", "Nueva cohorte")}</h2>
-      <label className="field">
-        <span>{tr("Name", "Nombre")}</span>
-        <input value={draft.name} maxLength={80} required onChange={(e) => update({ name: e.target.value })} />
-      </label>
-      <label className="field">
-        <span>{tr("Description (optional)", "Descripción (opcional)")}</span>
-        <input value={draft.description} maxLength={500} onChange={(e) => update({ description: e.target.value })} />
-      </label>
-      <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
-        <label className="field">
-          <span>{tr("Active in the last (days)", "Activos en los últimos (días)")}</span>
-          <input
-            type="number"
-            min={1}
-            max={365}
-            value={draft.activeDays}
-            onChange={(e) => update({ activeDays: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>{tr("Match", "Cumplir")}</span>
-          <select value={draft.match} onChange={(e) => update({ match: e.target.value as "all" | "any" })}>
-            <option value="all">{tr("All conditions", "Todas las condiciones")}</option>
-            <option value="any">{tr("Any condition", "Alguna condición")}</option>
-          </select>
-        </label>
+      <div className="cohort-fields">
+        <div className="explore-fields">
+          <label className="field">
+            <span>{tr("Name", "Nombre")}</span>
+            <input
+              data-field="name"
+              value={draft.name}
+              maxLength={80}
+              required
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>{tr("Description (optional)", "Descripción (opcional)")}</span>
+            <input value={draft.description} maxLength={500} onChange={(e) => update({ description: e.target.value })} />
+          </label>
+        </div>
+        <div className="explore-rules">
+          <div className="explore-sentence">
+            <span>{tr("Users active in the last", "Usuarios activos en los últimos")}</span>
+            <input
+              data-field="active"
+              type="number"
+              className="explore-number"
+              min={1}
+              max={365}
+              value={draft.activeDays}
+              aria-label={tr("Active in the last (days)", "Activos en los últimos (días)")}
+              onChange={(e) => update({ activeDays: e.target.value })}
+            />
+            <span>{tr("days who match", "días que cumplen")}</span>
+            <select
+              value={draft.match}
+              aria-label={tr("Match", "Cumplir")}
+              onChange={(e) => update({ match: e.target.value as "all" | "any" })}
+            >
+              <option value="all">{tr("all", "todas")}</option>
+              <option value="any">{tr("any", "alguna de")}</option>
+            </select>
+            <span>{tr("of these conditions:", "estas condiciones:")}</span>
+          </div>
+          {draft.conditions.map((c, i) => (
+            <ConditionFields
+              key={i}
+              condition={c}
+              index={i}
+              removable={draft.conditions.length > 1}
+              onChange={(next) => setCondition(i, next)}
+              onRemove={() => setCondition(i, null)}
+            />
+          ))}
+          {draft.conditions.length < MAX_CONDITIONS && (
+            <div>
+              <button type="button" onClick={() => update({ conditions: [...draft.conditions, blankCondition()] })}>
+                {tr("Add condition", "Añadir condición")}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-      {draft.conditions.map((c, i) => (
-        <ConditionFields
-          key={i}
-          condition={c}
-          index={i}
-          removable={draft.conditions.length > 1}
-          onChange={(next) => setCondition(i, next)}
-          onRemove={() => setCondition(i, null)}
-        />
-      ))}
-      {draft.conditions.length < MAX_CONDITIONS && (
+      <aside className="cohort-live" aria-label={tr("Who matches now", "Quién las cumple ahora")}>
+        <h3>{tr("Who matches now", "Quién las cumple ahora")}</h3>
+        {preview ? (
+          <>
+            <p className="cohort-count">{sizeText(preview)}</p>
+            <ul>
+              {preview.members.map((m) => (
+                <li key={m.userKey}>
+                  <a className="go" href={`#${userPath(appId, m.userKey)}`}>
+                    <code>{m.userKey}</code>
+                  </a>
+                  <span className="muted">{ago(m.lastSeen)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <LiveCount appId={appId} definition={definitionOf(draft)} />
+        )}
+      </aside>
+      <div className="cohort-end">
+        {error && (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        )}
         <div className="row">
-          <button type="button" onClick={() => update({ conditions: [...draft.conditions, blankCondition()] })}>
-            {tr("Add condition", "Añadir condición")}
+          <button type="submit" className="primary" aria-disabled={busy}>
+            {busy
+              ? tr("Saving…", "Guardando…")
+              : cohort
+                ? tr("Save cohort", "Guardar cohorte")
+                : tr("Create cohort", "Crear cohorte")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => void runPreview()}>
+            {tr("Preview", "Vista previa")}
+          </button>
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => go(cohort ? cohortPath(appId, cohort.id) : listPath(appId))}
+          >
+            {tr("Cancel", "Cancelar")}
           </button>
         </div>
-      )}
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      {preview && (
-        <section className="stack" aria-live="polite">
-          <strong>{sizeText(preview)}</strong>
-          <MembersTable appId={appId} members={preview.members} />
-        </section>
-      )}
-      <div className="row">
-        <button className="primary" aria-disabled={busy}>
-          {busy
-            ? tr("Saving…", "Guardando…")
-            : cohort
-              ? tr("Save cohort", "Guardar cohorte")
-              : tr("Create cohort", "Crear cohorte")}
-        </button>
-        <button type="button" disabled={busy} onClick={() => void runPreview()}>
-          {tr("Preview", "Vista previa")}
-        </button>
-        <button type="button" disabled={busy} onClick={() => go(cohort ? cohortPath(appId, cohort.id) : `/apps/${appId}/users`)}>
-          {tr("Cancel", "Cancelar")}
-        </button>
       </div>
     </form>
   );
@@ -581,61 +753,83 @@ const CohortDetail = ({ appId, cohort }: { appId: string; cohort: Cohort }) => {
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{cohort.name}</h2>
-          <a href={`#/apps/${appId}/users`}>{tr("All cohorts", "Todas las cohortes")}</a>
+      <div className="explore-intro">
+        <BackLink appId={appId} />
+        <div className="explore-head">
+          <h2 className="explore-title">{cohort.name}</h2>
+          {canWrite && (
+            <span className="explore-actions">
+              <button type="button" onClick={() => go(`${cohortPath(appId, cohort.id)}/edit`)}>
+                {tr("Edit", "Editar")}
+              </button>
+              <button type="button" className="quiet explore-danger" onClick={() => setDeleting(true)}>
+                {tr("Delete", "Borrar")}
+              </button>
+            </span>
+          )}
         </div>
-        {cohort.description && <p style={{ margin: 0 }}>{cohort.description}</p>}
-        <p className="muted small" style={{ margin: 0 }}>
-          {describeDefinition(cohort.definition)}
-        </p>
-        <ul style={{ margin: 0 }}>
-          {cohort.definition.conditions.map((c, i) => (
-            <li key={i}>{describeCondition(c)}</li>
-          ))}
-        </ul>
-        {canWrite && (
-          <div className="row">
-            <button type="button" onClick={() => go(`${cohortPath(appId, cohort.id)}/edit`)}>
-              {tr("Edit", "Editar")}
-            </button>
-            <button type="button" className="danger" onClick={() => setDeleting(true)}>
-              {tr("Delete", "Borrar")}
+        {cohort.description && <p className="explore-lead">{cohort.description}</p>}
+      </div>
+      <Section
+        className={first.loading && first.data ? "loading" : undefined}
+        title={tr("Members", "Miembros")}
+        note={
+          first.data &&
+          tr(
+            `Counted ${date(first.data.computedAt)}, and again every time you open this page`,
+            `Contados el ${date(first.data.computedAt)}, y otra vez cada vez que abres esta página`,
+          )
+        }
+      >
+        {first.error && (
+          <div className="error-box" role="alert">
+            {first.error}{" "}
+            <button type="button" onClick={first.reload}>
+              {tr("Retry", "Reintentar")}
             </button>
           </div>
         )}
-      </section>
-      <section className={`card stack${first.loading ? " loading" : ""}`}>
-        <div className="card-head">
-          <h2>{tr("Members", "Miembros")}</h2>
-          {first.data && <span className="sub">{sizeText(first.data)}</span>}
-        </div>
-        {first.error && <div className="error-box">{first.error}</div>}
+        {!first.data && !first.error && <Loading rows={8} />}
         {first.data && (
-          <>
-            <MembersTable appId={appId} members={all.flatMap((p) => p.members)} />
-            <p className="muted small" style={{ margin: 0 }}>
-              {tr(
-                `Computed ${date(first.data.computedAt)} from current data; membership updates as users act.`,
-                `Calculado el ${date(first.data.computedAt)} con los datos actuales; los miembros cambian según actúan los usuarios.`,
-              )}
-            </p>
-          </>
+          <Readings
+            lead
+            items={[
+              {
+                label: tr("Users now", "Usuarios ahora"),
+                value: int(first.data.size),
+                note: tr(
+                  `${shareOf(first.data)} of ${int(first.data.population)} active users`,
+                  `${shareOf(first.data)} de ${int(first.data.population)} usuarios activos`,
+                ),
+              },
+            ]}
+          />
         )}
+        <div className="cohort-definition">
+          <p className="sub">{describeDefinition(cohort.definition)}</p>
+          <ul>
+            {cohort.definition.conditions.map((c, i) => (
+              <li key={i}>{describeCondition(c)}</li>
+            ))}
+          </ul>
+        </div>
+        {first.data &&
+          (first.data.members.length > 0 ? (
+            <MembersTable appId={appId} members={all.flatMap((p) => p.members)} />
+          ) : (
+            <p className="empty">{tr("Nobody matches right now.", "Ahora mismo nadie las cumple.")}</p>
+          ))}
         {more.error && (
           <div className="error-box" role="alert">
             {more.error}
           </div>
         )}
         {last?.nextCursor && (
-          <div className="row">
-            <button type="button" aria-disabled={more.busy} onClick={() => void loadMore()}>
-              {more.busy ? tr("Loading…", "Cargando…") : tr("Load more", "Cargar más")}
-            </button>
-          </div>
+          <button type="button" className="feed-more" aria-disabled={more.busy} onClick={() => void loadMore()}>
+            {more.busy ? tr("Loading…", "Cargando…") : tr("Load more", "Cargar más")}
+          </button>
         )}
-      </section>
+      </Section>
       {deleting && (
         <Dialog
           labelledBy={deleteTitle}
@@ -644,7 +838,7 @@ const CohortDetail = ({ appId, cohort }: { appId: string; cohort: Cohort }) => {
           }}
         >
           <h2 id={deleteTitle}>{tr(`Delete "${cohort.name}"?`, `¿Borrar «${cohort.name}»?`)}</h2>
-          <p style={{ margin: 0 }}>
+          <p>
             {tr(
               "Only the cohort definition is deleted. Users and their data stay as they are.",
               "Solo se borra la definición de la cohorte. Los usuarios y sus datos no cambian.",
@@ -673,21 +867,33 @@ const CohortDetail = ({ appId, cohort }: { appId: string; cohort: Cohort }) => {
 export const CohortPage = ({ appId, cohortId, editing }: { appId: string; cohortId: string; editing: boolean }) => {
   const canWrite = useAccess().can("write");
   const isNew = cohortId === "new";
-  const { data, error } = useApi<Cohort>(isNew ? null : `${base(appId)}/${encodeURIComponent(cohortId)}`);
-  if (isNew || editing) {
-    if (!canWrite)
-      return (
+  const { data, error, reload } = useApi<Cohort>(isNew ? null : `${base(appId)}/${encodeURIComponent(cohortId)}`);
+  if ((isNew || editing) && !canWrite)
+    return (
+      <div className="stack">
+        <BackLink appId={appId} />
         <div className="notice">
           {tr(
             "Only people who can edit can create or change cohorts.",
             "Solo quien puede editar puede crear o cambiar cohortes.",
           )}
         </div>
-      );
-    if (isNew) return <CohortEditor appId={appId} cohort={null} />;
-  }
-  if (error) return <div className="error-box">{error}</div>;
-  if (!data || data.id !== cohortId) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+      </div>
+    );
+  if (isNew) return <CohortEditor appId={appId} cohort={null} />;
+  if (error)
+    return (
+      <div className="stack">
+        <BackLink appId={appId} />
+        <div className="error-box" role="alert">
+          {error}{" "}
+          <button type="button" onClick={reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
+        </div>
+      </div>
+    );
+  if (!data || data.id !== cohortId) return <Loading rows={8} />;
   return editing ? (
     <CohortEditor key={data.id} appId={appId} cohort={data} />
   ) : (
@@ -697,47 +903,107 @@ export const CohortPage = ({ appId, cohortId, editing }: { appId: string; cohort
 
 // ───────── List (Users section) ─────────
 
-export const CohortList = ({ appId }: { appId: string }) => {
-  const canWrite = useAccess().can("write");
-  const { data, error, reload } = useApi<Cohort[]>(base(appId));
-  const titleId = useId();
-  return (
-    <section className="card stack" aria-labelledby={titleId}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id={titleId}>{tr("Cohorts", "Cohortes")}</h2>
-        {canWrite && (
-          <button type="button" className="primary" onClick={() => go(`/apps/${appId}/users/cohorts/new`)}>
-            {tr("New cohort", "Nueva cohorte")}
-          </button>
-        )}
-      </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "Saved segments of users by traits, platform, version and behavior. Members are recalculated every time you open one.",
-          "Segmentos guardados de usuarios por rasgos, plataforma, versión y comportamiento. Los miembros se recalculan cada vez que abres uno.",
-        )}
-      </p>
-      {error && (
-        <div className="error-box" role="alert">
-          {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
-        </div>
+const ListError = ({ children, retry }: { children: string; retry: () => void }) => (
+  <div className="error-box" role="alert">
+    {children}{" "}
+    <button type="button" onClick={retry}>
+      {tr("Retry", "Reintentar")}
+    </button>
+  </div>
+);
+
+const NoCohorts = () => (
+  <div className="empty">
+    <p>{tr("No cohorts yet.", "Todavía no hay cohortes.")}</p>
+    <p>
+      {tr(
+        "A cohort is a saved group of users, such as those who bought three times this month. Pulso works out who is in it every time you open it.",
+        "Una cohorte es un grupo de usuarios guardado, como quienes compraron tres veces este mes. Pulso calcula quién está en ella cada vez que la abres.",
       )}
-      {data && data.length === 0 && <div className="empty">{tr("No cohorts yet.", "Todavía no hay cohortes.")}</div>}
+    </p>
+  </div>
+);
+
+/** The saved cohorts beside the people, to jump to one. */
+export const CohortLinks = ({ appId }: { appId: string }) => {
+  const { data, error, reload } = useApi<Cohort[]>(base(appId));
+  return (
+    <Section
+      title={tr("Cohorts", "Cohortes")}
+      note={tr("Saved groups of users", "Grupos de usuarios guardados")}
+      tools={data && data.length > 0 && <a href={`#${listPath(appId)}`}>{tr("See all", "Ver todas")}</a>}
+    >
+      {error && <ListError retry={reload}>{error}</ListError>}
+      {!data && !error && <Loading rows={3} />}
+      {data?.length === 0 && <NoCohorts />}
       {data && data.length > 0 && (
-        <ul className="stack" style={{ gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
-          {data.map((c) => (
+        <ul className="cohort-links">
+          {data.slice(0, 8).map((c) => (
             <li key={c.id}>
-              <a href={`#${cohortPath(appId, c.id)}`}>
-                <strong>{c.name}</strong>
+              <a className="go" href={`#${cohortPath(appId, c.id)}`}>
+                {c.name}
               </a>
-              <div className="muted small">
-                {c.description ||
-                  c.definition.conditions.map(describeCondition).join(c.definition.match === "all" ? " · " : tr(" or ", " o "))}
-              </div>
+              <p className="explore-detail">{c.description || summaryOf(c.definition)}</p>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Section>
+  );
+};
+
+export const CohortList = ({ appId }: { appId: string }) => {
+  const canWrite = useAccess().can("write");
+  const { data, error, reload } = useApi<Cohort[]>(base(appId));
+  return (
+    <>
+      {canWrite && (
+        <PageAction>
+          <button type="button" className="primary" onClick={() => go(`${listPath(appId)}/new`)}>
+            {tr("New cohort", "Nueva cohorte")}
+          </button>
+        </PageAction>
+      )}
+      <Section
+        className="cohort-list"
+        title={tr("Saved cohorts", "Cohortes guardadas")}
+        note={tr(
+          "Members are worked out again every time you open one",
+          "Los miembros se calculan otra vez cada vez que abres una",
+        )}
+      >
+        {error && <ListError retry={reload}>{error}</ListError>}
+        {!data && !error && <Loading rows={5} />}
+        {data?.length === 0 && <NoCohorts />}
+        {data && data.length > 0 && (
+          <DataTable
+            rows={data}
+            limit={10}
+            columns={[
+              {
+                key: "n",
+                label: tr("Cohort", "Cohorte"),
+                render: (c) => (
+                  <>
+                    <a className="go" href={`#${cohortPath(appId, c.id)}`}>
+                      {c.name}
+                    </a>
+                    {c.description && <span className="explore-detail">{c.description}</span>}
+                  </>
+                ),
+              },
+              { key: "d", label: tr("Who is in it", "Quién está en ella"), render: (c) => summaryOf(c.definition) },
+              {
+                key: "a",
+                label: tr("Active in", "Activos en"),
+                num: true,
+                render: (c) => tr(`${c.definition.activeDays} days`, `${c.definition.activeDays} días`),
+              },
+              { key: "u", label: tr("Updated", "Actualizada"), num: true, render: (c) => ago(c.updatedAt) },
+            ]}
+          />
+        )}
+      </Section>
+    </>
   );
 };
