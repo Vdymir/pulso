@@ -55,7 +55,7 @@ type Line = ConversionLine & { key: string; label: string; muted: boolean };
 /** Difference to the rate of all entries, in percentage points. */
 const points = (rate: number, overall: number) => {
   const diff = (rate - overall) * 100;
-  return `${diff > 0 ? "+" : ""}${decimal(diff, 1)} ${tr("pp", "pp")}`;
+  return `${diff > 0 ? "+" : ""}${decimal(diff, 1)} ${tr("pp", "p. p.")}`;
 };
 
 export const CampaignConversion = ({
