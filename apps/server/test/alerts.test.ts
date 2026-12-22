@@ -19,6 +19,8 @@ import { nowMillis, shortId } from "../src/util.ts";
 const ADMIN = "adm_test";
 const SECRET = "whsec_0123456789abcdef";
 const SLACK = "https://hooks.slack.com/services/T000/B000/slack-secret-path";
+const TEAMS =
+  "https://default0123.d1.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/abc/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=teams-secret-signature";
 const DISCORD = "https://discord.com/api/webhooks/123/discord-secret-token";
 const EMAIL_KEY = "re_email_api_key_secret";
 
@@ -26,6 +28,7 @@ const destinations: Destination[] = parseDestinations(
   JSON.stringify([
     { id: "ops-hook", name: "Ops webhook", type: "webhook", url: "https://hooks.example.invalid/pulso", secret: SECRET },
     { id: "slack", name: "Slack #alerts", type: "slack", url: SLACK },
+    { id: "teams", name: "Teams alerts", type: "teams", url: TEAMS, locale: "es" },
     { id: "discord", name: "Discord", type: "discord", url: DISCORD, locale: "es" },
     {
       id: "oncall",
@@ -120,6 +123,16 @@ describe("destination configuration", () => {
     const one = (d: Record<string, unknown>) => () => parseDestinations(JSON.stringify([{ id: "x", name: "X", ...d }]));
     expect(one({ type: "webhook", url: "http://hooks.example.invalid/a" })).toThrow("must use https://");
     expect(one({ type: "slack", url: "https://evil.example.invalid/services/x" })).toThrow("hooks.slack.com");
+    for (const url of [
+      "https://contoso.webhook.office.com/webhookb2/x/IncomingWebhook/y/z",
+      "https://prod-01.westus.logic.azure.com/workflows/x/triggers/manual/paths/invoke?sig=x",
+      "https://api.powerplatform.com.evil.example.invalid/workflows/x",
+      "https://evilapi.powerplatform.com/workflows/x",
+      "https://default0.environment.api.powerplatform.com/somewhere/else",
+    ])
+      expect(one({ type: "teams", url })).toThrow("must be the URL of a Teams Workflows webhook");
+    const gov = "https://default0.environment.api.gov.powerplatform.microsoft.us/powerautomate/automations/direct/workflows/x";
+    expect(one({ type: "teams", url: gov })()).toHaveLength(1);
     expect(one({ type: "discord", url: "https://discord.com/channels/1" })).toThrow("discord.com/api/webhooks");
     expect(one({ type: "email", endpoint: "https://m.example.invalid", apiKey: "k", from: "a@b.co", to: ["nope"] })).toThrow();
     expect(one({ type: "sms", url: "https://x.example.invalid" })).toThrow();
@@ -150,11 +163,21 @@ describe("destination configuration", () => {
     expect(res.body).toEqual([
       { id: "ops-hook", name: "Ops webhook", type: "webhook" },
       { id: "slack", name: "Slack #alerts", type: "slack" },
+      { id: "teams", name: "Teams alerts", type: "teams" },
       { id: "discord", name: "Discord", type: "discord" },
       { id: "oncall", name: "On-call email", type: "email" },
     ]);
     const all = JSON.stringify((await api(`/api/apps/${created.id}/alerts`)).body);
-    for (const secret of [SECRET, SLACK, DISCORD, EMAIL_KEY, "oncall@example.invalid", "hooks.example.invalid"])
+    for (const secret of [
+      SECRET,
+      SLACK,
+      TEAMS,
+      "teams-secret-signature",
+      DISCORD,
+      EMAIL_KEY,
+      "oncall@example.invalid",
+      "hooks.example.invalid",
+    ])
       expect(all).not.toContain(secret);
   });
 });
@@ -303,6 +326,30 @@ describe("issue alerts", () => {
     const discord = JSON.parse((sent[0] as Sent).body);
     expect(discord.allowed_mentions).toEqual({ parse: [] });
     expect(discord.embeds[0].title).toBe("[Shop] Regresión");
+  });
+
+  it("posts an Adaptive Card to Teams that shows text from the app as it is", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["teams"] });
+    await ingest([error({ message: "**bold** [link](https://evil.example.invalid) <at>everyone</at>" })]);
+    // Workflows takes the request first and posts the message later.
+    reply = 202;
+    expect(await dispatch()).toEqual({ sent: 1, retry: 0, failed: 0 });
+    expect((sent[0] as Sent).url).toBe(new URL(TEAMS).href);
+    const message = JSON.parse((sent[0] as Sent).body);
+    expect(message.type).toBe("message");
+    expect(message.attachments).toHaveLength(1);
+    expect(message.attachments[0].contentType).toBe("application/vnd.microsoft.card.adaptive");
+    const card = message.attachments[0].content;
+    expect(card).toMatchObject({ type: "AdaptiveCard", version: "1.2", msteams: { width: "Full" } });
+    // A mention only pings when the card declares it.
+    expect(card.msteams.entities).toBeUndefined();
+    // RichTextBlock has no Markdown; TextBlock does.
+    expect(new Set(card.body.map((b: { type: string }) => b.type))).toEqual(new Set(["RichTextBlock"]));
+    expect(card.body[0].inlines[0]).toMatchObject({ text: "[Shop] Nueva incidencia", weight: "Bolder", color: "Attention" });
+    expect(card.body[1].inlines[0].text).toBe("TypeError: **bold** [link](https://evil.example.invalid) <at>everyone</at>");
+    expect(card.actions).toEqual([
+      { type: "Action.OpenUrl", title: "Abrir en Pulso", url: expect.stringContaining(`/#/apps/${created.id}/errors/`) },
+    ]);
   });
 
   it("keeps notifications past the hourly limit as suppressed", async () => {
@@ -555,7 +602,7 @@ describe("rendering", () => {
     const slack = JSON.parse(render(destinations[1] as Destination, n, "d1", 0).body);
     expect(JSON.stringify(slack)).not.toContain("<!channel>");
     expect(slack.blocks[1].text.text).toContain("&lt;!channel&gt;");
-    const discord = JSON.parse(render(destinations[2] as Destination, n, "d1", 0).body);
+    const discord = JSON.parse(render(destinations[3] as Destination, n, "d1", 0).body);
     expect(discord.embeds[0].description).toContain("\\@everyone \\[x\\]\\(https://evil.example.invalid\\)");
     expect(discord.allowed_mentions).toEqual({ parse: [] });
   });

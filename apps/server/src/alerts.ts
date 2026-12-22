@@ -2,7 +2,7 @@
 // regressions, crash-free sessions dropping below a threshold and changes in usage or revenue metrics.
 // Scheduled digests (digests.ts) send through the same destinations, renderer and outbox.
 //
-// Destinations (webhook, Slack, Discord, email) are configured only by whoever runs the server, through
+// Destinations (webhook, Slack, Teams, Discord, email) are configured only by whoever runs the server, through
 // PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
 // name and type, so a dashboard user can neither point Pulso at an arbitrary URL nor read a secret.
 //
@@ -30,6 +30,14 @@ const destinationBase = {
   locale: z.enum(["en", "es"]).default("en"),
 };
 
+/** Hosts of Teams Workflows webhooks: the public cloud, then US Government GCC, GCC High and DoD. */
+const TEAMS_HOSTS = [
+  ".api.powerplatform.com",
+  ".api.gov.powerplatform.microsoft.us",
+  ".api.high.powerplatform.microsoft.us",
+  ".api.appsplatform.us",
+];
+
 export const destinationSchema = z.discriminatedUnion("type", [
   z.object({
     ...destinationBase,
@@ -42,6 +50,15 @@ export const destinationSchema = z.discriminatedUnion("type", [
     ...destinationBase,
     type: z.literal("slack"),
     url: httpsUrl.refine((u) => new URL(u).hostname === "hooks.slack.com", "must be a hooks.slack.com URL"),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("teams"),
+    /** Only Workflows webhooks: Microsoft retired the older ones, on webhook.office.com, in May 2026. */
+    url: httpsUrl.refine((u) => {
+      const url = new URL(u);
+      return TEAMS_HOSTS.some((host) => url.hostname.endsWith(host)) && url.pathname.includes("/workflows/");
+    }, "must be the URL of a Teams Workflows webhook, on api.powerplatform.com"),
   }),
   z.object({
     ...destinationBase,
@@ -62,7 +79,7 @@ export const destinationSchema = z.discriminatedUnion("type", [
   }),
 ]);
 export type Destination = z.infer<typeof destinationSchema>;
-export const DESTINATION_TYPES = ["webhook", "slack", "discord", "email"] as const;
+export const DESTINATION_TYPES = ["webhook", "slack", "teams", "discord", "email"] as const;
 
 /**
  * Parses the destinations JSON. Errors name the entry and field, never a value, because the JSON
@@ -434,6 +451,16 @@ export interface OutboundRequest {
   body: string;
 }
 
+/** Whether a notification is no cause for alarm, which channels show in green instead of red. */
+const isCalm = (kind: NotificationKind) => kind.endsWith("_recovered") || kind === "test" || kind === "digest";
+
+/** A paragraph of an Adaptive Card. Unlike a TextBlock, it shows text from an app as it is, without Markdown. */
+const paragraph = (text: string, style: Record<string, string> = {}, spacing = "Small") => ({
+  type: "RichTextBlock",
+  spacing,
+  inlines: [{ type: "TextRun", text, ...style }],
+});
+
 /** Formats a notification as the HTTP request a destination expects. */
 export const render = (d: Destination, n: Notification, deliveryId: string, sentAt: number): OutboundRequest => {
   const { title, lines, open } = describe(n, d.locale);
@@ -469,6 +496,35 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
           ],
         }),
       };
+    case "teams":
+      return {
+        url: d.url,
+        headers: json,
+        body: JSON.stringify({
+          type: "message",
+          attachments: [
+            {
+              contentType: "application/vnd.microsoft.card.adaptive",
+              contentUrl: null,
+              content: {
+                $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+                type: "AdaptiveCard",
+                version: "1.2",
+                msteams: { width: "Full" },
+                body: [
+                  paragraph(title.slice(0, 256), {
+                    size: "Medium",
+                    weight: "Bolder",
+                    color: isCalm(n.kind) ? "Good" : "Attention",
+                  }),
+                  ...lines.map((line) => paragraph(line.slice(0, 500))),
+                ],
+                actions: [{ type: "Action.OpenUrl", title: open, url: n.url }],
+              },
+            },
+          ],
+        }),
+      };
     case "discord":
       return {
         url: d.url,
@@ -483,7 +539,7 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
               description: lines.map(discordEscape).join("\n").slice(0, 4000),
               url: n.url,
               timestamp: DateTime.formatIso(DateTime.makeUnsafe(n.at)),
-              color: n.kind.endsWith("_recovered") || n.kind === "test" || n.kind === "digest" ? 0x2e9e6b : 0xd64545,
+              color: isCalm(n.kind) ? 0x2e9e6b : 0xd64545,
             },
           ],
         }),

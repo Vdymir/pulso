@@ -367,7 +367,7 @@ export interface ReportSuggestions {
 
 // ───────── Outbound alerts (apps/server/src/alerts.ts) ─────────
 
-export type DestinationType = "webhook" | "slack" | "discord" | "email";
+export type DestinationType = "webhook" | "slack" | "teams" | "discord" | "email";
 /** A destination configured on the server. Its URL and secrets never reach the dashboard. */
 export interface AlertDestination {
   id: string;
