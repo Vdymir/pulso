@@ -261,6 +261,8 @@
   display: none;
 }
 .set-body {
+  /* Safari sizes this nested grid to its widest line of code instead of its column without an explicit width. */
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;

@@ -147,7 +147,7 @@ export function DataTable<T>({
             <tr role="row">
               {columns.map((c) => (
                 <th key={c.key} className={c.num ? "num" : undefined} role="columnheader" scope="col">
-                  {c.label}
+                  {c.label || <span className="visually-hidden">{tr("Actions", "Acciones")}</span>}
                 </th>
               ))}
             </tr>

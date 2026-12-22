@@ -38,6 +38,11 @@ it("stays a table for assistive technology when the layout turns it into a list"
   expect([...cells].map((c) => c.getAttribute("data-label"))).toEqual([null, "Count"]);
 });
 
+it("names a column of buttons for screen readers", () => {
+  render(<DataTable rows={rows.slice(0, 1)} columns={[...columns, { key: "x", label: "", render: () => null }]} />);
+  expect(screen.getByRole("columnheader", { name: "Actions" })).toBeTruthy();
+});
+
 it("shows long tables in steps", () => {
   render(<DataTable rows={rows} columns={columns} limit={10} />);
   expect(screen.getAllByRole("row")).toHaveLength(11);

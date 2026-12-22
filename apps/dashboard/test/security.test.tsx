@@ -220,7 +220,7 @@ it("describes activity in plain sentences", async () => {
   expect(items[1]!.textContent).toContain("Owner (admin token, via API)");
   expect(items[2]!.textContent).toContain("Unknown");
   expect(items[2]!.textContent).toContain("from 203.0.113.9");
-  expect(items[0]!.querySelector("time")?.textContent).toMatch(/^1 min ago/);
+  expect(items[0]!.querySelector("time")?.textContent).toMatch(/^1\smin ago/);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
 });
 
