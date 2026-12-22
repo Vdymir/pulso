@@ -3,5 +3,5 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 group = 'com.pulso.nativecrash'
-version = '0.6.0'
+version = '0.7.0'
 android { namespace "com.pulso.nativecrash" }

@@ -251,7 +251,7 @@ await client.flush()`,
         code: `// settings.gradle.kts
 includeBuild("../pulso/sdks/kotlin")
 // app/build.gradle.kts
-dependencies { implementation("dev.pulso:pulso-kotlin:0.6.0") }
+dependencies { implementation("dev.pulso:pulso-kotlin:0.7.0") }
 // AndroidManifest.xml
 <uses-permission android:name="android.permission.INTERNET"/>`,
         lang: "kotlin",
@@ -365,7 +365,7 @@ Future<void> main() async {
         text: "From sdks/kotlin-multiplatform on macOS with JDK 17 and Xcode, publish to Maven Local, then depend on it from commonMain with mavenLocal() enabled.",
         code: `../kotlin/gradlew jvmTest compileKotlinIosSimulatorArm64 compileKotlinIosArm64 publishToMavenLocal
 // commonMain dependencies
-implementation("dev.pulso:pulso-multiplatform:0.6.0")`,
+implementation("dev.pulso:pulso-multiplatform:0.7.0")`,
         lang: "kotlin",
       },
       {
