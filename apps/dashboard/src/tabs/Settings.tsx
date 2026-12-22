@@ -1,11 +1,57 @@
+import "../styles/setup.css";
 import { tr } from "../locale.ts";
-import { useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
 import { DebugFiles } from "../DebugFiles.tsx";
 import { IngestLimitCard } from "../IngestLimit.tsx";
 import { useAccess } from "../session.tsx";
+
+// ───────── Parts shared by the screens that change settings ─────────
+
+/**
+ * A rule written as a sentence with its controls inside: `text` names each one in braces, so every language keeps its
+ * own word order. Give each control its own `aria-label`.
+ */
+export const Sentence = ({ text, parts }: { text: string; parts: Record<string, ReactNode> }) => (
+  <p className="set-sentence">
+    {text
+      .split(/\{(\w+)\}/)
+      .map((piece, i) => (i % 2 === 1 ? <Fragment key={i}>{parts[piece]}</Fragment> : <Fragment key={i}>{piece}</Fragment>))}
+  </p>
+);
+
+/** What the last action did, at the bottom of the window so it is seen from any section. A success leaves on its own. */
+export const Outcome = ({ status, error }: { status: string; error?: string | null }) => (
+  <div className="set-outcome">
+    {error && (
+      <div className="error-box" role="alert">
+        {error}
+      </div>
+    )}
+    <p role="status">{status}</p>
+  </div>
+);
+
+/** For a form that opens inside a page: focuses its first field, and gives focus back to what opened it when it closes. */
+export const useFormFocus = () => {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const top = form.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight / 2) form.current?.scrollIntoView({ block: "start" });
+    form.current
+      ?.querySelector<HTMLElement>("input:not(:disabled), select:not(:disabled), textarea:not(:disabled)")
+      ?.focus({ preventScroll: true });
+    return () => {
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus();
+    };
+  }, []);
+  return form;
+};
+
+// ───────── Screen ─────────
 
 const Snippet = ({ code }: { code: string }) => {
   const { copied, copy } = useCopy();
