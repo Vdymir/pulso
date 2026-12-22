@@ -17,34 +17,6 @@
 :root {
   --rail-width: 232px;
   --bar-height: 52px;
-
-  /* Names from before the redesign. Screens that nobody has converted yet still use them: remove each one with its
-     last use. */
-  --surface-1: var(--sheet);
-  --page: var(--sheet);
-  --text: var(--ink);
-  --text-primary: var(--ink);
-  --text-secondary: var(--ink-2);
-  --muted: var(--ink-2);
-  --border: var(--rule);
-  --baseline: var(--control);
-  --action: var(--accent);
-  --selected: var(--accent-wash);
-  --hover-wash: var(--well);
-  --code-bg: var(--well);
-  --danger-text: var(--critical);
-  --success-text: var(--good);
-  --status-good: var(--good);
-  --status-warning: var(--warning-mark);
-  --status-critical: var(--critical);
-  --series-1: var(--s1);
-  --series-2: var(--s2);
-  --series-3: var(--s3);
-  --series-4: var(--s4);
-  --series-5: var(--s5);
-  --series-6: var(--s6);
-  --series-7: var(--s7);
-  --series-8: var(--s8);
 }
 
 /* ───────── Base ───────── */
@@ -330,18 +302,6 @@ fieldset.choices {
   margin: 0;
   padding: 0;
   border: 0;
-}
-fieldset.panel {
-  min-width: 0;
-  margin: 0;
-  padding: 12px 16px 16px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
-}
-fieldset.panel legend {
-  padding: 0 6px;
-  font-size: 13px;
-  font-weight: 560;
 }
 fieldset.choices,
 .choices-nested {
@@ -745,8 +705,7 @@ main {
   border-top: 1px solid var(--ink);
   scroll-margin-top: 16px;
 }
-.sec-head,
-.card-head {
+.sec-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -754,8 +713,7 @@ main {
   min-height: 28px;
   margin-bottom: 8px;
 }
-.sec-head p,
-.card-head .sub {
+.sec-head p {
   min-width: 0;
   color: var(--ink-2);
   font-size: 13px;
@@ -771,8 +729,7 @@ main {
   margin-right: -8px;
 }
 .tools > :is(a, button),
-.tools > .menu > button,
-.card-head .link-button {
+.tools > .menu > button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -787,16 +744,11 @@ main {
   text-decoration: none;
 }
 .tools > :is(a, button):hover,
-.tools > .menu > button:hover,
-.card-head .link-button:hover {
+.tools > .menu > button:hover {
   background: var(--well);
   color: var(--ink);
 }
-.card-head > .link-button:last-child {
-  margin-right: -8px;
-}
-.cols,
-.grid {
+.cols {
   display: grid;
   gap: 32px 40px;
 }
@@ -870,21 +822,18 @@ main {
   font-size: 13px;
   line-height: 18px;
 }
-.readings,
-.metrics-kpis,
-.grid.tiles,
-.portfolio-summary {
+.readings {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px 0;
 }
-:is(.readings, .metrics-kpis, .grid.tiles, .portfolio-summary) > * {
+.readings > * {
   min-width: 0;
   padding: 2px 20px;
   border-left: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
-:is(.readings, .metrics-kpis, .grid.tiles, .portfolio-summary) > :nth-child(4n + 1) {
+.readings > :nth-child(4n + 1) {
   padding-left: 0;
   border-left: 0;
 }
@@ -901,8 +850,7 @@ main {
   font-size: 13px;
   line-height: 18px;
 }
-.readings.lead,
-.portfolio-summary {
+.readings.lead {
   grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
   align-items: end;
 }
@@ -957,13 +905,11 @@ main {
   flex: none;
 }
 .level.act,
-.status.act,
-.status.critical {
+.status.act {
   color: var(--critical);
 }
 .level.watch,
-.status.watch,
-.status.warning {
+.status.watch {
   color: var(--warning);
 }
 .level-icon.watch {
@@ -982,18 +928,10 @@ main {
   align-items: center;
   gap: 0 5px;
 }
-/* The marks older screens draw as text. Good news needs none. */
-.status .icon {
-  font-weight: 700;
-}
-.status.good .icon {
-  display: none;
-}
 .num .status {
   justify-content: flex-end;
 }
-.tag,
-.badge {
+.tag {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--control);
@@ -1001,18 +939,6 @@ main {
   color: var(--ink-2);
   font: 520 12px/18px var(--sans);
   overflow-wrap: normal;
-}
-.badge.good {
-  color: var(--good);
-}
-.badge.warn {
-  border-color: var(--warning-mark);
-  color: var(--warning);
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 /* ───────── Needs attention ───────── */
@@ -1263,13 +1189,6 @@ a.go:hover {
 .table-wrap td:not(.num) {
   min-width: 68px;
   overflow-wrap: anywhere;
-}
-/* Emails and token prefixes are read as one unit: scroll the table instead of breaking them mid-word. */
-.table-wrap .nowrap {
-  white-space: nowrap;
-}
-.issue-description {
-  max-width: 520px;
 }
 
 /* Matrices keep their shape: the first column stays while the rest scrolls. */
@@ -1528,7 +1447,7 @@ body:has(.modal) {
   margin: auto;
 }
 
-/* ───────── Shared layout of the screens still to convert ───────── */
+/* ───────── Shared layout ───────── */
 
 .row {
   display: flex;
@@ -1542,11 +1461,6 @@ body:has(.modal) {
 .row > a {
   overflow-wrap: anywhere;
 }
-/* Buttons of a table row stay on one line. */
-.row.actions {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
 .stack:not(table) {
   display: flex;
   flex-direction: column;
@@ -1556,18 +1470,6 @@ body:has(.modal) {
 .page > .stack:not(.card),
 .page > .stack:not(.card) > .stack:not(.card) {
   gap: 32px;
-}
-.grid.tiles + .card {
-  margin-top: 16px;
-}
-.grid.cols-2 {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-}
-.retention-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-.grid:has(> .field) {
-  gap: 16px;
 }
 /* Something being edited is the only thing in a box: it means "not saved yet". */
 :is(form, fieldset).card,
@@ -1592,18 +1494,6 @@ body:has(.modal) {
   padding: 2px 10px;
   font-size: 13px;
   white-space: nowrap;
-}
-.kv {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: 4px 12px;
-  font-size: 13px;
-}
-.kv dt {
-  color: var(--ink-2);
-}
-.kv dd {
-  overflow-wrap: anywhere;
 }
 .copy {
   display: flex;
@@ -1646,40 +1536,6 @@ body:has(.modal) {
   padding: 0;
   border: 0;
 }
-.key-add input {
-  flex: 1 1 180px;
-}
-.login {
-  width: min(360px, calc(100% - 32px));
-  margin: 14vh auto 32px;
-}
-form.card.login,
-.card.login {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.payer-alerts {
-  margin-bottom: 12px;
-  padding-block: 4px 12px;
-  border-bottom: 1px solid var(--rule);
-}
-.payer-alerts ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
-}
-.payer-alerts a {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 8px;
-  min-height: 28px;
-  overflow-wrap: anywhere;
-}
 
 /* ───────── Definitions and data coverage ───────── */
 
@@ -1716,130 +1572,8 @@ form.card.login,
   color: var(--ink-2);
 }
 
-/* ───────── Security ───────── */
-
-.security-tabs {
-  display: flex;
-  gap: 20px;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
-  overflow-x: auto;
-}
-.security-tabs a {
-  padding: 8px 0 9px;
-  border-bottom: 2px solid transparent;
-  color: var(--ink-2);
-  font-weight: 520;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.security-tabs a:hover {
-  color: var(--ink);
-}
-.security-tabs a[aria-current="page"] {
-  border-color: var(--ink);
-  color: var(--ink);
-  font-weight: 620;
-}
-.security-tabs a:focus-visible {
-  outline-offset: -2px;
-}
-.security-summary {
-  font-size: 15px;
-  font-weight: 600;
-}
-.checks,
-.check-apps,
-.passing ul,
-.audit-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.check {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 0;
-  border-top-color: var(--rule);
-}
-.check p {
-  max-width: 80ch;
-}
-.check-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-.check-apps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-.check-apps a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
+.audit-text {
   overflow-wrap: anywhere;
-}
-.passing summary {
-  width: fit-content;
-  font-weight: 600;
-  cursor: pointer;
-}
-.passing ul {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-}
-.passing li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.passing li svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--good);
-}
-.audit-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.audit-filters .field {
-  flex: 1 1 200px;
-  max-width: 320px;
-}
-.audit-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--rule-soft);
-}
-.audit-entry:focus-visible {
-  outline-offset: -2px;
-}
-.audit-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  color: var(--ink-2);
-}
-.audit-icon.alert {
-  color: var(--critical);
-}
-.audit-text,
-.audit-meta {
-  overflow-wrap: anywhere;
-}
-.audit-time {
-  white-space: nowrap;
 }
 
 /* ───────── Trace waterfall: one row per span, bars placed by offset and duration within the trace ───────── */
@@ -2155,14 +1889,12 @@ form.card.login,
   .jump button {
     min-height: 36px;
   }
-  .sec-head > p,
-  .card-head > .sub {
+  .sec-head > p {
     order: 3;
     flex-basis: 100%;
   }
   .tools > :is(a, button),
-  .tools > .menu > button,
-  .card-head .link-button {
+  .tools > .menu > button {
     min-height: 36px;
   }
   .row-actions button {
@@ -2174,19 +1906,15 @@ form.card.login,
   }
 
   .readings,
-  .readings.lead,
-  .metrics-kpis,
-  .grid.tiles,
-  .portfolio-summary {
+  .readings.lead {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 16px;
   }
-  :is(.readings, .metrics-kpis, .grid.tiles, .portfolio-summary) > * {
+  .readings > * {
     padding: 0 12px 0 0;
     border: 0;
   }
-  .readings.lead > :first-child,
-  .portfolio-summary > .hero {
+  .readings.lead > :first-child {
     grid-column: 1 / -1;
   }
   .readings:not(.lead) .figure,
@@ -2308,10 +2036,7 @@ form.card.login,
   .definitions dt:not(:first-child) {
     margin-top: 8px;
   }
-  .kv {
-    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
-  }
-  :is(form, fieldset).card:not(.login) {
+  :is(form, fieldset).card {
     padding: 16px;
   }
   .modal {
@@ -2327,14 +2052,5 @@ form.card.login,
   .dialog:has(.screenshot) {
     width: 100%;
     max-width: none;
-  }
-  .audit-filters .field {
-    max-width: none;
-  }
-  .audit-entry {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .audit-time {
-    grid-column: 2;
   }
 }

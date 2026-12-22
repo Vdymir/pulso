@@ -12,6 +12,7 @@ test.each([
   ["docs/sdk.es.md", ["website", "quality"]],
   ["apps/dashboard/src/App.tsx", ["dashboard", "quality", "container"]],
   ["apps/website/src/Home.astro", ["website", "quality"]],
+  ["apps/website/src/tokens.css", ["dashboard", "website", "quality", "container"]],
   ["apps/server/src/metrics.ts", ["server", "protocol", "quality", "container"]],
   ["sdks/kotlin/gradlew", ["kotlin", "kmp"]],
   ["sdks/kotlin-compose/src/main/kotlin/dev/pulso/compose/PulsoSurveyUi.kt", ["kotlin"]],
