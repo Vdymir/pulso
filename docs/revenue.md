@@ -28,7 +28,7 @@ The day marks are **D0, D1, D7, D14, D30, D60, D90, D180 and D365**: the first d
 
 A user counts towards Dn only once n + 1 full days have passed since their first session. Values are never extrapolated:
 
-- A cell is **complete** when every user in the group reached the mark. The dashboard colors complete cells on a blue scale.
+- A cell is **complete** when every user in the group reached the mark. The dashboard colors complete cells on a green scale.
 - A cell is **incomplete** when only some users reached it. The value covers only those users, which are the earliest ones in the group, and the dashboard hatches the cell and shows how many users it covers (for example `57/94`).
 - When no user reached a mark, the cell is empty. The dashboard hides marks that no group has reached.
 

@@ -138,7 +138,7 @@ Tus datos se quedan en tu servidor. Pulso limpia emails, tokens y números de ta
 
 ## Capturas
 
-Las capturas usan los datos simulados de `apps/server/src/seed.ts`. Salvo la de ingresos, muestran el panel en inglés; el selector de idioma lo cambia a español.
+Las capturas usan los datos simulados de `apps/server/src/seed.ts`. Salvo la de ingresos, muestran el panel en inglés; el selector de idioma, en el menú de la cuenta, lo cambia a español.
 
 <table>
   <tr>
@@ -155,7 +155,7 @@ Las capturas usan los datos simulados de `apps/server/src/seed.ts`. Salvo la de 
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/07-retention.png" alt="Cohortes de retención semanal"><br><sub><b>Retención</b> · cohortes semanales</sub></td>
-    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="Perfil de usuario con plan, suscripción y línea de tiempo"><br><sub><b>Usuarios</b> · perfil, suscripción y línea de tiempo</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="Perfil de usuario con plan, suscripción, ingresos y sesiones recientes"><br><sub><b>Usuarios</b> · perfil, suscripción y sesiones</sub></td>
   </tr>
 </table>
 

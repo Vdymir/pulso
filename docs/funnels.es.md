@@ -2,7 +2,7 @@
 
 [English](funnels.md)
 
-En **Uso → Embudos** el dashboard responde dos preguntas: cuántos usuarios avanzan por una secuencia de pasos y qué hacen justo antes o después de un evento. Ambas consultas solo leen datos y necesitan el permiso `read`, así que los miembros y los tokens de API pueden usarlas.
+En **Comportamiento → Embudos** el dashboard responde dos preguntas: cuántos usuarios avanzan por una secuencia de pasos y qué hacen justo antes o después de un evento. Ambas consultas solo leen datos y necesitan el permiso `read`, así que los miembros y los tokens de API pueden usarlas.
 
 ## Embudos
 

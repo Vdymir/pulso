@@ -144,7 +144,7 @@ By default an experiment shows crashes, non-fatal errors, `app.start` latency an
 
 ## Quick comparison
 
-Below the list of saved experiments, **Quick comparison** compares any flag without saving it. It has the same conversion and revenue numbers but no expected split, no SRM check and no verdict. It uses `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, which keeps its earlier behavior.
+Below the list of saved experiments, **Compare any two groups** opens a quick comparison of any flag without saving it. It has the same conversion and revenue numbers but no expected split, no SRM check and no verdict. It uses `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, which keeps its earlier behavior.
 
 ## API
 

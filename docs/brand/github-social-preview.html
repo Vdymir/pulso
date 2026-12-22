@@ -1,187 +1,153 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
+  <meta name="color-scheme" content="light" />
   <title>Pulso · GitHub social preview</title>
+  <!-- Take a 1280x640 screenshot of this page to update github-social-preview.png. -->
+  <link rel="stylesheet" href="../../apps/website/src/tokens.css" />
   <style>
     @font-face {
-      font-family: Pulso;
-      src: url("../../apps/website/public/fonts/google-sans-flex-latin.woff2");
+      font-family: "Archivo Variable";
+      font-weight: 100 900;
+      font-stretch: 62% 125%;
+      src: url("../../apps/website/public/fonts/archivo-latin.woff2");
     }
     * {
       box-sizing: border-box;
+      margin: 0;
     }
     body {
+      position: relative;
       width: 1280px;
       height: 640px;
-      margin: 0;
+      padding: 48px 64px;
       overflow: hidden;
-      background: linear-gradient(115deg, #fff 10%, #f2f7ff 55%, #d0e2ff);
-      font: 500 26px Pulso;
-      color: #10182b;
-      position: relative;
-    }
-    main {
-      position: absolute;
-      left: 72px;
-      top: 73px;
+      background: var(--sheet);
+      color: var(--ink);
+      font: 500 22px/1.3 var(--sans);
     }
     header,
-    footer {
+    header div {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
     }
     header {
-      font-weight: 650;
-      font-size: 56px;
-      letter-spacing: -2px;
+      justify-content: space-between;
+      color: var(--ink-2);
+    }
+    header b {
+      color: var(--ink);
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
     h1 {
-      font-size: 78px;
-      line-height: 1.01;
-      letter-spacing: -3px;
-      font-weight: 620;
-      margin: 58px 0 26px;
-    }
-    span {
-      color: #1858ec;
+      margin: 26px 0 12px;
+      font-size: 68px;
+      font-weight: 680;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
     }
     p {
-      font-size: 29px;
-      color: #45546c;
-      margin: 0;
-      letter-spacing: -0.5px;
+      color: var(--ink-2);
+      font-size: 27px;
     }
-    footer {
+    #recorder {
       position: absolute;
-      bottom: 58px;
-      left: 74px;
-      font-size: 23px;
-      color: #354560;
-    }
-    #wave {
-      position: absolute;
-      inset: 0;
-    }
-    aside {
-      position: absolute;
-      top: 103px;
-      left: 674px;
-      width: 540px;
-      border-radius: 30px;
-      background: #13161d;
-      color: white;
-      box-shadow:
-        0 30px 60px -20px #113d8560,
-        0 0 0 8px #ffffffaa,
-        0 0 0 9px #bdd0ec;
-      padding: 34px 36px 26px;
-    }
-    section {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      color: #bec8da;
-      font-size: 22px;
-    }
-    strong {
-      font-size: 56px;
-      display: block;
-      margin: 9px 0 24px;
-      letter-spacing: -1.6px;
-    }
-    #trend {
-      display: block;
+      left: 64px;
+      top: 330px;
       overflow: visible;
     }
-    .labels {
-      display: flex;
-      justify-content: space-between;
-      color: #b8c3d6;
-      font-size: 18px;
-      margin-top: 12px;
+    text {
+      fill: var(--ink);
+      font: 600 20px var(--sans);
     }
-    .apps {
-      display: flex;
-      gap: 24px;
-      font-size: 19px;
-      margin-top: 27px;
-    }
-    b {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      font-weight: 500;
-    }
-    b:before {
-      content: "";
-      width: 18px;
-      height: 4px;
-      background: var(--color);
-      border-radius: 3px;
+    .figure {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
   </style>
-  <svg id="wave" viewBox="0 0 1280 640" fill="none" stroke="#478dff" stroke-opacity=".34"></svg>
-  <main>
-    <header>
+  <header>
+    <div>
       <svg
-        width="62"
-        height="62"
-        viewBox="0 0 32 32"
+        width="44"
+        height="44"
+        viewBox="0 0 24 24"
         fill="none"
-        stroke="#1858ec"
-        stroke-width="3.4"
-        stroke-linejoin="round"
+        stroke="var(--accent)"
+        stroke-width="2.6"
         stroke-linecap="round"
+        stroke-linejoin="round"
       >
-        <path d="M2 16h7l5-13 5 26 5-13h6" /></svg
-      >Pulso
-    </header>
-    <h1>Self-hosted<br /><span>app analytics.</span></h1>
-    <p>Usage, crashes and revenue.</p>
-  </main>
-  <aside>
-    <section>Net revenue <small>Last 30 days</small></section>
-    <strong>$6,378.80</strong>
-    <svg id="trend" width="468" height="175" viewBox="0 0 468 175" fill="none"></svg>
-    <div class="labels">
-      Nov 20
-      <div>Dec 5</div>
-      Dec 19
+        <path
+          d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+        /></svg
+      ><b>Pulso</b>
     </div>
-    <div class="apps">
-      <b style="--color: #539fff">FitTrack</b><b style="--color: #ff8950">Other apps</b
-      ><small style="margin-left: auto; color: #bec8da">Demo data</small>
+    <div>
+      <svg width="24" height="24" viewBox="0 0 16 16">
+        <path
+          fill="currentColor"
+          d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07C4.77 11.33 2.9 10.64 2.9 7.58c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
+        /></svg
+      >Vdymir/pulso
     </div>
-  </aside>
-  <footer>
-    <svg width="26" height="26" viewBox="0 0 16 16">
-      <path
-        fill="currentColor"
-        d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07C4.77 11.33 2.9 10.64 2.9 7.58c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
-      /></svg
-    >Vdymir/pulso
-  </footer>
+  </header>
+  <h1>See what each release<br />did to your apps</h1>
+  <p>Self-hosted analytics for usage, crashes and revenue.</p>
+  <svg id="recorder" width="1152" height="270" aria-hidden="true"></svg>
   <script>
-    const wave = document.querySelector("#wave"),
-      chart = document.querySelector("#trend");
-    for (let i = 0; i < 38; i++)
-      wave.innerHTML += `<path d="M290 ${700 + i * 4} C540 ${660 - i * 4} 550 ${435 + i * 4} 760 ${435 + i * 6} S1130 ${65 + i * 5} 1320 ${80 + i * 6}"/>`;
-    for (let i = 0; i < 5; i++) chart.innerHTML += `<path stroke="#303644" d="M0 ${i * 43.75}h468"/>`;
-    const series = [
-      [
-        131.94, 23.97, 57.98, 31.96, 81.95, 23.97, 65.97, 123.95, 123.95, 7.99, 123.95, 105.92, 131.94, 147.92, 89.94, 89.94,
-        139.93, 131.94, 297.89, 163.9, 123.95, 73.96, 105.92, 81.95, 63.92, 89.94, 139.93, 105.92, 65.97, 97.93,
-      ],
-      [
-        33.96, 107.96, 3.99, 33.96, 103.97, 33.96, 13.98, 9.99, 13.98, 295.92, 115.94, 199.93, 11.97, 205.93, 113.96, 187.96,
-        103.97, 15.96, 115.94, 137.9, 121.94, 125.93, 297.93, 183.97, 129.92, 45.93, 27.96, 295.92, 133.91, 135.92,
-      ],
+    // The FitTrack demo series of apps/website/src/demo.json, so this image and the website agree.
+    const users = [
+      91, 93, 103, 107, 103, 109, 103, 99, 93, 101, 100, 116, 98, 100, 118, 101, 103, 118, 113, 102, 174, 175, 190, 163, 166, 172,
+      154, 166, 156, 146, 172, 158, 150, 166, 163, 163, 155, 149, 148, 156, 136, 157, 135, 162, 154,
     ];
-    series.forEach((values, i) => {
-      const pts = values.map((v, j) => [(j * 468) / 29, 175 - (v / 360) * 175].join(","));
-      const color = ["#539fff", "#ff8950", "#28d8ae"][i];
-      chart.innerHTML += `<g stroke="${color}" stroke-width="3" stroke-linejoin="round"><polyline points="${pts.slice(0, -1).join(" ")}"/><polyline points="${pts.slice(-2).join(" ")}" stroke-dasharray="4 4"/></g>`;
-    });
+    const crashed = [
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 10, 4, 4, 4, 6, 7, 8, 3, 8, 12, 10, 13, 12, 11, 18, 6, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0,
+    ];
+    const revenue = [
+      65.97, 97.93, 73.96, 57.98, 55.93, 39.95, 65.97, 57.98, 73.96, 115.96, 15.98, 15.98, 131.94, 65.97, 107.97, 131.94, 157.96,
+      57.98, 31.96, 115.96, 7.99, 99.98, 5.94, 15.98, 7.99, 65.97, 15.98, 47.94, 73.96, 39.95, 139.93, 113.91, 105.92, 57.98,
+      87.89, 97.93, 73.96, 165.95, 47.94, 89.94, 189.92, 123.95, 155.91, 181.93, 189.92,
+    ];
+    const releases = { "3.2.0": 9, "3.2.1": 26 }; // days after the first one
+    const left = 230,
+      width = 1152 - left,
+      band = 78,
+      axis = 26,
+      step = width / users.length;
+    const x = (i) => left + (i + 0.5) * step;
+    const sum = (values) => values.reduce((a, b) => a + b, 0);
+    const money = sum(revenue).toLocaleString("en-US", { style: "currency", currency: "USD" });
+    const line = (y, color) => `<path d="M0 ${y}H1152" stroke="var(--${color})"/>`;
+    const label = (row, name, figure) =>
+      `<text x="0" y="${axis + row * band + 28}">${name}</text><text class="figure" x="0" y="${axis + row * band + 62}">${figure}</text>`;
+    const bars = (row, values, max, color) =>
+      values
+        .map((v, i) => {
+          const h = (v / max) * (band - 12);
+          return `<rect x="${x(i) - step * 0.34}" y="${axis + (row + 1) * band - h}" width="${step * 0.68}" height="${h}" fill="var(--${color})"/>`;
+        })
+        .join("");
+    const points = users.map((v, i) => `${x(i)},${axis + band - (v / 200) * (band - 8)}`).join(" ");
+    document.querySelector("#recorder").innerHTML =
+      line(axis, "ink") +
+      [1, 2, 3].map((n) => line(axis + n * band, "rule")).join("") +
+      label(0, "Active users", Math.round(sum(users) / users.length) + " a day") +
+      label(1, "Crashed sessions", sum(crashed)) +
+      label(2, "Net revenue", money) +
+      `<polyline points="${points}" fill="none" stroke="var(--trace)" stroke-width="3" stroke-linejoin="round"/>` +
+      bars(1, crashed, 18, "critical") +
+      bars(2, revenue, 200, "trace") +
+      `<text x="1152" y="15" text-anchor="end" style="font-size:17px;fill:var(--ink-3)">Simulated demo data</text>` +
+      Object.entries(releases)
+        .map(
+          ([name, day]) =>
+            `<path d="M${x(day)} 0V${axis + 3 * band}" stroke="var(--release)" stroke-width="2"/><path d="M${x(day)} 1h13l-4 6 4 6h-13z" fill="var(--release)"/><text x="${x(day) + 20}" y="15" style="font-size:18px">${name}</text>`,
+        )
+        .join("");
   </script>
 </html>

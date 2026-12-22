@@ -2,7 +2,7 @@
 
 [English](sessions.md)
 
-En **Analítica → Usuarios**, abre un usuario y elige una sesión, desde **Sesiones recientes** o desde cualquier fila de la línea de tiempo que tenga sesión. Pulso muestra entonces todo lo que el SDK de esa persona envió con ese ID de sesión, en el orden en que ocurrió: pantallas, eventos, errores controlados, crashes, mediciones de rendimiento y feedback. Los errores y crashes enlazan con su incidencia y el feedback con la bandeja de entrada.
+En **Personas → Usuarios**, abre un usuario y elige una sesión, desde **Sesiones recientes** o desde cualquier fila de la línea de tiempo que tenga sesión. Pulso muestra entonces todo lo que el SDK de esa persona envió con ese ID de sesión, en el orden en que ocurrió: pantallas, eventos, errores controlados, crashes, mediciones de rendimiento y feedback. Los errores y crashes enlazan con su incidencia y el feedback con la bandeja de entrada.
 
 Los miembros y tokens de API con el permiso `read` pueden consultar los mismos datos:
 
