@@ -2,7 +2,7 @@
 
 English · [Español](alerts.es.md) · [Privacy](privacy.md) · [Security policy](../SECURITY.md)
 
-Pulso can notify a webhook, a Slack or Discord channel or an email address when something goes wrong in an app, or when its usage or revenue changes. It can also send [scheduled digests](#scheduled-digests).
+Pulso can notify a webhook, a Slack, Microsoft Teams or Discord channel or an email address when something goes wrong in an app, or when its usage or revenue changes. It can also send [scheduled digests](#scheduled-digests).
 
 | Rule                | Fires when                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -28,6 +28,12 @@ Set `PULSO_ALERT_DESTINATIONS` to a JSON array, or put the same JSON in a file a
   },
   { "id": "slack-alerts", "name": "Slack #alerts", "type": "slack", "url": "https://hooks.slack.com/services/T000/B000/XXXX" },
   {
+    "id": "teams",
+    "name": "Teams alerts",
+    "type": "teams",
+    "url": "https://defaultXXXX.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/XXXX/triggers/manual/paths/invoke?api-version=1&sp=XXXX&sv=1.0&sig=XXXX"
+  },
+  {
     "id": "discord",
     "name": "Discord #incidencias",
     "type": "discord",
@@ -50,18 +56,19 @@ Set `PULSO_ALERT_DESTINATIONS` to a JSON array, or put the same JSON in a file a
 | ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `id`       | All     | 1-40 lowercase letters, digits, `_` or `-`. Rules reference it, so keep it stable                                            |
 | `name`     | All     | Shown in the dashboard                                                                                                       |
-| `type`     | All     | `webhook`, `slack`, `discord` or `email`                                                                                     |
+| `type`     | All     | `webhook`, `slack`, `teams`, `discord` or `email`                                                                            |
 | `locale`   | All     | `en` (default) or `es`: language of the notification text                                                                    |
 | `url`      | Webhook | Any `https://` URL                                                                                                           |
 | `secret`   | Webhook | Optional, 16 characters or more. Signs every request (see [Verify webhooks](#verify-webhooks))                               |
 | `url`      | Slack   | An [incoming webhook](https://api.slack.com/messaging/webhooks) on `hooks.slack.com`                                         |
+| `url`      | Teams   | The URL of a Workflows webhook on `api.powerplatform.com` (see [Microsoft Teams](#microsoft-teams))                          |
 | `url`      | Discord | A channel webhook on `discord.com/api/webhooks/…`                                                                            |
 | `endpoint` | Email   | `https://` URL of an HTTP email API that accepts `{ from, to, subject, text }` with a bearer key, such as Resend's `/emails` |
 | `apiKey`   | Email   | Sent as `Authorization: Bearer …`                                                                                            |
 | `from`     | Email   | Sender address the email API accepts                                                                                         |
 | `to`       | Email   | 1 to 20 recipients                                                                                                           |
 
-Pulso checks the configuration at start and refuses to run when it is invalid. The error names the entry and field, never its value. Every URL must use HTTPS; Slack and Discord URLs must be on their official hosts.
+Pulso checks the configuration at start and refuses to run when it is invalid. The error names the entry and field, never its value. Every URL must use HTTPS; Slack, Teams and Discord URLs must be on their official hosts.
 
 With Docker Compose, pass the variable through in `docker-compose.yml` (it is already listed) or mount a file:
 
@@ -70,6 +77,20 @@ PULSO_ALERT_DESTINATIONS="$(cat alert-destinations.json)" docker compose up -d
 ```
 
 Restart the server after changing destinations. Removing a destination makes its pending notifications fail with `destination not configured`; rules keep the ID until someone edits them.
+
+### Microsoft Teams
+
+Pulso posts to a channel through a webhook of the Workflows app:
+
+1. In Teams, open **More options (…)** next to the channel and choose **Workflows**.
+2. Pick a webhook template, such as **Send webhook alerts to a channel**, and save it. If it asks who can trigger the workflow, choose **Anyone**: Pulso has no Microsoft account to sign in with.
+3. Copy the webhook's URL whole, with everything after the `?`. Its `sig` lets anyone who has it post to the channel, so keep it secret.
+
+Then send a test notification from the dashboard and look for it in the channel. Teams accepts a request before it posts the message, so **Delivered** in Pulso means that the workflow received it. If nothing appears, check the workflow's run history in Power Automate.
+
+- Teams shows the messages as sent by Workflows, not by Pulso.
+- The workflow belongs to the person who created it. Add a second owner, so alerts don't stop when that person leaves.
+- Webhooks on `webhook.office.com` don't work: Microsoft retired them [in May 2026](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook). Pulso doesn't accept the older workflow URLs on `logic.azure.com` either. Copy the current URL from the workflow.
 
 ## Create rules
 
@@ -253,7 +274,7 @@ Notifications carry facts about the app, not about its users:
 - for crash-free rules: the rate, threshold, number of sessions and window;
 - for metric rules: the metric, event name, condition, threshold, window, value and, for `drops` and `rises`, the earlier value and the change.
 
-They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, and Discord messages cannot mention `@everyone`, roles or users.
+They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Teams shows it without formatting, and Discord messages cannot mention `@everyone`, roles or users.
 
 ## Verify webhooks
 

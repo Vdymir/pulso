@@ -75,6 +75,7 @@ const KIND_HINT: Record<AlertKind, string> = {
 const TYPE_LABEL: Record<DestinationType, string> = {
   webhook: "Webhook",
   slack: "Slack",
+  teams: "Microsoft Teams",
   discord: "Discord",
   email: "Email",
 };
@@ -991,8 +992,8 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
         <div className="set-empty">
           <p>
             {tr(
-              "No destinations are configured yet. See docs/alerts.md to add a webhook, Slack, Discord or email destination.",
-              "Todavía no hay destinos configurados. Consulta docs/alerts.es.md para añadir un webhook, Slack, Discord o email.",
+              "No destinations are configured yet. See docs/alerts.md to add a webhook, Slack, Teams, Discord or email destination.",
+              "Todavía no hay destinos configurados. Consulta docs/alerts.es.md para añadir un webhook, Slack, Teams, Discord o email.",
             )}
           </p>
         </div>

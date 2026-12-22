@@ -377,8 +377,8 @@ export const Digests = ({
       {destinations.length === 0 && (
         <p className="empty">
           {tr(
-            "Digests need a destination. See docs/alerts.md to add a webhook, Slack, Discord or email destination.",
-            "Los resúmenes necesitan un destino. Consulta docs/alerts.es.md para añadir un webhook, Slack, Discord o email.",
+            "Digests need a destination. See docs/alerts.md to add a webhook, Slack, Teams, Discord or email destination.",
+            "Los resúmenes necesitan un destino. Consulta docs/alerts.es.md para añadir un webhook, Slack, Teams, Discord o email.",
           )}
         </p>
       )}
