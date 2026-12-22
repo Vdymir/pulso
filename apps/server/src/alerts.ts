@@ -597,6 +597,10 @@ export const signature = (secret: string, timestamp: number, body: string) =>
 
 /** Wait before each retry; after the last one the delivery is marked failed. */
 export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000];
+/** How long a destination's other notifications wait after it does not answer or says it gets too many. */
+export const DESTINATION_PAUSE_MS = 60_000;
+/** Longest wait a destination can ask for with Retry-After. */
+export const MAX_RETRY_AFTER_MS = 6 * 3_600_000;
 /** Most issue notifications one rule sends per hour; the rest are kept as suppressed. */
 export const RULE_HOURLY_LIMIT = 20;
 /** At most this many test notifications per destination every 10 minutes. */
@@ -623,6 +627,14 @@ type DeliveryRow = {
   created_at: number;
   sent_at: number | null;
   digest_id: string | null;
+};
+
+/** What a Retry-After header asks to wait, in seconds or until a date. Zero when it is missing or makes no sense. */
+export const retryAfterMs = (header: string | undefined, at: number) => {
+  const value = header?.trim();
+  if (!value) return 0;
+  const wait = /^\d+(\.\d+)?$/.test(value) ? Number(value) * 1000 : Date.parse(value) - at;
+  return Number.isFinite(wait) ? Math.min(Math.max(Math.ceil(wait), 0), MAX_RETRY_AFTER_MS) : 0;
 };
 
 /** Fetch-compatible function. Tests inject one so no notification leaves the process. */
@@ -669,6 +681,10 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     fired: db.prepare("UPDATE alert_rules SET last_fired_at = ? WHERE id = ?"),
     due: db.prepare(
       "SELECT * FROM alert_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
+    ),
+    nextAttempt: db.prepare("SELECT next_attempt_at at FROM alert_deliveries WHERE id = ?"),
+    defer: db.prepare(
+      "UPDATE alert_deliveries SET next_attempt_at = ? WHERE destination = ? AND status = 'pending' AND next_attempt_at < ?",
     ),
     deliveries: db.prepare(
       `SELECT id, rule_id, digest_id, destination, kind, status, attempts, next_attempt_at, last_error, created_at, sent_at, payload
@@ -892,12 +908,12 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
   const deliver = Effect.fn("alerts.deliver")(function* (row: DeliveryRow) {
     const destination = byId.get(row.destination);
     const attempts = row.attempts + 1;
-    const fail = (error: string, retry: boolean) => {
+    const fail = (error: string, retry: boolean, wait = 0) => {
       const delay = RETRY_DELAYS_MS[attempts - 1];
       if (retry && delay !== undefined) {
         db.prepare("UPDATE alert_deliveries SET attempts = ?, next_attempt_at = ?, last_error = ? WHERE id = ?").run(
           attempts,
-          now() + delay,
+          now() + Math.max(delay, wait),
           error,
           row.id,
         );
@@ -934,24 +950,40 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       Effect.provide(FetchHttpClient.layer),
       opts.fetch ? Effect.provideService(FetchHttpClient.Fetch, opts.fetch as typeof globalThis.fetch) : (self) => self,
     );
-    if (response._tag === "Failure") return fail("network error", true);
-    if (Option.isNone(response.success)) return fail("timeout", true);
-    const status = response.success.value.status;
+    // The rest of this destination's queue waits too, without using up attempts: insisting on a channel that is over
+    // its limit can get Pulso blocked, and one that does not answer would hold up the others for each timeout.
+    const pause = (wait: number) => {
+      const until = now() + Math.max(wait, DESTINATION_PAUSE_MS);
+      q.defer.run(until, row.destination, until);
+    };
+    if (response._tag === "Failure" || Option.isNone(response.success)) {
+      pause(0);
+      return fail(response._tag === "Failure" ? "network error" : "timeout", true);
+    }
+    const { status, headers } = response.success.value;
     if (status >= 200 && status < 300) {
       db.prepare(
         "UPDATE alert_deliveries SET status = 'sent', attempts = ?, sent_at = ?, next_attempt_at = NULL, last_error = NULL WHERE id = ?",
       ).run(attempts, now(), row.id);
       return "sent" as const;
     }
-    // Rate limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not.
-    return fail(`HTTP ${status}`, status === 408 || status === 429 || status >= 500);
+    const wait = retryAfterMs(headers["retry-after"], now());
+    if (status === 429) pause(wait);
+    // Rate limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not. An email
+    // API answers 409 while it still works on an earlier attempt with the same idempotency key.
+    const passing = status === 408 || status === 429 || status >= 500 || (status === 409 && destination.type === "email");
+    return fail(`HTTP ${status}`, passing, wait);
   });
 
   /** Sends every delivery that is due, one at a time. */
   const dispatch = Effect.fn("alerts.dispatch")(function* (limit = 25) {
     const rows = q.due.all(now(), limit) as DeliveryRow[];
     const outcomes = { sent: 0, retry: 0, failed: 0 };
-    for (const row of rows) outcomes[yield* deliver(row)]++;
+    for (const row of rows) {
+      // An earlier one in this pass may have put its destination on hold.
+      if (Number((q.nextAttempt.get(row.id) as { at: number | null }).at) > now()) continue;
+      outcomes[yield* deliver(row)]++;
+    }
     return outcomes;
   });
 
