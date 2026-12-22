@@ -789,3 +789,19 @@ h3.report-kpi {
   margin-top: 1px;
   outline-offset: -1px;
 }
+
+/* ───────── Attribution ───────── */
+
+.attribution-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+.attribution-options input[name="goal"] {
+  width: 200px;
+}
+.attribution-note {
+  max-width: 80ch;
+  margin-top: 12px;
+}
