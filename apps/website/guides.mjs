@@ -32,6 +32,13 @@ const sources = {
       "Instala la skill de integración de Pulso y guía a tu agente para configurar el SDK, el consentimiento y la verificación de eventos.",
     ],
   },
+  alerts: {
+    files: ["docs/alerts.md", "docs/alerts.es.md"],
+    descriptions: [
+      "Get Pulso alerts and digests in Slack, Microsoft Teams, Discord, email or a webhook when an app breaks or its usage or revenue changes.",
+      "Recibe alertas y resúmenes de Pulso en Slack, Microsoft Teams, Discord, email o un webhook cuando falla una app o cambian su uso o sus ingresos.",
+    ],
+  },
   privacy: {
     files: ["docs/privacy.md", "docs/privacy.es.md"],
     descriptions: [
