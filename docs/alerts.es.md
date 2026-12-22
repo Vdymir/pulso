@@ -216,7 +216,7 @@ Un resumen usa el mismo sobre y la misma firma que las alertas, con `kind` `dige
   "kind": "digest",
   "app": { "id": "app id", "name": "Shop" },
   "title": "[Shop] Resumen diario",
-  "text": "2026-06-09 (Europe/Madrid)\nCambios respecto al día anterior.\nUsuarios activos: 120 (+20% desde 100)\n…",
+  "text": "2026-06-09 (Europe/Madrid)\nCambios respecto al día anterior.\nUsuarios activos: 120 (+20 % desde 100)\n…",
   "facts": {
     "digestId": "…",
     "frequency": "daily",

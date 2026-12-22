@@ -17,7 +17,7 @@ import {
 import { type Column, DataTable, useWidth } from "../charts.tsx";
 import { isoDay } from "../csv.ts";
 import { Dialog } from "../Dialog.tsx";
-import { date, int, money, netOf, pct, shortDay } from "../format.ts";
+import { counted, date, int, money, netOf, pct, shortDay } from "../format.ts";
 import { type ReleaseFlag, useApi, useExtra, useReleases } from "../hooks.ts";
 import { Level, LevelIcon } from "../level.tsx";
 import { locale, tr } from "../locale.ts";
@@ -96,23 +96,26 @@ const DELIVERY_STATUS: Record<AlertDelivery["status"], string> = {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** A threshold as typed, such as "99.5%". `pct` would round it. */
+const percent = (n: number) => `${int(n)}${tr("%", "\u00a0%")}`;
+
 const metricCondition = (rule: Extract<AlertRuleInput, { kind: "metric" }>) => {
   const name = METRIC_LABEL[rule.metric];
   const what = rule.eventName ? `${name} "${rule.eventName}"` : name;
   const window = `${rule.windowHours} h`;
   if (rule.condition === "above")
-    return tr(`${what} above ${rule.threshold} over ${window}`, `${what} por encima de ${rule.threshold} en ${window}`);
+    return tr(`${what} above ${int(rule.threshold)} over ${window}`, `${what} por encima de ${int(rule.threshold)} en ${window}`);
   if (rule.condition === "below")
-    return tr(`${what} below ${rule.threshold} over ${window}`, `${what} por debajo de ${rule.threshold} en ${window}`);
+    return tr(`${what} below ${int(rule.threshold)} over ${window}`, `${what} por debajo de ${int(rule.threshold)} en ${window}`);
   const least = rule.minBaseline ?? DEFAULT_MIN_BASELINE;
   return rule.condition === "drops"
     ? tr(
-        `${what} down ${rule.threshold}% or more over ${window} against a week earlier (baseline at least ${least})`,
-        `${what}: caída del ${rule.threshold}% o más en ${window} respecto a una semana antes (base mínima ${least})`,
+        `${what} down ${percent(rule.threshold)} or more over ${window} against a week earlier (baseline at least ${int(least)})`,
+        `${what}: caída del ${percent(rule.threshold)} o más en ${window} respecto a una semana antes (base mínima ${int(least)})`,
       )
     : tr(
-        `${what} up ${rule.threshold}% or more over ${window} against a week earlier (baseline at least ${least})`,
-        `${what}: subida del ${rule.threshold}% o más en ${window} respecto a una semana antes (base mínima ${least})`,
+        `${what} up ${percent(rule.threshold)} or more over ${window} against a week earlier (baseline at least ${int(least)})`,
+        `${what}: subida del ${percent(rule.threshold)} o más en ${window} respecto a una semana antes (base mínima ${int(least)})`,
       );
 };
 
@@ -122,8 +125,8 @@ export const condition = (rule: AlertRuleInput) =>
     ? metricCondition(rule)
     : rule.kind === "crash_free"
       ? tr(
-          `Below ${rule.threshold}% over ${rule.windowHours} h (at least ${rule.minSessions} sessions)`,
-          `Por debajo del ${rule.threshold}% en ${rule.windowHours} h (al menos ${rule.minSessions} sesiones)`,
+          `Below ${percent(rule.threshold)} over ${rule.windowHours} h (at least ${counted(rule.minSessions, "session", "sessions")})`,
+          `Por debajo del ${percent(rule.threshold)} en ${rule.windowHours} h (al menos ${counted(rule.minSessions, "sesión", "sesiones")})`,
         )
       : rule.fatalOnly
         ? tr("Crashes only", "Solo cierres")

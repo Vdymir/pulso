@@ -260,8 +260,16 @@ export type Notification = NotificationBase &
     | { kind: "digest"; facts: DigestFacts }
   );
 
+const esNumber = new Intl.NumberFormat("es", { maximumFractionDigits: 6 });
+/** "12.345,6", as Spanish writes it. */
+const es = (n: number) => esNumber.format(n);
+/** "1,4 %": Spanish puts a space before the sign, which must not wrap to the next line. */
+const esPct = (n: number) => `${es(n)}\u00a0%`;
+
 const TEXT = {
   en: {
+    number: (n: number) => String(n),
+    percent: (n: number) => `${n}%`,
     new_issue: "New issue",
     regression: "Regression",
     crash_free: "Crash-free sessions below threshold",
@@ -308,6 +316,8 @@ const TEXT = {
     },
   },
   es: {
+    number: es,
+    percent: esPct,
     new_issue: "Nueva incidencia",
     regression: "Regresión",
     crash_free: "Sesiones sin crashes por debajo del umbral",
@@ -317,7 +327,7 @@ const TEXT = {
     test: "Notificación de prueba",
     testBody: "Las alertas de Pulso llegan a este destino.",
     rate: (rate: number, threshold: number, sessions: number, hours: number) =>
-      `${rate}% de sesiones sin crashes (umbral ${threshold}%) en ${sessions} sesiones de las últimas ${hours} h`,
+      `${esPct(rate)} de sesiones sin crashes (umbral ${esPct(threshold)}) en ${es(sessions)} sesiones de las últimas ${hours} h`,
     metrics: {
       events: "Eventos",
       sessions: "Sesiones",
@@ -325,11 +335,11 @@ const TEXT = {
       errors: "Errores",
       revenue: "Ingresos netos (USD)",
     },
-    window: (metric: string, hours: number, value: number) => `${metric} en las últimas ${hours} h: ${value}`,
-    limit: { above: (t: number) => `avisa por encima de ${t}`, below: (t: number) => `avisa por debajo de ${t}` },
+    window: (metric: string, hours: number, value: number) => `${metric} en las últimas ${hours} h: ${es(value)}`,
+    limit: { above: (t: number) => `avisa por encima de ${es(t)}`, below: (t: number) => `avisa por debajo de ${es(t)}` },
     compared: (change: number, baseline: number) =>
-      `${change < 0 ? "bajan" : "suben"} un ${Math.abs(change)}% desde ${baseline} una semana antes`,
-    change: { drops: (t: number) => `avisa al bajar un ${t}%`, rises: (t: number) => `avisa al subir un ${t}%` },
+      `${change < 0 ? "bajan" : "suben"} un ${esPct(Math.abs(change))} desde ${es(baseline)} una semana antes`,
+    change: { drops: (t: number) => `avisa al bajar un ${esPct(t)}`, rises: (t: number) => `avisa al subir un ${esPct(t)}` },
     release: "Versión",
     open: "Abrir en Pulso",
     digest: {
@@ -344,7 +354,7 @@ const TEXT = {
       newIssues: "Nuevas incidencias",
       netRevenue: "Ingresos netos (USD)",
       topIssues: "Nuevas incidencias que llegaron a más usuarios:",
-      users: (n: number) => (n === 1 ? "1 usuario" : `${n} usuarios`),
+      users: (n: number) => (n === 1 ? "1 usuario" : `${es(n)} usuarios`),
       topEvents: "Eventos principales:",
       noData: "sin datos",
       noComparison: "sin datos anteriores",
@@ -355,19 +365,21 @@ const TEXT = {
   },
 } as const;
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+/** Puts a plus sign before what `format` writes for a rise. */
+const signed = (n: number, format: (n: number) => string) => `${n > 0 ? "+" : ""}${format(n)}`;
 
 /** Title and lines of a digest. The first line states the period, and is what the delivery history shows. */
 const describeDigest = (app: string, f: DigestFacts, locale: "en" | "es") => {
-  const t = TEXT[locale].digest;
+  const { number, percent, digest: t } = TEXT[locale];
   /** "120 (+20% from 100)", or why there is nothing to compare with. */
-  const show = (n: DigestNumber, unit = "") => {
+  const show = (n: DigestNumber, rate = false) => {
+    const write = rate ? percent : number;
     if (n.value === null) return t.noData;
-    const value = `${n.value}${unit}`;
+    const value = write(n.value);
     if (n.previous === null) return `${value} (${t.noComparison})`;
-    const previous = `${n.previous}${unit}`;
+    const previous = write(n.previous);
     if (n.change === null) return `${value} (${t.previous(previous)})`;
-    const change = unit ? `${signed(n.change)} ${t.points}` : `${signed(n.change)}%`;
+    const change = rate ? `${signed(n.change, number)} ${t.points}` : signed(n.change, percent);
     return `${value} (${t.versus(change, previous)})`;
   };
   const lines = [
@@ -375,7 +387,7 @@ const describeDigest = (app: string, f: DigestFacts, locale: "en" | "es") => {
     t.compared[f.frequency],
     `${t.activeUsers}: ${show(f.activeUsers)}`,
     `${t.sessions}: ${show(f.sessions)}`,
-    `${t.crashFreeSessions}: ${show(f.crashFreeSessions, "%")}`,
+    `${t.crashFreeSessions}: ${show(f.crashFreeSessions, true)}`,
     `${t.newIssues}: ${show(f.newIssues)}`,
     ...(f.netRevenue ? [`${t.netRevenue}: ${show(f.netRevenue)}`] : []),
   ];

@@ -54,3 +54,14 @@ it.each([
   expect(screen.getByRole("heading", { name: "Mi aplicación" })).toBeTruthy();
   expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe("#/apps/demo/settings");
 });
+
+it.each([
+  ["en", "Below 99.5% over 24 h (at least 1 session)", "Events above 1,500.5 over 24 h"],
+  ["es", "Por debajo del 99,5\u00a0% en 24 h (al menos 1 sesión)", "Eventos por encima de 1500,5 en 24 h"],
+])("writes the numbers of alert rules in %s", async (lang, crashFree, metric) => {
+  localStorage.setItem("pulso:language", lang);
+  const { condition } = await import("../src/tabs/Alerts.tsx");
+  const rule = { name: "R", destinations: [], enabled: true, windowHours: 24 };
+  expect(condition({ ...rule, kind: "crash_free", threshold: 99.5, minSessions: 1 })).toBe(crashFree);
+  expect(condition({ ...rule, kind: "metric", metric: "events", condition: "above", threshold: 1500.5 })).toBe(metric);
+});
