@@ -1,12 +1,14 @@
+import type { ReactNode } from "react";
 import type { Cohort, Ltv, LtvMark, LtvRow } from "../api.ts";
 import { type Column, DataTable, LineChart, type Series, TableViewport, rampCell, slot } from "../charts.tsx";
 import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
 import { int, money, pct, shortDay } from "../format.ts";
 import { useApi, useStored } from "../hooks.ts";
 import { locale, tr } from "../locale.ts";
+import { Loading, Section } from "../section.tsx";
 
 // Revenue and LTV by acquisition cohort, inside the Revenue tab. The server does all the counting; this view only
-// labels groups, colors complete cells and hatches the ones not every user has reached yet.
+// labels groups, colors complete cells and outlines the ones not every user has reached yet.
 
 const DAY = 86_400_000;
 const WINDOWS = [90, 180, 365, 730];
@@ -46,10 +48,10 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
   const path = cohorts.data
     ? `/api/apps/${appId}/revenue/ltv?group=${group}&from=${from}${cohort ? `&cohort=${encodeURIComponent(cohort)}` : ""}`
     : null;
-  const { data, error, loading } = useApi<Ltv>(path);
+  const { data, error, loading, reload } = useApi<Ltv>(path);
 
-  const controls = (
-    <>
+  const filters = (
+    <div className="row ltv-filters">
       <select value={group} onChange={(e) => setGroup(e.target.value as Ltv["group"])} aria-label={tr("Group by", "Agrupar por")}>
         <option value="week">{tr("By first-seen week", "Por semana de alta")}</option>
         <option value="month">{tr("By first-seen month", "Por mes de alta")}</option>
@@ -76,41 +78,37 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
           </option>
         ))}
       </select>
-      <button type="button" className="link-button" onClick={() => setShowTable(!showTable)}>
-        {showTable ? tr("Show heatmap", "Ver mapa de calor") : tr("Show table", "Ver tabla")}
-      </button>
-    </>
-  );
-
-  const head = (
-    <div className="card-head">
-      <h2>{tr("LTV by cohort", "LTV por cohorte")}</h2>
-      <span className="sub">
-        {tr(
-          "cumulative net revenue per user by days since first seen · production only",
-          "ingresos netos acumulados por usuario según los días desde el alta · solo producción",
-        )}
-      </span>
-      <span className="spacer" />
-      {controls}
     </div>
   );
-
+  const frame = (content: ReactNode, tools?: ReactNode) => (
+    <Section
+      title={tr("LTV by cohort", "LTV por cohorte")}
+      note={tr(
+        "Net revenue per user by days since first seen, production only",
+        "Ingresos netos por usuario según los días desde el alta, solo producción",
+      )}
+      tools={tools}
+    >
+      {filters}
+      {failure && (
+        <div className="error-box" role="alert">
+          {failure}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              cohorts.reload();
+              reload();
+            }}
+          >
+            {tr("Retry", "Reintentar")}
+          </button>
+        </div>
+      )}
+      {content}
+    </Section>
+  );
   const failure = error ?? cohorts.error;
-  if (failure)
-    return (
-      <section className="card">
-        {head}
-        <div className="error-box">{failure}</div>
-      </section>
-    );
-  if (!data)
-    return (
-      <section className="card">
-        {head}
-        <div className="empty">{tr("Loading…", "Cargando…")}</div>
-      </section>
-    );
+  if (!data) return frame(failure ? null : <Loading rows={8} />);
 
   const rows = [data.total, ...data.groups];
   // Hide day marks that no user of any group has reached.
@@ -119,14 +117,14 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
   const max = Math.max(0, ...rows.flatMap((r) => r.marks.map((m) => m.revenuePerUser ?? 0)));
 
   const notice = !data.revenueData.connected ? (
-    <p className="muted small" style={{ margin: 0 }}>
+    <p className="sub">
       {tr(
         "No RevenueCat events have reached this app, so revenue is unknown (—), not zero. Cohort sizes are still shown.",
         "No ha llegado ningún evento de RevenueCat a esta app: los ingresos son desconocidos (—), no cero. Los tamaños de las cohortes sí se muestran.",
       )}
     </p>
   ) : data.revenueData.productionEvents === 0 ? (
-    <p className="muted small" style={{ margin: 0 }}>
+    <p className="sub">
       {tr(
         "Only sandbox events so far. LTV counts production revenue, so every value is zero.",
         "Por ahora solo hay eventos de sandbox. El LTV cuenta ingresos de producción, así que todos los valores son cero.",
@@ -227,29 +225,16 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
     );
   };
 
-  return (
-    <section className={`card stack${loading ? " loading" : ""}`}>
-      {head}
-      {data.total.users > 0 && (
-        <div className="row">
-          <span className="spacer" />
-          <CsvButton
-            report="ltv"
-            title={tr("LTV by cohort", "LTV por cohorte")}
-            columns={columns}
-            rows={rows}
-            range={{ from: data.from.slice(0, 10), to: data.to.slice(0, 10) }}
-            disabled={loading}
-          />
-        </div>
-      )}
+  const known = data.total.users > 0;
+  return frame(
+    <div className={`stack ltv-body${loading ? " loading" : ""}`}>
       {notice}
       {data.cohort && (
-        <p className="muted small" style={{ margin: 0 }}>
+        <p className="sub">
           {tr("Only current members of", "Solo los miembros actuales de")} <strong>{data.cohort.name}</strong>.
         </p>
       )}
-      {data.total.users === 0 ? (
+      {!known ? (
         <div className="empty">
           {tr("No users were first seen in this period", "Ningún usuario se vio por primera vez en este periodo")}
         </div>
@@ -287,24 +272,24 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
           </table>
         </TableViewport>
       )}
-      {data.total.users > 0 && (
-        <p className="muted small" style={{ margin: 0 }}>
+      {known && (
+        <p className="sub">
           <span className="ltv-key" aria-hidden />{" "}
           {tr(
-            "Hatched: not every user in the group has reached that day yet. The value covers only the users who have (reached / total). Nothing is extrapolated.",
-            "Rayado: no todos los usuarios del grupo han llegado aún a ese día. El valor solo cubre a quienes sí (llegaron / total). No se extrapola nada.",
+            "Outlined cells are incomplete: not every user in the group has reached that day yet. The value covers only the users who have (reached / total). Nothing is extrapolated.",
+            "Las celdas con borde están incompletas: no todos los usuarios del grupo han llegado aún a ese día. El valor solo cubre a quienes sí (llegaron / total). No se extrapola nada.",
           )}
         </p>
       )}
-      {data.total.users > 0 && hasLines && (
-        <p className="muted small" style={{ margin: 0 }}>
+      {known && hasLines && (
+        <p className="sub">
           {tr(
             `Revenue per user at each day mark, for all users and the ${CHART_GROUPS} largest groups; the table lists every group. Each line ends at the last mark every user in its group reached. Marks are evenly spaced, not to scale.`,
             `Ingresos por usuario en cada día, para todos los usuarios y los ${CHART_GROUPS} grupos más grandes; la tabla muestra todos los grupos. Cada línea termina en el último día al que llegaron todos los usuarios de su grupo. Los días están equiespaciados, no a escala.`,
           )}
         </p>
       )}
-      {data.total.users > 0 &&
+      {known &&
         (hasLines ? (
           <LineChart data={points} series={series} format={money} height={260} xLabel={(d) => d} />
         ) : (
@@ -316,7 +301,7 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
           </div>
         ))}
       {data.revenueData.excludedBeforeFirstSeen > 0 && (
-        <p className="muted small" style={{ margin: 0 }}>
+        <p className="sub">
           {int(data.revenueData.excludedBeforeFirstSeen)}{" "}
           {tr(
             "production revenue events predate their user's first session by more than a day and are left out.",
@@ -324,6 +309,21 @@ export const RevenueLtv = ({ appId }: { appId: string }) => {
           )}
         </p>
       )}
-    </section>
+    </div>,
+    known && (
+      <>
+        <button type="button" onClick={() => setShowTable(!showTable)}>
+          {showTable ? tr("Show heatmap", "Ver mapa de calor") : tr("Show table", "Ver tabla")}
+        </button>
+        <CsvButton
+          report="ltv"
+          title={tr("LTV by cohort", "LTV por cohorte")}
+          columns={columns}
+          rows={rows}
+          range={{ from: data.from.slice(0, 10), to: data.to.slice(0, 10) }}
+          disabled={loading}
+        />
+      </>
+    ),
   );
 };
