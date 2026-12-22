@@ -1,13 +1,5 @@
-import { tr, decimal } from "../locale.ts";
-import { useId, useState } from "react";
-import { go, useApi } from "../hooks.ts";
-import { date, int, money } from "../format.ts";
-import type { TabProps } from "../AppView.tsx";
-import { Definitions } from "../definitions.tsx";
-import { Dialog } from "../Dialog.tsx";
-import { type Column, DataTable } from "../charts.tsx";
-import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
-import { type DayRange, isoDay } from "../csv.ts";
+import "../styles/explore.css";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   api,
   type ExperimentArm,
@@ -18,54 +10,31 @@ import {
   type Flag,
   type Guardrail,
   type GuardrailResult,
+  type GuardrailVariant,
   type SavedExperiment,
   type VerdictReason,
 } from "../api.ts";
+import type { TabProps } from "../AppView.tsx";
+import { type Column, DataTable, TableViewport } from "../charts.tsx";
+import { CsvButton, ratioHeader, usdHeader } from "../CsvButton.tsx";
+import { type DayRange, isoDay } from "../csv.ts";
+import { Definitions } from "../definitions.tsx";
+import { Dialog } from "../Dialog.tsx";
+import { date, int, money, pct, shortDay } from "../format.ts";
+import { go, useApi } from "../hooks.ts";
+import { LevelIcon } from "../level.tsx";
+import { decimal, tr } from "../locale.ts";
+import { Loading, PageAction, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 
 // The Experiments tab: saved experiments (list, editor and results with the SRM check and verdict) at
 // #/apps/:appId/experiments[/new | /:id | /:id/edit], and the ad-hoc comparison of any flag below the list.
 
-type Comparison = ExperimentComparison;
 export type ExperimentResult = ExperimentArm;
-const pct = (x: number) => decimal(100 * x, 1) + "%";
 const pp = (x: number) => (x > 0 ? "+" : "") + decimal(x * 100, 2);
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const base = (appId: string) => `/api/apps/${encodeURIComponent(appId)}/experiments/saved`;
 const experimentPath = (appId: string, id: string) => `/apps/${appId}/experiments/${encodeURIComponent(id)}`;
-
-function VersusControl({ variant, c }: { variant: string; c: Comparison }) {
-  const winner = c.low > 0 ? variant : c.high < 0 ? c.control : null;
-  return (
-    <div className="stack" data-testid={`versus-${variant}`}>
-      <strong>
-        {variant} {tr("vs.", "frente a")} {c.control} · {pp(c.difference)} {tr("percentage points", "puntos porcentuales")}
-        {c.relativeLift !== null && ` (${c.relativeLift > 0 ? "+" : ""}${pct(c.relativeLift)} ${tr("relative", "relativo")})`}
-      </strong>
-      <div>
-        {tr("95% Newcombe CI of the difference: ", "IC 95 % de Newcombe de la diferencia: ")}[{pp(c.low)}, {pp(c.high)}]{" "}
-        {tr("points.", "puntos.")} {tr("Revenue per user: ", "Ingresos por usuario: ")}
-        {money(c.arpuDifference)} [{money(c.arpuLow)}, {money(c.arpuHigh)}].
-      </div>
-      {c.lowSample && (
-        <p className="muted">
-          {tr(
-            "Low sample: an arm has fewer than 100 users, so the interval is still wide.",
-            "Muestra baja: un grupo tiene menos de 100 usuarios y el intervalo aún es amplio.",
-          )}
-        </p>
-      )}
-      <p>
-        {winner
-          ? tr("The difference favors ", "La diferencia favorece a ") + winner + "."
-          : tr(
-              "The interval includes zero. There is no clear difference yet.",
-              "El intervalo incluye cero. Aún no se distingue una diferencia.",
-            )}
-      </p>
-    </div>
-  );
-}
 
 // ───────── Drafts ─────────
 
@@ -138,33 +107,49 @@ export const flagVariants = (flag: Flag | undefined) => {
   ];
 };
 
-export const toInput = (d: Draft): { input: ExperimentInput } | { problem: string } => {
+/** The experiment a draft describes, or what to fix first and in which field. */
+const checkDraft = (d: Draft): { input: ExperimentInput } | { problem: string; field: string } => {
   const name = d.name.trim();
-  if (!name) return { problem: tr("Give the experiment a name.", "Ponle un nombre al experimento.") };
+  if (!name) return { field: "name", problem: tr("Give the experiment a name.", "Ponle un nombre al experimento.") };
   if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(d.key.trim()))
     return {
+      field: "key",
       problem: tr("Enter the flag key (letters, numbers, _ . : -).", "Indica la clave del flag (letras, números, _ . : -)."),
     };
-  if (!d.goal.trim()) return { problem: tr("Enter the goal event.", "Indica el evento objetivo.") };
+  if (!d.goal.trim()) return { field: "goal", problem: tr("Enter the goal event.", "Indica el evento objetivo.") };
   const variants = d.variants.map((v) => ({ name: v.name.trim(), weight: Number(v.weight) }));
-  if (variants.length < 2) return { problem: tr("Add at least two variants.", "Añade al menos dos variantes.") };
+  if (variants.length < 2)
+    return { field: "variant-0", problem: tr("Add at least two variants.", "Añade al menos dos variantes.") };
   for (const [i, v] of variants.entries()) {
-    if (!v.name) return { problem: tr(`Variant ${i + 1}: enter its value.`, `Variante ${i + 1}: indica su valor.`) };
+    if (!v.name)
+      return { field: `variant-${i}`, problem: tr(`Variant ${i + 1}: enter its value.`, `Variante ${i + 1}: indica su valor.`) };
     if (!(v.weight > 0 && v.weight <= 100))
-      return { problem: tr(`Variant ${i + 1}: use a weight from 0 to 100.`, `Variante ${i + 1}: usa un peso de 0 a 100.`) };
+      return {
+        field: `weight-${i}`,
+        problem: tr(`Variant ${i + 1}: use a weight from 0 to 100.`, `Variante ${i + 1}: usa un peso de 0 a 100.`),
+      };
   }
   if (new Set(variants.map((v) => v.name)).size !== variants.length)
-    return { problem: tr("Each variant needs a different value.", "Cada variante necesita un valor distinto.") };
+    return {
+      field: "variant-1",
+      problem: tr("Each variant needs a different value.", "Cada variante necesita un valor distinto."),
+    };
   const control = d.control.trim();
   if (!variants.some((v) => v.name === control))
-    return { problem: tr("Choose the control among the variants.", "Elige el control entre las variantes.") };
+    return { field: "control", problem: tr("Choose the control among the variants.", "Elige el control entre las variantes.") };
   const windowHours = d.windowHours.trim() === "" ? null : Number(d.windowHours);
   if (windowHours !== null && !(windowHours > 0 && windowHours <= 8760))
-    return { problem: tr("Use a conversion window from 1 to 8760 hours.", "Usa una ventana de conversión de 1 a 8760 horas.") };
+    return {
+      field: "windowHours",
+      problem: tr("Use a conversion window from 1 to 8760 hours.", "Usa una ventana de conversión de 1 a 8760 horas."),
+    };
   const start = d.start ? new Date(d.start).getTime() : null;
   const end = d.end ? new Date(d.end).getTime() : null;
   if (start !== null && end !== null && start >= end)
-    return { problem: tr("The planned end must be after the start.", "El fin previsto debe ser posterior al inicio.") };
+    return {
+      field: "end",
+      problem: tr("The planned end must be after the start.", "El fin previsto debe ser posterior al inicio."),
+    };
   const latency = [
     ...new Set(
       d.guardrails.latency
@@ -175,6 +160,7 @@ export const toInput = (d: Draft): { input: ExperimentInput } | { problem: strin
   ];
   if (latency.length > 5 || latency.some((x) => x.length > 120))
     return {
+      field: "latency",
       problem: tr(
         "List at most 5 latency measurements, such as app.start.",
         "Indica como máximo 5 medidas de latencia, como app.start.",
@@ -203,6 +189,11 @@ export const toInput = (d: Draft): { input: ExperimentInput } | { problem: strin
   };
 };
 
+export const toInput = (d: Draft): { input: ExperimentInput } | { problem: string } => {
+  const checked = checkDraft(d);
+  return "problem" in checked ? { problem: checked.problem } : checked;
+};
+
 const inputOf = (e: SavedExperiment, status: ExperimentStatus): ExperimentInput => ({
   key: e.key,
   name: e.name,
@@ -223,15 +214,39 @@ const STATUS_LABEL: Record<ExperimentStatus, string> = {
   stopped: tr("Stopped", "Detenido"),
 };
 
+/** The state in words, with the date that matters while it runs. */
+const stateText = (e: SavedExperiment) =>
+  e.status !== "running" || e.end === null
+    ? STATUS_LABEL[e.status]
+    : e.end < Date.now()
+      ? tr("Running, past its planned end", "En curso, pasado su fin previsto")
+      : tr(`Running until ${shortDay(isoDay(e.end))}`, `En curso hasta el ${shortDay(isoDay(e.end))}`);
+
 // ───────── Editor ─────────
+
+/** One question of the form: what it is about at the left, its fields at the right. */
+const FormGroup = ({ title, help, children }: { title: string; help?: string; children: ReactNode }) => {
+  const id = useId();
+  return (
+    <div className="explore-group" role="group" aria-labelledby={id}>
+      <div>
+        <h3 id={id}>{title}</h3>
+        {help && <p className="sub">{help}</p>}
+      </div>
+      <div className="explore-group-fields">{children}</div>
+    </div>
+  );
+};
 
 export const ExperimentEditor = ({ appId, experiment }: { appId: string; experiment: SavedExperiment | null }) => {
   const [draft, setDraft] = useState<Draft>(() => (experiment ? draftOf(experiment) : blankDraft()));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ problem: string; field?: string } | null>(null);
   const flags = useApi<Flag[]>(`/api/apps/${encodeURIComponent(appId)}/flags`);
+  const form = useRef<HTMLFormElement>(null);
   const titleId = useId();
   const listId = useId();
+  const errorId = useId();
   const update = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setError(null);
@@ -247,10 +262,19 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
     update(split && untouched && !experiment ? { key, variants: split, control: split[0]?.name ?? "" } : { key });
   };
   const fromFlag = flagVariants(flags.data?.find((f) => f.key === draft.key.trim()));
+  /** What a field needs so that the error finds it. */
+  const field = (name: string) => ({
+    "data-field": name,
+    ...(error?.field === name && { "aria-invalid": true, "aria-describedby": errorId }),
+  });
+
+  useEffect(() => {
+    if (error?.field) form.current?.querySelector<HTMLElement>(`[data-field="${error.field}"]`)?.focus();
+  }, [error]);
 
   const save = async () => {
-    const checked = toInput(draft);
-    if ("problem" in checked) return setError(checked.problem);
+    const checked = checkDraft(draft);
+    if ("problem" in checked) return setError(checked);
     setBusy(true);
     try {
       const saved = await api<SavedExperiment>(experiment ? `${base(appId)}/${encodeURIComponent(experiment.id)}` : base(appId), {
@@ -259,7 +283,7 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
       });
       go(experimentPath(appId, saved.id));
     } catch (err) {
-      setError(errorText(err));
+      setError({ problem: errorText(err) });
     } finally {
       setBusy(false);
     }
@@ -267,7 +291,8 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
 
   return (
     <form
-      className="card stack"
+      ref={form}
+      className="card explore-form"
       aria-labelledby={titleId}
       onSubmit={(e) => {
         e.preventDefault();
@@ -275,23 +300,40 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
       }}
     >
       <h2 id={titleId}>{experiment ? tr("Edit experiment", "Editar experimento") : tr("New experiment", "Nuevo experimento")}</h2>
-      <label className="field">
-        <span>{tr("Name", "Nombre")}</span>
-        <input value={draft.name} maxLength={80} required onChange={(e) => update({ name: e.target.value })} />
-      </label>
-      <label className="field">
-        <span>{tr("Hypothesis (optional)", "Hipótesis (opcional)")}</span>
-        <input
-          value={draft.hypothesis}
-          maxLength={1000}
-          placeholder={tr("A cheaper first month gets more trials", "Un primer mes más barato consigue más pruebas")}
-          onChange={(e) => update({ hypothesis: e.target.value })}
-        />
-      </label>
-      <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+
+      <FormGroup title={tr("What you expect", "Qué esperas")}>
+        <label className="field">
+          <span>{tr("Name", "Nombre")}</span>
+          <input
+            {...field("name")}
+            value={draft.name}
+            maxLength={80}
+            required
+            onChange={(e) => update({ name: e.target.value })}
+          />
+        </label>
+        <label className="field long">
+          <span>{tr("Hypothesis (optional)", "Hipótesis (opcional)")}</span>
+          <input
+            value={draft.hypothesis}
+            maxLength={1000}
+            placeholder={tr("A cheaper first month gets more trials", "Un primer mes más barato consigue más pruebas")}
+            onChange={(e) => update({ hypothesis: e.target.value })}
+          />
+        </label>
+      </FormGroup>
+
+      <FormGroup
+        title={tr("Who takes part", "Quién participa")}
+        help={tr(
+          "Each variant is a flag value as the SDK records it. Weights are relative: 50 and 50 is an even split. The split check compares exposed users with these weights.",
+          "Cada variante es un valor del flag tal como lo registra el SDK. Los pesos son relativos: 50 y 50 es un reparto igual. La comprobación del reparto compara los usuarios expuestos con estos pesos.",
+        )}
+      >
         <label className="field">
           <span>{tr("Flag key", "Clave del flag")}</span>
           <input
+            {...field("key")}
             value={draft.key}
             list={listId}
             maxLength={80}
@@ -305,55 +347,32 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
             ))}
           </datalist>
         </label>
-        <label className="field">
-          <span>{tr("Goal event", "Evento objetivo")}</span>
-          <input
-            value={draft.goal}
-            maxLength={120}
-            required
-            placeholder="purchase_completed"
-            onChange={(e) => update({ goal: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>{tr("Conversion window (hours, optional)", "Ventana de conversión (horas, opcional)")}</span>
-          <input
-            type="number"
-            min={1}
-            max={8760}
-            value={draft.windowHours}
-            onChange={(e) => update({ windowHours: e.target.value })}
-          />
-        </label>
-      </div>
-      <fieldset className="stack panel">
-        <legend>{tr("Variants and expected split", "Variantes y reparto esperado")}</legend>
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr(
-            "Each variant is a flag value as the SDK records it. Weights are relative: 50 and 50 is an even split. The split check compares exposed users with these weights.",
-            "Cada variante es un valor del flag tal como lo registra el SDK. Los pesos son relativos: 50 y 50 es un reparto igual. La comprobación del reparto compara los usuarios expuestos con estos pesos.",
-          )}
-        </p>
         {draft.variants.map((v, i) => (
-          <div key={i} className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
+          <div key={i} className="experiment-variant">
             <label className="field">
               <span>{tr(`Variant ${i + 1}`, `Variante ${i + 1}`)}</span>
-              <input value={v.name} maxLength={200} onChange={(e) => setVariant(i, { ...v, name: e.target.value })} />
+              <input
+                {...field(`variant-${i}`)}
+                value={v.name}
+                maxLength={200}
+                onChange={(e) => setVariant(i, { ...v, name: e.target.value })}
+              />
             </label>
-            <label className="field">
+            <label className="field experiment-weight">
               <span>{tr("Weight", "Peso")}</span>
               <input
+                {...field(`weight-${i}`)}
                 type="number"
                 min={0}
                 max={100}
                 step="any"
                 value={v.weight}
-                style={{ width: 90 }}
                 onChange={(e) => setVariant(i, { ...v, weight: e.target.value })}
               />
             </label>
-            <label className="row">
+            <label className="choice">
               <input
+                {...(i === 0 && field("control"))}
                 type="radio"
                 name="control"
                 checked={draft.control === v.name && v.name !== ""}
@@ -362,7 +381,12 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
               <span>{tr("Control", "Control")}</span>
             </label>
             {draft.variants.length > 2 && (
-              <button type="button" onClick={() => setVariant(i, null)}>
+              <button
+                type="button"
+                className="quiet"
+                aria-label={tr(`Remove variant ${i + 1}`, `Quitar la variante ${i + 1}`)}
+                onClick={() => setVariant(i, null)}
+              >
                 {tr("Remove", "Quitar")}
               </button>
             )}
@@ -380,51 +404,53 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
             </button>
           )}
         </div>
-      </fieldset>
-      <fieldset className="stack panel">
-        <legend>{tr("Guardrails", "Métricas de protección")}</legend>
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr(
-            "Metrics a variant must not make worse, shown next to the conversion. A variant is flagged when it is significantly worse than the control.",
-            "Métricas que una variante no debe empeorar, junto a la conversión. Se marca la variante que es significativamente peor que el control.",
-          )}
-        </p>
-        <div className="row" style={{ flexWrap: "wrap" }}>
-          {(
-            [
-              ["crashes", tr("Crash rate", "Tasa de cierres")],
-              ["errors", tr("Non-fatal error rate", "Tasa de errores no fatales")],
-              ["refunds", tr("Refund rate", "Tasa de reembolsos")],
-            ] as const
-          ).map(([id, label]) => (
-            <label key={id} className="row">
-              <input
-                type="checkbox"
-                checked={draft.guardrails[id]}
-                onChange={(e) => update({ guardrails: { ...draft.guardrails, [id]: e.target.checked } })}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
+      </FormGroup>
+
+      <FormGroup
+        title={tr("How you measure it", "Cómo lo mides")}
+        help={tr(
+          "Pulso gives a result once every variant has enough users, the run has lasted enough days and its planned end has passed. Set that end before you look: stopping as soon as a difference shows up overstates it.",
+          "Pulso da un resultado cuando cada variante tiene suficientes usuarios, la ejecución dura suficientes días y ha pasado su fin previsto. Fija ese fin antes de mirar: parar en cuanto aparece una diferencia la exagera.",
+        )}
+      >
         <label className="field">
-          <span>{tr("Latency p75 of (comma-separated, optional)", "Latencia p75 de (separadas por comas, opcional)")}</span>
+          <span>{tr("Goal event", "Evento objetivo")}</span>
           <input
-            value={draft.guardrails.latency}
-            placeholder="app.start, screen.load"
-            onChange={(e) => update({ guardrails: { ...draft.guardrails, latency: e.target.value } })}
+            {...field("goal")}
+            value={draft.goal}
+            maxLength={120}
+            required
+            placeholder="purchase_completed"
+            onChange={(e) => update({ goal: e.target.value })}
           />
         </label>
-      </fieldset>
-      <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
         <label className="field">
-          <span>{tr("Planned start (optional)", "Inicio previsto (opcional)")}</span>
-          <input type="datetime-local" value={draft.start} onChange={(e) => update({ start: e.target.value })} />
+          <span>{tr("Conversion window (hours, optional)", "Ventana de conversión (horas, opcional)")}</span>
+          <input
+            {...field("windowHours")}
+            type="number"
+            min={1}
+            max={8760}
+            value={draft.windowHours}
+            onChange={(e) => update({ windowHours: e.target.value })}
+          />
+          <small>
+            {tr(
+              "How long after the first exposure a conversion still counts. Empty counts until the run ends.",
+              "Cuánto tiempo después de la primera exposición cuenta una conversión. Vacío: hasta que acabe la ejecución.",
+            )}
+          </small>
         </label>
-        <label className="field">
-          <span>{tr("Planned end (optional)", "Fin previsto (opcional)")}</span>
-          <input type="datetime-local" value={draft.end} onChange={(e) => update({ end: e.target.value })} />
-        </label>
+        <div className="experiment-dates">
+          <label className="field">
+            <span>{tr("Planned start (optional)", "Inicio previsto (opcional)")}</span>
+            <input type="datetime-local" value={draft.start} onChange={(e) => update({ start: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>{tr("Planned end (optional)", "Fin previsto (opcional)")}</span>
+            <input {...field("end")} type="datetime-local" value={draft.end} onChange={(e) => update({ end: e.target.value })} />
+          </label>
+        </div>
         <label className="field">
           <span>{tr("Status", "Estado")}</span>
           <select value={draft.status} onChange={(e) => update({ status: e.target.value as ExperimentStatus })}>
@@ -434,17 +460,55 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
               </option>
             ))}
           </select>
+          <small>
+            {tr(
+              "Without a planned start, the run starts when you set the status to running.",
+              "Sin inicio previsto, la ejecución empieza cuando cambias el estado a en curso.",
+            )}
+          </small>
         </label>
-      </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "Without a planned start, the run starts when you set the status to running. Set a planned end before you look at the results, and keep it: stopping as soon as a difference shows up overstates it.",
-          "Sin inicio previsto, la ejecución empieza cuando cambias el estado a en curso. Fija el fin previsto antes de mirar los resultados y respétalo: parar en cuanto aparece una diferencia la exagera.",
+      </FormGroup>
+
+      <FormGroup
+        title={tr("What must not get worse", "Qué no debe empeorar")}
+        help={tr(
+          "Guardrails are shown next to the conversion. A variant is flagged when it is significantly worse than the control.",
+          "Las métricas de protección se muestran junto a la conversión. Se marca la variante que es significativamente peor que el control.",
         )}
-      </p>
+      >
+        <fieldset className="choices">
+          <legend>{tr("Guardrails", "Métricas de protección")}</legend>
+          {(
+            [
+              ["crashes", tr("Crash rate", "Tasa de cierres")],
+              ["errors", tr("Non-fatal error rate", "Tasa de errores no fatales")],
+              ["refunds", tr("Refund rate", "Tasa de reembolsos")],
+            ] as const
+          ).map(([id, label]) => (
+            <label key={id} className="choice">
+              <input
+                type="checkbox"
+                checked={draft.guardrails[id]}
+                onChange={(e) => update({ guardrails: { ...draft.guardrails, [id]: e.target.checked } })}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <label className="field">
+          <span>{tr("Latency p75 of (comma-separated, optional)", "Latencia p75 de (separadas por comas, opcional)")}</span>
+          <input
+            {...field("latency")}
+            value={draft.guardrails.latency}
+            placeholder="app.start, screen.load"
+            onChange={(e) => update({ guardrails: { ...draft.guardrails, latency: e.target.value } })}
+          />
+        </label>
+      </FormGroup>
+
       {error && (
-        <div className="error-box" role="alert">
-          {error}
+        <div className="error-box" role="alert" id={errorId}>
+          {error.problem}
         </div>
       )}
       <div className="row">
@@ -457,6 +521,7 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
         </button>
         <button
           type="button"
+          className="quiet"
           disabled={busy}
           onClick={() => go(experiment ? experimentPath(appId, experiment.id) : `/apps/${appId}/experiments`)}
         >
@@ -466,6 +531,147 @@ export const ExperimentEditor = ({ appId, experiment }: { appId: string; experim
     </form>
   );
 };
+
+// ───────── Intervals ─────────
+
+type Bounds = { low: number; high: number };
+type Tone = "good" | "bad" | null;
+
+/** One scale for every interval that is read together, with zero always on it and room for the figures at the ends. */
+export const intervalScale = (all: readonly Bounds[]): [number, number] => {
+  const low = Math.min(0, ...all.map((b) => b.low));
+  const high = Math.max(0, ...all.map((b) => b.high));
+  const room = (high - low || 1) * 0.16;
+  return [low - room, high + room];
+};
+
+/** Green or red only when the whole interval is on one side of zero. One that includes zero proves nothing. */
+export const intervalTone = ({ low, high }: Bounds, better: "up" | "down"): Tone =>
+  low > 0 ? (better === "up" ? "good" : "bad") : high < 0 ? (better === "down" ? "good" : "bad") : null;
+
+const signed = (n: number, text: string) => (n > 0 ? `+${text}` : n < 0 ? `−${text}` : text);
+/** "+10.5": percentage points of a ratio. */
+const points = (x: number) => signed(Number((x * 100).toFixed(1)), decimal(Math.abs(x * 100), 1));
+const dollars = (x: number) => signed(Number(x.toFixed(2)), money(Math.abs(x)));
+
+/** A 95% interval as a line with its two ends written, the best estimate as a dot, and a mark at zero. */
+const Interval = ({
+  low,
+  high,
+  point,
+  scale: [from, to],
+  tone,
+  format,
+  zero = false,
+}: Bounds & { point: number; scale: [number, number]; tone: Tone; format: (n: number) => string; zero?: boolean }) => {
+  const at = (v: number) => ((v - from) / (to - from)) * 100;
+  const left = (v: number) => ({ left: `${at(v)}%` });
+  const tight = at(high) - at(low) < 22;
+  const crowded = [low, high].some((v) => Math.abs(at(v) - at(0)) < 12) || (tight && Math.abs(at(point) - at(0)) < 24);
+  return (
+    <div
+      className={`interval${tone ? ` ${tone}` : ""}${tight ? " tight" : ""}`}
+      role="img"
+      aria-label={tr(
+        `${format(point)}, 95% interval from ${format(low)} to ${format(high)}`,
+        `${format(point)}, intervalo del 95 % de ${format(low)} a ${format(high)}`,
+      )}
+    >
+      <i className="interval-zero" style={left(0)} />
+      <i className="interval-line" style={{ ...left(low), width: `${at(high) - at(low)}%` }} />
+      <i className="interval-point" style={left(point)} />
+      <em style={left(low)}>{format(low)}</em>
+      {zero && !crowded && <em style={left(0)}>0</em>}
+      <em style={left(high)}>{format(high)}</em>
+    </div>
+  );
+};
+
+const sideText = ({ low, high }: Bounds) =>
+  low > 0
+    ? tr("The whole interval is above zero.", "Todo el intervalo está por encima de cero.")
+    : high < 0
+      ? tr("The whole interval is below zero.", "Todo el intervalo está por debajo de cero.")
+      : tr("The interval includes zero.", "El intervalo incluye el cero.");
+
+type Compared = ExperimentArm & { vsControl: ExperimentComparison };
+const comparedArms = (arms: readonly ExperimentArm[]) => arms.filter((a): a is Compared => !!a.vsControl);
+
+/** How each variant moved one metric, on one scale. A single variant gets the large figure. */
+const Effect = ({
+  title,
+  arms,
+  bounds,
+  format,
+  detail,
+  decided,
+}: {
+  title: ReactNode;
+  arms: Compared[];
+  bounds: (c: ExperimentComparison) => Bounds & { point: number };
+  format: (n: number, long?: boolean) => string;
+  detail: (a: Compared) => string;
+  /** Before there is a verdict nothing is colored: an early interval that misses zero is not a result. */
+  decided: boolean;
+}) => {
+  const scale = intervalScale(arms.map((a) => bounds(a.vsControl)));
+  return (
+    <div>
+      <h3>{title}</h3>
+      {arms.map((a) => {
+        const b = bounds(a.vsControl);
+        const text = format(b.point, true);
+        return (
+          <div key={a.variant} className="experiment-effect">
+            {arms.length === 1 ? (
+              <p className="figure">{text}</p>
+            ) : (
+              <p>
+                <strong>{a.variant}</strong> {text}
+              </p>
+            )}
+            <Interval {...b} scale={scale} tone={decided ? intervalTone(b, "up") : null} format={(n) => format(n)} zero />
+            <p className="sub">
+              {detail(a)} {sideText(b)}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/** One variant against the control outside a saved experiment. It is never colored: nothing checked its split. */
+function VersusControl({ variant, c, scale }: { variant: string; c: ExperimentComparison; scale: [number, number] }) {
+  const winner = c.low > 0 ? variant : c.high < 0 ? c.control : null;
+  return (
+    <div className="experiment-versus" data-testid={`versus-${variant}`}>
+      <h3>
+        {variant} {tr("vs.", "frente a")} {c.control}: {pp(c.difference)} {tr("percentage points", "puntos porcentuales")}
+        {c.relativeLift !== null && ` (${c.relativeLift > 0 ? "+" : ""}${pct(c.relativeLift)} ${tr("relative", "relativo")})`}
+      </h3>
+      <Interval low={c.low} high={c.high} point={c.difference} scale={scale} tone={null} format={points} zero />
+      <p>
+        {winner
+          ? tr("The difference favors ", "La diferencia favorece a ") + winner + "."
+          : tr(
+              "The interval includes zero. There is no clear difference yet.",
+              "El intervalo incluye cero. Aún no se distingue una diferencia.",
+            )}{" "}
+        {c.lowSample &&
+          tr(
+            "Low sample: an arm has fewer than 100 users, so the interval is still wide.",
+            "Muestra baja: un grupo tiene menos de 100 usuarios y el intervalo aún es amplio.",
+          )}
+      </p>
+      <p className="sub">
+        {tr("95% Newcombe CI of the difference: ", "IC 95 % de Newcombe de la diferencia: ")}[{pp(c.low)}, {pp(c.high)}]{" "}
+        {tr("points.", "puntos.")} {tr("Revenue per user: ", "Ingresos por usuario: ")}
+        {money(c.arpuDifference)} [{money(c.arpuLow)}, {money(c.arpuHigh)}].
+      </p>
+    </div>
+  );
+}
 
 // ───────── Results ─────────
 
@@ -571,25 +777,86 @@ const reasonText = (reason: VerdictReason, r: ExperimentResults) => {
   }
 };
 
-const SplitCheck = ({ r }: { r: ExperimentResults }) => (
-  <section className="card stack" data-testid="split-check">
-    <div className="card-head">
-      <h2>{tr("Expected vs. observed split", "Reparto esperado frente a observado")}</h2>
-      <span className="sub">
-        {r.srm.checked
-          ? `χ² = ${decimal(r.srm.chiSquare ?? 0, 2)} · p = ${r.srm.pValue !== null && r.srm.pValue < 0.0001 ? r.srm.pValue.toExponential(2) : decimal(r.srm.pValue ?? 1, 4)}`
-          : tr("not checked yet", "aún sin comprobar")}
-      </span>
-    </div>
-    {r.srm.mismatch && (
-      <div className="notice" role="alert">
-        <strong>{tr("Sample ratio mismatch. ", "Descuadre del reparto. ")}</strong>
-        {tr(
-          `A split this far from the expected weights happens by chance less than ${r.srm.threshold * 100}% of the time. Check the flag rules and rollout, where the exposure is recorded, and whether a variant crashes or loads slower before the exposure is sent.`,
-          `Un reparto tan alejado de los pesos esperados ocurre por azar menos del ${r.srm.threshold * 100} % de las veces. Revisa las reglas y el reparto del flag, dónde se registra la exposición y si una variante falla o tarda más en cargar antes de enviarla.`,
-        )}
-      </div>
-    )}
+const guardrailLabel = (g: Pick<GuardrailResult, "type" | "name">) =>
+  g.type === "crashes"
+    ? tr("Crash rate", "Tasa de cierres")
+    : g.type === "errors"
+      ? tr("Non-fatal error rate", "Tasa de errores no fatales")
+      : g.type === "refunds"
+        ? tr("Refund rate", "Tasa de reembolsos")
+        : tr(`Latency p75 of ${g.name ?? ""}`, `Latencia p75 de ${g.name ?? ""}`);
+
+/** "v2 (Crash rate), v3 (Refund rate)" for the guardrail reason. */
+const guardrailAlerts = (r: ExperimentResults) =>
+  r.guardrails.flatMap((g) => g.worse.map((v) => `${v} (${guardrailLabel(g)})`)).join(", ");
+
+const hasRevenue = (r: ExperimentResults) => r.arms.some((a) => a.revenue !== 0);
+
+/**
+ * The result in one or two short sentences, never more than the intervals support: conversion first, then what is known
+ * about revenue. A winner that got worse on a guardrail says so in the same breath.
+ */
+export const callText = (r: ExperimentResults): string => {
+  const { state, winner, variants } = r.verdict;
+  const control = r.experiment.control;
+  const arms = comparedArms(r.arms);
+  const about = state === "better" ? arms.find((a) => a.variant === winner) : arms.length === 1 ? arms[0] : undefined;
+  const revenue = () => {
+    if (!about || !hasRevenue(r)) return "";
+    const { arpuLow, arpuHigh } = about.vsControl;
+    const name = about.variant;
+    if (state === "better")
+      return arpuLow > 0
+        ? tr(" It earns more per user too.", " También ingresa más por usuario.")
+        : arpuHigh < 0
+          ? tr(" But it earns less per user.", " Pero ingresa menos por usuario.")
+          : tr(" Whether it earns more is still unclear.", " Aún no está claro si ingresa más.");
+    return arpuLow > 0
+      ? tr(` ${name} earns more per user.`, ` ${name} ingresa más por usuario.`)
+      : arpuHigh < 0
+        ? tr(` ${name} earns less per user.`, ` ${name} ingresa menos por usuario.`)
+        : "";
+  };
+  switch (state) {
+    case "collecting":
+      return tr("It is too early to call.", "Aún es pronto para dar un resultado.");
+    case "srm":
+      return tr("This run has no result: the traffic split is off.", "Esta ejecución no tiene resultado: el reparto falla.");
+    case "inconclusive":
+      return tr("No clear difference in conversion.", "Sin diferencia clara en la conversión.") + revenue();
+    case "worse": {
+      const worse = arms.filter((a) => variants[a.variant] === "worse").map((a) => a.variant);
+      return (
+        (worse.length > 0
+          ? tr(`Worse than ${control}: ${worse.join(", ")}.`, `Peor que ${control}: ${worse.join(", ")}.`)
+          : tr(`No variant beats ${control}.`, `Ninguna variante supera a ${control}.`)) + revenue()
+      );
+    }
+    case "better": {
+      const harmed = r.guardrails.filter((g) => winner !== null && g.worse.includes(winner)).map(guardrailLabel);
+      return (
+        (harmed.length > 0
+          ? tr(
+              `${winner ?? ""} converts better, but got worse on: ${harmed.join(", ")}.`,
+              `${winner ?? ""} convierte mejor, pero empeora en: ${harmed.join(", ")}.`,
+            )
+          : tr(`${winner ?? ""} converts better.`, `${winner ?? ""} convierte mejor.`)) + revenue()
+      );
+    }
+  }
+};
+
+const splitStats = (r: ExperimentResults) =>
+  r.srm.checked
+    ? `χ² = ${decimal(r.srm.chiSquare ?? 0, 2)}, p = ${r.srm.pValue !== null && r.srm.pValue < 0.0001 ? r.srm.pValue.toExponential(2) : decimal(r.srm.pValue ?? 1, 4)}`
+    : tr("not checked yet", "aún sin comprobar");
+
+const SplitTable = ({ r }: { r: ExperimentResults }) => (
+  <>
+    <h3>
+      {tr("Expected vs. observed split", "Reparto esperado frente a observado")}{" "}
+      <span className="muted small experiment-plain">{splitStats(r)}</span>
+    </h3>
     <DataTable
       rows={r.srm.variants}
       columns={[
@@ -605,26 +872,50 @@ const SplitCheck = ({ r }: { r: ExperimentResults }) => (
         { key: "users", label: tr("Exposed users", "Usuarios expuestos"), num: true, render: (v) => int(v.users) },
       ]}
     />
-  </section>
+  </>
 );
 
-const guardrailLabel = (g: Pick<GuardrailResult, "type" | "name">) =>
-  g.type === "crashes"
-    ? tr("Crash rate", "Tasa de cierres")
-    : g.type === "errors"
-      ? tr("Non-fatal error rate", "Tasa de errores no fatales")
-      : g.type === "refunds"
-        ? tr("Refund rate", "Tasa de reembolsos")
-        : tr(`Latency p75 of ${g.name ?? ""}`, `Latencia p75 de ${g.name ?? ""}`);
+/** A split that is off breaks every other figure, so it comes before them. */
+const SplitNotice = ({ r }: { r: ExperimentResults }) => (
+  <div className="notice experiment-split" data-testid="split-check">
+    <p role="alert">
+      <strong>{tr("Sample ratio mismatch. ", "Descuadre del reparto. ")}</strong>
+      {tr(
+        `A split this far from the expected weights happens by chance less than ${decimal(r.srm.threshold * 100, 1)}% of the time. Check the flag rules and rollout, where the exposure is recorded, and whether a variant crashes or loads slower before the exposure is sent.`,
+        `Un reparto tan alejado de los pesos esperados ocurre por azar menos del ${decimal(r.srm.threshold * 100, 1)} % de las veces. Revisa las reglas y el reparto del flag, dónde se registra la exposición y si una variante falla o tarda más en cargar antes de enviarla.`,
+      )}
+    </p>
+    <SplitTable r={r} />
+  </div>
+);
 
-/** "v2 (Crash rate), v3 (Refund rate)" for the guardrail reason. */
-const guardrailAlerts = (r: ExperimentResults) =>
-  r.guardrails.flatMap((g) => g.worse.map((v) => `${v} (${guardrailLabel(g)})`)).join(", ");
+const SplitNote = ({ r }: { r: ExperimentResults }) => {
+  const shares = r.srm.variants.map((v) => decimal(v.observedShare * 100, 1)).join(" / ");
+  return (
+    <span data-testid="split-check">
+      {r.srm.checked
+        ? tr(
+            `Traffic split ${shares}, as expected (p = ${decimal(r.srm.pValue ?? 1, 2)})`,
+            `Reparto del tráfico ${shares}, como se esperaba (p = ${decimal(r.srm.pValue ?? 1, 2)})`,
+          )
+        : tr("Too few users to check the traffic split", "Muy pocos usuarios para comprobar el reparto del tráfico")}
+    </span>
+  );
+};
 
 const rateText = (v: { count: number; n: number; rate: number | null; low: number | null; high: number | null }) =>
   v.rate === null ? "—" : `${pct(v.rate)} [${pct(v.low ?? 0)}, ${pct(v.high ?? 0)}] · ${int(v.count)} / ${int(v.n)}`;
 
-const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) => {
+/** The name of a variant, saying which one is the control unless its name already does. */
+const VariantName = ({ name, control }: { name: string; control: boolean }) => (
+  <>
+    <strong>{name}</strong>
+    {control && name !== "control" && <span className="muted"> {tr("control", "control")}</span>}
+  </>
+);
+
+/** Every figure of a guardrail, for its table and its download. */
+const guardrailColumns = (g: GuardrailResult): Column<GuardrailVariant>[] => {
   const latency = g.type === "latency";
   const unit =
     g.unit === "payers"
@@ -632,7 +923,7 @@ const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) 
       : latency
         ? tr("slow users / measured users", "usuarios lentos / usuarios medidos")
         : tr("users / exposed users", "usuarios / usuarios expuestos");
-  const columns: Column<(typeof g.variants)[number]>[] = [
+  return [
     {
       key: "variant",
       label: tr("Variant", "Variante"),
@@ -646,18 +937,18 @@ const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) 
             key: "p75",
             label: "p75",
             num: true,
-            render: (v: (typeof g.variants)[number]) => (v.p75 == null ? "—" : `${decimal(v.p75, 0)} ms`),
+            render: (v: GuardrailVariant) => (v.p75 == null ? "—" : `${decimal(v.p75, 0)} ms`),
             csvLabel: "p75 (ms)",
-            value: (v: (typeof g.variants)[number]) => v.p75,
+            value: (v: GuardrailVariant) => v.p75,
           },
           {
             key: "p75d",
             label: tr("p75 vs. control", "p75 frente al control"),
             num: true,
-            render: (v: (typeof g.variants)[number]) =>
+            render: (v: GuardrailVariant) =>
               v.p75Difference == null ? "—" : `${v.p75Difference > 0 ? "+" : ""}${decimal(v.p75Difference, 0)} ms`,
             csvLabel: `${tr("p75 vs. control", "p75 frente al control")} (ms)`,
-            value: (v: (typeof g.variants)[number]) => v.p75Difference,
+            value: (v: GuardrailVariant) => v.p75Difference,
           },
         ]
       : []),
@@ -693,16 +984,16 @@ const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) 
             key: "sessions",
             label: tr("Crashed sessions", "Sesiones con cierre"),
             num: true,
-            render: (v: (typeof g.variants)[number]) =>
+            render: (v: GuardrailVariant) =>
               v.sessionRate == null ? "—" : `${pct(v.sessionRate)} · ${int(v.crashedSessions)} / ${int(v.sessions)}`,
             csvLabel: ratioHeader(tr("Crashed sessions", "Sesiones con cierre")),
-            value: (v: (typeof g.variants)[number]) => v.sessionRate,
+            value: (v: GuardrailVariant) => v.sessionRate,
             extra: [
               {
                 label: tr("Crashed sessions", "Sesiones con cierre"),
-                value: (v: (typeof g.variants)[number]) => v.crashedSessions,
+                value: (v: GuardrailVariant) => v.crashedSessions,
               },
-              { label: tr("Sessions", "Sesiones"), value: (v: (typeof g.variants)[number]) => v.sessions },
+              { label: tr("Sessions", "Sesiones"), value: (v: GuardrailVariant) => v.sessions },
             ],
           },
         ]
@@ -728,48 +1019,258 @@ const GuardrailTable = ({ g, range }: { g: GuardrailResult; range?: DayRange }) 
               : tr("ok", "bien"),
     },
   ];
+};
+
+const GuardrailOutcome = ({ v }: { v: GuardrailVariant }) => {
+  if (!v.vsControl) return "—";
+  const tone = v.worse ? "bad" : intervalTone(v.vsControl, "down");
   return (
-    <div className="stack" data-testid={`guardrail-${g.type}${g.name ? `-${g.name}` : ""}`}>
-      <h3 style={{ margin: 0 }}>
-        {guardrailLabel(g)}{" "}
-        {g.worse.length > 0 && (
-          <span className="badge warn">
-            {tr("worse: ", "peor: ")}
-            {g.worse.join(", ")}
-          </span>
-        )}
-      </h3>
-      <div className="row">
-        <span className="spacer" />
-        <CsvButton
-          report={`guardrail-${g.type}${g.name ? `-${g.name}` : ""}`}
-          title={guardrailLabel(g)}
-          columns={columns}
-          rows={g.variants}
-          range={range}
-        />
-      </div>
-      <DataTable rows={g.variants} columns={columns} />
-    </div>
+    <>
+      {tone === "bad" ? (
+        <span className="status act">
+          <LevelIcon level="act" size={12} />
+          {tr("Worse", "Peor")}
+        </span>
+      ) : tone === "good" ? (
+        tr("Better", "Mejor")
+      ) : (
+        tr("No clear change", "Sin cambio claro")
+      )}
+      {v.vsControl.lowSample && <span className="explore-detail">{tr("Small sample", "Muestra pequeña")}</span>}
+    </>
   );
 };
 
-const Guardrails = ({ r, range }: { r: ExperimentResults; range?: DayRange }) =>
-  r.guardrails.length === 0 ? null : (
-    <section className="card stack" data-testid="guardrails">
-      <h2>{tr("Guardrails", "Métricas de protección")}</h2>
-      {r.guardrails.map((g) => (
-        <GuardrailTable key={`${g.type}:${g.name ?? ""}`} g={g} range={range} />
+/** The figure of one variant, with its p75 under it when the guardrail is about latency. */
+const GuardrailFigure = ({ v }: { v: GuardrailVariant | undefined }) => (
+  <>
+    {pct(v?.rate)}
+    {typeof v?.p75 === "number" && <span className="explore-detail">{`p75 ${int(Math.round(v.p75))} ms`}</span>}
+  </>
+);
+
+/** One guardrail: a line per variant, then today's exact figures behind a disclosure. */
+const GuardrailRows = ({
+  g,
+  scale,
+  labels,
+  range,
+}: {
+  g: GuardrailResult;
+  scale: [number, number];
+  labels: { control: string; variant: string; interval: string; result: string };
+  range?: DayRange;
+}) => {
+  const control = g.variants.find((v) => v.isControl);
+  const others = g.variants.filter((v) => !v.isControl);
+  const several = others.length > 1;
+  const id = `guardrail-${g.type}${g.name ? `-${g.name}` : ""}`;
+  const columns = guardrailColumns(g);
+  return (
+    <tbody data-testid={id} role="rowgroup">
+      {others.map((v, i) => (
+        <tr key={v.variant} role="row" className={i > 0 ? "continued" : undefined}>
+          <td role="cell">
+            {i === 0 && (
+              <>
+                <strong>{guardrailLabel(g)}</strong>
+                {g.type === "latency" && (
+                  <span className="explore-detail">
+                    {tr(
+                      `Share of users slower than ${int(Math.round(g.threshold ?? 0))} ms`,
+                      `Usuarios más lentos que ${int(Math.round(g.threshold ?? 0))} ms`,
+                    )}
+                  </span>
+                )}
+              </>
+            )}
+          </td>
+          <td role="cell" className="num" data-label={i === 0 ? labels.control : undefined}>
+            {i === 0 && <GuardrailFigure v={control} />}
+          </td>
+          <td role="cell" className="num" data-label={several ? v.variant : labels.variant}>
+            {several && <span className="experiment-wide">{v.variant} </span>}
+            <GuardrailFigure v={v} />
+          </td>
+          <td role="cell" className="wide" data-label={labels.interval}>
+            {v.vsControl ? (
+              <Interval
+                {...v.vsControl}
+                point={v.vsControl.difference}
+                scale={scale}
+                tone={v.worse ? "bad" : intervalTone(v.vsControl, "down")}
+                format={points}
+              />
+            ) : (
+              "—"
+            )}
+          </td>
+          <td role="cell" data-label={labels.result}>
+            <GuardrailOutcome v={v} />
+          </td>
+        </tr>
       ))}
-      <p className="muted small" style={{ margin: 0 }}>
+      <tr role="row" className="exact">
+        <td role="cell" colSpan={5}>
+          <details>
+            <summary>{tr("Exact figures", "Cifras exactas")}</summary>
+            <div className="tools">
+              <CsvButton report={id} title={guardrailLabel(g)} columns={columns} rows={g.variants} range={range} />
+            </div>
+            {g.worse.length > 0 && (
+              <p>{tr(`Significantly worse: ${g.worse.join(", ")}`, `Significativamente peor: ${g.worse.join(", ")}`)}</p>
+            )}
+            <DataTable rows={g.variants} columns={columns} />
+          </details>
+        </td>
+      </tr>
+    </tbody>
+  );
+};
+
+const Guardrails = ({ r, range }: { r: ExperimentResults; range?: DayRange }) => {
+  if (r.guardrails.length === 0) return null;
+  const compared = r.guardrails.flatMap((g) => g.variants.flatMap((v) => (v.vsControl ? [v.vsControl] : [])));
+  const names = r.experiment.variants.map((v) => v.name).filter((name) => name !== r.experiment.control);
+  const labels = {
+    control: tr("Control", "Control"),
+    variant: names.length === 1 ? (names[0] as string) : tr("Variant", "Variante"),
+    interval: tr("Difference in points, 95% interval", "Diferencia en puntos, intervalo del 95 %"),
+    result: tr("Result", "Resultado"),
+  };
+  const worse = guardrailAlerts(r);
+  return (
+    <Section
+      title={tr("Guardrails", "Métricas de protección")}
+      note={
+        r.srm.mismatch
+          ? tr("Not reliable while the traffic split is off", "Poco fiables mientras falle el reparto del tráfico")
+          : worse
+            ? tr(`Clearly worse: ${worse}`, `Claramente peor: ${worse}`)
+            : tr("None got clearly worse", "Ninguna ha empeorado con claridad")
+      }
+    >
+      <TableViewport>
+        <table className="stack experiment-guardrails" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">
+                {tr("Must not get worse", "No debe empeorar")}
+              </th>
+              <th role="columnheader" scope="col" className="num">
+                {labels.control}
+              </th>
+              <th role="columnheader" scope="col" className="num">
+                {labels.variant}
+              </th>
+              <th role="columnheader" scope="col" className="wide">
+                {labels.interval}
+              </th>
+              <th role="columnheader" scope="col">
+                {labels.result}
+              </th>
+            </tr>
+          </thead>
+          {r.guardrails.map((g) => (
+            <GuardrailRows
+              key={`${g.type}:${g.name ?? ""}`}
+              g={g}
+              scale={intervalScale(compared)}
+              labels={labels}
+              range={range}
+            />
+          ))}
+        </table>
+      </TableViewport>
+      <p className="muted small experiment-foot">
         {tr(
           "Counted from each user's first exposure until the run end or their conversion window. Guardrails are flagged as soon as they are significantly worse, before the verdict is mature, so a flag early in the run is a reason to look, not proof.",
           "Se cuentan desde la primera exposición de cada usuario hasta el fin de la ejecución o su ventana de conversión. Las métricas de protección se marcan en cuanto son significativamente peores, antes de que el veredicto sea firme, así que una marca al principio es un motivo para revisar, no una prueba.",
         )}
       </p>
-      <Definitions inline metrics={["experimentGuardrails"]} />
+    </Section>
+  );
+};
+
+const Verdict = ({ r, decided }: { r: ExperimentResults; decided: boolean }) => {
+  const arms = comparedArms(r.arms);
+  const control = r.arms.find((a) => a.isControl);
+  const reasons = r.verdict.reasons.filter((x) => x !== "srm");
+  return (
+    <section className="sec" data-testid="verdict" aria-live="polite">
+      <h2 className="experiment-call">{callText(r)}</h2>
+      {r.verdict.state !== "srm" && arms.length > 0 && (
+        <div className="experiment-effects">
+          <Effect
+            title={
+              <>
+                {tr("Users who reach", "Usuarios que llegan a")} <code>{r.experiment.goal}</code>
+              </>
+            }
+            arms={arms}
+            decided={decided}
+            bounds={(c) => ({ low: c.low, high: c.high, point: c.difference })}
+            format={(n, long) => (long ? tr(`${points(n)} points`, `${points(n)} puntos`) : points(n))}
+            detail={(a) =>
+              tr(
+                `${pct(control?.rate)} on ${a.vsControl.control}, ${pct(a.rate)} on ${a.variant}.`,
+                `${pct(control?.rate)} en ${a.vsControl.control}, ${pct(a.rate)} en ${a.variant}.`,
+              )
+            }
+          />
+          {hasRevenue(r) ? (
+            <Effect
+              title={tr("Revenue per user", "Ingresos por usuario")}
+              arms={arms}
+              decided={decided}
+              bounds={(c) => ({ low: c.arpuLow, high: c.arpuHigh, point: c.arpuDifference })}
+              format={(n) => dollars(n)}
+              detail={(a) =>
+                tr(
+                  `${money(control?.arpu)} on ${a.vsControl.control}, ${money(a.arpu)} on ${a.variant}.`,
+                  `${money(control?.arpu)} en ${a.vsControl.control}, ${money(a.arpu)} en ${a.variant}.`,
+                )
+              }
+            />
+          ) : (
+            <div>
+              <h3>{tr("Revenue per user", "Ingresos por usuario")}</h3>
+              <p className="sub">
+                {tr("No production revenue in this run yet.", "Esta ejecución aún no tiene ingresos de producción.")}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="experiment-why">
+        <p>
+          <strong>{VERDICT_LABEL[r.verdict.state]}</strong> <span className="tag">{VERDICT_BADGE[r.verdict.state]}</span>
+        </p>
+        <p>{verdictText(r)}</p>
+        {reasons.length > 0 && (
+          <ul>
+            {reasons.map((reason) => (
+              <li key={reason}>{reasonText(reason, r)}</li>
+            ))}
+          </ul>
+        )}
+        <p className="sub">
+          {r.run.start === null
+            ? tr("Not started.", "Sin empezar.")
+            : r.run.end !== null
+              ? tr(
+                  `Run from ${date(r.run.start)} to ${date(r.run.end)}, ${decimal(r.run.elapsedDays, 1)} days.`,
+                  `Ejecución desde ${date(r.run.start)} hasta ${date(r.run.end)}, ${decimal(r.run.elapsedDays, 1)} días.`,
+                )
+              : tr(
+                  `Run from ${date(r.run.start)}, ${decimal(r.run.elapsedDays, 1)} days.`,
+                  `Ejecución desde ${date(r.run.start)}, ${decimal(r.run.elapsedDays, 1)} días.`,
+                )}
+        </p>
+      </div>
     </section>
   );
+};
 
 const ResultsView = ({ r }: { r: ExperimentResults }) => {
   const decided = r.verdict.state !== "collecting" && r.verdict.state !== "srm";
@@ -855,69 +1356,100 @@ const ResultsView = ({ r }: { r: ExperimentResults }) => {
         ]
       : []),
   ];
+
+  const expected = new Map(r.srm.variants.map((v) => [v.variant, v.expectedUsers]));
+  const crossovers = r.arms.reduce((sum, a) => sum + (a.crossovers ?? 0), 0);
+  const verdictColumn = armColumns.filter((c) => c.key === "verdict");
+  const columns: Column<ExperimentArm>[] = [
+    {
+      key: "variant",
+      label: tr("Variant", "Variante"),
+      render: (a) => <VariantName name={a.variant} control={a.isControl ?? false} />,
+    },
+    { key: "users", label: tr("Users", "Usuarios"), num: true, render: (a) => int(a.users) },
+    {
+      key: "expected",
+      label: tr("Expected", "Esperados"),
+      num: true,
+      render: (a) => (expected.has(a.variant) ? int(Math.round(expected.get(a.variant) ?? 0)) : "—"),
+    },
+    { key: "converted", label: tr("Converted", "Convertidos"), num: true, render: (a) => int(a.converted) },
+    { key: "rate", label: tr("Rate", "Tasa"), num: true, render: (a) => pct(a.rate) },
+    {
+      key: "interval",
+      label: tr("95% interval", "Intervalo del 95 %"),
+      num: true,
+      render: (a) => tr(`${pct(a.low)} to ${pct(a.high)}`, `de ${pct(a.low)} a ${pct(a.high)}`),
+    },
+    { key: "arpu", label: tr("Revenue per user", "Ingresos por usuario"), num: true, render: (a) => money(a.arpu) },
+    ...verdictColumn,
+  ];
+  const title = tr("Conversion by variant", "Conversión por variante");
   return (
     <>
-      <section className="card stack" data-testid="verdict" aria-live="polite">
-        <div className="card-head">
-          <h2>{VERDICT_LABEL[r.verdict.state]}</h2>
-          <span className={`badge ${r.verdict.state === "better" ? "good" : r.verdict.state === "inconclusive" ? "" : "warn"}`}>
-            {VERDICT_BADGE[r.verdict.state]}
-          </span>
-        </div>
-        <p style={{ margin: 0 }}>{verdictText(r)}</p>
-        {r.verdict.reasons.filter((x) => x !== "srm").length > 0 && (
-          <ul style={{ margin: 0 }}>
-            {r.verdict.reasons
-              .filter((x) => x !== "srm")
-              .map((reason) => (
-                <li key={reason}>{reasonText(reason, r)}</li>
-              ))}
-          </ul>
-        )}
-        <p className="muted small" style={{ margin: 0 }}>
-          {r.run.start === null
-            ? tr("Not started.", "Sin empezar.")
-            : tr(
-                `Run from ${date(r.run.start)}${r.run.end !== null ? ` to ${date(r.run.end)}` : ""} · ${decimal(r.run.elapsedDays, 1)} days.`,
-                `Ejecución desde ${date(r.run.start)}${r.run.end !== null ? ` hasta ${date(r.run.end)}` : ""} · ${decimal(r.run.elapsedDays, 1)} días.`,
+      {r.srm.mismatch && <SplitNotice r={r} />}
+      <Verdict r={r} decided={decided} />
+      <div data-testid="variants">
+        <Section
+          title={tr("Variants", "Variantes")}
+          note={r.srm.mismatch ? undefined : <SplitNote r={r} />}
+          tools={
+            <CsvButton report={`experiment-${r.experiment.key}`} title={title} columns={armColumns} rows={r.arms} range={range} />
+          }
+        >
+          <DataTable rows={r.arms} columns={columns} />
+          {crossovers > 0 && (
+            <p className="muted small experiment-foot">
+              {int(crossovers)}{" "}
+              {tr(
+                "users later saw another variant. They stay in their first variant.",
+                "usuarios vieron después otra variante. Se quedan en la primera.",
               )}
-        </p>
-      </section>
-      <SplitCheck r={r} />
-      <section className="card stack" data-testid="variants">
-        <div className="card-head">
-          <h2>{tr("Conversion by variant", "Conversión por variante")}</h2>
-          <span className="spacer" />
-          <CsvButton
-            report={`experiment-${r.experiment.key}`}
-            title={tr("Conversion by variant", "Conversión por variante")}
-            columns={armColumns}
-            rows={r.arms}
-            range={range}
-          />
-        </div>
-        <DataTable rows={r.arms} columns={armColumns} />
-        {r.arms.some((a) => (a.crossovers ?? 0) > 0) && (
-          <p className="muted small" style={{ margin: 0 }}>
-            {int(r.arms.reduce((sum, a) => sum + (a.crossovers ?? 0), 0))}{" "}
-            {tr(
-              "users later saw another variant. They stay in their first variant.",
-              "usuarios vieron después otra variante. Se quedan en la primera.",
-            )}
-          </p>
-        )}
-        <p className="muted small" style={{ margin: 0 }}>
+            </p>
+          )}
+          <details className="experiment-exact">
+            <summary>{tr("Exact figures", "Cifras exactas")}</summary>
+            <DataTable rows={r.arms} columns={armColumns.filter((c) => c.key !== "verdict")} />
+            {!r.srm.mismatch && <SplitTable r={r} />}
+          </details>
+        </Section>
+      </div>
+      <Guardrails r={r} range={range} />
+      <Definitions
+        inline
+        metrics={[
+          "experimentConversion",
+          "experimentDifference",
+          "experimentSrm",
+          "experimentVerdict",
+          ...(r.guardrails.length > 0 ? (["experimentGuardrails"] as const) : []),
+        ]}
+      >
+        <p>
           {tr(
-            "pp = percentage points. Intervals assume random assignment and a fixed horizon, with no correction for several variants.",
-            "pp = puntos porcentuales. Los intervalos suponen asignación aleatoria y horizonte fijo, sin corrección por varias variantes.",
+            "Points and pp are percentage points. Intervals assume random assignment and a fixed horizon, with no correction for several variants.",
+            "Los puntos y pp son puntos porcentuales. Los intervalos suponen asignación aleatoria y horizonte fijo, sin corrección por varias variantes.",
           )}
         </p>
-        <Definitions inline metrics={["experimentConversion", "experimentDifference", "experimentSrm", "experimentVerdict"]} />
-      </section>
-      <Guardrails r={r} range={range} />
+      </Definitions>
     </>
   );
 };
+
+const BackLink = ({ appId }: { appId: string }) => (
+  <a className="explore-back" href={`#/apps/${appId}/experiments`}>
+    {tr("← All experiments", "← Todos los experimentos")}
+  </a>
+);
+
+const Problem = ({ children, retry }: { children: ReactNode; retry: () => void }) => (
+  <div className="error-box" role="alert">
+    {children}{" "}
+    <button type="button" onClick={retry}>
+      {tr("Retry", "Reintentar")}
+    </button>
+  </div>
+);
 
 const ExperimentDetail = ({ appId, experiment, days }: { appId: string; experiment: SavedExperiment; days: number }) => {
   const canWrite = useAccess().can("write");
@@ -948,55 +1480,69 @@ const ExperimentDetail = ({ appId, experiment, days }: { appId: string; experime
       go(`/apps/${appId}/experiments`);
     } catch (err) {
       setError(errorText(err));
+      setDeleting(false);
       setBusy(false);
     }
   };
+  const split = current.variants.map((v) => `${v.name} ${decimal(v.weight, Number.isInteger(v.weight) ? 0 : 1)}`).join(" / ");
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>
-            {current.name} <span className="badge">{STATUS_LABEL[current.status]}</span>
-          </h2>
-          <a href={`#/apps/${appId}/experiments`}>{tr("All experiments", "Todos los experimentos")}</a>
+      <div className="explore-intro">
+        <BackLink appId={appId} />
+        <div className="explore-head">
+          <h2 className="explore-title">{current.name}</h2>
+          {canWrite && (
+            <span className="explore-actions">
+              {current.status !== "running" && (
+                <button type="button" className="primary" disabled={busy} onClick={() => void setStatus("running")}>
+                  {current.status === "draft" ? tr("Start", "Empezar") : tr("Resume", "Reanudar")}
+                </button>
+              )}
+              {current.status === "running" && (
+                <button type="button" disabled={busy} onClick={() => void setStatus("stopped")}>
+                  {tr("Stop", "Detener")}
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => go(`${experimentPath(appId, current.id)}/edit`)}>
+                {tr("Edit", "Editar")}
+              </button>
+              <button type="button" className="quiet explore-danger" disabled={busy} onClick={() => setDeleting(true)}>
+                {tr("Delete", "Borrar")}
+              </button>
+            </span>
+          )}
         </div>
-        {current.hypothesis && <p style={{ margin: 0 }}>{current.hypothesis}</p>}
-        <p className="muted small" style={{ margin: 0 }}>
-          {tr("Flag", "Flag")} <code>{current.key}</code> · {tr("goal", "objetivo")} <code>{current.goal}</code>
-          {current.windowHours !== null && ` · ${tr("window", "ventana")} ${current.windowHours} h`} ·{" "}
-          {current.variants.map((v) => `${v.name}${v.name === current.control ? "*" : ""} ${v.weight}`).join(" / ")}
-          {current.start !== null && ` · ${tr("planned start", "inicio previsto")} ${date(current.start)}`}
-          {current.end !== null && ` · ${tr("planned end", "fin previsto")} ${date(current.end)}`}
+        {current.hypothesis && <p className="explore-lead">{current.hypothesis}</p>}
+        <p className="sub">
+          <code>{current.key}</code>, {tr("goal", "objetivo")} <code>{current.goal}</code>
+          {current.windowHours !== null &&
+            tr(`, counted for ${current.windowHours} hours`, `, contado durante ${current.windowHours} horas`)}
+          . {tr(`Split ${split}`, `Reparto ${split}`)}
+          {current.control !== "control" && tr(`, control is ${current.control}`, `, el control es ${current.control}`)}.
+        </p>
+        <p className="sub">
+          {stateText(current)}
+          {current.start !== null && `. ${tr("Planned start", "Inicio previsto")} ${date(current.start)}`}
+          {current.end !== null && `. ${tr("Planned end", "Fin previsto")} ${date(current.end)}`}.
         </p>
         {error && (
           <div className="error-box" role="alert">
             {error}
           </div>
         )}
-        {canWrite && (
-          <div className="row">
-            {current.status !== "running" && (
-              <button type="button" className="primary" disabled={busy} onClick={() => void setStatus("running")}>
-                {current.status === "draft" ? tr("Start", "Empezar") : tr("Resume", "Reanudar")}
-              </button>
-            )}
-            {current.status === "running" && (
-              <button type="button" disabled={busy} onClick={() => void setStatus("stopped")}>
-                {tr("Stop", "Detener")}
-              </button>
-            )}
-            <button type="button" disabled={busy} onClick={() => go(`${experimentPath(appId, current.id)}/edit`)}>
-              {tr("Edit", "Editar")}
-            </button>
-            <button type="button" className="danger" disabled={busy} onClick={() => setDeleting(true)}>
-              {tr("Delete", "Borrar")}
-            </button>
-          </div>
-        )}
-      </section>
-      {results.error && <div className="error-box">{results.error}</div>}
-      {results.data && <ResultsView r={results.data} />}
+      </div>
+      {results.error && <Problem retry={results.reload}>{results.error}</Problem>}
+      {!results.data && !results.error && (
+        <div className="sec">
+          <Loading rows={3} height={96} />
+        </div>
+      )}
+      {results.data && (
+        <div className={`stack experiment-results${results.loading ? " loading" : ""}`}>
+          <ResultsView r={results.data} />
+        </div>
+      )}
       {deleting && (
         <Dialog
           labelledBy={deleteTitle}
@@ -1005,7 +1551,7 @@ const ExperimentDetail = ({ appId, experiment, days }: { appId: string; experime
           }}
         >
           <h2 id={deleteTitle}>{tr(`Delete "${current.name}"?`, `¿Borrar «${current.name}»?`)}</h2>
-          <p style={{ margin: 0 }}>
+          <p>
             {tr(
               "Only the experiment definition is deleted. The flag and the exposure events stay as they are.",
               "Solo se borra la definición del experimento. El flag y los eventos de exposición no cambian.",
@@ -1029,21 +1575,25 @@ const ExperimentDetail = ({ appId, experiment, days }: { appId: string; experime
 const ExperimentPage = ({ appId, id, editing, days }: { appId: string; id: string; editing: boolean; days: number }) => {
   const canWrite = useAccess().can("write");
   const isNew = id === "new";
-  const { data, error } = useApi<SavedExperiment>(isNew ? null : `${base(appId)}/${encodeURIComponent(id)}`);
-  if (isNew || editing) {
-    if (!canWrite)
-      return (
-        <div className="notice">
-          {tr(
-            "Only people who can edit can create or change experiments.",
-            "Solo quien puede editar puede crear o cambiar experimentos.",
-          )}
-        </div>
-      );
-    if (isNew) return <ExperimentEditor appId={appId} experiment={null} />;
-  }
-  if (error) return <div className="error-box">{error}</div>;
-  if (!data || data.id !== id) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+  const { data, error, reload } = useApi<SavedExperiment>(isNew ? null : `${base(appId)}/${encodeURIComponent(id)}`);
+  if ((isNew || editing) && !canWrite)
+    return (
+      <div className="notice">
+        {tr(
+          "Only people who can edit can create or change experiments.",
+          "Solo quien puede editar puede crear o cambiar experimentos.",
+        )}
+      </div>
+    );
+  if (isNew) return <ExperimentEditor appId={appId} experiment={null} />;
+  if (error)
+    return (
+      <>
+        <BackLink appId={appId} />
+        <Problem retry={reload}>{error}</Problem>
+      </>
+    );
+  if (!data || data.id !== id) return <Loading rows={4} height={72} />;
   return editing ? (
     <ExperimentEditor key={data.id} appId={appId} experiment={data} />
   ) : (
@@ -1051,51 +1601,75 @@ const ExperimentPage = ({ appId, id, editing, days }: { appId: string; id: strin
   );
 };
 
+// ───────── List ─────────
+
+const listColumns = (appId: string): Column<SavedExperiment>[] => [
+  {
+    key: "name",
+    label: tr("Experiment", "Experimento"),
+    render: (e) => (
+      <>
+        <a className="go" href={`#${experimentPath(appId, e.id)}`}>
+          {e.name}
+        </a>
+        {e.hypothesis && <p className="explore-detail">{e.hypothesis}</p>}
+      </>
+    ),
+  },
+  { key: "state", label: tr("State", "Estado"), render: (e) => stateText(e) },
+  { key: "key", label: "Flag", render: (e) => <code>{e.key}</code> },
+  { key: "goal", label: tr("Goal", "Objetivo"), render: (e) => <code>{e.goal}</code> },
+  { key: "variants", label: tr("Variants", "Variantes"), render: (e) => e.variants.map((v) => v.name).join(" / ") },
+];
+
 const ExperimentList = ({ appId }: { appId: string }) => {
   const canWrite = useAccess().can("write");
   const { data, error, reload } = useApi<{ experiments: SavedExperiment[] }>(base(appId));
-  const titleId = useId();
   const list = data?.experiments;
+  const running = tr("Running", "En curso");
+  const groups = [
+    { title: running, rows: list?.filter((e) => e.status === "running") },
+    { title: tr("Not started", "Sin empezar"), rows: list?.filter((e) => e.status === "draft") },
+    { title: tr("Finished", "Terminados"), rows: list?.filter((e) => e.status === "stopped") },
+  ];
   return (
-    <section className="card stack" aria-labelledby={titleId}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 id={titleId}>{tr("Experiments", "Experimentos")}</h2>
-        {canWrite && (
+    <>
+      {canWrite && (
+        <PageAction>
           <button type="button" className="primary" onClick={() => go(`/apps/${appId}/experiments/new`)}>
             {tr("New experiment", "Nuevo experimento")}
           </button>
-        )}
-      </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "A saved experiment keeps its flag, variants, expected split, goal and run dates, checks the traffic split and only calls a result when the data is mature.",
-          "Un experimento guardado conserva su flag, variantes, reparto esperado, objetivo y fechas, comprueba el reparto del tráfico y solo da un resultado cuando los datos son suficientes.",
-        )}
-      </p>
-      {error && (
-        <div className="error-box" role="alert">
-          {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
-        </div>
+        </PageAction>
       )}
-      {list && list.length === 0 && (
-        <div className="empty">{tr("No saved experiments yet.", "Todavía no hay experimentos guardados.")}</div>
+      {error && <Problem retry={reload}>{error}</Problem>}
+      {!data && !error && (
+        <Section title={running}>
+          <Loading rows={3} height={56} />
+        </Section>
       )}
-      {list && list.length > 0 && (
-        <ul className="stack" style={{ gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
-          {list.map((e) => (
-            <li key={e.id}>
-              <a href={`#${experimentPath(appId, e.id)}`}>
-                <strong>{e.name}</strong>
-              </a>{" "}
-              <span className="badge">{STATUS_LABEL[e.status]}</span>
-              <div className="muted small">
-                <code>{e.key}</code> → <code>{e.goal}</code> · {e.variants.map((v) => v.name).join(" / ")}
-              </div>
-            </li>
-          ))}
-        </ul>
+      {list?.length === 0 && (
+        <Section title={tr("Saved experiments", "Experimentos guardados")}>
+          <div className="empty">
+            <p>{tr("No saved experiments yet.", "Todavía no hay experimentos guardados.")}</p>
+            <p>
+              {tr(
+                "A saved experiment keeps its flag, variants, expected split, goal and run dates, checks the traffic split and only calls a result when the data is mature.",
+                "Un experimento guardado conserva su flag, variantes, reparto esperado, objetivo y fechas, comprueba el reparto del tráfico y solo da un resultado cuando los datos son suficientes.",
+              )}
+            </p>
+          </div>
+        </Section>
       )}
-    </section>
+      {groups.map(
+        ({ title, rows }) =>
+          rows &&
+          rows.length > 0 && (
+            <Section key={title} title={title} className="experiment-list">
+              <DataTable rows={rows} columns={listColumns(appId)} limit={10} />
+            </Section>
+          ),
+      )}
+    </>
   );
 };
 
@@ -1105,16 +1679,24 @@ const comparisonColumns: Column<ExperimentArm>[] = [
   {
     key: "variant",
     label: tr("Variant", "Variante"),
-    render: (a) => a.variant,
+    render: (a) => <VariantName name={a.variant} control={a.isControl ?? false} />,
     value: (a) => a.variant,
     extra: [{ label: tr("Control", "Control"), value: (a) => a.isControl ?? false }],
   },
-  { key: "converted", label: tr("Converted", "Convertidos"), render: (a) => a.converted, value: (a) => a.converted },
-  { key: "users", label: tr("Users", "Usuarios"), render: (a) => a.users, value: (a) => a.users },
+  {
+    key: "converted",
+    label: tr("Converted", "Convertidos"),
+    num: true,
+    render: (a) => int(a.converted),
+    value: (a) => a.converted,
+  },
+  { key: "users", label: tr("Users", "Usuarios"), num: true, render: (a) => int(a.users), value: (a) => a.users },
   {
     key: "rate",
-    label: ratioHeader(tr("Conversion", "Conversión")),
-    render: (a) => pct(a.rate),
+    label: tr("Conversion (95% interval)", "Conversión (intervalo del 95 %)"),
+    num: true,
+    render: (a) => tr(`${pct(a.rate)} (${pct(a.low)} to ${pct(a.high)})`, `${pct(a.rate)} (de ${pct(a.low)} a ${pct(a.high)})`),
+    csvLabel: ratioHeader(tr("Conversion", "Conversión")),
     value: (a) => a.rate,
     extra: [
       { label: ratioHeader(tr("Conversion CI 95% low", "Conversión IC 95 % inferior")), value: (a) => a.low },
@@ -1123,13 +1705,17 @@ const comparisonColumns: Column<ExperimentArm>[] = [
   },
   {
     key: "revenue",
-    label: usdHeader(tr("Net revenue", "Ingresos netos")),
+    label: tr("Net revenue", "Ingresos netos"),
+    num: true,
+    csvLabel: usdHeader(tr("Net revenue", "Ingresos netos")),
     render: (a) => money(a.revenue),
     value: (a) => a.revenue,
   },
   {
     key: "arpu",
-    label: usdHeader(tr("Revenue per user", "Ingresos por usuario")),
+    label: tr("Revenue per user", "Ingresos por usuario"),
+    num: true,
+    csvLabel: usdHeader(tr("Revenue per user", "Ingresos por usuario")),
     render: (a) => money(a.arpu),
     value: (a) => a.arpu,
   },
@@ -1137,22 +1723,25 @@ const comparisonColumns: Column<ExperimentArm>[] = [
 
 const AdHoc = ({ app, days }: Pick<TabProps, "app" | "days">) => {
   const [query, setQuery] = useState("");
-  const { data, error, loading } = useApi<ExperimentResult[]>(
+  const { data, error, loading, reload } = useApi<ExperimentResult[]>(
     query ? `/api/apps/${app.id}/experiments?days=${days}&${query}` : null,
   );
-  const comparisons = (data ?? []).filter((r) => r.vsControl);
+  const comparisons = comparedArms(data ?? []);
+  const scale = intervalScale(comparisons.map((r) => r.vsControl));
   const crossovers = (data ?? []).reduce((sum, r) => sum + (r.crossovers ?? 0), 0);
   return (
-    <section className="stack card">
-      <h2>{tr("Quick comparison", "Comparación rápida")}</h2>
-      <p>
+    <details className="sec experiment-compare">
+      <summary>
+        <h2>{tr("Compare any two groups", "Comparar dos grupos cualesquiera")}</h2>
+      </summary>
+      <p className="explore-prose">
         {tr(
           "Compare any flag without saving an experiment. Conversions and production revenue count from each user’s first exposure in the run. Without a run start, the first exposure ever must fall within the selected period. When you reuse a flag key, set the run start so earlier participants join the new run.",
           "Compara cualquier flag sin guardar un experimento. Se atribuyen las conversiones y los ingresos de producción desde la primera exposición de cada usuario en la ejecución. Sin inicio de ejecución, la primera exposición debe caer en el período elegido. Si reutilizas una clave, indica el inicio para que los participantes anteriores entren en la nueva ejecución.",
         )}
       </p>
       <form
-        className="row"
+        className="experiment-compare-form"
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
@@ -1167,88 +1756,71 @@ const AdHoc = ({ app, days }: Pick<TabProps, "app" | "days">) => {
           setQuery(params.toString());
         }}
       >
-        <input name="key" aria-label="Flag" placeholder="paywall_v2" required />
-        <input
-          name="goal"
-          aria-label={tr("Conversion event", "Evento de conversión")}
-          placeholder="purchase_completed"
-          required
-        />
-        <input name="control" aria-label={tr("Control variant", "Variante de control")} placeholder="control" />
-        <label className="row">
-          <span className="muted">{tr("Run start", "Inicio")}</span>
-          <input name="start" type="datetime-local" aria-label={tr("Run start", "Inicio de la ejecución")} />
+        <label className="field">
+          <span>Flag</span>
+          <input name="key" placeholder="paywall_v2" required />
         </label>
-        <label className="row">
-          <span className="muted">{tr("Run end", "Fin")}</span>
-          <input name="end" type="datetime-local" aria-label={tr("Run end", "Fin de la ejecución")} />
+        <label className="field">
+          <span>{tr("Conversion event", "Evento de conversión")}</span>
+          <input name="goal" placeholder="purchase_completed" required />
         </label>
-        <label className="row">
-          <span className="muted">{tr("Window", "Ventana")}</span>
-          <input
-            name="windowHours"
-            type="number"
-            min={1}
-            max={8760}
-            style={{ width: 80 }}
-            aria-label={tr("Conversion window in hours", "Ventana de conversión en horas")}
-          />
-          <span className="muted">{tr("hours", "horas")}</span>
+        <label className="field">
+          <span>{tr("Control variant", "Variante de control")}</span>
+          <input name="control" placeholder="control" />
+        </label>
+        <label className="field">
+          <span>{tr("Run start", "Inicio de la ejecución")}</span>
+          <input name="start" type="datetime-local" />
+        </label>
+        <label className="field">
+          <span>{tr("Run end", "Fin de la ejecución")}</span>
+          <input name="end" type="datetime-local" />
+        </label>
+        <label className="field">
+          <span>{tr("Conversion window in hours", "Ventana de conversión en horas")}</span>
+          <input name="windowHours" type="number" min={1} max={8760} />
         </label>
         <button className="primary">{tr("Compare", "Comparar")}</button>
       </form>
-      {error && <div className="error-box">{error}</div>}
-      {data && !error && (
-        <div className="row">
-          <span className="spacer" />
-          <CsvButton
-            report={`comparison-${new URLSearchParams(query).get("key") ?? ""}`}
-            title={tr("Quick comparison", "Comparación rápida")}
-            columns={comparisonColumns}
-            rows={data}
-            disabled={loading}
-          />
+      {error && <Problem retry={reload}>{error}</Problem>}
+      {query && !data && !error && <Loading rows={2} />}
+      {data?.length === 0 && <p className="empty">{tr("No exposures in this period.", "Sin exposiciones para este período.")}</p>}
+      {data && data.length > 0 && !error && (
+        <div className={`stack${loading ? " loading" : ""}`}>
+          <div className="tools experiment-tools">
+            <CsvButton
+              report={`comparison-${new URLSearchParams(query).get("key") ?? ""}`}
+              title={tr("Quick comparison", "Comparación rápida")}
+              columns={comparisonColumns}
+              rows={data}
+              disabled={loading}
+            />
+          </div>
+          <DataTable rows={data} columns={comparisonColumns} />
+          {comparisons.map((r) => (
+            <VersusControl key={r.variant} variant={r.variant} c={r.vsControl} scale={scale} />
+          ))}
+          {crossovers > 0 && (
+            <p className="sub">
+              {crossovers}{" "}
+              {tr(
+                "users later saw another variant. They stay in their first variant; check the assignment if this number is large.",
+                "usuarios vieron después otra variante. Se quedan en la primera; revisa la asignación si la cifra es alta.",
+              )}
+            </p>
+          )}
+          {comparisons.length > 0 && (
+            <p className="sub explore-prose">
+              {tr(
+                "A quick comparison has no expected split and no verdict. Save an experiment to get the split check and a verdict that waits for mature data. Intervals assume random assignment, a fixed horizon and no correction for repeated looks or several variants.",
+                "Una comparación rápida no tiene reparto esperado ni veredicto. Guarda un experimento para comprobar el reparto y obtener un veredicto que espera a tener datos suficientes. Los intervalos suponen asignación aleatoria, horizonte fijo y ninguna corrección por revisiones repetidas o varias variantes.",
+              )}
+            </p>
+          )}
         </div>
       )}
-      {data?.length === 0 && <p>{tr("No exposures in this period.", "Sin exposiciones para este período.")}</p>}
-      {data?.map((r) => (
-        <article key={r.variant} className="stack">
-          <h3>
-            {r.variant}
-            {r.isControl && ` (${tr("control", "control")})`} · {pct(r.rate)}
-          </h3>
-          <meter min={0} max={1} value={r.rate} style={{ width: "100%" }} />
-          <div>
-            {r.converted} {tr("of", "de")} {r.users} {tr("users · 95% Wilson CI", "usuarios · IC 95 % de Wilson")} {pct(r.low)} –{" "}
-            {pct(r.high)}
-          </div>
-          <div>
-            {money(r.revenue)} {tr("net ·", "netos ·")} {money(r.arpu)} {tr("per user", "por usuario")}
-          </div>
-        </article>
-      ))}
-      {comparisons.map((r) => (
-        <VersusControl key={r.variant} variant={r.variant} c={r.vsControl as Comparison} />
-      ))}
-      {crossovers > 0 && (
-        <p className="muted">
-          {crossovers}{" "}
-          {tr(
-            "users later saw another variant. They stay in their first variant; check the assignment if this number is large.",
-            "usuarios vieron después otra variante. Se quedan en la primera; revisa la asignación si la cifra es alta.",
-          )}
-        </p>
-      )}
-      {comparisons.length > 0 && (
-        <p className="muted">
-          {tr(
-            "A quick comparison has no expected split and no verdict. Save an experiment to get the split check and a verdict that waits for mature data. Intervals assume random assignment, a fixed horizon and no correction for repeated looks or several variants.",
-            "Una comparación rápida no tiene reparto esperado ni veredicto. Guarda un experimento para comprobar el reparto y obtener un veredicto que espera a tener datos suficientes. Los intervalos suponen asignación aleatoria, horizonte fijo y ninguna corrección por revisiones repetidas o varias variantes.",
-          )}
-        </p>
-      )}
       <Definitions inline metrics={["experimentConversion", "experimentDifference"]} />
-    </section>
+    </details>
   );
 };
 

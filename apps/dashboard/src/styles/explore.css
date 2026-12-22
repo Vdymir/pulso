@@ -220,3 +220,298 @@ h3.report-kpi {
     padding: 8px 12px 12px;
   }
 }
+
+/* ───────── Experiments ───────── */
+
+.explore-form {
+  display: grid;
+  gap: 24px;
+}
+/* A question of a long form at the left, its fields at the right. */
+.explore-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.explore-group > :first-child {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.explore-group-fields {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.explore-group-fields > .field {
+  max-width: 340px;
+}
+.explore-group-fields > .field.long {
+  max-width: 480px;
+}
+.explore-prose {
+  max-width: 80ch;
+}
+.experiment-variant,
+.experiment-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.experiment-variant > .field:first-child {
+  flex: 0 1 220px;
+}
+.experiment-weight {
+  width: 88px;
+}
+.experiment-variant > .choice {
+  align-items: center;
+  min-height: 34px;
+}
+.experiment-variant > .choice input {
+  margin: 0;
+}
+
+/* The groups of the list are read as one table, so their columns line up. */
+@media (min-width: 901px) {
+  .experiment-list th {
+    width: 15%;
+  }
+  .experiment-list th:first-child {
+    width: 36%;
+  }
+  .experiment-list th:nth-child(2) {
+    width: 19%;
+  }
+}
+.experiment-call {
+  max-width: 64ch;
+  padding: 4px 0 16px;
+  font: 560 20px/28px var(--sans);
+}
+.experiment-effects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 48px;
+  padding-bottom: 20px;
+}
+.experiment-effect + .experiment-effect {
+  margin-top: 12px;
+}
+.experiment-why {
+  display: grid;
+  gap: 6px;
+  max-width: 80ch;
+}
+.experiment-why ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.experiment-results > :last-child {
+  margin-top: 0;
+}
+.experiment-foot {
+  max-width: 80ch;
+  margin-top: 12px;
+}
+.experiment-plain {
+  font-weight: 400;
+}
+.experiment-split {
+  display: grid;
+  gap: 12px;
+}
+.experiment-split > p {
+  max-width: 80ch;
+}
+.experiment-split th {
+  border-color: var(--control);
+}
+.experiment-split table:not(.cohort) tbody tr:hover td {
+  background: none;
+}
+:is(.experiment-exact, .experiment-guardrails details, .experiment-compare) > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+:is(.experiment-exact, .experiment-guardrails details) > summary {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 520;
+}
+.experiment-exact {
+  margin-top: 12px;
+}
+.experiment-exact h3 {
+  margin-top: 20px;
+}
+
+/* A 95% interval: a scale with a mark at zero, a bar, the best estimate and both ends as text. */
+.interval {
+  position: relative;
+  min-width: 180px;
+  height: 42px;
+  background: linear-gradient(var(--rule), var(--rule)) 0 12px / 100% 1px no-repeat;
+}
+.interval > * {
+  position: absolute;
+}
+.interval-zero {
+  top: 0;
+  height: 24px;
+  border-left: 1.5px solid var(--ink);
+}
+.interval-line {
+  top: 10px;
+  height: 5px;
+  background: var(--ghost);
+}
+.interval-point {
+  top: 6px;
+  width: 13px;
+  height: 13px;
+  margin-left: -6px;
+  border: 2px solid var(--sheet);
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+.interval.good .interval-line {
+  background: color-mix(in srgb, var(--trace) 55%, var(--sheet));
+}
+.interval.good .interval-point {
+  background: var(--trace);
+}
+.interval.bad .interval-line {
+  background: color-mix(in srgb, var(--critical) 55%, var(--sheet));
+}
+.interval.bad .interval-point {
+  background: var(--critical);
+}
+.interval em {
+  top: 24px;
+  color: var(--ink-2);
+  font: 400 12px/16px var(--sans);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* The two ends are close together: their figures open outwards. */
+.interval.tight em:first-of-type {
+  transform: translateX(calc(-100% + 4px));
+}
+.interval.tight em:last-of-type {
+  transform: translateX(-4px);
+}
+
+.experiment-guardrails .wide {
+  width: 38%;
+}
+.experiment-guardrails > tbody > tr > td.wide {
+  padding-right: 32px;
+}
+.experiment-guardrails > tbody > tr:not(.exact) > td {
+  border-bottom: 0;
+}
+.experiment-guardrails > tbody > tr > td:not(.wide) {
+  padding-top: 12px;
+}
+.experiment-guardrails > tbody > tr.exact > td {
+  padding-top: 0;
+  border-bottom-color: var(--rule);
+}
+.experiment-guardrails > tbody > tr:hover > td {
+  background: none;
+}
+.experiment-guardrails .tools {
+  justify-content: flex-end;
+  margin-right: 0;
+}
+.experiment-wide {
+  color: var(--ink-2);
+}
+.experiment-compare > summary h2 {
+  display: inline;
+}
+.experiment-compare > :not(summary) {
+  margin-top: 16px;
+}
+.experiment-compare-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  max-width: 800px;
+}
+.experiment-compare-form > button {
+  justify-self: start;
+}
+.experiment-versus {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+}
+.experiment-tools {
+  justify-content: flex-end;
+}
+
+@media (forced-colors: active) {
+  .interval {
+    border-bottom: 1px solid GrayText;
+  }
+  .interval-line,
+  .interval-point {
+    background: CanvasText;
+  }
+}
+
+@media (max-width: 900px) {
+  .explore-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explore-group-fields > .field,
+  .explore-group-fields > .field.long {
+    max-width: none;
+  }
+  .experiment-effects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .experiment-variant > .choice {
+    min-height: 44px;
+  }
+  .experiment-compare-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .experiment-dates > .field {
+    flex: 1 1 100%;
+  }
+  .experiment-guardrails > tbody {
+    border-bottom: 1px solid var(--rule);
+  }
+  table.experiment-guardrails > tbody > tr {
+    border-bottom: 0;
+  }
+  table.experiment-guardrails > tbody > tr.exact {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 0;
+  }
+  table.experiment-guardrails > tbody > tr > td.wide {
+    grid-column: 1 / -1;
+    order: 1;
+    width: auto;
+    margin-top: 4px;
+    padding: 0;
+  }
+  table.experiment-guardrails > tbody > tr > td.wide::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+  table.experiment-guardrails > tbody > tr > td:not(.wide) {
+    padding: 0;
+  }
+  table.experiment-guardrails > tbody > tr > td:empty,
+  .experiment-wide {
+    display: none;
+  }
+}
