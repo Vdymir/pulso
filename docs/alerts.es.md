@@ -117,6 +117,8 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
   -d '{"name":"Sin crashes 99,5 %","kind":"crash_free","destinations":["slack-alertas"],"threshold":99.5,"windowHours":24,"minSessions":200}'
 ```
 
+`GET /api/apps/:appId/alerts` devuelve también las últimas 50 notificaciones en `deliveries`. Su `summary` está en inglés; añade `?locale=es` para leerlo en español, sea cual sea el idioma de cada destino.
+
 `kind` es `new_issue` o `regression` (con `fatalOnly` opcional), `crash_free` (con `threshold`, `windowHours` y `minSessions`), o `metric` (con `metric`, `condition`, `threshold` y, opcionalmente, `eventName`, `windowHours` y `minBaseline`).
 
 ## Reglas de métrica

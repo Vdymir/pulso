@@ -110,6 +110,8 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
   -d '{"name":"Crash-free 99.5%","kind":"crash_free","destinations":["slack-alerts"],"threshold":99.5,"windowHours":24,"minSessions":200}'
 ```
 
+`GET /api/apps/:appId/alerts` also returns the last 50 notifications in `deliveries`. Their `summary` is in English; add `?locale=es` to read it in Spanish, whatever language each destination uses.
+
 `kind` is `new_issue` or `regression` (with optional `fatalOnly`), `crash_free` (with `threshold`, `windowHours` and `minSessions`), or `metric` (with `metric`, `condition`, `threshold`, and optionally `eventName`, `windowHours` and `minBaseline`).
 
 ## Metric rules

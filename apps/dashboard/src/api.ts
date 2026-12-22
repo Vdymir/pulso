@@ -425,6 +425,7 @@ export interface AlertDelivery {
   lastError: string | null;
   createdAt: number;
   sentAt: number | null;
+  /** In the language the request asked for with `locale`. */
   summary: string | null;
 }
 
