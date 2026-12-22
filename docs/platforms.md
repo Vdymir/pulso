@@ -2,15 +2,15 @@
 
 All clients use [Protocol v1](../protocol/README.md). Start with a test app and a public key. Use HTTPS and separate keys for different environments. Open SDK Health in the app dashboard to inspect delivery by client and version. Ingestion counters describe requests reaching the server. Offline queues remain invisible until they connect.
 
-| Target                           | Local integration                                                                                                               |
+| Target                           | Integration                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | React Native, Expo, web, Node.js | [JavaScript guide](integrations.md)                                                                                             |
-| Apple platforms                  | Add sdks/swift as a local Swift package and import Pulso. Await actor methods.                                                  |
+| Apple platforms                  | Add the Swift package https://github.com/Vdymir/pulso, from 0.9.0, and import Pulso. Await actor methods.                       |
 | Android                          | Include sdks/kotlin as a composite Gradle build. Pass filesDir for persistence and close the client at the end of its lifetime. |
 | Flutter mobile                   | Add sdks/flutter as a path dependency. Initialize the binding before Pulso.create and register navigatorObserver.               |
 | Kotlin Multiplatform             | [Host adapters for JVM and iOS](../sdks/kotlin-multiplatform/README.md)                                                         |
 
-The new clients are source integrations. See [samples](../examples/README.md) for initialization and lifecycle calls. Swift, Android, Flutter and Kotlin Multiplatform share the JavaScript feature set: sessions, identity, granular consent, redaction, route normalization, sampling, flags and experiments with debug overrides, an event inspector, breadcrumbs and errors, performance spans, offline feedback, headless surveys, RevenueCat identity, subscription changes and purchase wrappers. Send revenue through the server webhook. The visual JavaScript debugger panel is web and React Native only; the other clients expose the same data through inspect. Obtain required consent before initializing tracking. Use reset on logout. Avoid sensitive properties.
+The Kotlin, Flutter and Kotlin Multiplatform clients are source integrations. See [samples](../examples/README.md) for initialization and lifecycle calls. Swift, Android, Flutter and Kotlin Multiplatform share the JavaScript feature set: sessions, identity, granular consent, redaction, route normalization, sampling, flags and experiments with debug overrides, an event inspector, breadcrumbs and errors, performance spans, offline feedback, headless surveys, RevenueCat identity, subscription changes and purchase wrappers. Send revenue through the server webhook. The visual JavaScript debugger panel is web and React Native only; the other clients expose the same data through inspect. Obtain required consent before initializing tracking. Use reset on logout. Avoid sensitive properties.
 
 ## Retries and rate limits
 

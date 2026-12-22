@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { auditPackage, checkVersions, REPOSITORY } from "./release.mjs";
+import { auditPackage, checkSwiftManifests, checkVersions, REPOSITORY } from "./release.mjs";
 
 const dirs = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -97,6 +97,15 @@ test("the repository declares one version, and tags must match it", () => {
   expect(checkVersions()).toEqual([]);
   expect(checkVersions("v99.0.0")).toContain("packages/sdk/package.json: 0.8.0, expected 99.0.0 from v99.0.0");
   expect(checkVersions("release-1")).toContain("release-1: tags look like v1.2.3");
+});
+
+test("both Swift manifests support the same systems", () => {
+  expect(checkSwiftManifests()).toEqual([]);
+  const manifest = (system) =>
+    `// swift-tools-version: 5.9\nplatforms: [${system}],\nproducts: [.library(name: "Pulso", targets: ["Pulso"])]`;
+  expect(checkSwiftManifests(manifest(".iOS(.v15)"), manifest(".iOS(.v16)"))).toEqual([
+    "Package.swift: platforms: [.iOS(.v15)], but sdks/swift has platforms: [.iOS(.v16)]",
+  ]);
 });
 
 test("packed modules cannot import files outside the package", () => {
