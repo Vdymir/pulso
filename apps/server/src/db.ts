@@ -582,8 +582,15 @@ const allowMetricRules = (db: DB) => {
   }
 };
 
+/**
+ * How long a connection waits for a lock instead of failing at once. Query workers only read, but SQLite takes the
+ * write lock for a few milliseconds while they open, read or close the database.
+ */
+const BUSY_TIMEOUT = "PRAGMA busy_timeout = 5000";
+
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
+  db.exec(BUSY_TIMEOUT);
   db.exec(SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
@@ -597,17 +604,16 @@ export const openDb = (path: string): DB => {
   return db;
 };
 
-/** A second connection to a database that `openDb` already prepared. It waits for a lock instead of failing at once. */
+/** A second connection to a database that `openDb` already prepared. */
 export const openReadOnly = (path: string): DB => {
   const db = new DatabaseSync(path);
   // Not `readOnly: true`: SQLite cannot open a WAL database that way while its -shm file does not exist.
-  db.exec("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000");
+  db.exec(`PRAGMA query_only = ON; ${BUSY_TIMEOUT}`);
   return db;
 };
 
-/** Ejecuta `fn` en una transacción (rollback si lanza). */
-export const tx = <T>(db: DB, fn: () => T): T => {
-  db.exec("BEGIN");
+const transaction = <T>(db: DB, begin: string, fn: () => T): T => {
+  db.exec(begin);
   try {
     const result = fn();
     db.exec("COMMIT");
@@ -617,6 +623,15 @@ export const tx = <T>(db: DB, fn: () => T): T => {
     throw e;
   }
 };
+
+/**
+ * Runs `fn` in a transaction that writes, and rolls it back when it throws. It takes the write lock first, because
+ * SQLite does not wait for it in a transaction that has already read.
+ */
+export const tx = <T>(db: DB, fn: () => T): T => transaction(db, "BEGIN IMMEDIATE", fn);
+
+/** Runs queries that must all see the same moment. It takes no write lock, so query workers can use it. */
+export const snapshot = <T>(db: DB, fn: () => T): T => transaction(db, "BEGIN", fn);
 
 export const json = (value: unknown): string | null => (value === undefined || value === null ? null : JSON.stringify(value));
 
