@@ -44,13 +44,14 @@ export const list = (joined: string | null | undefined) => {
   return items.length ? items.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).join(", ") : "—";
 };
 
+/** How long ago something happened. The number never wraps away from its unit. */
 export const ago = (ts: number | null | undefined, now = Date.now()) => {
   if (!ts) return "—";
   const s = (now - ts) / 1000;
   if (s < 60) return tr("just now", "hace un momento");
-  if (s < 3600) return tr(`${Math.round(s / 60)} min ago`, `hace ${Math.round(s / 60)} min`);
-  if (s < 86400) return tr(`${Math.round(s / 3600)} h ago`, `hace ${Math.round(s / 3600)} h`);
-  return tr(`${Math.round(s / 86400)} d ago`, `hace ${Math.round(s / 86400)} d`);
+  if (s < 3600) return tr(`${Math.round(s / 60)}\u00a0min ago`, `hace ${Math.round(s / 60)}\u00a0min`);
+  if (s < 86400) return tr(`${Math.round(s / 3600)}\u00a0h ago`, `hace ${Math.round(s / 3600)}\u00a0h`);
+  return tr(`${Math.round(s / 86400)}\u00a0d ago`, `hace ${Math.round(s / 86400)}\u00a0d`);
 };
 
 /** Net revenue of a day: its sales plus its refunds, which come as negative amounts. */
