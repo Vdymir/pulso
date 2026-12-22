@@ -4,6 +4,7 @@
 
 .explore-intro {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .explore-back {
@@ -36,6 +37,9 @@
 button.explore-danger,
 button.explore-danger:hover {
   color: var(--critical);
+}
+.explore-lead > .level {
+  white-space: normal;
 }
 .explore-lead {
   max-width: 72ch;
@@ -804,4 +808,220 @@ h3.report-kpi {
 .attribution-note {
   max-width: 80ch;
   margin-top: 12px;
+}
+
+/* ───────── Users, sessions and cohorts ───────── */
+
+.user-search {
+  flex: 0 1 340px;
+}
+.user-facts {
+  margin-top: 16px;
+}
+.user-export-error {
+  flex-basis: 100%;
+  order: 1;
+}
+
+/* One mark per session along 30 days. */
+.strip {
+  margin: 4px 0 16px;
+}
+.strip figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-weight: 560;
+}
+.strip-track {
+  position: relative;
+  height: 36px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.strip-track > span {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 20px;
+  margin-left: -2px;
+  background: var(--trace);
+}
+.strip-track > span.crash {
+  z-index: 1;
+  width: 3px;
+  height: 34px;
+  background: var(--critical);
+}
+.strip-axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* What happened, one row each: when, what kind, what it was. */
+.feed,
+.cohort-links,
+.cohort-live ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feed > li {
+  display: grid;
+  grid-template-columns: 64px 116px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.feed > li.crash {
+  background: var(--critical-wash);
+}
+.feed > li.crash .feed-kind {
+  color: var(--critical);
+  font-weight: 560;
+}
+.feed time {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.feed-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.feed-kind svg {
+  flex: none;
+}
+.feed-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feed-text code.explore-detail {
+  max-width: 96ch;
+}
+.feed-session {
+  font-size: 13px;
+}
+.feed-day + .feed-day {
+  margin-top: 20px;
+}
+.feed-day h3 {
+  padding: 0 8px 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.feed-day h3::first-letter {
+  text-transform: uppercase;
+}
+.feed-more {
+  margin-top: 8px;
+}
+
+.cohort-links > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.cohort-definition {
+  max-width: 80ch;
+  padding: 12px 0 16px;
+}
+.cohort-definition ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* The definition at the left and who it matches at the right, always in sight. */
+.cohort-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: start;
+  gap: 20px 32px;
+}
+.cohort-form > :is(h2, .cohort-end) {
+  grid-column: 1 / -1;
+}
+.cohort-fields,
+.cohort-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.cohort-end {
+  gap: 12px;
+}
+.cohort-live {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 8px;
+  padding-left: 24px;
+  border-left: 1px solid var(--rule);
+}
+.cohort-count {
+  font-size: 18px;
+  font-weight: 620;
+  line-height: 26px;
+}
+.cohort-live li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 13px;
+}
+.cohort-live li a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cohort-live li span {
+  white-space: nowrap;
+}
+.cohort-form .explore-rule {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-soft);
+}
+.cohort-form .explore-rule-name {
+  min-width: 92px;
+}
+
+@media (max-width: 1100px) {
+  .cohort-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cohort-live {
+    position: static;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--rule);
+    border-left: 0;
+  }
+}
+@media (max-width: 900px) {
+  .user-search {
+    flex: 1 1 100%;
+  }
+  .cohort-list td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .feed > li {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    padding-inline: 0;
+  }
+  .feed > li.crash {
+    padding-inline: 8px;
+    margin-inline: -8px;
+  }
+  .feed-text {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+  .feed-day h3 {
+    padding-inline: 0;
+  }
 }
