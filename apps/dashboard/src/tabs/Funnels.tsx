@@ -1,7 +1,5 @@
-import "./metrics.css";
-import { tr } from "../locale.ts";
-import { useEffect, useState } from "react";
-import type { TabProps } from "../AppView.tsx";
+import "../styles/explore.css";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   api,
   type EventStat,
@@ -11,12 +9,15 @@ import {
   type FunnelStep,
   type PropertyFilter,
 } from "../api.ts";
-import { ChartCard, type Column, DataTable } from "../charts.tsx";
+import type { TabProps } from "../AppView.tsx";
+import { type Column, DataTable } from "../charts.tsx";
 import { CsvButton, ratioHeader } from "../CsvButton.tsx";
 import { type DayRange, lastDays } from "../csv.ts";
-import { int, pct, seconds } from "../format.ts";
-import { useApi, useStored } from "../hooks.ts";
 import { Definitions } from "../definitions.tsx";
+import { counted, int, pct, platformName, seconds } from "../format.ts";
+import { useApi, useStored } from "../hooks.ts";
+import { locale, tr } from "../locale.ts";
+import { Loading, Section } from "../section.tsx";
 import { PathsCard } from "./Paths.tsx";
 import { FilterEditor, filterBody, filterReady } from "./PropertyFilters.tsx";
 
@@ -28,73 +29,231 @@ type Saved = {
   mode?: FunnelMode;
   breakdown?: FunnelBreakdownBy | "";
 };
+/** What was calculated, with the definition it belongs to: the one on screen may have changed since. */
+type Result = { steps: FunnelStep[]; split: FunnelBreakdown | null; range: DayRange; of: Saved };
+
+const MAX_STEPS = 10;
 
 const segmentLabel = (by: FunnelBreakdownBy, value: string) =>
-  value === "unknown" ? tr("Unknown", "Desconocido") : by === "app_version" ? `v${value}` : value;
+  value === "unknown" ? tr("Unknown", "Desconocido") : by === "app_version" ? `v${value}` : platformName(value);
+
+const whereOf = (saved: Saved, i: number) => saved.where?.[i] ?? [];
+
+const isReady = (saved: Saved) =>
+  saved.steps.length >= 2 && saved.steps.every(Boolean) && saved.steps.every((_, i) => whereOf(saved, i).every(filterReady));
+
+/**
+ * How many people did not go on after each step but the last. In an open funnel people also enter at later steps, so the
+ * loss is counted from those who went on and not from the size of the next step.
+ */
+export const losses = (steps: readonly FunnelStep[]) =>
+  steps.slice(1).map((next, i) => {
+    const users = steps[i]?.users ?? 0;
+    return Math.max(0, users - Math.round(users * (next.stepConversion ?? 0)));
+  });
+
+/** The step that loses the most people, or -1 when there is nothing to compare or nobody left. */
+export const biggestLoss = (lost: readonly number[]) => {
+  const most = Math.max(0, ...lost);
+  return lost.length > 1 && most > 0 ? lost.indexOf(most) : -1;
+};
+
+const stepColumns: Column<FunnelStep>[] = [
+  { key: "n", label: tr("Step", "Paso"), render: (r) => r.name, value: (r) => r.name },
+  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
+  {
+    key: "c",
+    label: tr("Overall conversion", "Conversión total"),
+    num: true,
+    render: (r) => pct(r.conversion),
+    csvLabel: ratioHeader(tr("Overall conversion", "Conversión total")),
+    value: (r) => r.conversion,
+  },
+  {
+    key: "s",
+    label: tr("From previous step", "Desde el paso anterior"),
+    num: true,
+    render: (r) => pct(r.stepConversion),
+    csvLabel: ratioHeader(tr("From previous step", "Desde el paso anterior")),
+    value: (r) => r.stepConversion,
+  },
+  {
+    key: "t",
+    label: tr("Median time", "Tiempo mediano"),
+    num: true,
+    render: (r) => seconds(r.medianSecFromPrev),
+    csvLabel: `${tr("Median time", "Tiempo mediano")} (s)`,
+    value: (r) => r.medianSecFromPrev,
+  },
+];
+
+/** The steps as bars from one left edge, with what is lost between each pair. */
+const Steps = ({ steps, of }: { steps: FunnelStep[]; of: Saved }) => {
+  const lost = losses(steps);
+  const worst = biggestLoss(lost);
+  return (
+    <ol className="funnel">
+      {steps.map((step, i) => {
+        const left = lost[i];
+        const next = steps[i + 1];
+        const filters = whereOf(of, i).length;
+        return (
+          <li key={i}>
+            <div className="funnel-row">
+              <span className="name">
+                {i + 1}. {step.name}
+                {filters > 0 && <span className="muted"> · {tr("filtered", "filtrado")}</span>}
+              </span>
+              <span className="funnel-track">
+                <span className="bar" style={{ width: `${Math.max((step.conversion ?? 0) * 100, 0.3)}%` }} />
+              </span>
+              <span className="funnel-users">{counted(step.users, tr("user", "usuario"), tr("users", "usuarios"))}</span>
+              <span className="funnel-share">{pct(step.conversion)}</span>
+            </div>
+            {next && left !== undefined && (
+              <p className={`funnel-gap${i === worst ? " worst" : ""}`}>
+                <strong>
+                  {left === 0
+                    ? tr("Nobody left here", "Nadie se fue aquí")
+                    : i === worst
+                      ? tr(`Biggest loss: ${int(left)} left here`, `La mayor pérdida: aquí se van ${int(left)}`)
+                      : tr(`${int(left)} left here`, left === 1 ? "Aquí se va 1" : `Aquí se van ${int(left)}`)}
+                </strong>
+                <span>
+                  {tr(`${pct(next.stepConversion)} went on`, `Sigue el ${pct(next.stepConversion)}`)}
+                  {next.medianSecFromPrev !== null &&
+                    tr(`, in ${seconds(next.medianSecFromPrev)} (median)`, `, en ${seconds(next.medianSecFromPrev)} (mediana)`)}
+                </span>
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+/** Who counts, how long they have and how the result is split, as one sentence. */
+const Options = ({ saved, setSaved }: { saved: Saved; setSaved: (saved: Saved) => void }) => {
+  const entry = (
+    <select
+      value={saved.mode ?? "closed"}
+      aria-label={tr("Entry", "Entrada")}
+      onChange={(e) => setSaved({ ...saved, mode: e.target.value as FunnelMode })}
+    >
+      <option value="closed">{tr("at step 1", "en el paso 1")}</option>
+      <option value="open">{tr("at any step", "en cualquier paso")}</option>
+    </select>
+  );
+  const hours = (
+    <input
+      type="number"
+      className="explore-number"
+      min={1}
+      max={2160}
+      value={saved.windowHours}
+      aria-label={tr("Window, in hours", "Ventana, en horas")}
+      onChange={(e) => setSaved({ ...saved, windowHours: Number(e.target.value) || 24 })}
+    />
+  );
+  const split = (
+    <select
+      value={saved.breakdown ?? ""}
+      aria-label={tr("Breakdown", "Desglose")}
+      onChange={(e) => setSaved({ ...saved, breakdown: e.target.value as FunnelBreakdownBy | "" })}
+    >
+      <option value="">{tr("no breakdown", "sin desglose")}</option>
+      <option value="platform">{tr("a breakdown by platform", "con desglose por plataforma")}</option>
+      <option value="app_version">{tr("a breakdown by app version", "con desglose por versión de la app")}</option>
+    </select>
+  );
+  return locale === "es" ? (
+    <div className="explore-sentence">
+      <span>Cuenta a quienes empiezan</span> {entry} <span>y llegan al final en</span> {hours} <span>horas,</span> {split}
+    </div>
+  ) : (
+    <div className="explore-sentence">
+      <span>Count users who start</span> {entry} <span>and finish within</span> {hours} <span>hours, with</span> {split}
+    </div>
+  );
+};
 
 export const FunnelsTab = ({ app, days }: TabProps) => {
   const events = useApi<{ track: EventStat[]; screen: EventStat[] }>(`/api/apps/${app.id}/events?days=90`);
   const [saved, setSaved] = useStored<Saved>(`pulso:funnel:${app.id}`, { steps: ["", ""], windowHours: 24 });
-  const [result, setResult] = useState<FunnelStep[] | null>(null);
-  const [split, setSplit] = useState<FunnelBreakdown | null>(null);
-  const [range, setRange] = useState<DayRange>();
+  const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const ready = isReady(saved);
+  const [open, setOpen] = useState(!ready);
+  const summary = useRef<HTMLElement>(null);
   const names = [...new Set([...(events.data?.track ?? []), ...(events.data?.screen ?? [])].map((e) => e.name))].sort();
   const steps = saved.steps;
-  const mode = saved.mode ?? "closed";
-  const breakdown = saved.breakdown ?? "";
-  const where = (i: number) => saved.where?.[i] ?? [];
-  const valid = steps.length >= 2 && steps.every(Boolean) && steps.every((_, i) => where(i).every(filterReady));
 
   const run = async () => {
-    if (!valid) return;
+    if (!ready) return false;
     setLoading(true);
     setError(null);
     const body = {
-      steps: steps.map((s, i) => (where(i).length > 0 ? { event: s, where: where(i).map(filterBody) } : s)),
+      steps: steps.map((s, i) => {
+        const where = whereOf(saved, i);
+        return where.length > 0 ? { event: s, where: where.map(filterBody) } : s;
+      }),
       days,
       windowHours: saved.windowHours,
-      ...(mode === "open" ? { mode } : {}),
+      ...(saved.mode === "open" ? { mode: saved.mode } : {}),
     };
     try {
-      const [steps, segments] = await Promise.all([
+      const [reached, split] = await Promise.all([
         api<FunnelStep[]>(`/api/apps/${app.id}/funnel`, { method: "POST", body }),
-        breakdown
-          ? api<FunnelBreakdown>(`/api/apps/${app.id}/funnel/breakdown`, { method: "POST", body: { ...body, by: breakdown } })
-          : Promise.resolve(null),
+        saved.breakdown
+          ? api<FunnelBreakdown>(`/api/apps/${app.id}/funnel/breakdown`, {
+              method: "POST",
+              body: { ...body, by: saved.breakdown },
+            })
+          : null,
       ]);
-      setResult(steps);
-      setRange(lastDays(days));
-      setSplit(segments);
+      setResult({ steps: reached, split, range: lastDays(days), of: saved });
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setLoading(false);
     }
   };
-  // Recalcula el embudo guardado al entrar o al cambiar el rango.
+  // The saved funnel is calculated on arrival and again when the range changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void run(), [days, app.id]);
 
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!(await run())) return;
+    // The form folds away under the button that had the focus, so the focus goes to what opens it again.
+    setOpen(false);
+    summary.current?.focus();
+  };
   const setStep = (i: number, v: string) =>
     setSaved({
       ...saved,
       steps: steps.map((s, j) => (j === i ? v : s)),
       // Property names belong to an event: a new event starts without filters.
-      where: steps.map((s, j) => (j === i && s !== v ? [] : where(j))),
+      where: steps.map((s, j) => (j === i && s !== v ? [] : whereOf(saved, j))),
     });
   const setWhere = (i: number, filters: PropertyFilter[]) =>
-    setSaved({ ...saved, where: steps.map((_, j) => (j === i ? filters : where(j))) });
+    setSaved({ ...saved, where: steps.map((_, j) => (j === i ? filters : whereOf(saved, j))) });
   const removeStep = (i: number) =>
     setSaved({
       ...saved,
       steps: steps.filter((_, j) => j !== i),
-      where: steps.map((_, j) => where(j)).filter((_, j) => j !== i),
+      where: steps.map((_, j) => whereOf(saved, j)).filter((_, j) => j !== i),
     });
-  const first = mode === "open" ? Math.max(0, ...(result ?? []).map((s) => s.users)) : (result?.[0]?.users ?? 0);
+
   const stepLabel = (i: number) => `${tr("Step ", "Paso ")}${i + 1}`;
-  const segmentColumns: Column<FunnelBreakdown["segments"][number]>[] = split
+  const title = tr("Conversion", "Conversión");
+  const split = result?.split;
+  type Segment = FunnelBreakdown["segments"][number];
+  const segmentColumns: Column<Segment>[] = split
     ? [
         {
           key: "v",
@@ -103,175 +262,163 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
           value: (r) => r.value,
         },
         { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
-        ...(result ?? []).slice(1).map((s, k) => ({
+        ...result.steps.slice(1).map((s, k) => ({
           key: `s${k + 1}`,
           label: `${k + 2}. ${s.name}`,
           num: true,
-          render: (r: FunnelBreakdown["segments"][number]) => pct(r.steps[k + 1]?.conversion),
+          render: (r: Segment) => pct(r.steps[k + 1]?.conversion),
           csvLabel: ratioHeader(`${k + 2}. ${s.name}`),
-          value: (r: FunnelBreakdown["segments"][number]) => r.steps[k + 1]?.conversion,
+          value: (r: Segment) => r.steps[k + 1]?.conversion,
         })),
       ]
     : [];
+  const stale = result !== null && result.of !== saved && JSON.stringify(result.of) !== JSON.stringify(saved);
 
   return (
     <div className="stack">
-      <section className="card stack">
-        <h2>{tr("Define funnel", "Definir embudo")}</h2>
-        {steps.map((s, i) => (
-          <div className="stack funnel-step" key={i}>
-            <div className="row">
-              <span className="muted" style={{ width: 54 }}>
-                {tr("Step", "Paso")} {i + 1}
-              </span>
+      <div className={loading && result ? "loading" : undefined}>
+        <Section
+          title={title}
+          note={
+            result &&
+            (result.of.mode === "open"
+              ? tr(
+                  `of everyone who entered at some step and went on within ${result.of.windowHours} hours`,
+                  `de quienes entraron en algún paso y siguieron en ${result.of.windowHours} horas`,
+                )
+              : tr(
+                  `of everyone who reached step 1, within ${result.of.windowHours} hours`,
+                  `de quienes llegaron al paso 1, en ${result.of.windowHours} horas`,
+                ))
+          }
+          table={result && <DataTable rows={result.steps} columns={stepColumns} />}
+          tools={
+            result && (
+              <CsvButton
+                report="funnel"
+                title={title}
+                columns={stepColumns}
+                rows={result.steps}
+                range={result.range}
+                disabled={loading}
+              />
+            )
+          }
+        >
+          {error && (
+            <div className="error-box" role="alert">
+              {error}{" "}
+              <button type="button" onClick={() => void run()}>
+                {tr("Retry", "Reintentar")}
+              </button>
+            </div>
+          )}
+          {result ? (
+            <Steps steps={result.steps} of={result.of} />
+          ) : loading ? (
+            <Loading rows={3} />
+          ) : (
+            !error && (
+              <div className="empty">
+                <p>{tr("No funnel yet.", "Todavía no hay ningún embudo.")}</p>
+                <p>
+                  {tr(
+                    "A funnel shows how many people go from one step to the next, and where they leave. Choose at least two steps below.",
+                    "Un embudo muestra cuántas personas pasan de un paso al siguiente y dónde se van. Elige al menos dos pasos abajo.",
+                  )}
+                </p>
+              </div>
+            )
+          )}
+        </Section>
+      </div>
+      <details className="explore-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary ref={summary}>{result ? tr("Edit funnel", "Editar embudo") : tr("Define funnel", "Definir embudo")}</summary>
+        <form className="card explore-panel explore-rules" onSubmit={submit}>
+          {steps.map((s, i) => (
+            <div className="explore-rule" key={i}>
+              <span className="explore-rule-name">{stepLabel(i)}</span>
               <select value={s} onChange={(e) => setStep(i, e.target.value)} aria-label={stepLabel(i)}>
                 <option value="">{tr("Select an event…", "Elige un evento…")}</option>
-                {names.map((n) => (
+                {/* A saved event stays selected while the list loads, and after it stops arriving. */}
+                {[...(s && !names.includes(s) ? [s] : []), ...names].map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
                 ))}
               </select>
+              <FilterEditor
+                appId={app.id}
+                event={s}
+                filters={whereOf(saved, i)}
+                onChange={(f) => setWhere(i, f)}
+                label={stepLabel(i)}
+              />
               {steps.length > 2 && (
-                <button type="button" onClick={() => removeStep(i)} aria-label={tr("Remove step", "Quitar paso")}>
-                  {tr("Remove", "Quitar")}
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => removeStep(i)}
+                  aria-label={`${tr("Remove step", "Quitar paso")} ${i + 1}`}
+                >
+                  {tr("Remove step", "Quitar paso")}
                 </button>
               )}
             </div>
-            <FilterEditor appId={app.id} event={s} filters={where(i)} onChange={(f) => setWhere(i, f)} label={stepLabel(i)} />
-          </div>
-        ))}
-        <div className="row">
-          <button type="button" disabled={steps.length >= 10} onClick={() => setSaved({ ...saved, steps: [...steps, ""] })}>
-            {tr("Add step", "Añadir paso")}
-          </button>
-          <label className="row">
-            <span className="muted">{tr("Window", "Ventana")}</span>
-            <input
-              type="number"
-              min={1}
-              max={2160}
-              value={saved.windowHours}
-              onChange={(e) => setSaved({ ...saved, windowHours: Number(e.target.value) || 24 })}
-              style={{ width: 80 }}
-            />
-            <span className="muted">{tr("hours", "horas")}</span>
-          </label>
-          <label className="row">
-            <span className="muted">{tr("Entry", "Entrada")}</span>
-            <select value={mode} onChange={(e) => setSaved({ ...saved, mode: e.target.value as FunnelMode })}>
-              <option value="closed">{tr("Closed: start at step 1", "Cerrado: desde el paso 1")}</option>
-              <option value="open">{tr("Open: start at any step", "Abierto: desde cualquier paso")}</option>
-            </select>
-          </label>
-          <label className="row">
-            <span className="muted">{tr("Breakdown", "Desglose")}</span>
-            <select
-              value={breakdown}
-              onChange={(e) => setSaved({ ...saved, breakdown: e.target.value as FunnelBreakdownBy | "" })}
+          ))}
+          <div>
+            <button
+              type="button"
+              disabled={steps.length >= MAX_STEPS}
+              onClick={() => setSaved({ ...saved, steps: [...steps, ""] })}
             >
-              <option value="">{tr("None", "Ninguno")}</option>
-              <option value="platform">{tr("Platform", "Plataforma")}</option>
-              <option value="app_version">{tr("App version", "Versión de la app")}</option>
-            </select>
-          </label>
-          <button className="primary" disabled={!valid || loading} onClick={run}>
-            {tr("Calculate", "Calcular")}
-          </button>
-        </div>
-        {error && <div className="error-box">{error}</div>}
-      </section>
-      {result && (
-        <div className={loading ? "loading" : undefined}>
-          <ChartCard
-            title={tr("Conversion", "Conversión")}
-            subtitle={`${tr("last ", "últimos ")}${days}${tr(" days · window ", " días · ventana ")}${saved.windowHours} h${
-              mode === "open" ? tr(" · open", " · abierto") : ""
-            }`}
-            csv={{ report: "funnel", range, disabled: loading }}
-            table={{
-              rows: result,
-              columns: [
-                { key: "n", label: tr("Step", "Paso"), render: (r) => r.name, value: (r) => r.name },
-                { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
-                {
-                  key: "c",
-                  label: tr("Overall conversion", "Conversión total"),
-                  num: true,
-                  render: (r) => pct(r.conversion),
-                  csvLabel: ratioHeader(tr("Overall conversion", "Conversión total")),
-                  value: (r) => r.conversion,
-                },
-                {
-                  key: "s",
-                  label: tr("From previous step", "Desde el paso anterior"),
-                  num: true,
-                  render: (r) => pct(r.stepConversion),
-                  csvLabel: ratioHeader(tr("From previous step", "Desde el paso anterior")),
-                  value: (r) => r.stepConversion,
-                },
-                {
-                  key: "t",
-                  label: tr("Median time", "Tiempo mediano"),
-                  num: true,
-                  render: (r) => seconds(r.medianSecFromPrev),
-                  csvLabel: `${tr("Median time", "Tiempo mediano")} (s)`,
-                  value: (r) => r.medianSecFromPrev,
-                },
-              ],
-            }}
-          >
-            <div className="barlist">
-              {result.map((s, i) => (
-                <div className="bar-row" key={i} tabIndex={0} title={`${s.name}: ${int(s.users)}${tr(" users", " usuarios")}`}>
-                  <span className="name">
-                    {i + 1}. {s.name}
-                    {where(i).length > 0 && <span className="muted"> · {tr("filtered", "filtrado")}</span>}
-                  </span>
-                  <span className="bar-track">
-                    <span className="bar" style={{ width: `${first ? Math.max((s.users / first) * 70, 0.5) : 0.5}%` }} />
-                    <span className="bar-value">
-                      {int(s.users)} · {pct(s.conversion)}
-                      {i > 0 && (
-                        <span className="muted">
-                          {" "}
-                          {tr("· step", "· paso")} {pct(s.stepConversion)} · {seconds(s.medianSecFromPrev)}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </ChartCard>
-        </div>
-      )}
-      {result && split && (
-        <section className={`card${loading ? " loading" : ""}`} data-testid="funnel-breakdown">
-          <div className="card-head">
-            <h2>
-              {split.by === "platform"
-                ? tr("Conversion by platform", "Conversión por plataforma")
-                : tr("Conversion by app version", "Conversión por versión de la app")}
-            </h2>
-            <span className="sub">{tr("as of the entry event", "según el evento de entrada")}</span>
-            <span className="spacer" />
-            <CsvButton
-              report="funnel-breakdown"
-              title={tr("Funnel breakdown", "Desglose del embudo")}
-              columns={segmentColumns}
-              rows={split.segments}
-              range={range}
-              disabled={loading}
-            />
+              {tr("Add step", "Añadir paso")}
+            </button>
           </div>
-          <DataTable rows={split.segments} columns={segmentColumns} />
-          {split.omitted > 0 && (
-            <p className="muted">
-              {tr(`${split.omitted} smaller segments are not shown.`, `No se muestran ${split.omitted} segmentos más pequeños.`)}
-            </p>
-          )}
-        </section>
+          <Options saved={saved} setSaved={setSaved} />
+          <div className="row">
+            <button type="submit" className="primary" disabled={!ready || loading}>
+              {tr("Calculate", "Calcular")}
+            </button>
+            {stale && (
+              <span className="sub">
+                {tr("The result above is from before these changes.", "El resultado de arriba es anterior a estos cambios.")}
+              </span>
+            )}
+          </div>
+        </form>
+      </details>
+      {result && split && (
+        <div className={loading ? "loading" : undefined} data-testid="funnel-breakdown">
+          <Section
+            title={
+              split.by === "platform"
+                ? tr("Conversion by platform", "Conversión por plataforma")
+                : tr("Conversion by app version", "Conversión por versión de la app")
+            }
+            note={tr("as of the entry event", "según el evento de entrada")}
+            tools={
+              <CsvButton
+                report="funnel-breakdown"
+                title={tr("Funnel breakdown", "Desglose del embudo")}
+                columns={segmentColumns}
+                rows={split.segments}
+                range={result.range}
+                disabled={loading}
+              />
+            }
+          >
+            <DataTable rows={split.segments} columns={segmentColumns} />
+            {split.omitted > 0 && (
+              <p className="muted small">
+                {tr(
+                  `${split.omitted} smaller segments are not shown.`,
+                  `No se muestran ${split.omitted} segmentos más pequeños.`,
+                )}
+              </p>
+            )}
+          </Section>
+        </div>
       )}
       <PathsCard appId={app.id} days={days} names={names} />
       <Definitions metrics={["funnel", "funnelOpen", "funnelTime", "funnelFilters", "funnelBreakdown", "paths"]} />
