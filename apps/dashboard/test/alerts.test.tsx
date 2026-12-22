@@ -173,6 +173,29 @@ it("confirms before deleting a rule", async () => {
   expect(screen.getByRole("status").textContent).toBe("Alert rule deleted.");
 });
 
+it("shows why a deletion failed in its dialog and not behind it", async () => {
+  const digest = { id: "g1", name: "Team", destinations: ["slack"], enabled: true, frequency: "daily", hour: 9 } as const;
+  const digests = [{ ...digest, timeZone: "UTC", nextRunAt: 1, createdAt: 1, updatedAt: 1 }];
+  serve({
+    "GET /api/apps/app_1": () => Response.json(app),
+    "GET /api/apps/app_1/alerts": () => Response.json(state({ digests })),
+  });
+  renderTab(admin);
+  await screen.findByText("Crash-free 99%");
+  for (const [open, confirm] of [
+    ["Delete Crash-free 99%", "Delete rule"],
+    ["Delete Team", "Delete digest"],
+  ] as const) {
+    await click(screen.getByRole("button", { name: open }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await click(within(dialog).getByRole("button", { name: confirm }));
+    expect(screen.getAllByRole("alert")).toEqual([within(dialog).getByRole("alert")]);
+    await click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+});
+
 it("validates crash-free thresholds like the server", () => {
   const draft = {
     name: "CF",

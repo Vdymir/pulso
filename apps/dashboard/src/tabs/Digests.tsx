@@ -317,6 +317,8 @@ export const Digests = ({
   busy,
   run,
   onSaved,
+  error,
+  onDeleting,
 }: {
   appId: string;
   destinations: AlertDestination[];
@@ -326,10 +328,18 @@ export const Digests = ({
   /** Runs an API call, reports the outcome and reloads. Resolves to whether it worked. */
   run: (action: () => Promise<unknown>, done: string) => Promise<boolean>;
   onSaved: (message: string) => void;
+  /** What went wrong in the last call. The dialog that deletes a digest shows it, over the page. */
+  error?: string | null;
+  /** Called when that dialog opens and closes, so the page does not show the error behind it. */
+  onDeleting?: (open: boolean) => void;
 }) => {
   const base = `/api/apps/${encodeURIComponent(appId)}/digests`;
   const [editing, setEditing] = useState<Digest | "new" | null>(null);
-  const [deleting, setDeleting] = useState<Digest | null>(null);
+  const [deleting, setDeletingDigest] = useState<Digest | null>(null);
+  const setDeleting = (digest: Digest | null) => {
+    setDeletingDigest(digest);
+    onDeleting?.(digest !== null);
+  };
   const deleteTitle = useId();
   const names = new Map(destinations.map((d) => [d.id, d.name]));
 
@@ -460,6 +470,11 @@ export const Digests = ({
               "El resumen deja de enviarse y sus notificaciones se quitan del historial.",
             )}
           </p>
+          {error && (
+            <div className="error-box" role="alert">
+              {error}
+            </div>
+          )}
           <div className="set-acts">
             <button
               type="button"

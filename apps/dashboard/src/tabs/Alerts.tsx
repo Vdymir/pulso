@@ -875,13 +875,20 @@ const DeliveryStatus = ({ delivery: { status, lastError } }: { delivery: AlertDe
 const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsState; reload: () => void }) => {
   const canManage = useAccess().can("manage");
   const [editing, setEditing] = useState<AlertRule | "new" | null>(null);
-  const [deleting, setDeleting] = useState<AlertRule | null>(null);
+  const [deleting, setDeletingRule] = useState<AlertRule | null>(null);
+  const [deletingDigest, setDeletingDigest] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const deleteTitle = useId();
   const names = new Map(state.destinations.map((d) => [d.id, d.name]));
   const base = `/api/apps/${encodeURIComponent(appId)}/alerts`;
+
+  // An old error does not belong in a dialog that opens, nor on the page once it closes.
+  const setDeleting = (rule: AlertRule | null) => {
+    setError(null);
+    setDeletingRule(rule);
+  };
 
   /** Runs an API call and reports the outcome. Resolves to whether it worked. */
   const run = async (action: () => Promise<unknown>, done: string) => {
@@ -1102,6 +1109,11 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
         canManage={canManage}
         busy={busy}
         run={run}
+        error={error}
+        onDeleting={(open) => {
+          setError(null);
+          setDeletingDigest(open);
+        }}
         onSaved={(message) => {
           setStatus(message);
           reload();
@@ -1140,7 +1152,7 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
       </Section>
 
       {!first && destinations}
-      <Outcome status={status} error={error} />
+      <Outcome status={status} error={deleting || deletingDigest ? null : error} />
 
       {deleting && (
         <Dialog
@@ -1156,6 +1168,11 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
               "La regla deja de enviar notificaciones y se descartan las que tenía pendientes.",
             )}
           </p>
+          {error && (
+            <div className="error-box" role="alert">
+              {error}
+            </div>
+          )}
           <div className="set-acts">
             <button
               type="button"
