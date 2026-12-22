@@ -14,10 +14,11 @@ const DOCS = tr(
 );
 
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
+/** A size in the largest unit that fits. The number never wraps away from its unit. */
 const size = (bytes: number | null) => {
   if (bytes === null) return "—";
   const unit = bytes < 1 ? 0 : Math.min(Math.floor(Math.log2(bytes) / 10), UNITS.length - 1);
-  return `${decimal(bytes / 1024 ** unit, unit ? 1 : 0)} ${UNITS[unit]}`;
+  return `${decimal(bytes / 1024 ** unit, unit ? 1 : 0)}\u00a0${UNITS[unit]}`;
 };
 
 /** The dashboard owns the words of each check the server reports. */

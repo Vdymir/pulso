@@ -86,7 +86,7 @@ export const change = (metric: ReportMetric, value: number | null, previous: num
     const points = (value - previous) * 100;
     return tr(
       `${points >= 0 ? "+" : "−"}${decimal(Math.abs(points), 1)} pts vs previous period`,
-      `${points >= 0 ? "+" : "−"}${decimal(Math.abs(points), 1)} pts frente al periodo anterior`,
+      `${points >= 0 ? "+" : "−"}${decimal(Math.abs(points), 1)} p. p. frente al periodo anterior`,
     );
   }
   if (previous === 0) return value === 0 ? tr("No change", "Sin cambios") : tr("New this period", "Nuevo en este periodo");
