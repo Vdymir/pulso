@@ -91,6 +91,7 @@ scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
 
 - Follow the guidance in `apps/server/node_modules/effect/AGENTS.md` and `apps/server/node_modules/effect/ai-docs` for Effect 4 code. Prefer `Effect.gen`, `Effect.fn` and Layers over promise chains.
 - Request validation uses zod, because `protocol/generate.mjs` derives the JSON Schemas from those validators.
+- Register a route that reads events, sessions, errors or purchases in bulk with `report` (or `heavy: true`), so a query worker answers it and SDKs do not wait. Its handler may only read the database; see `apps/server/src/queries.ts`.
 - Test the server through `createApp(db, config).request(path, init)`, which uses `HttpRouter.toWebHandler` without opening a port.
 
 ### SDK features

@@ -1,0 +1,194 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- workers open the database by its path, so it must be a real file.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helper.
+import { join } from "node:path";
+import { createApp } from "../src/app.ts";
+import { type DB, openDb } from "../src/db.ts";
+import { createQueryPool, type HeavyRequest, type QueryRunner } from "../src/queries.ts";
+import { seedDemo } from "../src/seed.ts";
+
+const ADMIN = "adm_test";
+const config = { adminToken: ADMIN, publicUrl: "https://pulso.example.com" };
+const dir = mkdtempSync(join(tmpdir(), "pulso-queries-"));
+const dbPath = join(dir, "demo.db");
+let db: DB;
+let pool: ReturnType<typeof createQueryPool>;
+let id: string;
+
+const auth = { authorization: `Bearer ${ADMIN}` };
+const value = (sql: string) => String(Object.values(db.prepare(sql).get(id) as Record<string, unknown>)[0]);
+const portfolio: HeavyRequest = {
+  method: "GET",
+  route: "/api/portfolio",
+  url: "http://localhost/api/portfolio",
+  params: {},
+  principal: null,
+  body: new Uint8Array(),
+};
+
+beforeAll(() => {
+  db = openDb(dbPath);
+  id = seedDemo(db, { scale: 0.05 }).find((r) => r.name === "FitTrack")!.appId!;
+  pool = createQueryPool({ dbPath, publicUrl: config.publicUrl });
+}, 30_000);
+afterAll(() => {
+  pool.close();
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("query workers", () => {
+  it("answer every heavy route exactly as the server does", async () => {
+    const here = createApp(db, config);
+    const there = createApp(db, { ...config, queries: pool });
+    const user = encodeURIComponent(value("SELECT user_key FROM sessions WHERE app_id = ? AND user_key IS NOT NULL"));
+    const session = value("SELECT id FROM sessions WHERE app_id = ? AND user_key IS NOT NULL");
+    const app = `/api/apps/${id}`;
+    const steps = ["app_opened", "paywall_viewed"];
+    const requests: [path: string, body?: unknown][] = [
+      ["/api/portfolio?days=7"],
+      ["/api/portfolio/incidents"],
+      [`${app}/overview?days=30`],
+      [`${app}/events`],
+      [`${app}/events/app_opened?prop=source`],
+      [`${app}/retention`],
+      [`${app}/payer-alerts`],
+      [`${app}/issues?status=open`],
+      [`${app}/performance`],
+      [`${app}/attribution`],
+      [`${app}/attribution?by=nothing`],
+      [`${app}/attribution/conversion?goal=paywall_viewed`],
+      [`${app}/traces`],
+      [`${app}/release-health`],
+      [`${app}/revenue?sandbox=1`],
+      [`${app}/revenue/ltv`],
+      [`${app}/users/${user}`],
+      [`${app}/users/${user}/sessions`],
+      [`${app}/users/${user}/sessions/${session}`],
+      [`${app}/users/${user}/sessions/missing`],
+      [`${app}/users/${user}/export`],
+      [`${app}/reports/options`],
+      [`${app}/reports/missing/data`],
+      [`${app}/experiments/saved/${value("SELECT id FROM experiments WHERE app_id = ?")}/results`],
+      [`${app}/surveys/${value("SELECT id FROM surveys WHERE app_id = ?")}/results`],
+      ["/api/apps/missing/overview"],
+      [`${app}/funnel`, { steps }],
+      [`${app}/funnel`, { steps: [] }],
+      [`${app}/funnel/breakdown`, { steps, by: "platform" }],
+      [`${app}/paths`, { event: "app_opened" }],
+      [`${app}/cohorts/preview`, { definition: "wrong" }],
+      [`${app}/reports/preview`, {}],
+    ];
+    const answer = async (server: typeof here, path: string, body: unknown) => {
+      const init = body ? { method: "POST", headers: auth, body: JSON.stringify(body) } : { headers: auth };
+      const response = await server.request(path, init);
+      // When the report was made is the only thing that may differ.
+      const text = (await response.text()).replace(/"(computedAt|exportedAt)":[^,}]+/g, "");
+      const headers = Object.fromEntries(response.headers);
+      return { path, status: response.status, headers, text };
+    };
+    for (const [path, body] of requests) {
+      const expected = await answer(here, path, body);
+      expect(expected.status).not.toBe(500);
+      expect(await answer(there, path, body)).toEqual(expected);
+    }
+  }, 30_000);
+
+  it("see what the server just wrote", async () => {
+    const server = createApp(db, { ...config, queries: pool });
+    const count = async () => ((await (await server.request("/api/portfolio", { headers: auth })).json()) as any).apps.length;
+    const before = await count();
+    await server.request("/api/apps", { method: "POST", headers: auth, body: JSON.stringify({ name: "New" }) });
+    expect(await count()).toBe(before + 1);
+  });
+
+  it("start on demand, up to the limit, and wait their turn", async () => {
+    const small = createQueryPool({ dbPath, publicUrl: config.publicUrl }, 2);
+    try {
+      expect(small.workers()).toBe(0);
+      await small.run(portfolio);
+      expect(small.workers()).toBe(1);
+      const all = await Promise.all(Array.from({ length: 5 }, () => small.run(portfolio)));
+      expect(all.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+      expect(small.workers()).toBe(2);
+    } finally {
+      small.close();
+    }
+  });
+
+  it("reject a query that fails and keep answering", async () => {
+    await expect(pool.run({ ...portfolio, route: "/api/system" })).rejects.toThrow("not a heavy route");
+    expect((await pool.run(portfolio)).status).toBe(200);
+  });
+
+  it("never run a request that was cancelled while it waited", async () => {
+    const single = createQueryPool({ dbPath, publicUrl: config.publicUrl }, 1);
+    try {
+      const cancelled = new AbortController();
+      const first = single.run(portfolio);
+      const second = single.run(portfolio, cancelled.signal);
+      const third = single.run(portfolio);
+      cancelled.abort();
+      await expect(second).rejects.toThrow("cancelled");
+      expect((await first).status).toBe(200);
+      expect((await third).status).toBe(200);
+    } finally {
+      single.close();
+    }
+  });
+
+  it("cannot write to the database", async () => {
+    const { openReadOnly } = await import("../src/db.ts");
+    const reader = openReadOnly(dbPath);
+    expect(() => reader.exec("DELETE FROM apps")).toThrow("readonly");
+    reader.close();
+  });
+});
+
+describe("heavy routes", () => {
+  const seen: HeavyRequest[] = [];
+  const queries: QueryRunner = {
+    run: (request) => {
+      seen.push(request);
+      return Promise.resolve({ status: 200, headers: { "content-type": "application/json" }, body: new Uint8Array([123, 125]) });
+    },
+  };
+
+  it("reach a worker only after the server has checked who is asking", async () => {
+    const server = createApp(db, { ...config, queries });
+    expect((await server.request(`/api/apps/${id}/overview`)).status).toBe(401);
+    const other = String((db.prepare("SELECT id FROM apps WHERE id <> ?").get(id) as { id: string }).id);
+    const created = await server.request("/api/access/tokens", {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ name: "Other app", scopes: ["read"], appIds: [other] }),
+    });
+    const { secret } = (await created.json()) as { secret: string };
+    const denied = await server.request(`/api/apps/${id}/overview`, { headers: { authorization: `Bearer ${secret}` } });
+    expect(denied.status).toBe(404);
+    const tooLarge = await server.request(`/api/apps/${id}/reports/preview`, {
+      method: "POST",
+      headers: auth,
+      body: "x".repeat(40_000),
+    });
+    expect(tooLarge.status).toBe(413);
+    expect(seen).toEqual([]);
+
+    const body = JSON.stringify({ steps: ["a", "b"] });
+    expect((await server.request(`/api/apps/${id}/funnel?x=1`, { method: "POST", headers: auth, body })).status).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ method: "POST", route: "/api/apps/:appId/funnel", params: { appId: id } });
+    expect(seen[0]!.url).toEndWith("/funnel?x=1");
+    expect(new TextDecoder().decode(seen[0]!.body)).toBe(body);
+    expect(seen[0]!.principal?.kind).toBe("owner");
+  });
+
+  it("still record the export of a user's data", async () => {
+    const server = createApp(db, { ...config, queries });
+    await server.request(`/api/apps/${id}/users/ana/export`, { headers: auth });
+    const row = db.prepare("SELECT app_id, target FROM audit_log WHERE action = 'user.export' ORDER BY seq DESC").get();
+    expect(row).toMatchObject({ app_id: id, target: expect.any(String) });
+  });
+});

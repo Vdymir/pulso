@@ -38,6 +38,12 @@ Put HTTPS in front of port 4318. Sign in to the dashboard with the admin token, 
 
 Admins open **Security**, then **System**, to see the Pulso and Bun versions, the size of the database and its WAL, the reusable space inside it, the free space of its volume and the events each app received in the last 24 hours and 7 days. It warns when less than 20% of the volume is free or the WAL is larger than 1 GiB, and reports a risk below 5% or when the WAL no longer fits in the free space. Scripts call `GET /api/system` with `ADMIN_TOKEN`.
 
+## Large apps
+
+Dashboard reports run in up to two threads of their own, so SDKs keep sending while someone opens a report over millions of events. The threads start with the first report and use about 100 MB of memory in total. They need a second CPU core to work at the same time as the rest of the server.
+
+As a reference, with 2 million events in one app, **Overview** for the last 30 days takes less than a second on a recent laptop.
+
 ## Team access
 
 `ADMIN_TOKEN` is the owner credential. Use it to set Pulso up and as break-glass access, then give everyone else their own account so you can limit and revoke access per person.

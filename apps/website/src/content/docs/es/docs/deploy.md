@@ -38,6 +38,12 @@ Configura HTTPS delante del puerto 4318. Entra al panel con el token de administ
 
 Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de la base y de su WAL, el espacio reutilizable dentro de ella, el espacio libre de su volumen y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Avisa cuando queda libre menos del 20 % del volumen o el WAL supera 1 GiB, y marca un riesgo por debajo del 5 % o cuando el WAL ya no cabe en el espacio libre. Los scripts llaman a `GET /api/system` con `ADMIN_TOKEN`.
 
+## Apps grandes
+
+Los informes del panel se calculan en hasta dos hilos propios, así que los SDK siguen enviando datos mientras alguien abre un informe sobre millones de eventos. Los hilos arrancan con el primer informe y usan unos 100 MB de memoria en total. Necesitan un segundo núcleo de CPU para trabajar a la vez que el resto del servidor.
+
+Como referencia, con 2 millones de eventos en una app, el **Resumen** de los últimos 30 días tarda menos de un segundo en un portátil reciente.
+
 ## Acceso del equipo
 
 `ADMIN_TOKEN` es la credencial del propietario. Úsalo para configurar Pulso y como acceso de emergencia, y da a cada persona su propia cuenta para poder limitar y revocar el acceso de forma individual.

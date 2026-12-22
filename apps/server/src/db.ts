@@ -597,6 +597,14 @@ export const openDb = (path: string): DB => {
   return db;
 };
 
+/** A second connection to a database that `openDb` already prepared. It waits for a lock instead of failing at once. */
+export const openReadOnly = (path: string): DB => {
+  const db = new DatabaseSync(path);
+  // Not `readOnly: true`: SQLite cannot open a WAL database that way while its -shm file does not exist.
+  db.exec("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000");
+  return db;
+};
+
 /** Ejecuta `fn` en una transacción (rollback si lanza). */
 export const tx = <T>(db: DB, fn: () => T): T => {
   db.exec("BEGIN");
