@@ -1,10 +1,17 @@
-import { Activity } from "lucide-react";
+import "./styles/setup.css";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError, api, type Principal } from "./api.ts";
 import { Language } from "./Language.tsx";
 import { tr } from "./locale.ts";
 
-/** Card with the brand and the language selector, shared by the sign-in and invitation screens. */
+/** The pulse of the logo on a flat trace across the page: a recorder that waits for a signal. */
+const Trace = () => (
+  <svg className="set-trace" viewBox="0 0 1440 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 48H834l7-28 10 46 6-18H1440" />
+  </svg>
+);
+
+/** One column with the brand, a form or a message, and the language. Sign-in and invitations share it. */
 export const AuthCard = ({
   labelledBy,
   onSubmit,
@@ -13,33 +20,37 @@ export const AuthCard = ({
   labelledBy: string;
   onSubmit?: (e: React.FormEvent) => void;
   children: ReactNode;
-}) => {
-  const header = (
-    <div className="row">
-      <span className="brand" aria-hidden="true">
-        <Activity size={24} />
+}) => (
+  <main className="set-auth">
+    <Trace />
+    <div>
+      <p className="brand" aria-hidden="true">
+        {/* The same mark as in the rail. */}
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+        </svg>
         Pulso
-      </span>
-      <span className="spacer" />
-      <Language />
-    </div>
-  );
-  return (
-    <main className="auth">
+      </p>
       {onSubmit ? (
-        <form className="card login stack" aria-labelledby={labelledBy} onSubmit={onSubmit} noValidate>
-          {header}
+        <form aria-labelledby={labelledBy} onSubmit={onSubmit} noValidate>
           {children}
         </form>
       ) : (
-        <section className="card login stack" aria-labelledby={labelledBy}>
-          {header}
-          {children}
-        </section>
+        <section aria-labelledby={labelledBy}>{children}</section>
       )}
-    </main>
-  );
-};
+      <Language />
+    </div>
+  </main>
+);
 
 /** Turns a failed sign-in into a message for the person signing in. */
 export const authError = (err: unknown, wrongCredentials: string) => {
@@ -101,7 +112,7 @@ export const SignIn = ({ notice, onSignedIn }: { notice?: string | null; onSigne
     <AuthCard labelledBy={titleId} onSubmit={submit}>
       <h1 id={titleId}>{tr("Sign in", "Entrar")}</h1>
       {notice && !error && (
-        <p className="muted" role="status" style={{ margin: 0 }}>
+        <p className="muted" role="status">
           {notice}
         </p>
       )}
@@ -133,7 +144,7 @@ export const SignIn = ({ notice, onSignedIn }: { notice?: string | null; onSigne
         </>
       ) : (
         <>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted">
             {tr("Enter the server’s", "Introduce el")} <code>ADMIN_TOKEN</code>{" "}
             {tr("to sign in as the owner.", "del servidor para entrar como propietario.")}
           </p>
