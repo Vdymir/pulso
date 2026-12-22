@@ -69,12 +69,13 @@ Los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform también rechazan los e
 
 Cada versión se publica en la [página de versiones de GitHub](https://github.com/Vdymir/pulso/releases) con estos archivos:
 
-| Archivo                 | Contenido                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `vdymirlabs-pulso*.tgz` | Los diez paquetes de npm, como `vdymirlabs-pulso-1.2.3.tgz`                                        |
-| `platform-sources.zip`  | El código de los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform, el protocolo y los ejemplos |
-| `source.spdx.json`      | La lista de materiales de software (SBOM)                                                          |
-| `SHA256SUMS`            | La suma SHA-256 de cada uno de los demás archivos                                                  |
+| Archivo                                     | Contenido                                                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `vdymirlabs-pulso*.tgz`                     | Los diez paquetes de npm, como `vdymirlabs-pulso-1.2.3.tgz`                                        |
+| `platform-sources.zip`                      | El código de los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform, el protocolo y los ejemplos |
+| `docker-compose.yml`, `compose.secrets.yml` | Los archivos para [instalar con Docker](apps/website/src/content/docs/es/docs/deploy.md)           |
+| `source.spdx.json`                          | La lista de materiales de software (SBOM)                                                          |
+| `SHA256SUMS`                                | La suma SHA-256 de cada uno de los demás archivos                                                  |
 
 GitHub firma una atestación de procedencia de compilación para cada archivo, incluido `SHA256SUMS`. La atestación demuestra que el archivo lo compiló el workflow de publicación de Pulso en `Vdymir/pulso`, a partir del commit etiquetado.
 
@@ -101,6 +102,14 @@ GitHub firma una atestación de procedencia de compilación para cada archivo, i
 Una vez verificado `SHA256SUMS`, la comprobación de las sumas cubre también los demás archivos, aunque puedes verificar cada uno de la misma forma.
 
 La SBOM enumera, en formato SPDX, las dependencias que hay en el código de Pulso, con sus versiones y licencias. Cárgala en un analizador como Grype o Dependency-Track para comprobar si la versión tiene vulnerabilidades conocidas.
+
+Las imágenes de contenedor de `ghcr.io/vdymir/pulso` llevan el mismo tipo de atestación. Cubre el índice de la imagen y, a través de él, las dos arquitecturas:
+
+```sh
+gh attestation verify oci://ghcr.io/vdymir/pulso:1.2.3 --repo Vdymir/pulso
+```
+
+Una etiqueta puede cambiar, así que despliega el digest que muestra este comando, `ghcr.io/vdymir/pulso@sha256:…`, si necesitas ejecutar exactamente lo que verificaste.
 
 Los paquetes `@vdymirlabs/pulso*` están publicados en npm. Desde la 0.1.1, GitHub Actions los publica desde el workflow de versiones mediante la publicación de confianza de npm, con procedencia:
 

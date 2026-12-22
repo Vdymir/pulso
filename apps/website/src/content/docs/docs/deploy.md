@@ -3,15 +3,18 @@ title: Deploy with Docker
 description: Deploy the Pulso API and dashboard with Docker Compose, configure the public URL and back up SQLite.
 ---
 
-## Before upgrading
+The image `ghcr.io/vdymir/pulso` holds the API and the dashboard, for `amd64` and `arm64`. You need Docker with Compose 2.24.4 or later, and an HTTPS proxy in front.
 
-Compose publishes on `127.0.0.1:4318` for an HTTPS proxy on the same host. A proxy on the same Docker network can connect to `http://pulso:4318`. For a remote proxy, set `PULSO_BIND_ADDRESS` to a private IP and restrict firewall access to the proxy. `PULSO_HOST_PORT` changes only the host port. `PUBLIC_URL` does not configure TLS.
+## Install
 
-The process runs as UID and GID 1000. Stop the instance, create and verify a backup, and ensure this user can write to `/data`, the database and its WAL and SHM files. For an existing root-owned volume, adjust permissions only on Pulso data before restarting. Keep the same token and Compose project name.
+Download the two Compose files of the latest release into a folder of their own. The name of the folder becomes the Compose project name, which the data volume carries too.
 
-## File-based installation
+```sh
+mkdir pulso && cd pulso
+curl -fsSLO "https://github.com/Vdymir/pulso/releases/latest/download/{docker-compose,compose.secrets}.yml"
+```
 
-Use Docker Compose 2.24.4 or later from the repository root. For a fresh install in Bash or Zsh, create the file once. The private directory restricts access on the host while the file allows the container user to read it.
+Create the admin token once. The private directory restricts access on the host, while the file allows the container user to read it. Keep a copy in your secret manager.
 
 ```sh
 mkdir -m 700 secrets &&
@@ -19,14 +22,58 @@ mkdir -m 700 secrets &&
   chmod 444 secrets/admin_token
 ```
 
-Keep a copy of the token in your secret manager. When migrating, put your existing token in that file instead of generating another. Replace the placeholder with your HTTPS address.
+Write your settings in `.env`, with your HTTPS address in place of the example, and start Pulso. Compose reads the file on every command.
 
 ```sh
-export PUBLIC_URL="https://example.invalid"
-docker compose -f docker-compose.yml -f compose.secrets.yml up -d --build
+cat > .env <<'EOF'
+COMPOSE_FILE=docker-compose.yml:compose.secrets.yml
+PUBLIC_URL=https://example.invalid
+EOF
+docker compose up -d
 ```
 
-The file is mounted at `/run/secrets/admin_token` via `ADMIN_TOKEN_FILE`. Use both Compose files on each upgrade and recreate the container after rotating the secret. Existing deployments may still use `docker compose up -d --build` with `ADMIN_TOKEN` set. Production requires exactly one credential source.
+The token is mounted at `/run/secrets/admin_token` via `ADMIN_TOKEN_FILE`. Recreate the container after rotating it. You can set `ADMIN_TOKEN` instead and leave out `compose.secrets.yml`; production requires exactly one of the two.
+
+Compose publishes on `127.0.0.1:4318` for an HTTPS proxy on the same host. A proxy on the same Docker network can connect to `http://pulso:4318`. For a remote proxy, set `PULSO_BIND_ADDRESS` to a private IP and restrict firewall access to the proxy. `PULSO_HOST_PORT` changes only the host port. `PUBLIC_URL` does not configure TLS.
+
+The process runs as UID and GID 1000, and must be able to write to `/data`, the database and its WAL and SHM files. For an existing root-owned volume, adjust permissions only on Pulso data before restarting.
+
+## Update
+
+[Back up](#back-up-before-an-upgrade), read the [release notes](https://github.com/Vdymir/pulso/releases) and get the new image:
+
+```sh
+docker compose exec pulso bun apps/server/src/backup-cli.ts create --dir /data/backups
+docker compose pull
+docker compose up -d
+```
+
+Pulso updates the database when it starts. To go back to the previous version, restore the backup as well.
+
+### Choose a version
+
+Set `PULSO_IMAGE` in `.env` to stay on a version until you change it. These tags exist for each release, here `0.9.0`:
+
+| Tag        | Contents                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `latest`   | The newest release. The default                                                                                               |
+| `0.9`      | The newest fix of 0.9                                                                                                         |
+| `0.9.0`    | That release                                                                                                                  |
+| `…-native` | Any of the above with the tools for [native crashes](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.md). Larger |
+
+```sh
+echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.9.0' >> .env
+```
+
+GitHub signs where each image comes from. Check it with the [GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify oci://ghcr.io/vdymir/pulso:0.9.0 --repo Vdymir/pulso
+```
+
+### Build from source
+
+From a checkout of the repository, `docker compose up -d --build` builds the image instead of downloading it, and `PULSO_IMAGE_TARGET=native` adds the native crash tools. To move an installation you built to the published image, keep the same token and Compose project name, so it finds the same volume, and run `docker compose pull` before `docker compose up -d`.
 
 ## Verify the deployment
 

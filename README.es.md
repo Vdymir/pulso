@@ -58,10 +58,13 @@ Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal
 ### Producción
 
 ```bash
-ADMIN_TOKEN=… PUBLIC_URL=https://pulso.midominio.com docker compose up -d --build
+curl -fsSLO https://github.com/Vdymir/pulso/releases/latest/download/docker-compose.yml
+ADMIN_TOKEN=… PUBLIC_URL=https://pulso.midominio.com docker compose up -d
 ```
 
-Compose publica solo en `127.0.0.1:4318`. Antes de actualizar, revisa los permisos del volumen para el UID 1000 y la ubicación del proxy. Consulta la [guía de migración y secretos](apps/website/src/content/docs/es/docs/deploy.md).
+Usa la imagen publicada, `ghcr.io/vdymir/pulso`, para `amd64` y `arm64`. En una copia de este repositorio, `docker compose up -d --build` la compila en su lugar. Para actualizar, ejecuta `docker compose pull` y repite el último comando.
+
+Compose publica solo en `127.0.0.1:4318`. Consulta la [guía de despliegue](apps/website/src/content/docs/es/docs/deploy.md) para guardar el token en un archivo, elegir una versión, hacer copias y actualizar.
 
 Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier sitio con disco
 persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
