@@ -25,9 +25,9 @@ export const ms = (n: number | null | undefined, unit = "ms") => {
 };
 export const seconds = (s: number | null | undefined) => {
   if (s === null || s === undefined) return "—";
-  if (s < 60) return `${Math.round(s)} s`;
-  const m = Math.floor(s / 60);
-  return `${m} min ${Math.round(s % 60)} s`;
+  // Rounded first: rounding only the rest turned 539.7 into "8 min 60 s".
+  const total = Math.round(s);
+  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`;
 };
 export const date = (ts: number | null | undefined) =>
   ts ? new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "—";
