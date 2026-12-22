@@ -515,3 +515,83 @@ h3.report-kpi {
     display: none;
   }
 }
+
+/* ───────── Events and live ───────── */
+
+.explore-code {
+  font-family: var(--mono);
+  font-stretch: normal;
+  letter-spacing: -0.02em;
+}
+.go code,
+.live-open code {
+  font-weight: 560;
+}
+/* A figure with a bar under it, inside a table. */
+.explore-amount {
+  display: inline-block;
+  width: 96px;
+}
+.explore-tool-select {
+  max-width: 220px;
+  min-height: 28px;
+  margin-right: 4px;
+  font-size: 13px;
+}
+.live th:first-child {
+  width: 45%;
+}
+.live-open {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.live-open:hover {
+  background: none;
+  text-decoration: underline;
+}
+.live tr.opened > td {
+  border-bottom: 0;
+}
+.live-props pre {
+  max-height: 320px;
+}
+.live-new {
+  position: sticky;
+  z-index: 5;
+  top: 8px;
+  display: flex;
+  justify-content: center;
+  height: 0;
+}
+.live-new button {
+  height: 32px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--float);
+}
+.live-new button:hover {
+  background: var(--accent-hover);
+}
+
+@media (max-width: 900px) {
+  .explore-amount {
+    display: inline;
+  }
+  .explore-amount .bar-track {
+    display: none;
+  }
+  .live-new {
+    top: calc(var(--bar-height) + 8px);
+  }
+  table.stack.live tr.opened {
+    border-bottom: 0;
+  }
+  table.stack .live-props {
+    grid-column: 1 / -1;
+  }
+}
