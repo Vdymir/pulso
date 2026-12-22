@@ -1,12 +1,17 @@
 import "./metrics.css";
+import "../styles/decide.css";
+import type { ReactNode } from "react";
+import type { Overview } from "../api.ts";
 import type { TabProps } from "../AppView.tsx";
-import { DataTable, Health, Tile } from "../charts.tsx";
+import { type Column, DataTable } from "../charts.tsx";
 import { CsvButton, ratioHeader } from "../CsvButton.tsx";
 import { isoTime, lastDays } from "../csv.ts";
-import { compact, date, int, pct } from "../format.ts";
-import { useApi } from "../hooks.ts";
+import { ago, counted, date, int, pct, platformName } from "../format.ts";
+import { releaseFlags, useApi, useExtra, usePrevious } from "../hooks.ts";
+import { Level, LevelIcon } from "../level.tsx";
 import { decimal, tr } from "../locale.ts";
-import { MetricList } from "./MetricList.tsx";
+import { crashFreeDomain, Recorder } from "../recorder.tsx";
+import { Change, Loading, Readings, Section, useCompared } from "../section.tsx";
 
 export type Verdict = "regressed" | "improved" | "stable" | "insufficient" | "baseline";
 
@@ -61,125 +66,262 @@ const points = (delta: number | null) => {
   return `${delta > 0 ? "+" : delta < 0 ? "−" : "±"}${value} ${tr("pp", "p. p.")}`;
 };
 
-const VERDICT: Record<Verdict, [cls: string, icon: string, label: () => string]> = {
-  regressed: ["critical", "✕", () => tr("Regressed", "Empeoró")],
-  improved: ["good", "✓", () => tr("Improved", "Mejoró")],
-  stable: ["good", "=", () => tr("Stable", "Estable")],
-  insufficient: ["", "?", () => tr("Not enough data", "Datos insuficientes")],
-  baseline: ["", "·", () => tr("Baseline", "Referencia")],
+const VERDICTS: Record<Verdict, string> = {
+  regressed: tr("Regressed", "Empeoró"),
+  improved: tr("Improved", "Mejoró"),
+  stable: tr("Stable", "Estable"),
+  insufficient: tr("Not enough data", "Datos insuficientes"),
+  baseline: tr("Baseline", "Referencia"),
 };
 
-const VerdictBadge = ({ release }: { release: Release }) => {
-  const [cls, icon, label] = VERDICT[release.comparison.verdict];
-  const baseline = release.comparison.baseline;
-  return (
-    <span className={`status ${cls}`} title={baseline ? `${tr("Compared with", "Comparada con")} ${baseline}` : undefined}>
-      <span className="icon" aria-hidden>
-        {icon}
-      </span>
-      {label()}
-      {baseline && <span className="muted small"> {tr(`vs ${baseline}`, `frente a ${baseline}`)}</span>}
-    </span>
-  );
-};
-
-const columns = [
+/** Every figure of a release, as the file has always had them. */
+const columns: Column<Release>[] = [
   {
     key: "v",
     label: tr("Version", "Versión"),
-    render: (r: Release) => <strong>{unknown(r.version)}</strong>,
-    value: (r: Release) => unknown(r.version),
+    render: (r) => <strong>{unknown(r.version)}</strong>,
+    value: (r) => unknown(r.version),
   },
   {
     key: "a",
     label: tr("Adoption", "Adopción"),
     num: true,
-    render: (r: Release) => pct(r.adoption),
+    render: (r) => pct(r.adoption),
     csvLabel: ratioHeader(tr("Adoption", "Adopción")),
-    value: (r: Release) => r.adoption,
+    value: (r) => r.adoption,
   },
-  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r: Release) => int(r.users), value: (r: Release) => r.users },
+  { key: "u", label: tr("Users", "Usuarios"), num: true, render: (r) => int(r.users), value: (r) => r.users },
   {
     key: "s",
     label: tr("Sessions", "Sesiones"),
     num: true,
-    render: (r: Release) => int(r.sessions),
-    value: (r: Release) => r.sessions,
+    render: (r) => int(r.sessions),
+    value: (r) => r.sessions,
   },
   {
     key: "cfs",
     label: tr("Crash-free sessions", "Sesiones sin fallos"),
-    render: (r: Release) => <Health value={r.crashFreeSessions} />,
+    render: (r) => pct(r.crashFreeSessions),
     csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
-    value: (r: Release) => r.crashFreeSessions,
+    value: (r) => r.crashFreeSessions,
   },
   {
     key: "cfu",
     label: tr("Crash-free users", "Usuarios sin fallos"),
-    render: (r: Release) => <Health value={r.crashFreeUsers} />,
+    render: (r) => pct(r.crashFreeUsers),
     csvLabel: ratioHeader(tr("Crash-free users", "Usuarios sin fallos")),
-    value: (r: Release) => r.crashFreeUsers,
+    value: (r) => r.crashFreeUsers,
   },
   {
     key: "d",
     label: tr("Change", "Cambio"),
     num: true,
-    render: (r: Release) => points(r.comparison.sessionsDelta),
+    render: (r) => points(r.comparison.sessionsDelta),
     csvLabel: ratioHeader(tr("Change in crash-free sessions", "Cambio en sesiones sin fallos")),
-    value: (r: Release) => r.comparison.sessionsDelta,
+    value: (r) => r.comparison.sessionsDelta,
   },
   {
     key: "j",
     label: tr("Verdict", "Veredicto"),
-    render: (r: Release) => <VerdictBadge release={r} />,
-    value: (r: Release) => VERDICT[r.comparison.verdict][2](),
-    extra: [{ label: tr("Compared with", "Comparada con"), value: (r: Release) => r.comparison.baseline }],
+    render: (r) => VERDICTS[r.comparison.verdict],
+    value: (r) => VERDICTS[r.comparison.verdict],
+    extra: [{ label: tr("Compared with", "Comparada con"), value: (r) => r.comparison.baseline }],
   },
   {
     key: "f",
     label: tr("Unlinked fatal", "Fatales sin sesión"),
     num: true,
-    render: (r: Release) =>
+    render: (r) =>
       r.fatal.unlinked ? `${int(r.fatal.unlinked)} (${int(r.fatal.unlinkedUsers)} ${tr("users", "usuarios")})` : "0",
-    value: (r: Release) => r.fatal.unlinked,
-    extra: [
-      { label: tr("Users with unlinked fatal", "Usuarios con fatales sin sesión"), value: (r: Release) => r.fatal.unlinkedUsers },
-    ],
+    value: (r) => r.fatal.unlinked,
+    extra: [{ label: tr("Users with unlinked fatal", "Usuarios con fatales sin sesión"), value: (r) => r.fatal.unlinkedUsers }],
   },
   {
     key: "n",
     label: tr("New issues", "Incidencias nuevas"),
     num: true,
-    render: (r: Release) => int(r.newIssues),
-    value: (r: Release) => r.newIssues,
+    render: (r) => int(r.newIssues),
+    value: (r) => r.newIssues,
   },
   {
     key: "b",
     label: tr("Buyers affected", "Compradores afectados"),
     num: true,
-    render: (r: Release) => `${int(r.buyers.affected)} / ${int(r.buyers.users)}`,
-    value: (r: Release) => r.buyers.affected,
-    extra: [{ label: tr("Buyers", "Compradores"), value: (r: Release) => r.buyers.users }],
+    render: (r) => `${int(r.buyers.affected)} / ${int(r.buyers.users)}`,
+    value: (r) => r.buyers.affected,
+    extra: [{ label: tr("Buyers", "Compradores"), value: (r) => r.buyers.users }],
   },
   {
     key: "l",
     label: tr("Last seen", "Visto por última vez"),
-    render: (r: Release) => date(r.lastSeen),
-    value: (r: Release) => isoTime(r.lastSeen),
+    render: (r) => date(r.lastSeen),
+    value: (r) => isoTime(r.lastSeen),
   },
 ];
 
+/** A figure with a second one under it. */
+const Two = ({ children, sub }: { children: ReactNode; sub: ReactNode }) => (
+  <span className="two">
+    {children}
+    {sub && <span className="sub">{sub}</span>}
+  </span>
+);
+
+const file = (key: string) => columns.find((c) => c.key === key) as Column<Release>;
+
+/** The same figures, grouped so that a release fits in one row. Unlinked reports only take a column when there are any. */
+const shownColumns = (unlinked: boolean): Column<Release>[] => [
+  file("v"),
+  {
+    key: "a",
+    label: tr("Adoption", "Adopción"),
+    render: (r) => (
+      <span className="share">
+        <i aria-hidden="true">
+          <b style={{ width: `${(r.adoption ?? 0) * 100}%` }} />
+        </i>
+        {pct(r.adoption)}
+      </span>
+    ),
+  },
+  {
+    key: "u",
+    label: tr("Users", "Usuarios"),
+    num: true,
+    render: (r) => <Two sub={counted(r.sessions, tr("session", "sesión"), tr("sessions", "sesiones"))}>{int(r.users)}</Two>,
+  },
+  {
+    key: "cf",
+    label: tr("Crash-free sessions", "Sesiones sin fallos"),
+    num: true,
+    render: (r) => (
+      <Two sub={tr(`${pct(r.crashFreeUsers)} of users`, `${pct(r.crashFreeUsers)} de usuarios`)}>
+        {r.crashFreeSessions !== null && r.crashFreeSessions < 0.98 ? (
+          <span className="status act">
+            <LevelIcon level="act" size={12} />
+            {pct(r.crashFreeSessions)}
+          </span>
+        ) : (
+          pct(r.crashFreeSessions)
+        )}
+      </Two>
+    ),
+  },
+  file("d"),
+  {
+    key: "j",
+    label: tr("Verdict", "Veredicto"),
+    render: ({ comparison: { verdict, baseline } }) => (
+      <Two sub={baseline && tr(`vs ${baseline}`, `frente a ${baseline}`)}>
+        {verdict === "regressed" ? (
+          <span className="status act">
+            <LevelIcon level="act" size={12} />
+            {VERDICTS[verdict]}
+          </span>
+        ) : (
+          <span>{VERDICTS[verdict]}</span>
+        )}
+      </Two>
+    ),
+  },
+  file("n"),
+  ...(unlinked ? [file("f")] : []),
+  file("b"),
+  {
+    key: "l",
+    label: tr("Last seen", "Última vez"),
+    num: true,
+    render: (r) => <span title={date(r.lastSeen)}>{ago(r.lastSeen)}</span>,
+  },
+];
+
+const isOverview = (x: unknown): x is Overview => Array.isArray((x as Overview | null)?.daily);
+const crashFree = (d: Overview["daily"][number]) => (d.sessions > 0 ? 1 - d.crashed / d.sessions : null);
+
+/** Stability per day with the first session of each release, to see what a release changed. */
+const Stability = ({ appId, health, days }: { appId: string; health: ReleaseHealth; days: number }) => {
+  const overview = useExtra(`/api/apps/${appId}/overview?days=${days}`, isOverview);
+  const previous = usePrevious(appId, days);
+  const change = previous?.change.crash_free_sessions;
+  const daily = overview.data?.daily ?? [];
+  const sessions = daily.reduce((sum, d) => sum + d.sessions, 0);
+  const crashed = daily.reduce((sum, d) => sum + d.crashed, 0);
+  useCompared(!!change && sessions > 0);
+  if (overview.settled && sessions === 0) return null;
+  const values = daily.map(crashFree);
+  const before = previous?.before.map((d) => d && crashFree(d));
+  return (
+    <Section title={tr("Stability per day", "Estabilidad por día")} note={tr("All platforms", "Todas las plataformas")}>
+      {overview.settled ? (
+        <Recorder
+          days={daily.map((d) => d.day)}
+          releases={releaseFlags(health)}
+          label={tr("Crash-free and crashed sessions per day", "Sesiones sin fallos y con fallos por día")}
+          channels={[
+            {
+              name: tr("Crash-free sessions", "Sesiones sin fallos"),
+              values,
+              before,
+              domain: crashFreeDomain(values, before),
+              format: pct,
+              reading: pct(1 - crashed / sessions),
+              change: <Change now={change?.now} before={change?.before} days={days} unit="points" worse="down" />,
+              note: tr(`in ${days} days`, `en ${days} días`),
+            },
+            {
+              name: tr("Crashed sessions", "Sesiones con fallos"),
+              kind: "bars",
+              tone: "critical",
+              values: daily.map((d) => d.crashed),
+              before: previous?.before.map((d) => d && d.crashed),
+              format: int,
+              reading: int(crashed),
+              note: tr(`of ${int(sessions)} sessions`, `de ${int(sessions)} sesiones`),
+            },
+          ]}
+        />
+      ) : (
+        <Loading rows={1} height={230} />
+      )}
+    </Section>
+  );
+};
+
 export const ReleasesTab = ({ app, days }: TabProps) => {
-  const { data, error, loading } = useApi<ReleaseHealth>(`/api/apps/${app.id}/release-health?days=${days}`);
-  if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+  const { data, error, loading, reload } = useApi<ReleaseHealth>(`/api/apps/${app.id}/release-health?days=${days}`);
+  const failure = error && (
+    <div className="error-box" role="alert">
+      {error}{" "}
+      <button type="button" onClick={reload}>
+        {tr("Retry", "Reintentar")}
+      </button>
+    </div>
+  );
+  if (!data)
+    return (
+      failure || (
+        <div className="stack">
+          <Section title={tr("Stability per day", "Estabilidad por día")}>
+            <Loading rows={1} height={230} />
+          </Section>
+          <section className="sec">
+            <Loading rows={4} height={58} />
+          </section>
+        </div>
+      )
+    );
   if (data.platforms.length === 0)
     return (
-      <div className="card empty">
-        {tr(
-          "No sessions or crash reports in this period. Releases appear once the SDK sends an app version.",
-          "Sin sesiones ni informes de fallos en este periodo. Las versiones aparecen cuando el SDK envía la versión de la app.",
-        )}
+      <div className="stack">
+        {failure}
+        <Section title={tr("No releases yet", "Aún no hay versiones")}>
+          <p className="empty">
+            {tr(
+              "No sessions or crash reports in this period. Releases appear once the SDK sends an app version.",
+              "Sin sesiones ni informes de fallos en este periodo. Las versiones aparecen cuando el SDK envía la versión de la app.",
+            )}
+          </p>
+        </Section>
       </div>
     );
   const c = data.coverage;
@@ -187,62 +329,105 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
     p.releases.filter((r) => r.comparison.verdict === "regressed").map((r) => ({ platform: p.platform, release: r })),
   );
   const minDrop = decimal(data.thresholds.minDrop * 100, 1);
+  const shown = shownColumns(c.unlinkedFatal > 0);
   return (
-    <div className={`stack metrics${loading ? " loading" : ""}`}>
-      <section className="metrics-kpis" aria-label={tr("Summary", "Resumen")}>
-        <Tile
-          label={tr("Regressions", "Regresiones")}
-          value={int(regressions.length)}
-          hint={tr(`across ${data.platforms.length} platforms`, `en ${data.platforms.length} plataformas`)}
-        />
-        <Tile
-          label={tr("Buyers affected", "Compradores afectados")}
-          value={int(data.buyers.affected)}
-          hint={tr("crashed or sent a fatal report", "con un fallo o un informe fatal")}
-        />
-        <Tile
-          label={tr("Unlinked fatal reports", "Fatales sin sesión")}
-          value={compact(c.unlinkedFatal)}
-          hint={tr(
-            `${int(c.unlinkedFatalUsers)} users · not in crash-free rates`,
-            `${int(c.unlinkedFatalUsers)} usuarios · fuera de las tasas sin fallos`,
-          )}
-        />
-        <Tile
-          label={tr("Version coverage", "Cobertura de versión")}
-          value={pct(c.versionCoverage)}
-          hint={tr(
-            `${int(c.versionedSessions)} of ${int(c.sessions)} sessions`,
-            `${int(c.versionedSessions)} de ${int(c.sessions)} sesiones`,
-          )}
-        />
-      </section>
-
+    <div className={`stack${loading ? " loading" : ""}`}>
+      {failure}
       {regressions.length > 0 && (
-        <section className="notice" role="status" aria-label={tr("Regressions", "Regresiones")}>
-          <strong>{tr("Releases that got worse", "Versiones que empeoraron")}</strong>
+        <section className="sec attention" role="status" aria-label={tr("Regressions", "Regresiones")}>
+          <div className="sec-head">
+            <h2>{tr("Releases that got worse", "Versiones que empeoraron")}</h2>
+          </div>
           <ul>
             {regressions.map(({ platform, release: r }) => (
               <li key={`${platform}/${r.version}`}>
-                {unknown(platform)} {r.version}: {tr("crash-free sessions", "sesiones sin fallos")} {pct(r.crashFreeSessions)} (
-                {points(r.comparison.sessionsDelta)} {tr(`vs ${r.comparison.baseline}`, `frente a ${r.comparison.baseline}`)}) ·{" "}
-                {int(r.buyers.affected)} {tr("buyers affected", "compradores afectados")} · {int(r.newIssues)}{" "}
-                {tr("new issues", "incidencias nuevas")}
+                <Level level="act">{tr("Act now", "Actúa ya")}</Level>
+                <div>
+                  <strong>
+                    {tr(
+                      `${unknown(platform)} ${r.version} is less stable than ${r.comparison.baseline}`,
+                      `${unknown(platform)} ${r.version} es menos estable que la ${r.comparison.baseline}`,
+                    )}
+                  </strong>
+                  <p>
+                    {tr(
+                      `Crash-free sessions are at ${pct(r.crashFreeSessions)} (${points(r.comparison.sessionsDelta)}).`,
+                      `Las sesiones sin fallos están en ${pct(r.crashFreeSessions)} (${points(r.comparison.sessionsDelta)}).`,
+                    )}{" "}
+                    {counted(
+                      r.buyers.affected,
+                      tr("buyer affected", "comprador afectado"),
+                      tr("buyers affected", "compradores afectados"),
+                    )}
+                    , {counted(r.newIssues, tr("new issue", "incidencia nueva"), tr("new issues", "incidencias nuevas"))}.
+                  </p>
+                </div>
+                <a className="btn" href={`#/apps/${app.id}/errors`}>
+                  {tr("See errors", "Ver errores")}
+                </a>
               </li>
             ))}
           </ul>
         </section>
       )}
 
+      <Stability appId={app.id} health={data} days={days} />
+
+      <section className="sec" aria-label={tr("Summary", "Resumen")}>
+        <Readings
+          items={[
+            {
+              label: tr("Regressions", "Regresiones"),
+              value: int(regressions.length),
+              note: tr(
+                `across ${counted(data.platforms.length, "platform", "platforms")}`,
+                `en ${counted(data.platforms.length, "plataforma", "plataformas")}`,
+              ),
+            },
+            {
+              label: tr("Buyers affected", "Compradores afectados"),
+              value: int(data.buyers.affected),
+              note: tr("crashed or sent a fatal report", "con un fallo o un informe fatal"),
+            },
+            {
+              label: tr("Unlinked fatal reports", "Informes fatales sin sesión"),
+              value: int(c.unlinkedFatal),
+              note:
+                c.unlinkedFatal > 0
+                  ? tr(
+                      `${int(c.unlinkedFatalUsers)} users, not in crash-free rates`,
+                      `${int(c.unlinkedFatalUsers)} usuarios, fuera de las tasas sin fallos`,
+                    )
+                  : tr("every crash belongs to a session", "cada fallo pertenece a una sesión"),
+            },
+            {
+              label: tr("Sessions with a version", "Sesiones con versión"),
+              value: pct(c.versionCoverage),
+              note: tr(`${int(c.versionedSessions)} of ${int(c.sessions)}`, `${int(c.versionedSessions)} de ${int(c.sessions)}`),
+            },
+          ]}
+        />
+      </section>
+
       {data.platforms.map((p) => (
-        <section className="card" key={p.platform} aria-label={unknown(p.platform)}>
-          <div className="card-head">
-            <h2>{unknown(p.platform)}</h2>
-            <span className="sub">
-              {int(p.users)} {tr("users", "usuarios")} · {int(p.sessions)} {tr("sessions", "sesiones")}
-              {p.unlinkedFatal > 0 && ` · ${int(p.unlinkedFatal)} ${tr("unlinked fatal reports", "informes fatales sin sesión")}`}
-            </span>
-            <span className="spacer" />
+        <Section
+          key={p.platform}
+          label={unknown(p.platform)}
+          title={platformName(p.platform)}
+          note={`${counted(p.users, tr("user", "usuario"), tr("users", "usuarios"))}, ${counted(
+            p.sessions,
+            tr("session", "sesión"),
+            tr("sessions", "sesiones"),
+          )}${
+            p.unlinkedFatal > 0
+              ? `, ${counted(
+                  p.unlinkedFatal,
+                  tr("unlinked fatal report", "informe fatal sin sesión"),
+                  tr("unlinked fatal reports", "informes fatales sin sesión"),
+                )}`
+              : ""
+          }`}
+          tools={
             <CsvButton
               report={`releases-${p.platform}`}
               title={unknown(p.platform)}
@@ -251,60 +436,53 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
               range={lastDays(days)}
               disabled={loading}
             />
-          </div>
-          <DataTable rows={p.releases} columns={columns} />
-        </section>
+          }
+        >
+          <DataTable rows={p.releases} columns={shown} limit={10} />
+        </Section>
       ))}
 
-      <section className="card">
-        <div className="card-head">
-          <h2>{tr("How these figures are measured", "Cómo se calculan estas cifras")}</h2>
-        </div>
-        <MetricList
-          items={[
-            {
-              label: tr("Attribution", "Atribución"),
-              value: "",
-              hint: tr(
-                "Sessions, errors and crashes count toward the version and platform that produced them, not the version the user runs today.",
-                "Las sesiones, errores y fallos cuentan para la versión y plataforma que los produjo, no para la que usa hoy cada usuario.",
-              ),
-            },
-            {
-              label: tr("Adoption", "Adopción"),
-              value: "",
-              hint: tr(
-                "Share of each platform's users whose latest session in the period ran this version.",
-                "Porcentaje de usuarios de la plataforma cuya última sesión del periodo usó esta versión.",
-              ),
-            },
-            {
-              label: tr("Fatal reports linked to a session", "Informes fatales con sesión"),
-              value: pct(c.fatalLinkage),
-              hint: tr(
-                `${int(c.linkedFatal)} of ${int(c.fatalReports)}. Native crashes collected on the next launch have no session, so they are counted apart and left out of crash-free rates.`,
-                `${int(c.linkedFatal)} de ${int(c.fatalReports)}. Los fallos nativos recogidos en el siguiente arranque no tienen sesión: se cuentan aparte y no entran en las tasas sin fallos.`,
-              ),
-            },
-            {
-              label: tr("Regression", "Regresión"),
-              value: "",
-              hint: tr(
-                `Crash-free sessions fall at least ${minDrop} points below the closest older version, with ${data.thresholds.minSessions}+ sessions on both and 95% confidence.`,
-                `Las sesiones sin fallos caen al menos ${minDrop} puntos frente a la versión anterior más cercana, con ${data.thresholds.minSessions} sesiones o más en ambas y un 95 % de confianza.`,
-              ),
-            },
-            {
-              label: tr("Buyers", "Compradores"),
-              value: "",
-              hint: tr(
-                "Users with a paid production purchase. Affected buyers had a crashed session or a fatal report, linked or not, on that version.",
-                "Usuarios con una compra pagada en producción. Los afectados tuvieron una sesión con fallo o un informe fatal, con o sin sesión, en esa versión.",
-              ),
-            },
-          ]}
-        />
-      </section>
+      <details className="card definitions">
+        <summary>{tr("How these figures are measured", "Cómo se calculan estas cifras")}</summary>
+        <dl>
+          <dt>{tr("Attribution", "Atribución")}</dt>
+          <dd>
+            {tr(
+              "Sessions, errors and crashes count toward the version and platform that produced them, not the version the user runs today.",
+              "Las sesiones, errores y fallos cuentan para la versión y plataforma que los produjo, no para la que usa hoy cada usuario.",
+            )}
+          </dd>
+          <dt>{tr("Adoption", "Adopción")}</dt>
+          <dd>
+            {tr(
+              "Share of each platform's users whose latest session in the period ran this version.",
+              "Porcentaje de usuarios de la plataforma cuya última sesión del periodo usó esta versión.",
+            )}
+          </dd>
+          <dt>{tr("Fatal reports linked to a session", "Informes fatales con sesión")}</dt>
+          <dd>
+            {pct(c.fatalLinkage)}.{" "}
+            {tr(
+              `${int(c.linkedFatal)} of ${int(c.fatalReports)}. Native crashes collected on the next launch have no session, so they are counted apart and left out of crash-free rates.`,
+              `${int(c.linkedFatal)} de ${int(c.fatalReports)}. Los fallos nativos recogidos en el siguiente arranque no tienen sesión: se cuentan aparte y no entran en las tasas sin fallos.`,
+            )}
+          </dd>
+          <dt>{tr("Regression", "Regresión")}</dt>
+          <dd>
+            {tr(
+              `Crash-free sessions fall at least ${minDrop} points below the closest older version, with ${data.thresholds.minSessions}+ sessions on both and 95% confidence.`,
+              `Las sesiones sin fallos caen al menos ${minDrop} puntos frente a la versión anterior más cercana, con ${data.thresholds.minSessions} sesiones o más en ambas y un 95 % de confianza.`,
+            )}
+          </dd>
+          <dt>{tr("Buyers", "Compradores")}</dt>
+          <dd>
+            {tr(
+              "Users with a paid production purchase. Affected buyers had a crashed session or a fatal report, linked or not, on that version.",
+              "Usuarios con una compra pagada en producción. Los afectados tuvieron una sesión con fallo o un informe fatal, con o sin sesión, en esa versión.",
+            )}
+          </dd>
+        </dl>
+      </details>
     </div>
   );
 };
