@@ -1,0 +1,254 @@
+/* Screens that answer "does this need me?": errors, portfolio, revenue, releases and performance. */
+
+/* Text buttons hang over the edge so their words line up with it. A field has a border, so it stays inside. */
+.tools > select:last-child {
+  margin-right: 8px;
+}
+@media (min-width: 901px) {
+  .tools > select {
+    min-height: 30px;
+  }
+}
+
+/* The way back from a detail, close under the page head. */
+.back {
+  margin-top: -30px;
+}
+/* The name of one record, such as an issue, with what can be done to it at the right. */
+.detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.detail-head > :first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail-head p {
+  font-size: 16px;
+  line-height: 24px;
+}
+.detail-title {
+  font: 620 28px/34px var(--sans);
+  font-stretch: 96%;
+  letter-spacing: -0.014em;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.verdict {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  max-width: 78ch;
+  margin-bottom: 16px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.verdict .level {
+  flex: none;
+}
+
+/* A quiet disclosure under the figures it explains. */
+.who-counts,
+.nested {
+  margin-top: 14px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+:is(.who-counts, .nested) summary {
+  width: fit-content;
+  min-height: 24px;
+  font-weight: 520;
+  cursor: pointer;
+}
+.who-counts p {
+  max-width: 80ch;
+}
+
+/* ───────── Errors ───────── */
+
+.issue-groups {
+  display: grid;
+  gap: 20px;
+}
+.issue-groups > * {
+  min-width: 0;
+  margin-top: 0;
+}
+.issue-groups h3 {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 560;
+}
+.issue-groups .empty h3 {
+  color: var(--ink);
+  font-size: 14px;
+}
+.issue-cell p {
+  font-size: 13px;
+  line-height: 18px;
+}
+.issue-cell p,
+.issue-cell code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.unlisted ul {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.unlisted a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 901px) {
+  /* Every group has the same columns, so the headings of the first serve them all. */
+  .issue-group table {
+    table-layout: fixed;
+  }
+  .issue-group :is(th, td.num) {
+    white-space: normal;
+  }
+  .issue-group th:first-child {
+    width: 38%;
+  }
+  .issue-group ~ .issue-group table {
+    border-top: 1px solid var(--rule);
+  }
+  .issue-group ~ .issue-group h3 {
+    padding-bottom: 6px;
+  }
+  .issue-group ~ .issue-group th {
+    padding-block: 0;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
+  }
+}
+
+.issue-body {
+  grid-template-rows: auto 1fr;
+}
+.issue-side {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  min-width: 0;
+}
+.issue-side .facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.issue-side .facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.where h3 {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 560;
+}
+.where .sec-head + h3 {
+  margin-top: 0;
+}
+.tools button[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stack-status {
+  margin-bottom: 12px;
+}
+.frames {
+  padding: 12px 14px;
+  border-radius: var(--r-2);
+  background: var(--well);
+  font: 400 12.5px/20px var(--mono);
+  white-space: pre;
+  overflow-x: auto;
+}
+.frames.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Wrapped lines hang under their own frame, so each one still starts at the edge. */
+.frames.wrap .frame {
+  padding-left: 16px;
+  text-indent: -16px;
+}
+.frames strong {
+  font-weight: 700;
+}
+.frames .library,
+.frames summary {
+  color: var(--ink-2);
+}
+.frames summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.crumbs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crumbs li {
+  display: grid;
+  grid-template-columns: 96px 96px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  overflow-wrap: anywhere;
+}
+.crumbs :is(time, span) {
+  color: var(--ink-2);
+}
+.crumbs .crash b {
+  color: var(--critical);
+}
+.crumbs + .empty {
+  margin-top: 8px;
+}
+@media (min-width: 1101px) {
+  /* The side column runs along both sections at its left, and keeps its place after them in reading order. */
+  .issue-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+@media (max-width: 900px) {
+  .back {
+    margin-top: -24px;
+  }
+  .back a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+  .verdict {
+    display: block;
+  }
+  .verdict .level {
+    margin-right: 10px;
+  }
+  .issue-side {
+    gap: 28px;
+  }
+  .crumbs li {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .crumbs b {
+    grid-column: 2;
+  }
+}
