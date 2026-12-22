@@ -3,7 +3,7 @@
 // The SDKs already redact on the device, but older SDKs, clients built with `redact: false` and direct
 // HTTP callers do not. Scrubbing again on the server is idempotent and protects every client at once.
 import { z } from "zod";
-import { type DB, parse, tx } from "./db.ts";
+import { type DB, parse, snapshot } from "./db.ts";
 import { userKeys } from "./erase.ts";
 import { nowMillis, DAY } from "./util.ts";
 
@@ -246,7 +246,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
 
   /** Everything Pulso stores about one user of one app, for access and portability requests. */
   const exportUser = (appId: string, userId: string) =>
-    tx(db, () => {
+    snapshot(db, () => {
       const keys = [...userKeys(db, appId, userId)];
       const marks = keys.map(() => "?").join(",");
       const rows = (sql: string, ...args: (string | number)[]) =>

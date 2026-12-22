@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helper.
 import { join } from "node:path";
 import { createApp } from "../src/app.ts";
-import { type DB, openDb } from "../src/db.ts";
+import { type DB, openDb, tx } from "../src/db.ts";
 import { createQueryPool, type HeavyRequest, type QueryRunner } from "../src/queries.ts";
 import { seedDemo } from "../src/seed.ts";
 
@@ -144,6 +144,48 @@ describe("query workers", () => {
     const reader = openReadOnly(dbPath);
     expect(() => reader.exec("DELETE FROM apps")).toThrow("readonly");
     reader.close();
+  });
+});
+
+describe("the server's connection", () => {
+  /** Holds the write lock from another thread, as a query worker does for a moment, while `write` runs. */
+  const whileLocked = async (write: () => void) => {
+    const source = `
+      import { DatabaseSync } from "node:sqlite";
+      const db = new DatabaseSync(${JSON.stringify(dbPath)});
+      db.exec("BEGIN IMMEDIATE");
+      postMessage("locked");
+      Bun.sleepSync(100);
+      db.exec("COMMIT");
+      db.close();`;
+    const url = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));
+    const holder = new Worker(url);
+    try {
+      await new Promise((resolve, reject) => {
+        holder.onmessage = resolve;
+        holder.onerror = (event) => reject(new Error(event.message));
+      });
+      write();
+    } finally {
+      holder.terminate();
+      URL.revokeObjectURL(url);
+    }
+  };
+  const rename = (name: string) => db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(name, id);
+
+  it("waits for a lock instead of losing the write", async () => {
+    await whileLocked(() => rename("After the lock"));
+    expect(value("SELECT name FROM apps WHERE id = ?")).toBe("After the lock");
+  });
+
+  it("waits in a transaction that reads before it writes", async () => {
+    await whileLocked(() =>
+      tx(db, () => {
+        const name = value("SELECT name FROM apps WHERE id = ?");
+        rename(`${name}, twice`);
+      }),
+    );
+    expect(value("SELECT name FROM apps WHERE id = ?")).toBe("After the lock, twice");
   });
 });
 
