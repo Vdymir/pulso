@@ -567,6 +567,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     testsSince: db.prepare(
       "SELECT COUNT(*) n FROM alert_deliveries WHERE destination = ? AND dedup_key GLOB 'test:*' AND created_at >= ?",
     ),
+    fired: db.prepare("UPDATE alert_rules SET last_fired_at = ? WHERE id = ?"),
     due: db.prepare(
       "SELECT * FROM alert_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?",
     ),
@@ -578,6 +579,14 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       "SELECT COUNT(*) sessions, COALESCE(SUM(crashed), 0) crashed FROM sessions WHERE app_id = ? AND started_at >= ?",
     ),
   };
+
+  // Until 0.7.0 issue rules did not record when they last alerted: take it from the notifications still kept.
+  db.exec(
+    `UPDATE alert_rules SET last_fired_at = (
+       SELECT MAX(created_at) FROM alert_deliveries d
+       WHERE d.rule_id = alert_rules.id AND d.kind = alert_rules.kind AND d.status != 'suppressed'
+     ) WHERE last_fired_at IS NULL AND kind IN ('new_issue', 'regression')`,
+  );
 
   // Metric values over (from, to], with the meaning metrics.ts and reports.ts give them. Each is a range scan on
   // an (app_id, time) index; `+kind` keeps SQLite from picking the (app_id, kind, name, ts) one, which would read
@@ -629,7 +638,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     name: (q.appName.get(appId) as { name: string } | undefined)?.name ?? appId,
   });
 
-  /** Queues one notification per destination of a rule. Returns how many rows were new. */
+  /** Queues one notification per destination of a rule. Returns how many will be sent. */
   const enqueue = (appId: string, ruleId: string | null, destinations: readonly string[], key: string, n: Notification) => {
     let added = 0;
     const suppressed = ruleId !== null && n.kind !== "test" && overLimit(ruleId);
@@ -646,7 +655,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
         suppressed ? null : now(),
         now(),
       );
-      added += Number(res.changes);
+      if (!suppressed) added += Number(res.changes);
     }
     return added;
   };
@@ -692,7 +701,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     const key = event.kind === "new_issue" ? `new_issue:${event.issueId}` : `regression:${event.issueId}:${event.eventId}`;
     for (const rule of rules) {
       if (rule.fatal_only === 1 && !event.fatal) continue;
-      enqueue(event.appId, rule.id, parse<string[]>(rule.destinations) ?? [], key, n);
+      if (enqueue(event.appId, rule.id, parse<string[]>(rule.destinations) ?? [], key, n) > 0) q.fired.run(n.at, rule.id);
     }
   };
 
@@ -883,7 +892,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
          min_sessions = excluded.min_sessions, metric = excluded.metric, event_name = excluded.event_name,
          condition = excluded.condition, min_baseline = excluded.min_baseline,
          enabled = excluded.enabled, updated_at = excluded.updated_at,
-         state = CASE WHEN ? THEN 'ok' ELSE alert_rules.state END`,
+         state = CASE WHEN ? THEN 'ok' ELSE alert_rules.state END,
+         last_fired_at = CASE WHEN alert_rules.kind = excluded.kind THEN alert_rules.last_fired_at END`,
     ).run(
       id,
       appId,
