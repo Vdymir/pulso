@@ -316,3 +316,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ───────── Flags ───────── */
+
+/* A row that opens in place: a link by its looks, a button by what it does. */
+.set-open {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.set-open code {
+  font-weight: 600;
+  line-height: 20px;
+}
+.set-open:hover {
+  background: none;
+  text-decoration: underline;
+}
+.set-top {
+  align-items: flex-start;
+}
+.set-top > .set-name {
+  flex: 1 1 260px;
+}
+.set-end {
+  margin-top: 20px;
+}
+fieldset.set-rule {
+  margin-block: 10px 16px;
+  padding: 10px 0 10px 14px;
+  border-left: 2px solid var(--rule);
+}
+.set-form .choice small {
+  color: var(--ink-2);
+}
+.set-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+.set-rule .set-sentence {
+  margin-block: 0;
+}
+
+@media (max-width: 900px) {
+  .set-open {
+    min-height: 28px;
+  }
+}

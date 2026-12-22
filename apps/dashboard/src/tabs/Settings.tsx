@@ -64,9 +64,11 @@ export const useFormFocus = () => {
     const opener = document.activeElement as HTMLElement | null;
     const top = form.current?.getBoundingClientRect().top ?? 0;
     if (top < 0 || top > window.innerHeight / 2) form.current?.scrollIntoView({ block: "start" });
-    form.current
-      ?.querySelector<HTMLElement>("input:not(:disabled), select:not(:disabled), textarea:not(:disabled)")
-      ?.focus({ preventScroll: true });
+    // A form that can only be read has nothing but its close button.
+    const first = ["input:not(:disabled), select:not(:disabled), textarea:not(:disabled)", "button:not(:disabled)"]
+      .map((selector) => form.current?.querySelector<HTMLElement>(selector))
+      .find(Boolean);
+    first?.focus({ preventScroll: true });
     return () => {
       if (opener?.isConnected && document.activeElement === document.body) opener.focus();
     };
