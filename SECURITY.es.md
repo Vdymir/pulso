@@ -162,10 +162,16 @@ Pulso registra cada acción del panel o de la API que cambia algo y termina bien
 | `user.export`, `user.erase`                                       | Se exportan o se borran los datos de un usuario final                                                                                                            |
 | `flag.update`, `flag.delete`                                      | Se crea, cambia o elimina un feature flag                                                                                                                        |
 | `issue.update`, `feedback.update`                                 | Cambia el estado de una incidencia o de un reporte de feedback                                                                                                   |
+| `report.create`, `report.update`, `report.delete`                 | Se crea, cambia o borra un informe guardado                                                                                                                      |
+| `cohort.create`, `cohort.update`, `cohort.delete`                 | Se crea, cambia o borra una cohorte. Los detalles guardan los tipos de sus condiciones, nunca sus valores                                                        |
+| `experiment.create`, `experiment.update`, `experiment.delete`     | Se crea, cambia (también al empezar o detenerse) o borra un experimento                                                                                          |
 | `survey.create`, `survey.update`, `survey.delete`                 | Se crea, cambia o borra una encuesta. Los detalles guardan su nombre, estado y número de preguntas, nunca preguntas ni respuestas                                |
 | `survey.start`, `survey.stop`                                     | Una encuesta empieza o deja de enviarse a las apps                                                                                                               |
+| `alert.create`, `alert.update`, `alert.delete`, `alert.test`      | Se crea, cambia o borra una regla de alerta, o alguien envía una notificación de prueba a un destino                                                             |
+| `alert.failed`                                                    | Pulso da por perdida una notificación. El destino afectado va en `target`, y los detalles guardan el número de intentos y el último error                        |
 | `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | Se crea, cambia o borra un resumen programado, o se envía con «Enviar ahora». Los detalles guardan su nombre, frecuencia e IDs de destino, nunca sus cifras      |
 | `sourcemap.upload`                                                | Se sube un source map                                                                                                                                            |
+| `debugfile.upload`, `debugfile.delete`                            | Se sube o se borra un archivo de depuración (mapping de R8, dSYM o símbolos ELF)                                                                                 |
 
 Pulso nunca registra:
 
