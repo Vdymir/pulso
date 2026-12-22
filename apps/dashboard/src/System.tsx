@@ -1,11 +1,12 @@
-import { RefreshCw } from "lucide-react";
-import { useId } from "react";
+import "./styles/setup.css";
+import { type ReactNode, useId } from "react";
 import type { SecurityCheck, SystemReport } from "./api.ts";
-import { DataTable, Tile } from "./charts.tsx";
+import { DataTable } from "./charts.tsx";
 import { date, int, pct } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { LevelBadge, levelOf } from "./level.tsx";
-import { decimal, tr } from "./locale.ts";
+import { decimal, locale, tr } from "./locale.ts";
+import { Facts, Loading, Readings, Section } from "./section.tsx";
 
 const DOCS = tr(
   "https://pulso.vdymirlabs.com/docs/deploy/#health-and-system-status",
@@ -45,16 +46,41 @@ const ADVICE: Record<string, { title: string; why: string; fix: string }> = {
   },
 };
 
-const CheckCard = ({ check }: { check: SecurityCheck }) => {
+/** One check of the server: how serious it is, what is wrong and how to fix it. Security uses it too. */
+export const CheckItem = ({ check, title, children }: { check: SecurityCheck; title: string; children?: ReactNode }) => {
   const titleId = useId();
+  return (
+    <article className="set-check" aria-labelledby={titleId}>
+      <LevelBadge level={levelOf(check)} />
+      <div>
+        <h3 id={titleId}>{title}</h3>
+        {children}
+      </div>
+    </article>
+  );
+};
+
+/** When the shown checks ran, and the button that runs them again. */
+export const checkedAt = (loading: boolean, at: string | null) => (
+  <span role="status">{loading ? tr("Checking…", "Comprobando…") : at ? tr(`Checked at ${at}`, `Comprobado el ${at}`) : ""}</span>
+);
+export const CheckAgain = ({ loading, reload }: { loading: boolean; reload: () => void }) => (
+  <button
+    type="button"
+    aria-disabled={loading || undefined}
+    onClick={() => {
+      if (!loading) reload();
+    }}
+  >
+    {tr("Check again", "Volver a comprobar")}
+  </button>
+);
+
+const StorageCheck = ({ check }: { check: SecurityCheck }) => {
   // A check from a newer server still shows, with generic words.
   const advice = Object.hasOwn(ADVICE, check.id) ? ADVICE[check.id]! : null;
   return (
-    <article className={`card check check-${levelOf(check)}`} aria-labelledby={titleId}>
-      <div className="check-head">
-        <LevelBadge level={levelOf(check)} />
-        <h3 id={titleId}>{advice?.title ?? tr(`Check “${check.id}”`, `Comprobación «${check.id}»`)}</h3>
-      </div>
+    <CheckItem check={check} title={advice?.title ?? tr(`Check “${check.id}”`, `Comprobación «${check.id}»`)}>
       {advice && (
         <>
           <p>{advice.why}</p>
@@ -69,7 +95,7 @@ const CheckCard = ({ check }: { check: SecurityCheck }) => {
           <span className="visually-hidden"> {tr("(opens in a new tab)", "(se abre en una pestaña nueva)")}</span>
         </a>
       </p>
-    </article>
+    </CheckItem>
   );
 };
 
@@ -81,56 +107,92 @@ const diskHint = ({ diskFreeBytes, diskTotalBytes }: SystemReport["database"]) =
         `${pct(diskFreeBytes / diskTotalBytes)} de ${size(diskTotalBytes)}`,
       );
 
-const Report = ({ report }: { report: SystemReport }) => {
-  const { database, checks } = report;
+const Storage = ({ checks }: { checks: SecurityCheck[] }) => {
   const open = checks.filter((c) => levelOf(c) !== "ok");
+  if (open.length === 0)
+    return (
+      <p>
+        {checks.length
+          ? tr("No storage problems found.", "No se han encontrado problemas de almacenamiento.")
+          : tr("Disk space could not be checked.", "No se pudo comprobar el espacio en disco.")}
+      </p>
+    );
+  return (
+    <ul className="set-checks">
+      {open.map((c) => (
+        <li key={c.id}>
+          <StorageCheck check={c} />
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const Figures = ({ report }: { report: SystemReport }) => {
+  const { database } = report;
+  const started = new Date(report.startedAt);
   return (
     <>
-      {open.length > 0 ? (
-        <ul className="checks">
-          {open.map((c) => (
-            <li key={c.id}>
-              <CheckCard check={c} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="security-summary">
-          {checks.length
-            ? tr("No storage problems found.", "No se han encontrado problemas de almacenamiento.")
-            : tr("Disk space could not be checked.", "No se pudo comprobar el espacio en disco.")}
-        </p>
-      )}
-      <div className="grid tiles">
-        <Tile label={tr("Pulso version", "Versión de Pulso")} value={report.version} hint={`Bun ${report.bunVersion}`} />
-        <Tile label={tr("Running since", "En marcha desde")} value={date(report.startedAt)} />
-        <Tile label={tr("Database", "Base de datos")} value={size(database.sizeBytes)} />
-        <Tile label="WAL" value={size(database.walBytes)} />
-        <Tile
-          label={tr("Reusable space", "Espacio reutilizable")}
-          value={size(database.freeBytes)}
-          hint={tr("Free pages inside the database", "Páginas libres dentro de la base")}
-        />
-        <Tile label={tr("Free disk", "Disco libre")} value={size(database.diskFreeBytes)} hint={diskHint(database)} />
-      </div>
-      <section className="card">
-        <div className="card-head">
-          <h3>{tr("Events received", "Eventos recibidos")}</h3>
-        </div>
-        {report.apps.length ? (
-          <DataTable
-            rows={report.apps}
-            columns={[
-              { key: "app", label: "App", render: (a) => <a href={`#/apps/${encodeURIComponent(a.id)}/overview`}>{a.name}</a> },
-              { key: "day", label: tr("Last 24 hours", "Últimas 24 horas"), num: true, render: (a) => int(a.events24h) },
-              { key: "week", label: tr("Last 7 days", "Últimos 7 días"), num: true, render: (a) => int(a.events7d) },
-            ]}
-          />
-        ) : (
-          <div className="empty">{tr("No apps yet", "Todavía no hay apps")}</div>
-        )}
-      </section>
+      <Readings
+        items={[
+          { label: tr("Pulso version", "Versión de Pulso"), value: report.version, note: `Bun ${report.bunVersion}` },
+          {
+            label: tr("Running since", "En marcha desde"),
+            value: started.toLocaleDateString(locale, { dateStyle: "medium" }),
+            note: started.toLocaleTimeString(locale, { timeStyle: "short" }),
+          },
+          { label: tr("Database", "Base de datos"), value: size(database.sizeBytes) },
+          { label: tr("Free disk", "Disco libre"), value: size(database.diskFreeBytes), note: diskHint(database) },
+        ]}
+      />
+      <Facts
+        items={[
+          { label: "WAL", value: size(database.walBytes) },
+          {
+            label: tr("Reusable space inside the database", "Espacio reutilizable dentro de la base"),
+            value: size(database.freeBytes),
+          },
+        ]}
+      />
     </>
+  );
+};
+
+/** A row per app, with a bar for its week so the busiest one stands out. */
+const EventsReceived = ({ apps }: { apps: SystemReport["apps"] }) => {
+  const top = Math.max(...apps.map((a) => a.events7d), 1);
+  return (
+    <Section title={tr("Events received", "Eventos recibidos")}>
+      {apps.length ? (
+        <DataTable
+          rows={apps}
+          columns={[
+            {
+              key: "app",
+              label: "App",
+              render: (a) => (
+                <a className="set-link" href={`#/apps/${encodeURIComponent(a.id)}/overview`}>
+                  {a.name}
+                </a>
+              ),
+            },
+            { key: "day", label: tr("Last 24 hours", "Últimas 24 horas"), num: true, render: (a) => int(a.events24h) },
+            { key: "week", label: tr("Last 7 days", "Últimos 7 días"), num: true, render: (a) => int(a.events7d) },
+            {
+              key: "bar",
+              label: "",
+              render: (a) => (
+                <span className="bar-track set-share" aria-hidden="true">
+                  <span className="bar" style={{ width: `${(a.events7d / top) * 100}%` }} />
+                </span>
+              ),
+            },
+          ]}
+        />
+      ) : (
+        <p className="empty">{tr("No apps yet", "Todavía no hay apps")}</p>
+      )}
+    </Section>
   );
 };
 
@@ -138,43 +200,27 @@ const Report = ({ report }: { report: SystemReport }) => {
 export const SystemStatus = () => {
   const { data, error, loading, reload } = useApi<SystemReport>("/api/system");
   return (
-    <section className="stack" aria-labelledby="security-system">
-      <div className="row">
-        <h2 id="security-system" tabIndex={-1}>
-          {tr("System", "Sistema")}
-        </h2>
-        <span className="spacer" />
-        <p className="muted small security-status" role="status">
-          {loading
-            ? tr("Checking…", "Comprobando…")
-            : data
-              ? tr(`Checked at ${date(data.checkedAt)}`, `Comprobado el ${date(data.checkedAt)}`)
-              : ""}
-        </p>
-        <button
-          type="button"
-          className="with-icon"
-          aria-disabled={loading || undefined}
-          onClick={() => {
-            if (!loading) reload();
-          }}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {tr("Check again", "Volver a comprobar")}
-        </button>
-      </div>
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      {!data ? (
-        !error && <div className="card empty">{tr("Loading…", "Cargando…")}</div>
-      ) : (
-        <div className={`stack${loading ? " loading" : ""}`}>
-          <Report report={data} />
-        </div>
-      )}
-    </section>
+    <>
+      <Section
+        id="security-system"
+        title={tr("System", "Sistema")}
+        note={checkedAt(loading, data ? date(data.checkedAt) : null)}
+        tools={<CheckAgain loading={loading} reload={reload} />}
+      >
+        {error && (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        )}
+        {!data && !error && <Loading height={56} />}
+        {data && (
+          <div className={`set-system${loading ? " loading" : ""}`}>
+            <Storage checks={data.checks} />
+            <Figures report={data} />
+          </div>
+        )}
+      </Section>
+      {data && <EventsReceived apps={data.apps} />}
+    </>
   );
 };

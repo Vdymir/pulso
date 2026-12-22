@@ -573,10 +573,13 @@ fieldset.set-question {
   }
   .set-filters {
     flex: 1;
+    min-width: 0;
     margin-right: 0;
   }
   .set-filters select {
     flex: 1 1 130px;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 @media (forced-colors: active) {
@@ -636,5 +639,112 @@ table.stack td:has(> .set-advice) {
   }
   .set-period .field select {
     width: 100%;
+  }
+}
+
+/* ───────── Security, activity log and system ───────── */
+
+.set-checks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.set-check {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: start;
+  padding-block: 14px;
+  border-top: 1px solid var(--rule-soft);
+}
+.set-check > div {
+  display: grid;
+  gap: 4px;
+  max-width: 80ch;
+  overflow-wrap: anywhere;
+}
+.set-check p {
+  color: var(--ink-2);
+}
+.set-check p strong {
+  color: var(--ink);
+}
+.set-check-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-passing {
+  padding-block: 14px;
+  border-top: 1px solid var(--rule-soft);
+}
+.set-passing ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.set-passing li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.set-passing .level-icon {
+  flex: none;
+  align-self: center;
+}
+.set-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set-log h3 {
+  padding-block: 14px 6px;
+}
+.set-log > li:first-child h3 {
+  padding-top: 4px;
+}
+.set-entry {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2px 16px;
+  align-items: baseline;
+  padding-block: 9px;
+  border-top: 1px solid var(--rule-soft);
+}
+.set-entry > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-entry .level-icon {
+  margin-right: 6px;
+}
+.set-system {
+  display: grid;
+  gap: 20px;
+}
+.set-share {
+  display: block;
+  width: 100%;
+  min-width: 160px;
+  margin-top: 7px;
+}
+
+@media (max-width: 900px) {
+  .set-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-entry {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .set-entry > :last-child {
+    grid-column: 2;
+  }
+  table.stack td:has(> .set-share) {
+    grid-column: 1 / -1;
   }
 }
