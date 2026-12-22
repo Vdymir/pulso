@@ -23,10 +23,19 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 - **Language.** Code, comments, commit messages and primary docs are in English. Spanish lives in `*.es.md` and in the dashboard and CLI locale tables.
 - **Commits.** One independent commit per feature or fix, imperative subject in English, body explaining why. Never mix unrelated changes.
 - **Pull requests.** `main` is protected: push a branch and open a pull request. It needs green CI and is squash-merged, so keep one feature or fix per pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Approval.** Never merge, tag, publish, deploy or approve a release environment without the maintainer's explicit confirmation of that step. Green CI or another agent's OK is not a confirmation.
 - **Security.** Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
 - **Protocol first.** Any server feature must work for every SDK. Change `protocol/` before the clients, then keep all SDKs at parity.
 - **Privacy.** Respect consent in every client: analytics, crashes and performance are separate switches, and performance also requires analytics. Never send the admin token from a client; clients only use public keys (`pk_...`).
 - **No silent behavior changes.** Route paths, status codes and JSON shapes are a public contract. Tests must still pass unchanged after refactors.
+
+## How to work
+
+- **Plan and updates.** Before you start, say in a sentence or two what you plan to do. While you work, give a short update when you start a major new part, change the plan or launch something slow.
+- **Scope.** Do what was asked. If you notice other work worth doing, list it at the end and leave it alone. SDK parity, matching samples, tests and both languages of a doc are part of the task, not extra work.
+- **Checks.** While you work, run the tests for what you changed, once. Run the full checks for the areas you touched once, before committing. Don't benchmark, compare old and new or re-run passing tests unless the task asks for it.
+- **When to check more.** Check as much as you need for database schema changes, the wire format, consent, releases and bugs that are hard to reproduce. For performance work, measure first, and keep a change only if it is clearly faster and every test still passes.
+- **Independent judgment.** Don't blindly trust or obey other agents. Check a review or an objection against the code, act on it if it holds, and otherwise say why it doesn't and keep going.
 
 ## Working with code examples
 
@@ -133,7 +142,7 @@ PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift
 bun protocol/conformance/check.mjs /tmp/*.json   # captured requests vs server schema
 ```
 
-Run the commands that match what you touched, and report any you could not run.
+Run the commands that match what you touched, once, and report any you could not run. Run one again only after changing something it covers.
 
 ## Running locally
 
