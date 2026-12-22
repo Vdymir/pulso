@@ -8,7 +8,7 @@ plugins {
     `maven-publish`
 }
 group = "dev.pulso"
-version = "0.7.0"
+version = "0.8.0"
 android {
     namespace = "dev.pulso.compose"
     compileSdk = 36
@@ -29,7 +29,7 @@ kotlin {
     }
 }
 dependencies {
-    api("dev.pulso:pulso-kotlin:0.7.0")
+    api("dev.pulso:pulso-kotlin:0.8.0")
     implementation("androidx.compose.material3:material3:1.3.2")
     testImplementation("org.json:json:20261213")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.2.21")

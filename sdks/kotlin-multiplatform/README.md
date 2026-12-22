@@ -2,7 +2,7 @@
 
 Build from this directory on macOS with JDK 17 and Xcode installed using
 `../kotlin/gradlew jvmTest compileKotlinIosSimulatorArm64 compileKotlinIosArm64 publishToMavenLocal`.
-Use `dev.pulso:pulso-multiplatform:0.7.0` in commonMain with mavenLocal enabled.
+Use `dev.pulso:pulso-multiplatform:0.8.0` in commonMain with mavenLocal enabled.
 
 Run on a single background worker. Supply your own synchronous JSON POST function that returns the response text on success and throws on network or HTTP errors. Throw `PulsoHttpException(status)` for a response other than 200, so that survey outcomes the server rejects are dropped instead of retried. For a 429 or 503, pass the `Retry-After` header in whole seconds as the second value, `PulsoHttpException(status, retryAfter)`: `flush()` then returns false without sending anything until that time passes, one hour at most. Disable redirects. Store one snapshot per endpoint and public key in private app storage.
 
