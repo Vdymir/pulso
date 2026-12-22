@@ -361,8 +361,10 @@ fieldset.set-rule {
   padding: 10px 0 10px 14px;
   border-left: 2px solid var(--rule);
 }
-.set-form .choice small {
+:is(.set-form, .set-body) .choice small {
+  display: block;
   color: var(--ink-2);
+  line-height: 18px;
 }
 .set-condition {
   display: flex;
@@ -581,5 +583,58 @@ fieldset.set-question {
   .set-messages > li > button[aria-current] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+}
+
+/* ───────── SDK health and privacy ───────── */
+
+.set-advice {
+  display: grid;
+  gap: 6px;
+  max-width: 52ch;
+}
+.set-advice .level {
+  white-space: normal;
+}
+table.stack td:has(> .set-advice) {
+  grid-column: 1 / -1;
+}
+/* A period and what it deletes, side by side. */
+.set-period {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 4px 24px;
+  align-items: center;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.set-period:first-child {
+  padding-top: 0;
+}
+.set-period .level {
+  white-space: normal;
+}
+.set-bar {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+  background: var(--sheet);
+}
+.set-bar > p:empty {
+  display: none;
+}
+.set-bar.dirty {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  border-top: 1px solid var(--ink);
+}
+
+@media (max-width: 900px) {
+  .set-period {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-period .field select {
+    width: 100%;
   }
 }

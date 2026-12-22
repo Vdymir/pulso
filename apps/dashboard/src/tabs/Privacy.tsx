@@ -1,3 +1,4 @@
+import "../styles/setup.css";
 import { X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
@@ -12,8 +13,11 @@ import {
 import { Dialog } from "../Dialog.tsx";
 import { date, int } from "../format.ts";
 import { useApi } from "../hooks.ts";
+import { Level, LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
+import { Loading } from "../section.tsx";
 import { useAccess } from "../session.tsx";
+import { Setting } from "./Settings.tsx";
 
 /** Same limits as `privacySchema` in apps/server/src/privacy.ts. */
 const MAX_KEYS = 50;
@@ -33,10 +37,10 @@ const RETENTION: { key: RetentionKey; label: string; covers: string; description
   {
     key: "errorsDays",
     label: tr("Errors", "Errores"),
-    covers: tr("Error and crash occurrences", "Apariciones de errores y crashes"),
+    covers: tr("Error and crash occurrences", "Apariciones de errores y cierres"),
     description: tr(
       "Deletes error and crash occurrences. Issues with no occurrence left disappear.",
-      "Borra las apariciones de errores y crashes. Las incidencias sin apariciones restantes desaparecen.",
+      "Borra las apariciones de errores y cierres. Las incidencias sin apariciones restantes desaparecen.",
     ),
   },
   {
@@ -126,12 +130,22 @@ const settingsOf = ({ scrub, scrubKeys, retention }: PrivacySettings): PrivacySe
 const same = (a: PrivacySettings, b: PrivacySettings) => JSON.stringify(settingsOf(a)) === JSON.stringify(settingsOf(b));
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Chips for the extra keys to redact, with an input to add more when the settings can be edited. */
-const KeyEditor = ({ keys, readOnly, onChange }: { keys: string[]; readOnly: boolean; onChange: (keys: string[]) => void }) => {
+/** The extra keys to redact, with an input to add more when the settings can be edited. */
+const KeyEditor = ({
+  keys,
+  readOnly,
+  hintId,
+  onChange,
+}: {
+  keys: string[];
+  readOnly: boolean;
+  /** The element that says what the keys do. */
+  hintId: string;
+  onChange: (keys: string[]) => void;
+}) => {
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const hintId = useId();
   const problemId = useId();
   const add = () => {
     const key = value.trim().toLowerCase();
@@ -142,14 +156,7 @@ const KeyEditor = ({ keys, readOnly, onChange }: { keys: string[]; readOnly: boo
     setValue("");
   };
   return (
-    <fieldset className="choices">
-      <legend>{tr("Extra keys to redact", "Claves adicionales que ocultar")}</legend>
-      <small id={hintId} className="muted">
-        {tr(
-          "Values under any property whose name contains one of these words are replaced too, for example address or dni.",
-          "También se reemplazan los valores de cualquier propiedad cuyo nombre contenga una de estas palabras, por ejemplo address o dni.",
-        )}
-      </small>
+    <div className="set-tight set-fields">
       {keys.length > 0 ? (
         <ul className="chips" aria-label={tr("Extra keys", "Claves adicionales")}>
           {keys.map((key) => (
@@ -171,11 +178,11 @@ const KeyEditor = ({ keys, readOnly, onChange }: { keys: string[]; readOnly: boo
           ))}
         </ul>
       ) : (
-        <span className="muted small">{tr("No extra keys.", "Sin claves adicionales.")}</span>
+        <p className="muted">{tr("No extra keys.", "Sin claves adicionales.")}</p>
       )}
       {!readOnly && (
         <>
-          <div className="row key-add">
+          <div className="set-line">
             <input
               ref={input}
               value={value}
@@ -202,13 +209,14 @@ const KeyEditor = ({ keys, readOnly, onChange }: { keys: string[]; readOnly: boo
             </button>
           </div>
           {problem && (
-            <small id={problemId} className="field-error" role="alert">
+            <p id={problemId} className="field-error set-problem" role="alert">
+              <LevelIcon level="act" size={12} />
               {problem}
-            </small>
+            </p>
           )}
         </>
       )}
-    </fieldset>
+    </div>
   );
 };
 
@@ -228,8 +236,9 @@ const RetentionSelect = ({
   const id = useId();
   // A period set through the API that is not one of the presets still shows as itself.
   const options = [...new Set([...PERIODS, ...[saved, value].filter((d): d is number => d !== null)])].sort((a, b) => a - b);
+  const shorter = value !== null && (saved === null || value < saved);
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="set-period">
       <label className="field">
         <span>{item.label}</span>
         <select
@@ -246,9 +255,14 @@ const RetentionSelect = ({
           ))}
         </select>
       </label>
-      <small id={`${id}-description`} className="muted">
-        {item.description}
-      </small>
+      <div id={`${id}-description`}>
+        <p className="sub">{item.description}</p>
+        {shorter && (
+          <Level level="watch">
+            {tr(`Saving deletes what is older than ${value} days`, `Al guardar se borra lo que tenga más de ${value} días`)}
+          </Level>
+        )}
+      </div>
     </div>
   );
 };
@@ -264,8 +278,7 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const scrubHint = useId();
-  const scrubTitle = useId();
-  const retentionTitle = useId();
+  const keysHint = useId();
   const confirmTitle = useId();
   const dirty = !same(draft, saved);
   const shorter = shortened(saved.retention, draft.retention);
@@ -305,7 +318,7 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
 
   return (
     <form
-      className="stack privacy"
+      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         if (readOnly || !dirty || busy) return;
@@ -316,15 +329,18 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
       }}
     >
       {readOnly && (
-        <p className="notice" style={{ margin: 0 }}>
+        <p className="notice">
           {tr(
             "Only people who can manage apps can change privacy settings.",
             "Solo quien puede gestionar apps puede cambiar los ajustes de privacidad.",
           )}
         </p>
       )}
-      <section className="card stack" aria-labelledby={scrubTitle}>
-        <h2 id={scrubTitle}>{tr("Personal data scrubbing", "Limpieza de datos personales")}</h2>
+      <Setting
+        id="scrubbing"
+        title={tr("Personal data scrubbing", "Limpieza de datos personales")}
+        help={tr("It applies to new data only.", "Se aplica solo a los datos nuevos.")}
+      >
         <label className="choice">
           <input
             type="checkbox"
@@ -337,26 +353,38 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
             <strong>{tr("Scrub personal data on the server", "Limpiar datos personales en el servidor")}</strong>
             <small id={scrubHint}>
               {tr(
-                "Before storing events, errors, device info and feedback metadata, Pulso replaces emails, bearer tokens, secrets in URLs, JWTs and card numbers, and the values of properties whose name contains password, token, secret, email, phone, credit card, API key, authorization or cookie. IDs are kept so data still links to users and sessions. The feedback message and the contact email a person types are stored as written. It applies to new data only.",
-                "Antes de guardar eventos, errores, datos del dispositivo y metadatos del feedback, Pulso reemplaza emails, tokens bearer, secretos en URLs, JWT y números de tarjeta, y los valores de las propiedades cuyo nombre contiene password, token, secret, email, phone, credit card, API key, authorization o cookie. Los identificadores se conservan para que los datos sigan unidos a usuarios y sesiones. El mensaje del feedback y el email de contacto que escribe la persona se guardan tal cual. Se aplica solo a los datos nuevos.",
+                "Before storing events, errors, device info and feedback metadata, Pulso replaces emails, bearer tokens, secrets in URLs, JWTs and card numbers, and the values of properties whose name contains password, token, secret, email, phone, credit card, API key, authorization or cookie. IDs are kept so data still links to users and sessions. The feedback message and the contact email a person types are stored as written.",
+                "Antes de guardar eventos, errores, datos del dispositivo y metadatos del feedback, Pulso reemplaza emails, tokens bearer, secretos en URLs, JWT y números de tarjeta, y los valores de las propiedades cuyo nombre contiene password, token, secret, email, phone, credit card, API key, authorization o cookie. Los identificadores se conservan para que los datos sigan unidos a usuarios y sesiones. El mensaje del feedback y el email de contacto que escribe la persona se guardan tal cual.",
               )}
             </small>
           </span>
         </label>
-        <KeyEditor keys={draft.scrubKeys} readOnly={readOnly} onChange={(scrubKeys) => update({ scrubKeys })} />
-      </section>
+      </Setting>
 
-      <section className="card stack" aria-labelledby={retentionTitle}>
-        <div className="stack" style={{ gap: 4 }}>
-          <h2 id={retentionTitle}>{tr("Data retention", "Conservación de datos")}</h2>
-          <p className="muted small" style={{ margin: 0 }}>
+      <Setting
+        id="extra-keys"
+        title={tr("Extra keys to redact", "Claves adicionales que ocultar")}
+        help={
+          <span id={keysHint}>
             {tr(
-              "Data older than the chosen period is deleted when you save and then every hour. Deleted data cannot be recovered.",
-              "Los datos más antiguos que el periodo elegido se borran al guardar y después cada hora. Los datos borrados no se pueden recuperar.",
+              "Values under any property whose name contains one of these words are replaced too, for example address or dni.",
+              "También se reemplazan los valores de cualquier propiedad cuyo nombre contenga una de estas palabras, por ejemplo address o dni.",
             )}
-          </p>
-        </div>
-        <div className="grid retention-grid">
+          </span>
+        }
+      >
+        <KeyEditor keys={draft.scrubKeys} readOnly={readOnly} hintId={keysHint} onChange={(scrubKeys) => update({ scrubKeys })} />
+      </Setting>
+
+      <Setting
+        id="retention"
+        title={tr("Data retention", "Conservación de datos")}
+        help={tr(
+          "Data older than the chosen period is deleted when you save and then every hour. Deleted data cannot be recovered.",
+          "Los datos más antiguos que el periodo elegido se borran al guardar y después cada hora. Los datos borrados no se pueden recuperar.",
+        )}
+      >
+        <div>
           {RETENTION.map((item) => (
             <RetentionSelect
               key={item.key}
@@ -368,37 +396,40 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
             />
           ))}
         </div>
-        <p className="muted small" style={{ margin: 0 }}>
+        <p className="sub">
           {tr("Last cleanup:", "Última limpieza:")} {saved.lastSweepAt ? date(saved.lastSweepAt) : tr("never", "nunca")}
         </p>
-      </section>
+      </Setting>
 
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      {!readOnly && (
-        <div className="row">
-          {/* aria-disabled keeps focus here when the confirmation dialog closes after saving. */}
-          <button className="primary" aria-disabled={!dirty || busy}>
-            {busy && !confirming ? tr("Saving…", "Guardando…") : tr("Save privacy settings", "Guardar ajustes de privacidad")}
-          </button>
-          <button
-            type="button"
-            disabled={!dirty || busy}
-            onClick={() => {
-              setDraft(settingsOf(saved));
-              setError(null);
-            }}
-          >
-            {tr("Discard changes", "Descartar cambios")}
-          </button>
-        </div>
-      )}
-      <p role="status" className="small" style={{ margin: 0 }}>
-        {status}
-      </p>
+      {/* Always here, so the focused button survives saving. It sticks to the window only while there are changes. */}
+      <div className={`set-bar${dirty ? " dirty" : ""}`}>
+        {error && (
+          <div className="error-box" role="alert">
+            {error}
+          </div>
+        )}
+        {!readOnly && (
+          <div className="set-acts">
+            {/* aria-disabled keeps focus here when the confirmation dialog closes after saving. */}
+            <button className="primary" aria-disabled={!dirty || busy}>
+              {busy && !confirming ? tr("Saving…", "Guardando…") : tr("Save privacy settings", "Guardar ajustes de privacidad")}
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              disabled={!dirty || busy}
+              onClick={() => {
+                setDraft(settingsOf(saved));
+                setError(null);
+              }}
+            >
+              {tr("Discard changes", "Descartar cambios")}
+            </button>
+            {dirty && !busy && <span className="muted">{tr("Unsaved changes", "Cambios sin guardar")}</span>}
+          </div>
+        )}
+        <p role="status">{status}</p>
+      </div>
 
       {confirming && (
         <Dialog
@@ -408,13 +439,13 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
           }}
         >
           <h2 id={confirmTitle}>{tr("Delete older data now?", "¿Borrar ahora los datos antiguos?")}</h2>
-          <p style={{ margin: 0 }}>
+          <p>
             {tr(
               "Saving deletes this data right away. It cannot be recovered.",
               "Al guardar se borran estos datos en el momento. No se pueden recuperar.",
             )}
           </p>
-          <ul className="stack" style={{ gap: 6, margin: 0, paddingLeft: 20 }}>
+          <ul className="set-steps">
             {shorter.map(({ key, covers }) => (
               <li key={key}>
                 {tr(`${covers} older than ${draft.retention[key]} days`, `${covers} con más de ${draft.retention[key]} días`)}
@@ -422,7 +453,7 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
             ))}
           </ul>
           {shorter.some(({ key }) => key === "revenueDays") && (
-            <p className="notice" style={{ margin: 0 }}>
+            <p className="notice">
               {tr(
                 "Deleting purchase events changes revenue history: revenue, MRR and LTV charts lose the deleted period.",
                 "Borrar eventos de compra cambia el historial de ingresos: los gráficos de ingresos, MRR y LTV pierden el periodo borrado.",
@@ -434,7 +465,7 @@ const PrivacyForm = ({ appId, initial }: { appId: string; initial: PrivacyState 
               {confirmError}
             </div>
           )}
-          <div className="row">
+          <div className="set-acts">
             <button type="button" className="danger" disabled={busy} onClick={() => void save()}>
               {busy ? tr("Deleting…", "Borrando…") : tr("Delete and save", "Borrar y guardar")}
             </button>
@@ -453,9 +484,12 @@ export const PrivacyTab = ({ app }: TabProps) => {
   if (error)
     return (
       <div className="error-box" role="alert">
-        {error} <button onClick={reload}>{tr("Retry", "Reintentar")}</button>
+        {error}{" "}
+        <button type="button" onClick={reload}>
+          {tr("Retry", "Reintentar")}
+        </button>
       </div>
     );
-  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
+  if (!data) return <Loading height={96} />;
   return <PrivacyForm appId={app.id} initial={data} />;
 };
