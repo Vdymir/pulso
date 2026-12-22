@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, it, vi } from "bun:test";
 import type { AuditEntry, Principal, SecurityReport } from "../src/api.ts";
 import { App } from "../src/App.tsx";
-import { SecurityScreen } from "../src/Security.tsx";
+import { describeEntry, SecurityScreen } from "../src/Security.tsx";
 import { AccessProvider } from "../src/session.tsx";
 
 afterEach(() => {
@@ -199,6 +199,66 @@ const firstPage: AuditEntry[] = [
   }),
   entry({ id: "e5", action: "backup.create", target: "nightly" }),
 ];
+
+const rule = { kind: "new_issue", name: "Crashes", destinations: ["slack", "ops"], enabled: true };
+const digest = { name: "Monday", frequency: "weekly", destinations: ["slack"], enabled: true };
+it.each<[string, AuditEntry["details"], string]>([
+  ["report.create", { name: "Launch", visibility: "app", widgets: 3 }, "Created report “Launch”"],
+  ["report.delete", { name: "Launch", visibility: "app" }, "Deleted report “Launch”"],
+  ["cohort.update", { name: "Payers", match: "all", activeDays: 30, conditions: [] }, "Changed cohort “Payers”"],
+  ["experiment.update", { name: "Price", status: "running" }, "Changed experiment “Price”"],
+  [
+    "experiment.update",
+    { name: "Price", status: "running", previousStatus: "draft" },
+    "Changed experiment “Price”: from draft to running",
+  ],
+  ["survey.start", { name: "NPS", status: "active", previousStatus: "draft" }, "Started survey “NPS”"],
+  ["survey.stop", { name: "NPS", status: "stopped", previousStatus: "active" }, "Stopped survey “NPS”"],
+  ["alert.create", rule, "Created alert rule “Crashes”: sent to slack and ops"],
+  ["alert.update", { ...rule, enabled: false }, "Changed alert rule “Crashes”: paused, sent to slack and ops"],
+  ["alert.delete", { kind: "new_issue", name: "Crashes" }, "Deleted alert rule “Crashes”"],
+  ["alert.test", null, "Sent a test notification to t1"],
+  [
+    "alert.failed",
+    { kind: "test", attempts: 1, error: "HTTP 404" },
+    "Could not deliver a notification to t1 after 1 attempt: HTTP 404",
+  ],
+  ["digest.create", digest, "Created digest “Monday”: weekly, sent to slack"],
+  ["digest.test", { name: "Monday", destinations: ["slack"] }, "Sent digest “Monday” now to slack"],
+  // An entry without its details still names what it touched.
+  ["digest.delete", null, "Deleted digest “t1”"],
+])("says what %s did", (action, details, sentence) => {
+  expect(describeEntry(entry({ action, target: "t1", details }), () => null)).toBe(sentence);
+});
+
+it("has a sentence for every action the server records", async () => {
+  const server = new URL("../../server/src/", import.meta.url).pathname;
+  const actions = new Set(["survey.start", "survey.stop"]); // app.ts builds these two from a list
+  for await (const file of new Bun.Glob("*.ts").scan(server))
+    for (const [, action] of (await Bun.file(server + file).text()).matchAll(/\b(?:audit|action): "([a-z]+\.[a-z_]+)"/g))
+      actions.add(action!);
+  expect(actions.size).toBeGreaterThan(40);
+  const raw = [...actions].filter((action) => describeEntry(entry({ action, target: "t1" }), () => null).includes(action));
+  expect(raw).toEqual([]);
+});
+
+it("names Pulso as the author of a failed delivery", async () => {
+  serve({
+    "GET /api/apps": () => Response.json([app]),
+    "GET /api/audit": () =>
+      Response.json({
+        entries: [
+          entry({ id: "f1", action: "alert.failed", actor: null, target: "slack", details: { attempts: 5, error: "HTTP 500" } }),
+        ],
+        next: null,
+      }),
+  });
+  renderScreen(admin, "activity");
+  const item = within(await screen.findByRole("list", { name: "Activity" })).getByRole("listitem");
+  expect(item.textContent).toContain("Could not deliver a notification to slack after 5 attempts: HTTP 500");
+  expect(item.textContent).toContain("Pulso");
+  expect(item.textContent).not.toContain("Unknown");
+});
 
 it("describes activity in plain sentences", async () => {
   serve({
