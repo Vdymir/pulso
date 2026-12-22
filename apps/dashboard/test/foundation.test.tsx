@@ -264,6 +264,15 @@ it("compares complete days and asks for nothing until the page has its data", as
   expect(range.range.to < new Date().toISOString().slice(0, 10)).toBe(true);
 });
 
+it("takes refunds off the revenue of both periods", async () => {
+  // Three days before, three complete days and today, with a refund in each period.
+  const refunds = [0, -5, 0, 0, 0, -15, -100];
+  const daily = refunds.map((refund) => ({ users: 1, sessions: 1, errors: 0, revenue: 10, refunds: refund }));
+  vi.stubGlobal("fetch", async (input: string) => Response.json(String(input).includes("/overview") ? { daily } : {}));
+  render(<Probe days={3} />);
+  await waitFor(() => expect(seen().previous).toMatchObject({ change: { net_revenue: { now: 15, before: 25 } } }));
+});
+
 it("stays silent when those requests fail or answer something else", async () => {
   vi.stubGlobal("fetch", async (input: string) =>
     String(input).includes("release-health") ? Response.json({ message: "no" }, { status: 500 }) : Response.json([]),

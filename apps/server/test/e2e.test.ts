@@ -364,6 +364,12 @@ describe("RevenueCat", () => {
 
     const portfolio = (await api("/api/portfolio?days=30")).body;
     expect(portfolio.apps[0]).toMatchObject({ name: "Mi App", netRevenue: 9.99, activeSubscriptions: 1 });
+
+    // The days of both add up to the net revenue they show.
+    const overview = (await api(`/api/apps/${created.id}/overview?days=30`)).body;
+    const net = (daily: { revenue: number; refunds: number }[]) => daily.reduce((n, d) => n + d.revenue + d.refunds, 0);
+    expect(net(overview.daily)).toBeCloseTo(9.99, 2);
+    expect(net(portfolio.apps[0].daily)).toBeCloseTo(9.99, 2);
     c.close();
   });
 

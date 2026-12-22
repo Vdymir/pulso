@@ -559,7 +559,8 @@ export interface Portfolio {
     arpu: number | null;
     openIssues: number;
     newFeedback: number;
-    daily: { day: string; users: number; revenue: number }[];
+    /** `revenue` is sales and `refunds` is negative: see `netOf`. */
+    daily: { day: string; users: number; revenue: number; refunds?: number }[];
   }[];
 }
 
@@ -596,7 +597,17 @@ export interface Overview {
     activeSubscriptions: number;
     arpu: number | null;
   };
-  daily: { day: string; users: number; sessions: number; crashed: number; newUsers: number; errors: number; revenue: number }[];
+  daily: {
+    day: string;
+    users: number;
+    sessions: number;
+    crashed: number;
+    newUsers: number;
+    errors: number;
+    /** Sales. `refunds` is negative: see `netOf`. */
+    revenue: number;
+    refunds?: number;
+  }[];
   topEvents: EventStat[];
   topScreens: EventStat[];
   platforms: Breakdown[];
