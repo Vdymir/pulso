@@ -69,12 +69,13 @@ The Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs also refuse endpoints t
 
 Each release is published on the [GitHub releases page](https://github.com/Vdymir/pulso/releases) with these files:
 
-| File                    | Contents                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `vdymirlabs-pulso*.tgz` | The ten npm packages, such as `vdymirlabs-pulso-1.2.3.tgz`                                             |
-| `platform-sources.zip`  | The sources of the Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs, the protocol and the examples |
-| `source.spdx.json`      | The software bill of materials (SBOM)                                                                  |
-| `SHA256SUMS`            | The SHA-256 checksum of every other file                                                               |
+| File                                        | Contents                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `vdymirlabs-pulso*.tgz`                     | The ten npm packages, such as `vdymirlabs-pulso-1.2.3.tgz`                                             |
+| `platform-sources.zip`                      | The sources of the Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs, the protocol and the examples |
+| `docker-compose.yml`, `compose.secrets.yml` | The files to [install with Docker](apps/website/src/content/docs/docs/deploy.md)                       |
+| `source.spdx.json`                          | The software bill of materials (SBOM)                                                                  |
+| `SHA256SUMS`                                | The SHA-256 checksum of every other file                                                               |
 
 GitHub signs a build provenance attestation for every file, including `SHA256SUMS`. The attestation proves that the file was built by Pulso's release workflow in `Vdymir/pulso`, from the tagged commit.
 
@@ -101,6 +102,14 @@ GitHub signs a build provenance attestation for every file, including `SHA256SUM
 Once `SHA256SUMS` is verified, a passing checksum check covers the other files too, but you can verify each one the same way.
 
 The SBOM lists the dependencies found in Pulso's source tree, with their versions and licenses, in the SPDX format. Load it into a scanner such as Grype or Dependency-Track to check the release against known vulnerabilities.
+
+The container images on `ghcr.io/vdymir/pulso` have the same kind of attestation. It covers the image index, and through it both architectures:
+
+```sh
+gh attestation verify oci://ghcr.io/vdymir/pulso:1.2.3 --repo Vdymir/pulso
+```
+
+A tag can move, so deploy the digest this command prints, `ghcr.io/vdymir/pulso@sha256:…`, if you need to run exactly what you verified.
 
 The `@vdymirlabs/pulso*` packages are published on npm. From 0.1.1 on, GitHub Actions publishes them from the release workflow through npm trusted publishing, with provenance:
 

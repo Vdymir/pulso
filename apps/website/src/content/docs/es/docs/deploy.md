@@ -3,15 +3,18 @@ title: Despliegue con Docker
 description: Despliega la API y el panel de Pulso con Docker Compose, configura la URL pública y respalda SQLite.
 ---
 
-## Antes de actualizar
+La imagen `ghcr.io/vdymir/pulso` contiene la API y el panel, para `amd64` y `arm64`. Necesitas Docker con Compose 2.24.4 o posterior y un proxy HTTPS delante.
 
-Compose publica en `127.0.0.1:4318` y espera que el proxy HTTPS esté en el mismo host. Si el proxy usa la misma red de Docker, conecta a `http://pulso:4318`. Para un proxy remoto, define `PULSO_BIND_ADDRESS` con una IP privada y limita el acceso al proxy mediante el firewall. `PULSO_HOST_PORT` cambia únicamente el puerto del host. `PUBLIC_URL` no configura TLS.
+## Instalación
 
-El proceso usa el UID y GID 1000. Detén la instancia, crea y verifica una copia de seguridad y comprueba que ese usuario pueda escribir en `/data`, la base y sus archivos WAL y SHM. Si el volumen existente pertenece a root, ajusta los permisos solo en los datos de Pulso antes de reiniciar. Conserva el token actual y el nombre del proyecto Compose.
+Descarga los dos archivos Compose de la última versión en una carpeta propia. El nombre de la carpeta será el del proyecto Compose, que también lleva el volumen de datos.
 
-## Instalación con archivo secreto
+```sh
+mkdir pulso && cd pulso
+curl -fsSLO "https://github.com/Vdymir/pulso/releases/latest/download/{docker-compose,compose.secrets}.yml"
+```
 
-Desde la raíz, usa Docker Compose 2.24.4 o posterior. Para una instalación nueva en Bash o Zsh, crea el archivo una sola vez. El directorio privado restringe el acceso en el host y el archivo permite la lectura al UID del contenedor.
+Crea el token de administración una sola vez. El directorio privado restringe el acceso en el host y el archivo permite la lectura al usuario del contenedor. Guarda una copia en tu gestor de secretos.
 
 ```sh
 mkdir -m 700 secrets &&
@@ -19,14 +22,58 @@ mkdir -m 700 secrets &&
   chmod 444 secrets/admin_token
 ```
 
-Guarda una copia del token en tu gestor de secretos. Para migrar, coloca el token existente en ese archivo en vez de generar otro. Sustituye el dominio de ejemplo por tu dirección HTTPS.
+Escribe tu configuración en `.env`, con tu dirección HTTPS en lugar de la del ejemplo, y arranca Pulso. Compose lee ese archivo en cada comando.
 
 ```sh
-export PUBLIC_URL="https://example.invalid"
-docker compose -f docker-compose.yml -f compose.secrets.yml up -d --build
+cat > .env <<'EOF'
+COMPOSE_FILE=docker-compose.yml:compose.secrets.yml
+PUBLIC_URL=https://example.invalid
+EOF
+docker compose up -d
 ```
 
-El archivo se monta en `/run/secrets/admin_token` mediante `ADMIN_TOKEN_FILE`. Usa ambos archivos Compose en cada actualización y recrea el contenedor al rotar el secreto. Si usas la configuración anterior, ejecuta solo `docker compose up -d --build` con `ADMIN_TOKEN` definido. En producción se requiere una única fuente de credenciales.
+El token se monta en `/run/secrets/admin_token` mediante `ADMIN_TOKEN_FILE`. Recrea el contenedor después de rotarlo. También puedes definir `ADMIN_TOKEN` y prescindir de `compose.secrets.yml`; en producción se requiere exactamente uno de los dos.
+
+Compose publica en `127.0.0.1:4318` y espera que el proxy HTTPS esté en el mismo host. Si el proxy usa la misma red de Docker, conecta a `http://pulso:4318`. Para un proxy remoto, define `PULSO_BIND_ADDRESS` con una IP privada y limita el acceso al proxy mediante el firewall. `PULSO_HOST_PORT` cambia únicamente el puerto del host. `PUBLIC_URL` no configura TLS.
+
+El proceso usa el UID y GID 1000, y debe poder escribir en `/data`, la base y sus archivos WAL y SHM. Si el volumen existente pertenece a root, ajusta los permisos solo en los datos de Pulso antes de reiniciar.
+
+## Actualización
+
+[Haz una copia](#haz-una-copia-antes-de-actualizar), lee las [notas de la versión](https://github.com/Vdymir/pulso/releases) y descarga la imagen nueva:
+
+```sh
+docker compose exec pulso bun apps/server/src/backup-cli.ts create --dir /data/backups
+docker compose pull
+docker compose up -d
+```
+
+Pulso actualiza la base de datos al arrancar. Para volver a la versión anterior, restaura también la copia.
+
+### Elige una versión
+
+Define `PULSO_IMAGE` en `.env` para quedarte en una versión hasta que la cambies. Cada versión publica estas etiquetas, aquí con `0.9.0`:
+
+| Etiqueta   | Contenido                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `latest`   | La versión más reciente. Es la que se usa por defecto                                                                                                   |
+| `0.9`      | La corrección más reciente de 0.9                                                                                                                       |
+| `0.9.0`    | Esa versión                                                                                                                                             |
+| `…-native` | Cualquiera de las anteriores con las herramientas para [crashes nativos](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.es.md). Ocupa más |
+
+```sh
+echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.9.0' >> .env
+```
+
+GitHub firma la procedencia de cada imagen. Compruébala con la [CLI de GitHub](https://cli.github.com):
+
+```sh
+gh attestation verify oci://ghcr.io/vdymir/pulso:0.9.0 --repo Vdymir/pulso
+```
+
+### Compila desde el código
+
+En una copia del repositorio, `docker compose up -d --build` compila la imagen en vez de descargarla, y `PULSO_IMAGE_TARGET=native` añade las herramientas para crashes nativos. Para pasar una instalación compilada por ti a la imagen publicada, conserva el token y el nombre del proyecto Compose, para que encuentre el mismo volumen, y ejecuta `docker compose pull` antes de `docker compose up -d`.
 
 ## Verifica el despliegue
 
@@ -37,6 +84,12 @@ Configura HTTPS delante del puerto 4318. Entra al panel con el token de administ
 `GET /health` no necesita credenciales. Lee la base de datos y responde 200 `{"ok":true}`, o 503 `{"ok":false}` si la lectura falla, así que puedes apuntar ahí tu balanceador o monitor de disponibilidad. La imagen incluye un `HEALTHCHECK` que la consulta cada 30 segundos, y `docker compose ps` muestra el resultado. Docker no reinicia por sí solo un contenedor no saludable.
 
 Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de la base y de su WAL, el espacio reutilizable dentro de ella, el espacio libre de su volumen y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Avisa cuando queda libre menos del 20 % del volumen o el WAL supera 1 GiB, y marca un riesgo por debajo del 5 % o cuando el WAL ya no cabe en el espacio libre. Los scripts llaman a `GET /api/system` con `ADMIN_TOKEN`.
+
+## Apps grandes
+
+Los informes del panel se calculan en hasta dos hilos propios, así que los SDK siguen enviando datos mientras alguien abre un informe sobre millones de eventos. Los hilos arrancan con el primer informe y usan unos 100 MB de memoria en total. Necesitan un segundo núcleo de CPU para trabajar a la vez que el resto del servidor.
+
+Como referencia, con 2 millones de eventos en una app, el **Resumen** de los últimos 30 días tarda menos de un segundo en un portátil reciente.
 
 ## Acceso del equipo
 

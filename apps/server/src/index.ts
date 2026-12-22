@@ -9,6 +9,7 @@ import { createBackups, parseBackupConfig } from "./backup.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
+import { createQueryPool } from "./queries.ts";
 import { token } from "./util.ts";
 
 const port = Number(process.env.PORT ?? 4318);
@@ -58,14 +59,16 @@ Effect.runSync(
 const backupConfig = parseBackupConfig(process.env);
 const backups = createBackups(dbPath, backupConfig);
 
+const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
 const app = createApp(db, {
+  queries: createQueryPool({ dbPath, publicUrl }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   adminToken,
   adminTokenSource,
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
-  publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}`,
+  publicUrl,
   alertDestinations,
   backupStatus: backups.status,
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),

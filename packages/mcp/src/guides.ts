@@ -197,10 +197,10 @@ export default function Layout() {
     steps: [
       {
         title: "Install",
-        text: "Add sdks/swift as a local Swift package (Xcode: File > Add Package Dependencies > Add Local) and link the Pulso product, or in Package.swift:",
-        code: `.package(path: "../pulso/sdks/swift"),
+        text: "In Xcode, choose File > Add Package Dependencies, enter https://github.com/Vdymir/pulso and link the Pulso product, or in Package.swift:",
+        code: `.package(url: "https://github.com/Vdymir/pulso", from: "0.9.0"),
 // target dependencies:
-.product(name: "Pulso", package: "Pulso")`,
+.product(name: "Pulso", package: "pulso")`,
         lang: "swift",
       },
       {

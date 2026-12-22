@@ -20,6 +20,7 @@ test.each([
   ["sdks/kotlin-compose/src/main/kotlin/dev/pulso/compose/PulsoSurveyUi.kt", ["kotlin"]],
   ["examples/generated/SharedEvents.kt", ["kmp"]],
   ["examples/generated/Events.swift", ["swift"]],
+  ["Package.swift", ["dependencies", "swift"]],
   ["examples/flutter/lib/main.dart", ["flutter"]],
   ["examples/react-web/src/main.tsx", ["sdk", "quality"]],
 ])("%s selects only related jobs", (path, expected) => expect([...select([path])]).toEqual(expected));

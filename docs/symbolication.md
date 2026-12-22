@@ -52,11 +52,11 @@ The HTTP API behind the CLI:
 
 ## Server toolchain
 
-The default Docker image is small and does not include the tools, so native stacks stay as sent and issues say **The server cannot run the toolchain**. Build the `native` target, which adds `llvm-symbolizer` and the official R8 release jar checked against its SHA-256:
+The default Docker image is small and does not include the tools, so native stacks stay as sent and issues say **The server cannot run the toolchain**. The `native` image adds `llvm-symbolizer` and the official R8 release jar checked against its SHA-256:
 
 ```sh
-PULSO_IMAGE_TARGET=native docker compose up -d --build
-# or: docker build --target native -t pulso:native .
+PULSO_IMAGE=ghcr.io/vdymir/pulso:latest-native docker compose up -d
+# or, from a checkout: PULSO_IMAGE_TARGET=native docker compose up -d --build
 ```
 
 Outside Docker, the server looks for the tools at startup and logs what it found:

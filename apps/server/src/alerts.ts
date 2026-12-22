@@ -648,6 +648,8 @@ export interface AlertsOptions {
   now?: () => number;
   /** Replaces the fetch implementation behind the HTTP client. Injected by tests. */
   fetch?: Fetch;
+  /** The database cannot be written: this is a query worker, and the server already filled in what is below. */
+  readOnly?: boolean;
 }
 
 export const createAlerts = (db: DB, opts: AlertsOptions) => {
@@ -696,12 +698,14 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
   };
 
   // Until 0.7.0 issue rules did not record when they last alerted: take it from the notifications still kept.
-  db.exec(
-    `UPDATE alert_rules SET last_fired_at = (
+  if (!opts.readOnly) {
+    db.exec(
+      `UPDATE alert_rules SET last_fired_at = (
        SELECT MAX(created_at) FROM alert_deliveries d
        WHERE d.rule_id = alert_rules.id AND d.kind = alert_rules.kind AND d.status != 'suppressed'
      ) WHERE last_fired_at IS NULL AND kind IN ('new_issue', 'regression')`,
-  );
+    );
+  }
 
   // Metric values over (from, to], with the meaning metrics.ts and reports.ts give them. Each is a range scan on
   // an (app_id, time) index; `+kind` keeps SQLite from picking the (app_id, kind, name, ts) one, which would read

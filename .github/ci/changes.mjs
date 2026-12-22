@@ -26,7 +26,7 @@ export function select(paths, full = false) {
       jobs.add("website");
     else if (path.startsWith("apps/website/")) jobs.add("website");
     else if (path.endsWith(".md") || /^(docs\/|LICENSE$|\.github\/ISSUE_TEMPLATE\/)/.test(path)) continue;
-    else if (/^(sdks\/swift\/|examples\/(swiftui\/|generated\/Events\.swift$))/.test(path)) jobs.add("swift");
+    else if (/^(Package\.swift$|sdks\/swift\/|examples\/(swiftui\/|generated\/Events\.swift$))/.test(path)) jobs.add("swift");
     else if (/^(sdks\/kotlin-multiplatform\/|examples\/generated\/SharedEvents\.kt$)/.test(path)) jobs.add("kmp");
     else if (/^(sdks\/kotlin(-compose)?\/|examples\/(android-compose\/|generated\/Events\.kt$))/.test(path)) {
       jobs.add("kotlin");

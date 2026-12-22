@@ -52,11 +52,11 @@ La API HTTP que usa la CLI:
 
 ## Herramientas del servidor
 
-La imagen Docker por defecto es pequeña y no las incluye, así que los stacks nativos se quedan como llegaron y las incidencias indican **El servidor no puede ejecutar las herramientas**. Construye el target `native`, que añade `llvm-symbolizer` y el jar oficial de R8 comprobado con su SHA-256:
+La imagen Docker por defecto es pequeña y no las incluye, así que los stacks nativos se quedan como llegaron y las incidencias indican **El servidor no puede ejecutar las herramientas**. La imagen `native` añade `llvm-symbolizer` y el jar oficial de R8 comprobado con su SHA-256:
 
 ```sh
-PULSO_IMAGE_TARGET=native docker compose up -d --build
-# o bien: docker build --target native -t pulso:native .
+PULSO_IMAGE=ghcr.io/vdymir/pulso:latest-native docker compose up -d
+# o, desde una copia del repositorio: PULSO_IMAGE_TARGET=native docker compose up -d --build
 ```
 
 Fuera de Docker, el servidor busca las herramientas al arrancar y registra lo que encontró:

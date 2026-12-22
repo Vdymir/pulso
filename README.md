@@ -135,12 +135,15 @@ Pulso deduplicates webhook deliveries by event ID, counts refunds as negative re
 ## Deploy
 
 ```sh
+curl -fsSLO https://github.com/Vdymir/pulso/releases/latest/download/docker-compose.yml
 export ADMIN_TOKEN="$(openssl rand -hex 32)"
 export PUBLIC_URL="https://pulso.example.com"
-docker compose up -d --build
+docker compose up -d
 ```
 
-Compose publishes only on `127.0.0.1:4318`. Before upgrading, check volume permissions for UID 1000 and proxy placement. See the [migration and secrets guide](apps/website/src/content/docs/docs/deploy.md).
+This runs the published image, `ghcr.io/vdymir/pulso`, for `amd64` and `arm64`. From a checkout of this repository, `docker compose up -d --build` builds it instead. To update, run `docker compose pull` and `docker compose up -d` again.
+
+Compose publishes only on `127.0.0.1:4318`. See the [deployment guide](apps/website/src/content/docs/docs/deploy.md) to keep the token in a file, choose a version, back up and upgrade.
 
 Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log and Security Center](SECURITY.md#audit-log-and-security-center). **Security → System** shows storage and traffic, and `/health` backs the container health check: see [Health and system status](apps/website/src/content/docs/docs/deploy.md#health-and-system-status). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
 

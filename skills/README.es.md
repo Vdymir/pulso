@@ -17,7 +17,7 @@ Pulso a esta app" o "configura el reporte de crashes con Pulso".
 
 - Un servidor Pulso y una app creada en el panel, para tener la URL y la clave pública (`pk_…`).
 - Una copia local de este repositorio, para instalar la skill. El SDK de JavaScript se instala
-  desde npm. Los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform se integran desde el código
+  desde npm y el de Swift desde la URL de este repositorio. Los de Kotlin, Flutter y Kotlin Multiplatform se integran desde el código
   fuente, y el agente los añade desde esa copia.
 - Node.js 18 o posterior para `scripts/detect_platform.mjs` y el generador de eventos tipados.
 
