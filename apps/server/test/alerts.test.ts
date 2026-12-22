@@ -315,6 +315,47 @@ describe("issue alerts", () => {
   });
 });
 
+describe("when an issue rule last alerted", () => {
+  const lastFired = async () => (await api(`/api/apps/${created.id}/alerts`)).body.rules[0].lastFiredAt;
+  const rename = (id: string, body: Record<string, unknown>) =>
+    api(`/api/apps/${created.id}/alerts/${id}`, { method: "PUT", body: { name: "Renamed", destinations: ["slack"], ...body } });
+
+  it("moves with each new issue, but not with repeats or suppressed notifications", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack", "oncall"] });
+    expect(await lastFired()).toBeNull();
+    await ingest([error({ fingerprint: "a" })]);
+    const first = clock;
+    expect(await lastFired()).toBe(first);
+    clock += 60_000;
+    await ingest([error({ fingerprint: "a" })]);
+    expect(await lastFired()).toBe(first);
+    await ingest(Array.from({ length: RULE_HOURLY_LIMIT - 1 }, (_, i) => error({ fingerprint: `fp-${i}` })));
+    const limit = clock;
+    expect(await lastFired()).toBe(limit);
+    clock += 60_000;
+    await ingest([error({ fingerprint: "over the limit" })]);
+    expect(await lastFired()).toBe(limit);
+  });
+
+  it("survives an edit and starts over when the rule watches something else", async () => {
+    const { id } = (await rule({ name: "New", kind: "new_issue", destinations: ["slack"] })).body;
+    await ingest([error()]);
+    await rename(id, { kind: "new_issue" });
+    expect(await lastFired()).toBe(clock);
+    // Otherwise the cooldown of threshold rules would hold back its first alert.
+    await rename(id, { kind: "crash_free", threshold: 99 });
+    expect(await lastFired()).toBeNull();
+  });
+
+  it("is filled in for rules that alerted before the server recorded it", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack"] });
+    await ingest([error()]);
+    db.exec("UPDATE alert_rules SET last_fired_at = NULL");
+    createApp(db, { adminToken: ADMIN, publicUrl: "https://pulso.example.invalid/", alertDestinations: destinations });
+    expect(await lastFired()).toBe(clock);
+  });
+});
+
 describe("delivery retries", () => {
   it("retries server errors with backoff and gives up after the last delay", async () => {
     await rule({ name: "New", kind: "new_issue", destinations: ["slack"] });
