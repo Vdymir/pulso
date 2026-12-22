@@ -1,9 +1,14 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { api, type IngestLimit } from "./api.ts";
 import { date, int } from "./format.ts";
 import { useApi } from "./hooks.ts";
+import { LevelIcon } from "./level.tsx";
 import { tr } from "./locale.ts";
+import { Loading } from "./section.tsx";
 import { useAccess } from "./session.tsx";
+import { Setting } from "./tabs/Settings.tsx";
+
+const DAY = 86_400_000;
 
 type Mode = "default" | "none" | "custom";
 const modeOf = (limit: number | null): Mode => (limit === null ? "default" : limit === 0 ? "none" : "custom");
@@ -32,9 +37,9 @@ const Form = ({ appId, limit, onSaved }: { appId: string; limit: IngestLimit; on
   };
 
   return (
-    <form className="row" style={{ alignItems: "flex-end" }} onSubmit={(e) => void save(e)}>
+    <form className="set-line" onSubmit={(e) => void save(e)}>
       <label className="field">
-        {tr("Limit", "Límite")}
+        <span>{tr("Limit", "Límite")}</span>
         <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
           <option value="default">
             {limit.serverDefault === null
@@ -50,7 +55,7 @@ const Form = ({ appId, limit, onSaved }: { appId: string; limit: IngestLimit; on
       </label>
       {mode === "custom" && (
         <label className="field">
-          {tr("Events per minute", "Eventos por minuto")}
+          <span>{tr("Events per minute", "Eventos por minuto")}</span>
           <input
             type="number"
             required
@@ -63,9 +68,9 @@ const Form = ({ appId, limit, onSaved }: { appId: string; limit: IngestLimit; on
         </label>
       )}
       <button type="submit" disabled={saving}>
-        {tr("Save limit", "Guardar límite")}
+        {saving ? tr("Saving…", "Guardando…") : tr("Save limit", "Guardar límite")}
       </button>
-      <span className="small" role={status?.error ? "alert" : "status"}>
+      <span className={status?.error ? "field-error" : "small"} role={status?.error ? "alert" : "status"}>
         {status?.text}
       </span>
     </form>
@@ -75,25 +80,30 @@ const Form = ({ appId, limit, onSaved }: { appId: string; limit: IngestLimit; on
 /** How many events per minute the server takes from this app. */
 export const IngestLimitCard = ({ appId }: { appId: string }) => {
   const canManage = useAccess().can("manage");
-  const titleId = useId();
-  const { data, error, setData } = useApi<IngestLimit>(`/api/apps/${appId}/limits`);
+  const { data, error, reload, setData } = useApi<IngestLimit>(`/api/apps/${appId}/limits`);
+  const title = tr("Ingest limit", "Límite de ingesta");
   return (
-    <section className="card stack" aria-labelledby={titleId}>
-      <h2 id={titleId}>{tr("Ingest limit", "Límite de ingesta")}</h2>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "Protects the server if someone copies the public key or a bug sends events in a loop. Devices keep what goes over the limit and send it later. Flags and surveys keep working.",
-          "Protege el servidor si alguien copia la clave pública o un error envía eventos en bucle. Los dispositivos guardan lo que supera el límite y lo envían después. Los flags y las encuestas siguen funcionando.",
-        )}
-      </p>
+    <Setting
+      id="limit"
+      title={title}
+      label={title}
+      help={tr(
+        "Protects the server if someone copies the public key or a bug sends events in a loop. Devices keep what goes over the limit and send it later. Flags and surveys keep working.",
+        "Protege el servidor si alguien copia la clave pública o un error envía eventos en bucle. Los dispositivos guardan lo que supera el límite y lo envían después. Los flags y las encuestas siguen funcionando.",
+      )}
+    >
+      {!data && !error && <Loading rows={2} />}
       {error && (
         <div className="error-box" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" onClick={reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
         </div>
       )}
       {data && (
         <>
-          <p style={{ margin: 0 }}>
+          <p>
             {data.effective === null || data.burst === null
               ? tr("This app has no limit.", "Esta app no tiene límite.")
               : tr(
@@ -102,7 +112,9 @@ export const IngestLimitCard = ({ appId }: { appId: string }) => {
                 )}
           </p>
           {data.lastThrottledAt !== null && (
-            <p style={{ margin: 0 }}>
+            <p className="set-refused">
+              {/* Only a recent one is worth a look: the total never goes down. */}
+              {Date.now() - data.lastThrottledAt < DAY && <LevelIcon level="watch" />}{" "}
               {tr(
                 `Requests refused so far: ${int(data.throttled)}. Last one: ${date(data.lastThrottledAt)}.`,
                 `Peticiones rechazadas hasta ahora: ${int(data.throttled)}. La última: ${date(data.lastThrottledAt)}.`,
@@ -112,6 +124,6 @@ export const IngestLimitCard = ({ appId }: { appId: string }) => {
           {canManage && <Form appId={appId} limit={data} onSaved={setData} />}
         </>
       )}
-    </section>
+    </Setting>
   );
 };

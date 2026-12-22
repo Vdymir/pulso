@@ -3,8 +3,11 @@ import { api, type DebugFiles as DebugFileList, type Symbolication } from "./api
 import { DataTable } from "./charts.tsx";
 import { date, int } from "./format.ts";
 import { useApi } from "./hooks.ts";
+import { Level } from "./level.tsx";
 import { tr } from "./locale.ts";
+import { Loading } from "./section.tsx";
 import { useAccess } from "./session.tsx";
+import { Setting } from "./tabs/Settings.tsx";
 
 const size = (bytes: number) =>
   bytes >= 1_000_000
@@ -42,32 +45,40 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
       setFailure(e instanceof Error ? e.message : String(e));
     }
   };
+  /** A tool that is there is plain text; a missing one means crashes stay unreadable. */
   const tool = (ok: boolean, name: string) =>
     ok ? (
-      <span className="badge good">{name}</span>
+      <span>{name}</span>
     ) : (
-      <span className="badge warn">
+      <Level level="watch">
         {name} {tr("not installed", "no instalado")}
-      </span>
+      </Level>
     );
+  const title = tr("Native debug files", "Archivos de depuración nativos");
   return (
-    <section className="card stack" aria-label={tr("Native debug files", "Archivos de depuración nativos")}>
-      <h2>{tr("Native debug files", "Archivos de depuración nativos")}</h2>
-      <p className="muted small" style={{ margin: 0 }}>
-        {tr(
-          "Upload the R8 mapping of each Android build, the dSYMs of each Apple build, and the unstripped native libraries or Flutter symbols of each build from CI. Pulso keeps the original stack and resolves it with the file of the exact build: the version and build number for R8, the Mach-O UUID on Apple, the GNU build ID for native libraries and Dart.",
-          "Sube desde CI el mapping de R8 de cada build de Android, los dSYM de cada build de Apple y las bibliotecas nativas sin strip o los símbolos de Flutter de cada build. Pulso conserva el stack original y lo resuelve con el archivo de la build exacta: versión y número de build para R8, UUID Mach-O en Apple, build ID GNU para bibliotecas nativas y Dart.",
-        )}
-      </p>
-      {data && (
-        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          {tool(data.toolchain.retrace, "R8 retrace")}
-          {tool(data.toolchain.symbolizer !== null, data.toolchain.symbolizer ?? "llvm-symbolizer")}
-        </div>
+    <Setting
+      id="debug-files"
+      title={title}
+      label={title}
+      help={tr(
+        "Upload the R8 mapping of each Android build, the dSYMs of each Apple build, and the unstripped native libraries or Flutter symbols of each build from CI. Pulso keeps the original stack and resolves it with the file of the exact build: the version and build number for R8, the Mach-O UUID on Apple, the GNU build ID for native libraries and Dart.",
+        "Sube desde CI el mapping de R8 de cada build de Android, los dSYM de cada build de Apple y las bibliotecas nativas sin strip o los símbolos de Flutter de cada build. Pulso conserva el stack original y lo resuelve con el archivo de la build exacta: versión y número de build para R8, UUID Mach-O en Apple, build ID GNU para bibliotecas nativas y Dart.",
       )}
+    >
+      {data && (
+        <p className="set-tools">
+          <span className="muted">{tr("Tools on this server:", "Herramientas de este servidor:")}</span>{" "}
+          {tool(data.toolchain.retrace, "R8 retrace")}{" "}
+          {tool(data.toolchain.symbolizer !== null, data.toolchain.symbolizer ?? "llvm-symbolizer")}
+        </p>
+      )}
+      {response.loading && !response.data && <Loading rows={2} />}
       {error && (
         <div className="error-box" role="alert">
-          {error}
+          {error}{" "}
+          <button type="button" onClick={reload}>
+            {tr("Retry", "Reintentar")}
+          </button>
         </div>
       )}
       {failure && (
@@ -75,12 +86,24 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
           {failure}
         </div>
       )}
-      {data && (
+      {data?.files.length === 0 && (
+        <div className="set-empty">
+          <h3>{tr("No files yet", "Todavía no hay archivos")}</h3>
+          <p>
+            {tr(
+              "Without them, crashes from release builds show addresses instead of your function names.",
+              "Sin ellos, los cierres de las builds publicadas muestran direcciones en vez de los nombres de tus funciones.",
+            )}
+          </p>
+        </div>
+      )}
+      {data && data.files.length > 0 && (
         <DataTable
           rows={data.files}
+          limit={10}
           columns={[
+            { key: "n", label: tr("File", "Archivo"), render: (f) => <strong>{f.name}</strong> },
             { key: "k", label: tr("Type", "Tipo"), render: (f) => KIND[f.kind] },
-            { key: "n", label: tr("File", "Archivo"), render: (f) => f.name },
             {
               key: "b",
               label: tr("Build", "Build"),
@@ -88,7 +111,7 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
                 f.kind === "r8" ? (
                   `${f.release} (${f.build})`
                 ) : (
-                  <code className="small">
+                  <code>
                     {f.arch} {f.uuid}
                   </code>
                 ),
@@ -101,9 +124,11 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
                     key: "x",
                     label: "",
                     render: (f: DebugFileList["files"][number]) => (
-                      <button type="button" className="danger small" onClick={() => void remove(f.id)}>
-                        {tr("Delete", "Eliminar")}
-                      </button>
+                      <span className="set-row-acts">
+                        <button type="button" className="quiet danger" onClick={() => void remove(f.id)}>
+                          {tr("Delete", "Eliminar")}
+                        </button>
+                      </span>
                     ),
                   },
                 ]
@@ -111,13 +136,16 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
           ]}
         />
       )}
-      <pre className="small">{`PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-mapping --endpoint ${window.location.origin} --app ${appId} \\
+      <div>
+        <h3 className="set-sub">{tr("Upload from CI", "Subir desde CI")}</h3>
+        <pre>{`PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-mapping --endpoint ${window.location.origin} --app ${appId} \\
   --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt
 PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-dsym --endpoint ${window.location.origin} --app ${appId} \\
   --file MyApp.xcarchive/dSYMs
 PULSO_API_TOKEN=pat_… npx @vdymirlabs/pulso-cli upload-symbols --endpoint ${window.location.origin} --app ${appId} \\
   --file build/symbols`}</pre>
-    </section>
+      </div>
+    </Setting>
   );
 };
 
@@ -147,13 +175,19 @@ export const SymbolicationNote = ({ value }: { value: Symbolication }) => {
           )
         : "";
   return (
-    <div className="stack" style={{ gap: 4 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <span className={`badge ${good ? "good" : "warn"}`}>
-          {tool} · {STATUS[value.status]()}
-        </span>
+    <div className="set-symbols">
+      <p>
+        {good ? (
+          <span>
+            {tool} · {STATUS[value.status]()}
+          </span>
+        ) : (
+          <Level level="watch">
+            {tool} · {STATUS[value.status]()}
+          </Level>
+        )}{" "}
         {hint && <span className="muted small">{hint.trim()}</span>}
-      </div>
+      </p>
       {value.missing && value.missing.length > 0 && (
         <details>
           <summary className="small">
@@ -161,7 +195,7 @@ export const SymbolicationNote = ({ value }: { value: Symbolication }) => {
               ? tr(`${value.missing.length} libraries without symbols`, `${value.missing.length} bibliotecas sin símbolos`)
               : tr(`${value.missing.length} images without a dSYM`, `${value.missing.length} imágenes sin dSYM`)}
           </summary>
-          <p className="muted small" style={{ margin: "4px 0" }}>
+          <p className="muted small">
             {value.kind === "elf"
               ? tr(
                   "System libraries never have symbols; upload your unstripped .so files and the Flutter .symbols folder of this build.",
@@ -172,7 +206,7 @@ export const SymbolicationNote = ({ value }: { value: Symbolication }) => {
                   "Las bibliotecas del sistema nunca tienen dSYM; sube los de tu app y sus frameworks.",
                 )}
           </p>
-          <pre className="small">{value.missing.join("\n")}</pre>
+          <pre>{value.missing.join("\n")}</pre>
         </details>
       )}
     </div>

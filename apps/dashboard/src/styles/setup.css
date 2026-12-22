@@ -243,3 +243,76 @@
     max-width: none;
   }
 }
+
+/* ───────── Settings: what it is at the left, what you can do at the right ───────── */
+
+.set-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px 40px;
+  align-items: start;
+}
+.set-setting > .sec-head {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.set-setting > .sec-head .spacer {
+  display: none;
+}
+.set-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 4px 0 8px;
+}
+.set-steps {
+  display: grid;
+  gap: 4px;
+  max-width: 80ch;
+  margin: 0;
+  padding-left: 20px;
+}
+.set-how {
+  margin-block: 12px 8px;
+}
+.set-tight {
+  gap: 12px;
+}
+.set-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.set-sub {
+  margin-bottom: 6px;
+}
+/* Short fields in a row, with their button on the same line. */
+.set-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.set-line > [role]:not(:empty) {
+  align-self: center;
+}
+.set-refused .level-icon {
+  vertical-align: -2px;
+}
+.set-symbols {
+  display: grid;
+  gap: 4px;
+}
+.set-symbols .level {
+  white-space: normal;
+}
+.set-symbols pre {
+  margin-top: 4px;
+}
+
+@media (max-width: 1100px) {
+  .set-setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
