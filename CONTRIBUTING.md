@@ -109,15 +109,16 @@ Maintainers release Pulso by tagging a commit on `main`. The `release` job in `.
    ```
 
 4. **Approve the `release` environment** once every platform check passes. The `github-release` job creates a draft release with generated notes and all the files.
-5. **Review the draft and publish it.** Check that it has ten `.tgz` files, `platform-sources.zip`, `source.spdx.json` and `SHA256SUMS`, verify them as users would, edit the notes and publish the release on GitHub or with `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
+5. **Review the draft and publish it.** Check that it has ten `.tgz` files, `platform-sources.zip`, the two Compose files, `source.spdx.json` and `SHA256SUMS`, verify them as users would, edit the notes and publish the release on GitHub or with `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
 6. **Approve the `npm` environment**, only if npm publishing is enabled. This job starts at the same time as the draft release, so approve it after you have reviewed the draft: a version published on npm can't be replaced.
+7. **Approve the `image` environment**, only if image publishing is enabled, also after reviewing the draft. The `publish-image` job starts once both architectures are built and tested. It publishes `1.2.3`, `1.2` and `latest`, each also with `-native`, and moves `latest` right away, so publish the release first. The job summary lists the digests.
 
 If the workflow fails before anything is published, delete the tag (`git push origin :refs/tags/v1.2.3` and `git tag -d v1.2.3`), fix the problem through a pull request and tag the new commit. Once a release or an npm version is published, never move its tag. Release a new version instead.
 
 ### One-time setup
 
 - **Restrict who can create release tags.** In **Settings → Rules → Rulesets**, add a tag ruleset that targets `v*` and enables **Restrict creations**, **Restrict updates** and **Restrict deletions**, with only the maintainers in the bypass list.
-- **Protect the `release` and `npm` environments.** In **Settings → Environments**, give each one **Required reviewers** and limit its deployment branches and tags to the tag pattern `v*`.
+- **Protect the `release`, `npm` and `image` environments.** In **Settings → Environments**, give each one **Required reviewers** and limit its deployment branches and tags to the tag pattern `v*`.
 - **npm trusted publishing.** Each of the ten `@vdymirlabs/pulso*` packages trusts GitHub Actions to run `npm publish` from the repository `Vdymir/pulso`, the workflow `platforms.yml` and the environment `npm`. Each one also requires two-factor authentication and disallows tokens. npm only adds a trusted publisher to a package that exists, so a new package needs its first version published by hand, from an npm account with two-factor authentication:
 
   ```sh
@@ -133,6 +134,12 @@ If the workflow fails before anything is published, delete the tag (`git push or
 
   ```sh
   gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso
+  ```
+
+- **Image publishing is off** until the repository variable `IMAGE_PUBLISH` is `true`. Protect the `image` environment first: GitHub creates a missing one without reviewers. GitHub creates the package as private the first time, so open it under **Packages → pulso → Package settings** and change its visibility to public.
+
+  ```sh
+  gh variable set IMAGE_PUBLISH --body true --repo Vdymir/pulso
   ```
 
 ## Report a bug

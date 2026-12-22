@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Usage: container.sh [image]. Without an image, builds the one of this checkout.
 # A unique Compose project keeps this disposable SQLite volume separate from user data.
 secret_dir=$(mktemp -d)
 export PULSO_SECRET_FILE="$secret_dir/admin_token"
@@ -10,9 +11,18 @@ unset ADMIN_TOKEN
 openssl rand -hex 32 > "$PULSO_SECRET_FILE"
 chmod 444 "$PULSO_SECRET_FILE"
 export COMPOSE_PROJECT_NAME="pulso-test-$(openssl rand -hex 8)"
+if [ $# -gt 0 ]; then
+  export PULSO_IMAGE=$1
+  up=(up -d --no-build --pull never)
+  down=(down --volumes)
+else
+  export PULSO_IMAGE="$COMPOSE_PROJECT_NAME"
+  up=(up -d --build)
+  down=(down --volumes --rmi all)
+fi
 compose() { docker compose -f docker-compose.yml -f compose.secrets.yml "$@"; }
-trap 'compose down --volumes --rmi local; rm -f "$PULSO_SECRET_FILE"; rmdir "$secret_dir"' EXIT
-compose up --build -d
+trap 'compose "${down[@]}"; rm -f "$PULSO_SECRET_FILE"; rmdir "$secret_dir"' EXIT
+compose "${up[@]}"
 compose exec -T pulso sh -ec '
   test "$(id -u)" != 0
   test -z "${ADMIN_TOKEN:-}"
@@ -60,7 +70,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
   curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"After the backup"}' "http://$endpoint/api/apps" >/dev/null
 compose stop pulso
 compose run --rm -T pulso bun apps/server/src/backup-cli.ts restore "$name"
-compose up -d
+compose up -d --no-build --pull never
 apps=$(check)
 grep -q 'Container test' <<<"$apps"
 if grep -q 'After the backup' <<<"$apps"; then

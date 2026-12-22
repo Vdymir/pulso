@@ -13,6 +13,12 @@ COPY --from=build /app/apps/dashboard/package.json ./apps/dashboard/package.json
 COPY --from=build /app/apps/dashboard/dist ./apps/dashboard/dist
 RUN rm -rf node_modules packages/*/node_modules apps/*/node_modules \
   && bun install --production --frozen-lockfile --filter @vdymirlabs/pulso-server
+# Links the published image to this repository. Releases add the version and the commit.
+LABEL org.opencontainers.image.title="Pulso" \
+  org.opencontainers.image.description="Self-hosted app analytics: API and dashboard" \
+  org.opencontainers.image.source="https://github.com/Vdymir/pulso" \
+  org.opencontainers.image.documentation="https://pulso.vdymirlabs.com/docs/deploy/" \
+  org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production PORT=4318 DATABASE_PATH=/data/pulso.db
 RUN mkdir -p /data && chown bun:bun /data && chmod 700 /data
 USER bun

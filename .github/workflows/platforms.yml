@@ -367,6 +367,7 @@ jobs:
           bun run --filter @vdymirlabs/pulso build
           bun .github/ci/release.mjs pack release
           git archive -o release/platform-sources.zip HEAD sdks protocol examples
+          cp docker-compose.yml compose.secrets.yml release/
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
@@ -374,7 +375,7 @@ jobs:
           output-file: release/source.spdx.json
           upload-artifact: false
           upload-release-assets: false
-      - run: (cd release && sha256sum -- *.tgz *.zip *.json > SHA256SUMS)
+      - run: (cd release && sha256sum -- *.tgz *.zip *.json *.yml > SHA256SUMS)
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release/*
@@ -396,6 +397,97 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+
+  # Builds and tests the container images on each architecture, without write access. arm64 has its own runner
+  # because emulating Bun is slow and unreliable.
+  image:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' && vars.IMAGE_PUBLISH == 'true' }}
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - name: Build and test both images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          for target in server native; do
+            docker build --provenance=false --target "$target" --tag "pulso:$target-$ARCH" \
+              --label "org.opencontainers.image.version=${GITHUB_REF_NAME#v}" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+            bash .github/ci/container.sh "pulso:$target-$ARCH"
+          done
+          docker save "pulso:server-$ARCH" "pulso:native-$ARCH" | gzip > "pulso-$ARCH.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: pulso-${{ matrix.arch }}.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  # Publishes the tested images on GitHub's registry. It runs no repository code, so it alone may write packages.
+  # A local registry joins both architectures first, so the public one only receives the finished tags.
+  # Off until the `image` environment has reviewers and the IMAGE_PUBLISH variable is "true".
+  publish-image:
+    needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: image
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    services:
+      registry:
+        image: registry:3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
+        ports: ["127.0.0.1:5000:5000"]
+    env:
+      IMAGE: ghcr.io/vdymir/pulso
+      LOCAL: localhost:5000/pulso
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { pattern: image-*, merge-multiple: true, path: images }
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          for file in images/*.tar.gz; do docker load --input "$file"; done
+          version=${GITHUB_REF_NAME#v}
+          for target in server native; do
+            for arch in amd64 arm64; do
+              docker tag "pulso:$target-$arch" "$LOCAL:$target-$arch"
+              docker push --quiet "$LOCAL:$target-$arch"
+            done
+            docker buildx imagetools create --tag "$LOCAL:$target" "$LOCAL:$target-amd64" "$LOCAL:$target-arm64"
+            suffix=$([ "$target" = native ] && echo -native || true)
+            tags=("$version$suffix")
+            # A prerelease such as 1.0.0-beta.1 is only published under its full version.
+            case "$version" in *-*) ;; *) tags+=("${version%.*}$suffix" "latest$suffix") ;; esac
+            for tag in "${tags[@]}"; do
+              docker buildx imagetools create --tag "$IMAGE:$tag" "$LOCAL:$target"
+            done
+            digest=$(docker buildx imagetools inspect "$IMAGE:$version$suffix" --format '{{.Manifest.Digest}}')
+            echo "$target=$digest" >> "$GITHUB_OUTPUT"
+            echo "- \`$IMAGE:$version$suffix\` \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.server }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.native }}
+          push-to-registry: true
 
   # npm trusted publishing: no token is stored, npm checks this workflow's OIDC identity and adds provenance.
   # Off until the @vdymirlabs/pulso packages are configured on npmjs.com and the NPM_PUBLISH variable is "true".
