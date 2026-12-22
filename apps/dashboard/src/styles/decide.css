@@ -463,3 +463,18 @@
     display: none;
   }
 }
+
+/* ───────── Performance ───────── */
+
+/* On a phone a span takes two lines, so its route can be read whole. */
+@media (max-width: 900px) {
+  .waterfall li {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 4px 12px;
+  }
+  .waterfall .waterfall-name {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

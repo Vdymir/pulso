@@ -1,9 +1,12 @@
-import { useState } from "react";
-import { tr } from "../locale.ts";
+import "../styles/decide.css";
+import { useEffect, useRef, useState } from "react";
 import type { AppInfo, TraceDetail, TraceSpan, TraceSummary } from "../api.ts";
 import { DataTable } from "../charts.tsx";
-import { ago, int, ms } from "../format.ts";
+import { ago, counted, int, ms, platformName } from "../format.ts";
 import { useApi } from "../hooks.ts";
+import { LevelIcon } from "../level.tsx";
+import { tr } from "../locale.ts";
+import { Loading, Section } from "../section.tsx";
 
 /** Readable names for the spans the SDKs record on their own. */
 export const spanLabel = (name: string) =>
@@ -48,101 +51,135 @@ export const spanTree = (spans: TraceSpan[]): { span: TraceSpan; depth: number }
   return out;
 };
 
+const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
+  <div className="error-box" role="alert">
+    {error}{" "}
+    <button type="button" onClick={retry}>
+      {tr("Retry", "Reintentar")}
+    </button>
+  </div>
+);
+
 const Waterfall = ({ appId, traceId, onClose }: { appId: string; traceId: string; onClose: () => void }) => {
-  const { data, error } = useApi<TraceDetail>(`/api/apps/${appId}/traces/${traceId}`);
-  if (error) return <div className="error-box">{error}</div>;
-  if (!data) return <div className="empty">{tr("Loading…", "Cargando…")}</div>;
-  const total = Math.max(data.durationMs, 1);
+  const { data: loaded, error, reload } = useApi<TraceDetail>(`/api/apps/${appId}/traces/${traceId}`);
+  const data = loaded?.traceId === traceId ? loaded : null;
+  // It opens under the table, so its title takes the focus, and the page moves there with it.
+  useEffect(() => {
+    document.querySelector<HTMLElement>("#trace-detail h2")?.focus();
+  }, [traceId]);
+  const total = Math.max(data?.durationMs ?? 0, 1);
   return (
-    <section className="card" aria-label={tr("Trace detail", "Detalle de la traza")}>
-      <div className="card-head">
-        <h2>
-          {tr("Trace", "Traza")} <code>{data.traceId.slice(0, 8)}</code>
-        </h2>
-        <span className="sub">
-          {ms(data.durationMs)} · {int(data.spans.length)} {tr("spans", "spans")}
-        </span>
-        <button type="button" className="link-button" onClick={onClose}>
+    <Section
+      id="trace-detail"
+      label={tr("Trace detail", "Detalle de la traza")}
+      title={
+        <>
+          {tr("Trace", "Traza")} <code>{traceId.slice(0, 8)}</code>
+        </>
+      }
+      note={data && `${ms(data.durationMs)}, ${counted(data.spans.length, "span", "spans")}`}
+      tools={
+        <button type="button" onClick={onClose}>
           {tr("Close", "Cerrar")}
         </button>
-      </div>
-      <ol className="waterfall">
-        {spanTree(data.spans).map(({ span, depth }) => (
-          <li key={span.spanId} className={failed(span) ? "failed" : undefined}>
-            <span className="waterfall-name" style={{ paddingLeft: depth * 16 }}>
-              <strong>{spanLabel(span.name)}</strong> <span className="sub">{spanDetail(span)}</span>
-            </span>
-            <span className="waterfall-track">
-              <span
-                className="waterfall-bar"
-                style={{
-                  left: `${(span.offsetMs / total) * 100}%`,
-                  width: `max(2px, ${(span.durationMs / total) * 100}%)`,
-                }}
-              />
-            </span>
-            <span className="waterfall-ms">{ms(span.durationMs)}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+      }
+    >
+      {error ? (
+        <Failed error={error} retry={reload} />
+      ) : !data ? (
+        <Loading rows={4} height={32} />
+      ) : (
+        <ol className="waterfall">
+          {spanTree(data.spans).map(({ span, depth }) => (
+            <li key={span.spanId} className={failed(span) ? "failed" : undefined}>
+              <span className="waterfall-name" style={{ paddingLeft: depth * 16 }}>
+                <strong>{spanLabel(span.name)}</strong>{" "}
+                {failed(span) && (
+                  <span className="status act">
+                    <LevelIcon level="act" size={12} />
+                    {tr("Error", "Error")}
+                  </span>
+                )}{" "}
+                <span className="sub">{spanDetail(span)}</span>
+              </span>
+              <span className="waterfall-track">
+                <span
+                  className="waterfall-bar"
+                  style={{
+                    left: `${(span.offsetMs / total) * 100}%`,
+                    width: `max(2px, ${(span.durationMs / total) * 100}%)`,
+                  }}
+                />
+              </span>
+              <span className="waterfall-ms">{ms(span.durationMs)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Section>
   );
 };
 
 export const TracesSection = ({ app, days }: { app: AppInfo; days: number }) => {
   const [sort, setSort] = useState<"recent" | "slow">("recent");
   const [selected, setSelected] = useState<string | null>(null);
-  const { data, error } = useApi<{ traces: TraceSummary[] }>(
+  const opener = useRef<HTMLElement | null>(null);
+  const { data, error, loading, reload } = useApi<{ traces: TraceSummary[] }>(
     `/api/apps/${app.id}/traces?days=${days}${sort === "slow" ? "&sort=slow" : ""}`,
   );
   return (
     <>
-      <section className="card">
-        <div className="card-head">
-          <h2>{tr("Traces", "Trazas")}</h2>
-          <span className="sub">{tr("spans grouped by W3C trace, up to 50", "spans agrupados por traza W3C, hasta 50")}</span>
-          <div className="seg" role="group" aria-label={tr("Order", "Orden")}>
-            {(["recent", "slow"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={sort === value ? "on" : undefined}
-                aria-pressed={sort === value}
-                onClick={() => setSort(value)}
-              >
-                {value === "recent" ? tr("Recent", "Recientes") : tr("Slowest", "Más lentas")}
-              </button>
-            ))}
-          </div>
-        </div>
-        {error ? (
-          <div className="error-box">{error}</div>
-        ) : !data ? (
-          <div className="empty">{tr("Loading…", "Cargando…")}</div>
+      <Section
+        title={tr("Traces", "Trazas")}
+        note={tr("Up to 50. Select one to see its spans", "Hasta 50. Elige una para ver sus spans")}
+        tools={(["recent", "slow"] as const).map((value) => (
+          <button key={value} type="button" aria-pressed={sort === value} onClick={() => setSort(value)}>
+            {value === "recent" ? tr("Recent", "Recientes") : tr("Slowest", "Más lentas")}
+          </button>
+        ))}
+      >
+        {error && <Failed error={error} retry={reload} />}
+        {!data ? (
+          !error && <Loading rows={5} />
         ) : data.traces.length === 0 ? (
-          <div className="empty">
+          <p className="empty">
             {tr(
               "No traces yet. Spans from beginSpan, screenLoad, startRequest and markAppReady carry trace context.",
               "Aún no hay trazas. Los spans de beginSpan, screenLoad, startRequest y markAppReady llevan contexto de traza.",
             )}
-          </div>
+          </p>
         ) : (
-          <DataTable
-            rows={data.traces}
-            onRowClick={(t) => setSelected(t.traceId)}
-            columns={[
-              { key: "n", label: tr("Root span", "Span raíz"), render: (t) => spanLabel(t.name) },
-              { key: "d", label: tr("Duration", "Duración"), num: true, render: (t) => ms(t.durationMs) },
-              { key: "s", label: "Spans", num: true, render: (t) => int(t.spans) },
-              { key: "e", label: tr("Errors", "Errores"), num: true, render: (t) => int(t.errors) },
-              { key: "p", label: tr("Platform", "Plataforma"), render: (t) => t.platform ?? "—" },
-              { key: "v", label: tr("Version", "Versión"), render: (t) => t.appVersion ?? "—" },
-              { key: "a", label: tr("When", "Cuándo"), render: (t) => ago(t.startedAt) },
-            ]}
-          />
+          <div className={loading ? "loading" : undefined}>
+            <DataTable
+              rows={data.traces}
+              limit={10}
+              onRowClick={(t) => {
+                opener.current = document.activeElement as HTMLElement | null;
+                setSelected(t.traceId);
+              }}
+              columns={[
+                { key: "n", label: tr("Root span", "Span raíz"), render: (t) => spanLabel(t.name) },
+                { key: "d", label: tr("Duration", "Duración"), num: true, render: (t) => ms(t.durationMs) },
+                { key: "s", label: "Spans", num: true, render: (t) => int(t.spans) },
+                { key: "e", label: tr("Errors", "Errores"), num: true, render: (t) => int(t.errors) },
+                { key: "p", label: tr("Platform", "Plataforma"), render: (t) => (t.platform ? platformName(t.platform) : "—") },
+                { key: "v", label: tr("Version", "Versión"), render: (t) => t.appVersion ?? "—" },
+                { key: "a", label: tr("When", "Cuándo"), render: (t) => ago(t.startedAt) },
+              ]}
+            />
+          </div>
         )}
-      </section>
-      {selected && <Waterfall appId={app.id} traceId={selected} onClose={() => setSelected(null)} />}
+      </Section>
+      {selected && (
+        <Waterfall
+          appId={app.id}
+          traceId={selected}
+          onClose={() => {
+            setSelected(null);
+            if (opener.current?.isConnected) opener.current.focus();
+          }}
+        />
+      )}
     </>
   );
 };
