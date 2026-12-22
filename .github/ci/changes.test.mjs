@@ -10,6 +10,8 @@ test.each([
   [".github/ci/release.mjs", ["sdk", "quality"]],
   ["docs/brand/github-social-preview.png", []],
   ["docs/sdk.es.md", ["website", "quality"]],
+  ["docs/alerts.md", ["website", "quality"]],
+  ["docs/privacy.es.md", ["website", "quality"]],
   ["apps/dashboard/src/App.tsx", ["dashboard", "quality", "container"]],
   ["apps/website/src/Home.astro", ["website", "quality"]],
   ["apps/website/src/tokens.css", ["dashboard", "website", "quality", "container"]],

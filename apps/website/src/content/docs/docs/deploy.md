@@ -124,6 +124,10 @@ The limit is an average. After a quiet period, an app can send ten minutes' wort
 
 Over the limit, Pulso answers 429 and says when to try again. Devices keep their events and send them later, but their queues are small: if an app stays over the limit, they drop the oldest events. Choose a limit well above your busiest minute. **Security** warns you when an app has gone over it in the last 24 hours.
 
+## Alerts
+
+Pulso can tell your team in Slack, Microsoft Teams, Discord, email or your own webhook when an app breaks or its usage or revenue changes. You define the destinations on the server with `PULSO_ALERT_DESTINATIONS`, because they hold secrets, and choose what to be told in each app's **Alerts** section. See [Outbound alerts](/docs/reference/alerts/).
+
 ## Data retention
 
 Pulso keeps everything until you delete it. In its **Privacy** section, each app can expire analytics, errors, feedback, screenshots and revenue after a number of days, and scrub personal data before storing it. Backups made before a deletion still hold the deleted data, so give them a retention period too. See [Privacy and data protection](/docs/reference/privacy/).

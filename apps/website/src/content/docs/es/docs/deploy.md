@@ -124,6 +124,10 @@ El límite es una media. Tras un periodo tranquilo, una app puede enviar de golp
 
 Por encima del límite, Pulso responde 429 e indica cuándo volver a intentarlo. Los dispositivos guardan sus eventos y los envían después, pero sus colas son pequeñas: si una app sigue por encima del límite, descartan los más antiguos. Elige un límite bastante por encima de tu minuto de más tráfico. **Seguridad** te avisa cuando una app lo ha superado en las últimas 24 horas.
 
+## Alertas
+
+Pulso puede avisar a tu equipo en Slack, Microsoft Teams, Discord, por email o en tu propio webhook cuando falla una app o cambian su uso o sus ingresos. Los destinos se definen en el servidor con `PULSO_ALERT_DESTINATIONS`, porque contienen secretos, y en la sección **Alertas** de cada app eliges de qué avisar. Consulta [Alertas salientes](/es/docs/reference/alerts/).
+
 ## Conservación de datos
 
 Pulso lo conserva todo hasta que lo borres. En su sección **Privacidad**, cada app puede hacer caducar la analítica, los errores, el feedback, las capturas y los ingresos tras un número de días, y limpiar los datos personales antes de guardarlos. Las copias de seguridad hechas antes de un borrado siguen conteniendo los datos borrados, así que define también un plazo para ellas. Consulta [Privacidad y protección de datos](/es/docs/reference/privacy/).
