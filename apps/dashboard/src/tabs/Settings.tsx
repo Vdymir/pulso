@@ -370,7 +370,7 @@ const RevenueCat = ({ app, reloadApp }: Pick<TabProps, "app" | "reloadApp">) => 
       setDone(
         value
           ? tr("Signing secret saved", "Secreto de firma guardado")
-          : tr("Signing secret removed", "Secreto de firma eliminado"),
+          : tr("Signing secret removed", "Secreto de firma quitado"),
       );
       reloadApp();
     } catch (err) {

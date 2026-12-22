@@ -298,7 +298,7 @@ const Editor = ({
                     className="quiet danger"
                     onClick={() => setF({ ...f, rules: f.rules.filter((_, j) => j !== i) })}
                   >
-                    {tr("Delete rule", "Eliminar regla")}
+                    {tr("Delete rule", "Borrar regla")}
                   </button>
                 </div>
               )}
@@ -521,13 +521,13 @@ export const FlagsTab = ({ app }: TabProps) => {
                 <button
                   type="button"
                   className="quiet danger"
-                  aria-label={tr(`Delete ${f.key}`, `Eliminar ${f.key}`)}
+                  aria-label={tr(`Delete ${f.key}`, `Borrar ${f.key}`)}
                   onClick={() => {
                     setFailure(null);
                     setDeleting(f);
                   }}
                 >
-                  {tr("Delete", "Eliminar")}
+                  {tr("Delete", "Borrar")}
                 </button>
               </span>
             ),
@@ -590,7 +590,7 @@ export const FlagsTab = ({ app }: TabProps) => {
             if (!busy) setDeleting(null);
           }}
         >
-          <h2 id={deleteTitle}>{tr(`Delete flag “${deleting.key}”?`, `¿Eliminar el flag «${deleting.key}»?`)}</h2>
+          <h2 id={deleteTitle}>{tr(`Delete flag “${deleting.key}”?`, `¿Borrar el flag «${deleting.key}»?`)}</h2>
           <p>{tr("Apps will revert to their default values.", "Las apps volverán a su valor por defecto.")}</p>
           {failure && (
             <div className="error-box" role="alert">
@@ -605,11 +605,11 @@ export const FlagsTab = ({ app }: TabProps) => {
               onClick={() =>
                 void run(
                   () => api(path(deleting.key), { method: "DELETE" }),
-                  tr(`${deleting.key} deleted.`, `${deleting.key} eliminado.`),
+                  tr(`${deleting.key} deleted.`, `${deleting.key} borrado.`),
                 ).then((ok) => ok && setDeleting(null))
               }
             >
-              {busy ? tr("Deleting…", "Eliminando…") : tr("Delete flag", "Eliminar flag")}
+              {busy ? tr("Deleting…", "Borrando…") : tr("Delete flag", "Borrar flag")}
             </button>
             <button type="button" data-autofocus disabled={busy} onClick={() => setDeleting(null)}>
               {tr("Cancel", "Cancelar")}

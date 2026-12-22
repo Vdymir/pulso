@@ -802,7 +802,7 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     case "app.rotate_key":
       return tr("Rotated the public key", "Rotó la clave pública");
     case "app.delete":
-      return tr(`Deleted app ${quote(str(d.name) ?? target)}`, `Eliminó la app ${quote(str(d.name) ?? target)}`);
+      return tr(`Deleted app ${quote(str(d.name) ?? target)}`, `Borró la app ${quote(str(d.name) ?? target)}`);
     case "sourcemap.upload": {
       const build = [str(d.platform), str(d.release)].filter(Boolean).join(" ");
       return tr(
@@ -822,7 +822,7 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
           : d.kind === "elf"
             ? tr(`the ELF symbols ${quote(str(d.name) ?? "?")}`, `los símbolos ELF ${quote(str(d.name) ?? "?")}`)
             : tr(`the dSYM ${quote(str(d.name) ?? "?")}`, `el dSYM ${quote(str(d.name) ?? "?")}`);
-      return removed ? tr(`Deleted ${what}`, `Eliminó ${what}`) : tr(`Uploaded ${what}`, `Subió ${what}`);
+      return removed ? tr(`Deleted ${what}`, `Borró ${what}`) : tr(`Uploaded ${what}`, `Subió ${what}`);
     }
     case "user.export":
       return tr(`Exported the data of user ${target}`, `Exportó los datos del usuario ${target}`);
@@ -893,7 +893,7 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     }
     case "flag.delete": {
       const where = app ? tr(` in ${app}`, ` en ${app}`) : "";
-      return tr(`Deleted flag ${target}${where}`, `Eliminó el flag ${target}${where}`);
+      return tr(`Deleted flag ${target}${where}`, `Borró el flag ${target}${where}`);
     }
     case "access.denied": {
       const request = `${str(d.method) ?? ""} ${str(d.route) ?? ""}`.trim();

@@ -328,7 +328,7 @@ const PersonalData = ({ appId, userKey, disabled }: { appId: string; userKey: st
       <div className="row">
         <ExportButton appId={appId} userKey={userKey} disabled={disabled} />
         <button type="button" className="quiet explore-danger" disabled={disabled} onClick={() => void remove()}>
-          {tr("Delete this user’s data", "Eliminar datos de este usuario")}
+          {tr("Delete this user’s data", "Borrar datos de este usuario")}
         </button>
       </div>
     </Section>
