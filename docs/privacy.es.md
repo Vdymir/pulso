@@ -112,7 +112,7 @@ Pulso no es tu sistema contable. App Store, Google Play y RevenueCat guardan su 
 
 Cuando alguien pida sus datos o su borrado, busca su ID de usuario: el ID que tu app pasa a `identify`. Las personas que nunca iniciaron sesión aparecen en **Usuarios** como `anon:` seguido de su ID anónimo.
 
-En el panel, abre **Usuarios** y selecciona a la persona. **Descargar datos (JSON)** exporta todo lo que Pulso guarda sobre ella y **Eliminar datos de este usuario** lo borra tras confirmar su ID. Ambas acciones requieren el rol `admin` y quedan en el [registro de actividad](#registro-de-actividad) con un seudónimo en lugar del ID de usuario.
+En el panel, abre **Usuarios** y selecciona a la persona. **Descargar datos (JSON)** exporta todo lo que Pulso guarda sobre ella y **Borrar datos de este usuario** lo borra tras confirmar su ID. Ambas acciones requieren el rol `admin` y quedan en el [registro de actividad](#registro-de-actividad) con un seudónimo en lugar del ID de usuario.
 
 Para scripts, crea en **Acceso** un token de API con el alcance `manage`, limitado a la app y con una caducidad corta. Un token Bearer no necesita la cabecera CSRF del panel. Sustituye los valores de ejemplo y codifica el ID de usuario para URL si contiene caracteres reservados como `/` o espacios.
 

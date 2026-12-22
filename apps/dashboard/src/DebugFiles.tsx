@@ -32,7 +32,7 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
       !confirm(
         tr(
           "Delete this debug file? Crashes from its build will show raw frames.",
-          "¿Eliminar este archivo de depuración? Los fallos de su build mostrarán frames sin simbolizar.",
+          "¿Borrar este archivo de depuración? Los fallos de su build mostrarán frames sin simbolizar.",
         ),
       )
     )
@@ -126,7 +126,7 @@ export const DebugFiles = ({ appId }: { appId: string }) => {
                     render: (f: DebugFileList["files"][number]) => (
                       <span className="set-row-acts">
                         <button type="button" className="quiet danger" onClick={() => void remove(f.id)}>
-                          {tr("Delete", "Eliminar")}
+                          {tr("Delete", "Borrar")}
                         </button>
                       </span>
                     ),
