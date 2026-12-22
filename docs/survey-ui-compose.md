@@ -23,8 +23,8 @@ Then depend on both in your app module:
 
 ```kotlin
 dependencies {
-    implementation("dev.pulso:pulso-kotlin:0.6.0")
-    implementation("dev.pulso:pulso-compose:0.6.0")
+    implementation("dev.pulso:pulso-kotlin:0.7.0")
+    implementation("dev.pulso:pulso-compose:0.7.0")
 }
 ```
 
