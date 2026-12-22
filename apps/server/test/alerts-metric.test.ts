@@ -297,7 +297,7 @@ describe("metric rules", () => {
     const covering = "COVERING INDEX";
     expect(plans).toEqual([
       expect.stringContaining("INDEX events_app_ts (app_id=? AND ts>? AND ts<?)"),
-      expect.stringContaining(`${covering} events_app_name_ts (app_id=? AND kind=? AND name=? AND ts>? AND ts<?)`),
+      expect.stringContaining(`${covering} events_app_name_ts_user (app_id=? AND kind=? AND name=? AND ts>? AND ts<?)`),
       expect.stringContaining(`${covering} sessions_app_started (app_id=? AND started_at>? AND started_at<?)`),
       expect.stringContaining("INDEX sessions_app_started (app_id=? AND started_at>? AND started_at<?)"),
       expect.stringContaining(`${covering} errors_app_ts (app_id=? AND ts>? AND ts<?)`),
