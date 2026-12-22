@@ -52,10 +52,10 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
 ```sh
-PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.7.0
+PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.8.0
 ```
 
-La versión 0.7.0 incluye el generador de eventos y los seis recursos de documentación. Asegúrate de que el cliente MCP encuentre `npx` en su PATH; las apps de escritorio pueden no heredar el de tu shell, así que usa la ruta absoluta de `npx` como comando si el servidor no arranca. Con Bun, cambia `npx -y` por `bunx` en los comandos y configuraciones siguientes.
+La versión 0.8.0 incluye el generador de eventos y los seis recursos de documentación. Asegúrate de que el cliente MCP encuentre `npx` en su PATH; las apps de escritorio pueden no heredar el de tu shell, así que usa la ruta absoluta de `npx` como comando si el servidor no arranca. Con Bun, cambia `npx -y` por `bunx` en los comandos y configuraciones siguientes.
 
 Crea el token en el panel, en **Acceso**, solo con el alcance `read` y solo con las apps que necesita el agente. Un administrador también puede crearlo con la API. La respuesta muestra el `secret` una sola vez:
 
@@ -144,7 +144,7 @@ Omite `PULSO_API_TOKEN` para exponer solo las herramientas de integración. Para
 claude mcp add pulso \
   --env PULSO_URL=https://pulso.example.com \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
-  -- npx -y @vdymirlabs/pulso-mcp@0.7.0
+  -- npx -y @vdymirlabs/pulso-mcp@0.8.0
 ```
 
 El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido, referencia el token como `${PULSO_API_TOKEN}` en lugar de guardarlo en el repositorio:
@@ -154,7 +154,7 @@ El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido
   "mcpServers": {
     "pulso": {
       "command": "npx",
-      "args": ["-y", "@vdymirlabs/pulso-mcp@0.7.0"],
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.8.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
@@ -170,7 +170,7 @@ Añade a `.cursor/mcp.json` en el proyecto o a `~/.cursor/mcp.json`:
   "mcpServers": {
     "pulso": {
       "command": "npx",
-      "args": ["-y", "@vdymirlabs/pulso-mcp@0.7.0"],
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.8.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
@@ -190,7 +190,7 @@ Añade a `.vscode/mcp.json`. VS Code pide el token una vez y lo guarda de forma 
     "pulso": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@vdymirlabs/pulso-mcp@0.7.0"],
+      "args": ["-y", "@vdymirlabs/pulso-mcp@0.8.0"],
       "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
@@ -204,12 +204,12 @@ Añade a `~/.codex/config.toml`:
 ```toml
 [mcp_servers.pulso]
 command = "npx"
-args = ["-y", "@vdymirlabs/pulso-mcp@0.7.0"]
+args = ["-y", "@vdymirlabs/pulso-mcp@0.8.0"]
 env = { PULSO_URL = "https://pulso.example.com" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` reenvía `PULSO_API_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.7.0`.
+`env_vars` reenvía `PULSO_API_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.8.0`.
 
 ## Desarrollo
 
