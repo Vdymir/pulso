@@ -252,3 +252,104 @@
     grid-column: 2;
   }
 }
+
+/* ───────── Portfolio ───────── */
+
+.apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.apps > li {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.1fr) repeat(2, minmax(0, 2.5fr)) 148px;
+  align-items: center;
+  gap: 0 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.app-name,
+.app-stability,
+.app-metric > :first-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-name .go {
+  font-size: 16px;
+  line-height: 24px;
+}
+.app-label {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.apps .figure {
+  font-size: 21px;
+  line-height: 26px;
+}
+/* Keeps the row still while the change arrives. */
+.apps .sub {
+  min-height: 18px;
+}
+.app-metric {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+  min-width: 0;
+}
+.app-trace {
+  min-width: 0;
+  touch-action: pan-y;
+}
+.app-trace svg {
+  display: block;
+}
+.apps-scale {
+  max-width: 100ch;
+  margin-top: 10px;
+}
+.pager {
+  margin-top: 12px;
+}
+/* Beside the menu, four amounts only fit in a smaller size. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .lead-fit .readings.lead > :first-child .figure {
+    font-size: 30px;
+    line-height: 36px;
+  }
+  .lead-fit .readings.lead > :not(:first-child) .figure {
+    font-size: 19px;
+    line-height: 26px;
+  }
+}
+@media (max-width: 1100px) {
+  .app-metric {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .apps > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+  .app-name,
+  .app-stability {
+    grid-column: 1 / -1;
+  }
+  .app-name .go {
+    justify-self: start;
+    min-height: 24px;
+  }
+  .app-stability {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+  .app-stability .figure {
+    font-size: 15px;
+    line-height: 20px;
+  }
+}
