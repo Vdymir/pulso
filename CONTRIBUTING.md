@@ -136,11 +136,13 @@ If the workflow fails before anything is published, delete the tag (`git push or
   gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso
   ```
 
-- **Image publishing is off** until the repository variable `IMAGE_PUBLISH` is `true`. Protect the `image` environment first: GitHub creates a missing one without reviewers. GitHub creates the package as private the first time, so open it under **Packages → pulso → Package settings** and change its visibility to public.
+- **Image publishing is on** while the repository variable `IMAGE_PUBLISH` is `true`. Set it to `false` to pause it. In a new repository, protect the `image` environment before you turn it on: GitHub creates a missing one without reviewers.
 
   ```sh
   gh variable set IMAGE_PUBLISH --body true --repo Vdymir/pulso
   ```
+
+  The first publish of a new package can fail with `permission_denied: write_package`, because GitHub is still creating it when the second architecture arrives. Rerun the failed job and approve `image` again. Then check under **Packages → pulso → Package settings** that the package is public.
 
 ## Report a bug
 
