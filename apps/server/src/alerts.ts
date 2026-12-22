@@ -955,8 +955,11 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     return key;
   };
 
-  /** Recent deliveries of an app, with the notification facts but nothing about the destination's address. */
-  const listDeliveries = (appId: string, limit = 50) =>
+  /**
+   * Recent deliveries of an app, with the notification facts but nothing about the destination's address.
+   * `locale` is the language of the summary: the reader's, whatever the destination was sent.
+   */
+  const listDeliveries = (appId: string, locale: "en" | "es" = "en", limit = 50) =>
     (q.deliveries.all(appId, limit) as (DeliveryRow & { payload: string })[]).map((r) => {
       const n = parse<Notification>(r.payload);
       return {
@@ -971,7 +974,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
         lastError: r.last_error,
         createdAt: r.created_at,
         sentAt: r.sent_at,
-        summary: n ? (describe(n).lines[0] ?? null) : null,
+        summary: n ? (describe(n, locale).lines[0] ?? null) : null,
       };
     });
 

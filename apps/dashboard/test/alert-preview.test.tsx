@@ -116,7 +116,7 @@ const open = async (overview: () => Response) => {
   vi.stubGlobal("fetch", async (url: string) => {
     asked.push(url);
     if (url.includes("/overview")) return overview();
-    if (url.endsWith("/alerts")) return Response.json(state);
+    if (url.endsWith("/alerts?locale=en")) return Response.json(state);
     if (url.includes("/release-health")) return Response.json({ platforms: [] });
     return Response.json({ id: "app_1", name: "Demo", publicKey: "pk_demo", createdAt: 0 });
   });

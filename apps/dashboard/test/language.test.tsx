@@ -25,6 +25,23 @@ it.each([
   expect(pct(0.125)).toBe(percent);
 });
 
+it.each(["en", "es"])("asks for the notification history in the language of the dashboard (%s)", async (lang) => {
+  localStorage.setItem("pulso:language", lang);
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url);
+    return url.includes("/alerts")
+      ? Response.json({ destinations: [], rules: [], deliveries: [] })
+      : Response.json({ id: "demo", name: "Demo", publicKey: "pk_test", revenueCat: {} });
+  });
+  const { AppView } = await import("../src/AppView.tsx");
+  render(<AppView appId="demo" tab="alerts" sub={[]} />);
+  expect(
+    await screen.findByRole("heading", { name: lang === "es" ? "Notificaciones recientes" : "Recent notifications" }),
+  ).toBeTruthy();
+  expect(asked).toContain(`/api/apps/demo/alerts?locale=${lang}`);
+});
+
 it.each([
   ["en", "ajustes", "Public key", "Settings"],
   ["es", "settings", "Clave pública", "Ajustes"],

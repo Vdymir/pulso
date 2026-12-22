@@ -1446,11 +1446,11 @@ export const createApp = (db: DB, config: Config) => {
   // Rules are per app; destinations come from the server configuration and are only referenced by ID.
 
   get("/api/alerts/destinations", () => json(alerts.destinations));
-  scoped("alerts", (_c, a) =>
+  scoped("alerts", (c, a) =>
     json({
       destinations: alerts.destinations,
       rules: alerts.listRules(a.id),
-      deliveries: alerts.listDeliveries(a.id),
+      deliveries: alerts.listDeliveries(a.id, c.query("locale") === "es" ? "es" : "en"),
       digests: digests.list(a.id),
     }),
   );

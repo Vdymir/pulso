@@ -508,6 +508,9 @@ describe("content", () => {
 
     const history = (await api(`/api/apps/${appId}/alerts`)).body.deliveries;
     expect(history[0]).toMatchObject({ kind: "digest", status: "sent", summary: "2026-06-03 to 2026-06-09 (UTC)" });
+    const summary = async (query: string) => (await api(`/api/apps/${appId}/alerts${query}`)).body.deliveries[0].summary;
+    expect(await summary("?locale=es")).toBe("Del 2026-06-03 al 2026-06-09 (UTC)");
+    expect(await summary("?locale=fr")).toBe("2026-06-03 to 2026-06-09 (UTC)");
   });
 
   it("limits Send now like test notifications", async () => {

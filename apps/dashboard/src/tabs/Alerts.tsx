@@ -1198,7 +1198,7 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
 };
 
 export const AlertsTab = ({ app }: TabProps) => {
-  const { data, error, reload } = useApi<AlertsState>(`/api/apps/${encodeURIComponent(app.id)}/alerts`);
+  const { data, error, reload } = useApi<AlertsState>(`/api/apps/${encodeURIComponent(app.id)}/alerts?locale=${locale}`);
   if (error)
     return (
       <div className="error-box" role="alert">
