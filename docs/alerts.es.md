@@ -60,21 +60,21 @@ Define `PULSO_ALERT_DESTINATIONS` con un array JSON, o guarda el mismo JSON en u
 ]
 ```
 
-| Campo      | Tipos   | Notas                                                                                                                               |
-| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | Todos   | De 1 a 40 minúsculas, números, `_` o `-`. Las reglas lo usan, así que no lo cambies                                                 |
-| `name`     | Todos   | Se muestra en el panel                                                                                                              |
-| `type`     | Todos   | `webhook`, `slack`, `teams`, `discord` o `email`                                                                                    |
-| `locale`   | Todos   | `en` (por defecto) o `es`: idioma del texto de la notificación                                                                      |
-| `url`      | Webhook | Cualquier URL `https://`                                                                                                            |
-| `secret`   | Webhook | Opcional, 16 caracteres o más. Firma cada petición (consulta [Verificar webhooks](#verificar-webhooks))                             |
-| `url`      | Slack   | Un [webhook entrante](https://api.slack.com/messaging/webhooks) en `hooks.slack.com`                                                |
-| `url`      | Teams   | La URL de un webhook de Workflows en `api.powerplatform.com` (consulta [Microsoft Teams](#microsoft-teams))                         |
-| `url`      | Discord | Un webhook de canal en `discord.com/api/webhooks/…`                                                                                 |
-| `endpoint` | Email   | URL `https://` de una API de email por HTTP que acepte `{ from, to, subject, text }` con una clave bearer, como `/emails` de Resend |
-| `apiKey`   | Email   | Se envía como `Authorization: Bearer …`                                                                                             |
-| `from`     | Email   | Remitente que acepte la API de email                                                                                                |
-| `to`       | Email   | De 1 a 20 destinatarios                                                                                                             |
+| Campo      | Tipos   | Notas                                                                                                                                                           |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Todos   | De 1 a 40 minúsculas, números, `_` o `-`. Las reglas lo usan, así que no lo cambies                                                                             |
+| `name`     | Todos   | Se muestra en el panel                                                                                                                                          |
+| `type`     | Todos   | `webhook`, `slack`, `teams`, `discord` o `email`                                                                                                                |
+| `locale`   | Todos   | `en` (por defecto) o `es`: idioma del texto de la notificación                                                                                                  |
+| `url`      | Webhook | Cualquier URL `https://`                                                                                                                                        |
+| `secret`   | Webhook | Opcional, 16 caracteres o más. Firma cada petición (consulta [Verificar webhooks](#verificar-webhooks))                                                         |
+| `url`      | Slack   | Un [webhook entrante](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) en `hooks.slack.com`, o en `hooks.slack-gov.com` para GovSlack |
+| `url`      | Teams   | La URL de un webhook de Workflows en `api.powerplatform.com` (consulta [Microsoft Teams](#microsoft-teams))                                                     |
+| `url`      | Discord | Un webhook de canal en `discord.com/api/webhooks/…`                                                                                                             |
+| `endpoint` | Email   | URL `https://` de una API de email por HTTP que acepte `{ from, to, subject, text }` con una clave bearer, como `/emails` de Resend                             |
+| `apiKey`   | Email   | Se envía como `Authorization: Bearer …`                                                                                                                         |
+| `from`     | Email   | Remitente que acepte la API de email                                                                                                                            |
+| `to`       | Email   | De 1 a 20 destinatarios                                                                                                                                         |
 
 Pulso revisa la configuración al arrancar y no se inicia si no es válida. El error indica la entrada y el campo, nunca su valor. Todas las URLs deben usar HTTPS; las de Slack, Teams y Discord deben estar en sus dominios oficiales.
 
@@ -282,7 +282,7 @@ Las notificaciones describen la app, no a sus usuarios:
 - en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana;
 - en reglas de métrica: la métrica, el nombre del evento, la condición, el umbral, la ventana, el valor y, en `drops` y `rises`, el valor anterior y el cambio.
 
-Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, Teams lo muestra sin formato y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.
+Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, Slack no convierte en enlace ninguna dirección que contenga, Teams lo muestra sin formato y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.
 
 ## Verificar webhooks
 

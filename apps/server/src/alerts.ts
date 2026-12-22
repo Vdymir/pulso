@@ -49,7 +49,11 @@ export const destinationSchema = z.discriminatedUnion("type", [
   z.object({
     ...destinationBase,
     type: z.literal("slack"),
-    url: httpsUrl.refine((u) => new URL(u).hostname === "hooks.slack.com", "must be a hooks.slack.com URL"),
+    /** hooks.slack-gov.com is the same service for GovSlack. */
+    url: httpsUrl.refine(
+      (u) => ["hooks.slack.com", "hooks.slack-gov.com"].includes(new URL(u).hostname),
+      "must be a hooks.slack.com URL",
+    ),
   }),
   z.object({
     ...destinationBase,
@@ -65,7 +69,10 @@ export const destinationSchema = z.discriminatedUnion("type", [
     type: z.literal("discord"),
     url: httpsUrl.refine((u) => {
       const url = new URL(u);
-      return ["discord.com", "discordapp.com"].includes(url.hostname) && url.pathname.startsWith("/api/webhooks/");
+      // The test versions of the Discord app, PTB and Canary, copy webhook URLs with their own subdomain.
+      return (
+        /^((ptb|canary)\.)?(discord|discordapp)\.com$/.test(url.hostname) && /^\/api\/(v\d+\/)?webhooks\//.test(url.pathname)
+      );
     }, "must be a discord.com/api/webhooks URL"),
   }),
   z.object({
@@ -442,6 +449,13 @@ export const describe = (n: Notification, locale: "en" | "es" = "en") => {
   return { title, lines, open: t.open };
 };
 
+/** Text no longer than `max`, without half an emoji at the end. */
+export const cut = (s: string, max: number) => s.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+
+/** JSON for a channel. Half an emoji sent by an app is not valid Unicode, and a strict parser refuses the whole body. */
+const jsonBody = (value: unknown) =>
+  JSON.stringify(value, (_, v: unknown) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "\ufffd") : v));
+
 const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const discordEscape = (s: string) => s.replace(/([\\*_~`|[\]()<>#@])/g, "\\$1");
 
@@ -467,7 +481,7 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
   const json = { "content-type": "application/json", "user-agent": "Pulso-Alerts/1" };
   switch (d.type) {
     case "webhook": {
-      const body = JSON.stringify({
+      const body = jsonBody({
         type: "pulso.alert",
         version: 1,
         id: deliveryId,
@@ -487,11 +501,21 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
       return {
         url: d.url,
         headers: json,
-        body: JSON.stringify({
-          text: slackEscape(title),
+        body: jsonBody({
+          // Phones show only this in the push notification, so it says what happened too.
+          text: slackEscape(cut([title, lines[0]].join("\n"), 500)),
           blocks: [
-            { type: "header", text: { type: "plain_text", text: title.slice(0, 150) } },
-            { type: "section", text: { type: "mrkdwn", text: lines.map(slackEscape).join("\n").slice(0, 2900) } },
+            { type: "header", text: { type: "plain_text", text: cut(title, 150) } },
+            {
+              type: "section",
+              text: {
+                type: "mrkdwn",
+                // Cut after escaping, which makes it longer, and never through an entity such as &amp;.
+                text: cut(lines.map(slackEscape).join("\n"), 2900).replace(/&[a-z]*$/, ""),
+                // Text from an app must not turn into links or mentions.
+                verbatim: true,
+              },
+            },
             { type: "section", text: { type: "mrkdwn", text: `<${n.url}|${slackEscape(open)}>` } },
           ],
         }),
@@ -500,7 +524,7 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
       return {
         url: d.url,
         headers: json,
-        body: JSON.stringify({
+        body: jsonBody({
           type: "message",
           attachments: [
             {
@@ -512,12 +536,13 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
                 version: "1.2",
                 msteams: { width: "Full" },
                 body: [
-                  paragraph(title.slice(0, 256), {
+                  paragraph(cut(title, 256), {
                     size: "Medium",
                     weight: "Bolder",
                     color: isCalm(n.kind) ? "Good" : "Attention",
                   }),
-                  ...lines.map((line) => paragraph(line.slice(0, 500))),
+                  // A paragraph per line: a TextRun shows a line break as a space.
+                  ...lines.flatMap((line) => line.split(/\s*\n\s*/)).map((line) => paragraph(cut(line, 500))),
                 ],
                 actions: [{ type: "Action.OpenUrl", title: open, url: n.url }],
               },
@@ -525,33 +550,39 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
           ],
         }),
       };
-    case "discord":
+    case "discord": {
+      const url = new URL(d.url);
+      // Otherwise Discord answers 204 even when it could not save the message.
+      url.searchParams.set("wait", "true");
+      const description = cut(lines.map(discordEscape).join("\n"), 4000).replace(/\\+$/, "");
+      // Without PUBLIC_URL the link is on localhost, which Discord may refuse as an embed URL, message and all.
+      const linkable = URL.canParse(n.url) && new URL(n.url).hostname.includes(".");
       return {
-        url: d.url,
+        url: url.href,
         headers: json,
-        body: JSON.stringify({
+        body: jsonBody({
           username: "Pulso",
           // Never ping @everyone, roles or users from text that came from an app.
           allowed_mentions: { parse: [] },
           embeds: [
             {
-              title: title.slice(0, 256),
-              description: lines.map(discordEscape).join("\n").slice(0, 4000),
-              url: n.url,
+              title: cut(title, 256),
+              ...(linkable ? { description, url: n.url } : { description: `${description}\n${open}: ${n.url}` }),
               timestamp: DateTime.formatIso(DateTime.makeUnsafe(n.at)),
               color: isCalm(n.kind) ? 0x2e9e6b : 0xd64545,
             },
           ],
         }),
       };
+    }
     case "email":
       return {
         url: d.endpoint,
         headers: { ...json, authorization: `Bearer ${d.apiKey}`, "idempotency-key": deliveryId },
-        body: JSON.stringify({
+        body: jsonBody({
           from: d.from,
           to: d.to,
-          subject: `[Pulso] ${title}`.slice(0, 200),
+          subject: cut(`[Pulso] ${title}`, 200),
           text: [...lines, "", `${open}: ${n.url}`].join("\n"),
         }),
       };
@@ -756,9 +787,9 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       app: appOf(event.appId),
       facts: {
         issueId: event.issueId,
-        type: event.type.slice(0, 120),
-        message: scrubText(event.message).slice(0, 300),
-        culprit: event.culprit ? scrubText(event.culprit).slice(0, 200) : null,
+        type: cut(event.type, 120),
+        message: cut(scrubText(event.message), 300),
+        culprit: event.culprit ? cut(scrubText(event.culprit), 200) : null,
         release: event.release,
         fatal: event.fatal ? 1 : 0,
       },
@@ -898,6 +929,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       Effect.result,
       // Never follow redirects: a destination must not bounce Pulso to another host.
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      // Nor send it the server's trace IDs, which the client adds by default.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.provide(FetchHttpClient.layer),
       opts.fetch ? Effect.provideService(FetchHttpClient.Fetch, opts.fetch as typeof globalThis.fetch) : (self) => self,
     );

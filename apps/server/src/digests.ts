@@ -5,7 +5,7 @@
 // nor repeats a digest: the outbox's dedup key holds one delivery per digest, destination and period.
 import { DateTime, Option } from "effect";
 import { z } from "zod";
-import type { Alerts, DigestFacts, DigestNumber } from "./alerts.ts";
+import { type Alerts, cut, type DigestFacts, type DigestNumber } from "./alerts.ts";
 import { type DB, parse, tx } from "./db.ts";
 import type { createMetrics } from "./metrics.ts";
 import { scrubText } from "./privacy.ts";
@@ -248,14 +248,14 @@ export const createDigests = (db: DB, { alerts, metrics, now = nowMillis }: Dige
         : {}),
       // Titles and names are cut and scrubbed like the text of issue alerts.
       topIssues: (issuesNow?.top ?? []).map((i) => ({
-        type: i.type.slice(0, 120),
-        title: scrubText(i.message).slice(0, 120),
+        type: cut(i.type, 120),
+        title: cut(scrubText(i.message), 120),
         users: i.users,
       })),
       topEvents: (events ?? []).map((e) => {
         const name = String(e.name);
         return {
-          name: scrubText(name).slice(0, 80),
+          name: cut(scrubText(name), 80),
           ...compare(
             Number(e.count),
             before(firstEvent, () => metrics.eventCount(appId, name, previous.from, previous.to)),
