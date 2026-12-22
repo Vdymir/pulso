@@ -70,6 +70,7 @@ import {
 } from "./surveys.ts";
 import { createSystem } from "./system.ts";
 import { createIngestLimits, ingestLimitSchema } from "./ingest-limits.ts";
+import type { HeavyRequest, HeavyResponse, QueryRunner } from "./queries.ts";
 import { createRevenueCat, verifyAuthorization, verifySignature } from "./revenuecat.ts";
 import { createTrackingPlan, PLAN_CHECK_LIMIT, planCheckSchema } from "./tracking-plan.ts";
 import { nowMillis, shortId, token } from "./util.ts";
@@ -99,6 +100,10 @@ export interface Config {
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */
   ingestLimit?: number | null;
+  /** Runs heavy routes on other threads (see queries.ts). Without it they run here, as in tests. */
+  queries?: QueryRunner;
+  /** Set in query workers, whose connection cannot write. */
+  readOnly?: boolean;
 }
 
 type AppRow = {
@@ -164,6 +169,7 @@ export const createApp = (db: DB, config: Config) => {
     audit,
     now,
     ...(config.alertFetch ? { fetch: config.alertFetch } : {}),
+    ...(config.readOnly ? { readOnly: true } : {}),
   });
   const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
   const limits = createIngestLimits(db, { serverDefault: config.ingestLimit ?? null, now });
@@ -191,6 +197,8 @@ export const createApp = (db: DB, config: Config) => {
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
   const routes: HttpRouter.Route<never, never>[] = [];
+  /** Handlers a query worker can run, by method and registered path. */
+  const heavyHandlers = new Map<string, Handler>();
 
   const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
   const appById = db.prepare("SELECT * FROM apps WHERE id = ?");
@@ -228,6 +236,30 @@ export const createApp = (db: DB, config: Config) => {
     return principal;
   };
 
+  const createContext = (request: {
+    url: URL;
+    params: Readonly<Record<string, string | undefined>>;
+    principal: Principal | null;
+    remote: string | undefined;
+    header: Ctx["header"];
+    bytes: Ctx["bytes"];
+  }): Ctx => {
+    const { url, params, principal, remote, header, bytes } = request;
+    const text = bytes.pipe(Effect.map((data) => new TextDecoder().decode(data)));
+    return {
+      path: url.pathname,
+      principal,
+      remote,
+      audit: { details: {} },
+      query: (name) => url.searchParams.get(name) ?? undefined,
+      header,
+      param: (name) => params[name] ?? "",
+      bytes,
+      text,
+      body: text.pipe(Effect.flatMap((raw) => decodeJson(raw).pipe(Effect.orElseSucceed(() => undefined)))),
+    };
+  };
+
   /**
    * Register a route. Admin routes (/api) require a principal with the route's permission and access to
    * its `:appId`, SDK routes (/v1) allow any origin, and `limit` caps the body size in bytes.
@@ -244,10 +276,16 @@ export const createApp = (db: DB, config: Config) => {
       guard?: Guard;
       /** Audit action recorded when the request succeeds, such as "flag.update". */
       audit?: string;
+      /**
+       * Reads enough rows to delay other requests, so it runs in a query worker. The handler may only read the
+       * database, and gets no headers, client address or audit details.
+       */
+      heavy?: boolean;
     } = {},
   ) => {
     const { limit = 10_000_000, tooLarge = () => json({ error: "payload too large" }, 413) } = options;
     const guard: Guard = options.guard ?? (method === "GET" ? "read" : "write");
+    if (options.heavy) heavyHandlers.set(`${method} ${path}`, handler);
     const run = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const params = yield* HttpRouter.params;
@@ -297,20 +335,17 @@ export const createApp = (db: DB, config: Config) => {
         Effect.cached,
       );
       const read = yield* bytes;
-      const text = read.pipe(Effect.map((data) => new TextDecoder().decode(data)));
-      const ctx: Ctx = {
-        path: url.pathname,
-        principal,
-        remote,
-        audit: { details: {} },
-        query: (name) => url.searchParams.get(name) ?? undefined,
-        header,
-        param: (name) => params[name] ?? "",
-        bytes: read,
-        text,
-        body: text.pipe(Effect.flatMap((raw) => decodeJson(raw).pipe(Effect.orElseSucceed(() => undefined)))),
-      };
-      const result = handler(ctx);
+      const ctx = createContext({ url, params, principal, remote, header, bytes: read });
+      const { queries } = config;
+      const result =
+        options.heavy && queries
+          ? read.pipe(
+              Effect.flatMap((body) =>
+                Effect.promise((signal) => queries.run({ method, route: path, url: url.href, params, principal, body }, signal)),
+              ),
+              Effect.map(({ status, headers, body }) => HttpServerResponse.uint8Array(body, { status, headers })),
+            )
+          : handler(ctx);
       const response = HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
       if (options.audit && principal && response.status < 400) {
         // End-user IDs are pseudonymised; other path parameters name Pulso objects, never secrets.
@@ -759,14 +794,18 @@ export const createApp = (db: DB, config: Config) => {
   });
   const requireApp = (c: Ctx) => appById.get(c.param("appId")) as AppRow | undefined;
 
-  get("/api/portfolio/incidents", (c) => {
-    const page = Number(c.query("page") ?? 0);
-    const filter = c.query("filter") ?? "all";
-    if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000 || !["all", "regressed", "fatal"].includes(filter))
-      return json({ error: "Invalid incident filter or page" }, 400);
-    return json(incidents(db, c.principal ? c.principal.appIds : [], rangeOf(days(c), now()), filter, page));
-  });
-  get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)), c.principal?.appIds ?? null)));
+  get(
+    "/api/portfolio/incidents",
+    (c) => {
+      const page = Number(c.query("page") ?? 0);
+      const filter = c.query("filter") ?? "all";
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000 || !["all", "regressed", "fatal"].includes(filter))
+        return json({ error: "Invalid incident filter or page" }, 400);
+      return json(incidents(db, c.principal ? c.principal.appIds : [], rangeOf(days(c), now()), filter, page));
+    },
+    { heavy: true },
+  );
+  get("/api/portfolio", (c) => json(metrics.portfolio(rangeOf(days(c)), c.principal?.appIds ?? null)), { heavy: true });
 
   get("/api/apps", (c) =>
     json(
@@ -861,13 +900,20 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "manage", audit: "app.delete" },
   );
 
-  const scoped = (path: string, handler: (c: Ctx, a: AppRow) => Response | Effect.Effect<Response, BodyTooLarge>) =>
-    get(`/api/apps/:appId/${path}`, (c) => {
-      const a = requireApp(c);
-      return a ? handler(c, a) : json({ error: "not found" }, 404);
-    });
+  type AppHandler = (c: Ctx, a: AppRow) => Response | Effect.Effect<Response, BodyTooLarge>;
+  const scoped = (path: string, handler: AppHandler, options?: Parameters<typeof add>[3]) =>
+    get(
+      `/api/apps/:appId/${path}`,
+      (c) => {
+        const a = requireApp(c);
+        return a ? handler(c, a) : json({ error: "not found" }, 404);
+      },
+      options,
+    );
+  /** A `scoped` route over events, sessions, errors or purchases, answered by a query worker. */
+  const report = (path: string, handler: AppHandler) => scoped(path, handler, { heavy: true });
 
-  scoped("experiments", (c, a) => {
+  report("experiments", (c, a) => {
     const name = c.query("key"),
       goal = c.query("goal");
     if (!name || !goal) return json({ error: "Specify a flag and a conversion event" }, 400);
@@ -1038,15 +1084,15 @@ export const createApp = (db: DB, config: Config) => {
     { guard: "sourcemaps", audit: "debugfile.delete" },
   );
 
-  scoped("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
-  scoped("events", (c, a) => {
+  report("overview", (c, a) => json(metrics.overview(a.id, rangeOf(days(c)))));
+  report("events", (c, a) => {
     const r = rangeOf(days(c));
     return json({ track: metrics.topEvents(a.id, r, "track", 100), screen: metrics.topEvents(a.id, r, "screen", 100) });
   });
-  scoped("events/:name", (c, a) => json(metrics.eventDetail(a.id, c.param("name") ?? "", rangeOf(days(c)), c.query("prop"))));
-  scoped("retention", (c, a) => json(metrics.retention(a.id, Math.min(Math.max(Number(c.query("weeks") ?? 8), 2), 26))));
-  scoped("payer-alerts", (c, a) => json(metrics.payerAlerts(a.id, rangeOf(days(c)))));
-  scoped("issues", (c, a) => json(metrics.issues(a.id, rangeOf(days(c)), c.query("status"))));
+  report("events/:name", (c, a) => json(metrics.eventDetail(a.id, c.param("name") ?? "", rangeOf(days(c)), c.query("prop"))));
+  report("retention", (c, a) => json(metrics.retention(a.id, Math.min(Math.max(Number(c.query("weeks") ?? 8), 2), 26))));
+  report("payer-alerts", (c, a) => json(metrics.payerAlerts(a.id, rangeOf(days(c)))));
+  report("issues", (c, a) => json(metrics.issues(a.id, rangeOf(days(c)), c.query("status"))));
   scoped("issues/:issueId", (c, a) =>
     Effect.gen(function* () {
       const detail = metrics.issueDetail(a.id, c.param("issueId") ?? "", rangeOf(days(c)));
@@ -1069,8 +1115,8 @@ export const createApp = (db: DB, config: Config) => {
       });
     }),
   );
-  scoped("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
-  scoped("attribution", (c, a) => {
+  report("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
+  report("attribution", (c, a) => {
     const model = c.query("model") ?? "first_user",
       by = c.query("by") ?? "source",
       goal = c.query("goal") || undefined;
@@ -1090,7 +1136,7 @@ export const createApp = (db: DB, config: Config) => {
       }),
     );
   });
-  scoped("attribution/conversion", (c, a) => {
+  report("attribution/conversion", (c, a) => {
     const query = conversionQuery.safeParse({
       model: c.query("model"),
       goal: c.query("goal"),
@@ -1099,7 +1145,7 @@ export const createApp = (db: DB, config: Config) => {
     if (!query.success) return json({ error: query.error.issues[0]?.message ?? "Invalid conversion report" }, 400);
     return json(campaignConversion(db, a.id, rangeOf(days(c)), query.data));
   });
-  scoped("traces", (c, a) =>
+  report("traces", (c, a) =>
     json(metrics.traces(a.id, rangeOf(days(c)), { name: c.query("name") || undefined, slow: c.query("sort") === "slow" })),
   );
   scoped("traces/:traceId", (c, a) => {
@@ -1107,8 +1153,8 @@ export const createApp = (db: DB, config: Config) => {
     const result = /^[0-9a-f]{32}$/.test(traceId) ? metrics.trace(a.id, traceId) : null;
     return result ? json(result) : json({ error: "not found" }, 404);
   });
-  scoped("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
-  scoped("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
+  report("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
+  report("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));
   add(
     "DELETE",
     "/api/apps/:appId/users/:userKey",
@@ -1124,13 +1170,13 @@ export const createApp = (db: DB, config: Config) => {
       }),
     { guard: "manage", audit: "user.erase" },
   );
-  scoped("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
+  report("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
   const sessions = sessionTimelines(db);
   // Session drill-down, scoped to the user's own rows. Pages forward with ?afterTs=&afterKey= from `next`.
-  scoped("users/:userKey/sessions", (c, a) =>
+  report("users/:userKey/sessions", (c, a) =>
     json(sessions.list(a.id, c.param("userKey") ?? "", c.query("limit") ? Number(c.query("limit")) : undefined)),
   );
-  scoped("users/:userKey/sessions/:sessionId", (c, a) => {
+  report("users/:userKey/sessions/:sessionId", (c, a) => {
     const afterTs = c.query("afterTs"),
       afterKey = c.query("afterKey");
     if ((afterTs === undefined) !== (afterKey === undefined) || (afterTs !== undefined && !/^\d+$/.test(afterTs)))
@@ -1153,7 +1199,7 @@ export const createApp = (db: DB, config: Config) => {
         HttpServerResponse.setHeaders({ "cache-control": "no-store", "content-disposition": `attachment; filename="${name}"` }),
       );
     },
-    { guard: "manage", audit: "user.export" },
+    { guard: "manage", audit: "user.export", heavy: true },
   );
 
   scoped("privacy", (_c, a) => json(privacy.settings(a.id)));
@@ -1231,7 +1277,7 @@ export const createApp = (db: DB, config: Config) => {
           if (!body.success) return json({ error: invalid(body.error.issues[0]) }, 400);
           return json(handler(a, body.data));
         }),
-      { guard: "read" },
+      { guard: "read", heavy: true },
     );
   // Options added with open funnels, step filters and breakdowns get their own message; the rest keep the original one.
   const funnelError = (issue: z.core.$ZodIssue | undefined) =>
@@ -1355,12 +1401,12 @@ export const createApp = (db: DB, config: Config) => {
     json({ error: "Invalid report", detail: issues[0]?.message ?? null }, 400);
 
   scoped("reports", (c, a) => json({ reports: reports.list(a.id, c.principal as Principal) }));
-  scoped("reports/options", (_c, a) => json(reports.suggestions(a.id)));
+  report("reports/options", (_c, a) => json(reports.suggestions(a.id)));
   scoped("reports/:reportId", (c, a) => {
     const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
     return report ? json(report) : json({ error: "not found" }, 404);
   });
-  scoped("reports/:reportId/data", (c, a) => {
+  report("reports/:reportId/data", (c, a) => {
     const report = reports.get(a.id, c.param("reportId"), c.principal as Principal);
     return report ? json(reports.run(a.id, report.definition)) : json({ error: "not found" }, 404);
   });
@@ -1377,7 +1423,7 @@ export const createApp = (db: DB, config: Config) => {
         if (!parsed.success) return invalidReport(parsed.error.issues);
         return json(reports.run(a.id, parsed.data));
       }),
-    { guard: "read", limit: 32_000 },
+    { guard: "read", limit: 32_000, heavy: true },
   );
 
   // Comparing a tracking plan with stored events only reads data, even though the plan travels in a POST body.
@@ -1641,7 +1687,7 @@ export const createApp = (db: DB, config: Config) => {
     const cohort = cohorts.get(a.id, c.param("cohortId"));
     return cohort ? json(cohort) : json({ error: "not found" }, 404);
   });
-  scoped("cohorts/:cohortId/members", (c, a) => {
+  report("cohorts/:cohortId/members", (c, a) => {
     const cohort = cohorts.get(a.id, c.param("cohortId"));
     if (!cohort) return json({ error: "not found" }, 404);
     const page = pageOptions(c);
@@ -1650,7 +1696,7 @@ export const createApp = (db: DB, config: Config) => {
   });
 
   // Revenue and LTV by acquisition cohort (see ltv.ts). A saved cohort restricts the users to its current members.
-  scoped("revenue/ltv", (c, a) => {
+  report("revenue/ltv", (c, a) => {
     const query = ltvQuerySchema.safeParse({
       group: c.query("group") || undefined,
       cohort: c.query("cohort") || undefined,
@@ -1679,7 +1725,7 @@ export const createApp = (db: DB, config: Config) => {
         if (!body.success) return invalidCohort(body.error);
         return json(cohorts.members(a.id, body.data.definition, { limit: body.data.limit }));
       }),
-    { guard: "read", limit: 20_000 },
+    { guard: "read", limit: 20_000, heavy: true },
   );
 
   add(
@@ -1760,7 +1806,7 @@ export const createApp = (db: DB, config: Config) => {
     const e = experiments.get(a.id, c.param("experimentId"));
     return e ? json(e) : json({ error: "not found" }, 404);
   });
-  scoped("experiments/saved/:experimentId/results", (c, a) => {
+  report("experiments/saved/:experimentId/results", (c, a) => {
     const e = experiments.get(a.id, c.param("experimentId"));
     if (!e) return json({ error: "not found" }, 404);
     const range = Math.min(Math.max(Math.trunc(days(c)) || 30, 1), 365);
@@ -1838,12 +1884,12 @@ export const createApp = (db: DB, config: Config) => {
     const s = surveys.get(a.id, c.param("surveyId"));
     return s ? json(s) : json({ error: "not found" }, 404);
   });
-  scoped("surveys/:surveyId/results", (c, a) => {
+  report("surveys/:surveyId/results", (c, a) => {
     const s = surveys.get(a.id, c.param("surveyId"));
     return s ? json(surveys.results(s)) : json({ error: "not found" }, 404);
   });
   // Older text answers, one page at a time: pass `nextCursor` back as `cursor`.
-  scoped("surveys/:surveyId/answers/:questionId", (c, a) => {
+  report("surveys/:surveyId/answers/:questionId", (c, a) => {
     const s = surveys.get(a.id, c.param("surveyId"));
     const question = s?.questions.find((x) => x.id === c.param("questionId"));
     if (!s || question?.type !== "text") return json({ error: "not found" }, 404);
@@ -1979,5 +2025,28 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  return { layer, fetch: web.handler, request, dispose: web.dispose, privacy, audit, alerts, digests };
+  /** Runs the handler of a heavy route. This is the query worker's side of `Config.queries`. */
+  const answer = async ({ method, route, url, params, principal, body }: HeavyRequest): Promise<HeavyResponse> => {
+    const handler = heavyHandlers.get(`${method} ${route}`);
+    if (!handler) throw new Error(`${method} ${route} is not a heavy route`);
+    const result = handler(
+      createContext({
+        url: new URL(url),
+        params,
+        principal,
+        remote: undefined,
+        header: () => undefined,
+        bytes: Effect.succeed(body),
+      }),
+    );
+    const response = HttpServerResponse.toWeb(
+      HttpServerResponse.isHttpServerResponse(result) ? result : await Effect.runPromise(result),
+    );
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: new Uint8Array(await response.arrayBuffer()),
+    };
+  };
+  return { layer, fetch: web.handler, request, answer, dispose: web.dispose, privacy, audit, alerts, digests };
 };
