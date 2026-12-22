@@ -136,11 +136,13 @@ Si el workflow falla antes de publicar nada, borra la etiqueta (`git push origin
   gh variable set NPM_PUBLISH --body true --repo Vdymir/pulso
   ```
 
-- **La publicación de imágenes está desactivada** hasta que la variable del repositorio `IMAGE_PUBLISH` valga `true`. Protege antes el entorno `image`: si no existe, GitHub lo crea sin revisores. La primera vez, GitHub crea el paquete como privado, así que ábrelo en **Packages → pulso → Package settings** y cambia su visibilidad a pública.
+- **La publicación de imágenes está activada** mientras la variable del repositorio `IMAGE_PUBLISH` valga `true`. Ponla en `false` para pausarla. En un repositorio nuevo, protege el entorno `image` antes de activarla: si no existe, GitHub lo crea sin revisores.
 
   ```sh
   gh variable set IMAGE_PUBLISH --body true --repo Vdymir/pulso
   ```
+
+  La primera publicación de un paquete nuevo puede fallar con `permission_denied: write_package`, porque GitHub todavía lo está creando cuando llega la segunda arquitectura. Repite el job que falló y aprueba `image` otra vez. Después comprueba en **Packages → pulso → Package settings** que el paquete sea público.
 
 ## Reportar un bug
 
