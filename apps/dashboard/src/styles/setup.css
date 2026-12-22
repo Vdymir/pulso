@@ -748,3 +748,77 @@ table.stack td:has(> .set-advice) {
     grid-column: 1 / -1;
   }
 }
+
+/* ───────── Sign-in and invitations ───────── */
+
+.set-auth {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 100dvh;
+  padding: 48px 32px;
+}
+.set-trace {
+  position: absolute;
+  top: calc(50% - 40px);
+  left: 0;
+  width: 100%;
+  height: 80px;
+}
+.set-trace path {
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+/* On the sheet, so the trace passes behind it. */
+.set-auth > div {
+  position: relative;
+  display: grid;
+  gap: 28px;
+  width: min(424px, 100%);
+  margin-left: clamp(0px, 6vw, 160px);
+  padding: 32px;
+  background: var(--sheet);
+}
+.set-auth :is(form, section) {
+  display: grid;
+  gap: 16px;
+}
+.set-auth h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+.set-auth :is(input, button.primary) {
+  width: 100%;
+}
+.set-auth :is(.link-button, .language) {
+  justify-self: start;
+}
+.set-auth .language {
+  width: auto;
+}
+.set-auth input[aria-invalid] {
+  border-color: var(--critical);
+}
+@media (max-width: 900px) {
+  .set-auth {
+    padding: 32px 16px 0;
+  }
+  .set-auth > div {
+    width: min(360px, 100%);
+    margin-inline: auto;
+    padding: 0;
+  }
+  .set-trace {
+    position: static;
+    order: 1;
+    width: calc(100% + 32px);
+    margin: 32px -16px 0;
+  }
+}
+@media (forced-colors: active) {
+  .set-trace path {
+    stroke: CanvasText;
+  }
+}

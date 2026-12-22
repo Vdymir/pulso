@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, type Principal } from "./api.ts";
 import { tr } from "./locale.ts";
 import { AuthCard, authError } from "./SignIn.tsx";
@@ -16,7 +16,8 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
   const [invalid, setInvalid] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; field?: "password" | "repeat" } | null>(null);
+  const fields = { password: useRef<HTMLInputElement>(null), repeat: useRef<HTMLInputElement>(null) };
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -33,14 +34,21 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (password.trim().length < MIN_PASSWORD) return setError(tr("Use at least 12 characters.", "Usa al menos 12 caracteres."));
-    if (password !== repeat) return setError(tr("The passwords do not match.", "Las contraseñas no coinciden."));
+    const wrong = (field: "password" | "repeat", text: string) => {
+      setError({ text, field });
+      fields[field].current?.focus();
+    };
+    if (password.trim().length < MIN_PASSWORD)
+      return wrong("password", tr("Use at least 12 characters.", "Usa al menos 12 caracteres."));
+    if (password !== repeat) return wrong("repeat", tr("The passwords do not match.", "Las contraseñas no coinciden."));
     setBusy(true);
     setError(null);
     try {
       onAccepted(await api<Principal>("/api/auth/accept", { method: "POST", body: { token, password } }));
     } catch (err) {
-      setError(authError(err, tr("This invitation is invalid or has expired.", "Esta invitación no es válida o ha caducado.")));
+      setError({
+        text: authError(err, tr("This invitation is invalid or has expired.", "Esta invitación no es válida o ha caducado.")),
+      });
       setBusy(false);
     }
   };
@@ -52,7 +60,7 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
         <div className="error-box" role="alert">
           {invalid}
         </div>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted">
           {tr(
             "Ask an admin for a new link. Each link works once and expires after 7 days.",
             "Pide un enlace nuevo a un administrador. Cada enlace sirve una vez y caduca a los 7 días.",
@@ -66,7 +74,7 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
     return (
       <AuthCard labelledBy={titleId}>
         <h1 id={titleId}>{tr("Invitation", "Invitación")}</h1>
-        <p className="muted" role="status" style={{ margin: 0 }}>
+        <p className="muted" role="status">
           {tr("Checking your invitation…", "Comprobando tu invitación…")}
         </p>
       </AuthCard>
@@ -75,7 +83,7 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
   return (
     <AuthCard labelledBy={titleId} onSubmit={submit}>
       <h1 id={titleId}>{tr("Choose your password", "Elige tu contraseña")}</h1>
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted">
         {tr(
           `Welcome, ${invite.name}. Choose a password to finish setting up your access.`,
           `Hola, ${invite.name}. Elige una contraseña para terminar de configurar tu acceso.`,
@@ -96,7 +104,9 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
             required
             minLength={MIN_PASSWORD}
             maxLength={256}
+            ref={fields.password}
             aria-describedby={ruleId}
+            aria-invalid={error?.field === "password" || undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -110,6 +120,8 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
         <input
           type="password"
           name="repeat-password"
+          ref={fields.repeat}
+          aria-invalid={error?.field === "repeat" || undefined}
           autoComplete="new-password"
           required
           maxLength={256}
@@ -119,7 +131,7 @@ export const AcceptInvite = ({ token, onAccepted }: { token: string; onAccepted:
       </label>
       {error && (
         <div className="error-box" role="alert">
-          {error}
+          {error.text}
         </div>
       )}
       <button className="primary" disabled={!password || !repeat || busy}>
