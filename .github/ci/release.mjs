@@ -80,6 +80,15 @@ export const checkVersions = (tag) => {
   return problems;
 };
 
+/**
+ * SwiftPM installs from the repository's address with the manifest in the root, and everything else uses the one in
+ * sdks/swift. Returns a problem when they support different systems or tools.
+ */
+export const checkSwiftManifests = (root = read("Package.swift"), sdk = read("sdks/swift/Package.swift")) =>
+  [/^\/\/ swift-tools-version: \S+$/m, /platforms: \[[^\]]*\]/, /products: \[.*\]/]
+    .filter((part) => !root.match(part)?.[0] || root.match(part)[0] !== sdk.match(part)?.[0])
+    .map((part) => `Package.swift: ${root.match(part)?.[0] ?? "nothing"}, but sdks/swift has ${sdk.match(part)?.[0]}`);
+
 /** Returns a list of problems in one packed tarball, already extracted to `dir`. */
 export const auditPackage = (dir, name) => {
   const problems = [];
@@ -177,7 +186,7 @@ if (import.meta.main) {
   };
   if (command === "check") {
     const at = args.indexOf("--tag");
-    fail(checkVersions(at >= 0 ? args[at + 1] : undefined));
+    fail([...checkVersions(at >= 0 ? args[at + 1] : undefined), ...checkSwiftManifests()]);
     console.log("✓ versions match");
   } else if (command === "pack" && args[0]) {
     fail(packAll(resolve(args[0])));

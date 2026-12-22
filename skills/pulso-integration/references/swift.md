@@ -1,18 +1,20 @@
 # Swift (iOS 15+, macOS 12+, tvOS 15+, watchOS 8+)
 
-`Pulso` is an `actor`: every call from outside it needs `await`. Library product `Pulso` in the
-local package `sdks/swift` of the Pulso checkout (source integration, no remote package URL).
+`Pulso` is an `actor`: every call from outside it needs `await`. Library product `Pulso` of the package
+at `https://github.com/Vdymir/pulso`, from version 0.9.0.
 
 ## Install
 
-Xcode: **File → Add Package Dependencies… → Add Local…** → select `<PULSO_REPO>/sdks/swift`, then add
-the `Pulso` library to the app target. SwiftPM:
+Xcode: **File → Add Package Dependencies…** → enter `https://github.com/Vdymir/pulso`, keep **Up to Next
+Major Version**, then add the `Pulso` library to the app target. SwiftPM:
 
 ```swift
 // Package.swift
-dependencies: [.package(name: "Pulso", path: "../pulso/sdks/swift")],
-targets: [.executableTarget(name: "App", dependencies: [.product(name: "Pulso", package: "Pulso")])]
+dependencies: [.package(url: "https://github.com/Vdymir/pulso", from: "0.9.0")],
+targets: [.executableTarget(name: "App", dependencies: [.product(name: "Pulso", package: "pulso")])]
 ```
+
+To work on the SDK itself, add `<PULSO_REPO>/sdks/swift` with **Add Local…** instead.
 
 ## Initialize once
 

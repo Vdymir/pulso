@@ -195,6 +195,8 @@ jobs:
       - run: |
           cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
           swift test --package-path sdks/swift && swift build --package-path examples/swiftui
+          # What an app gets when it adds the repository's address.
+          swift build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-swift
