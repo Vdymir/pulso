@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-native",
   "description": "Native crash diagnostics for Expo on iOS and Android.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "license": "MIT",
   "repository": {
     "type": "git",
