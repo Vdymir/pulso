@@ -7,7 +7,10 @@ import {
   type Notification,
   parseDestinations,
   render,
+  DESTINATION_PAUSE_MS,
+  MAX_RETRY_AFTER_MS,
   RETRY_DELAYS_MS,
+  retryAfterMs,
   RULE_HOURLY_LIMIT,
   signature,
   TEST_LIMIT,
@@ -46,6 +49,8 @@ type Sent = { url: string; method: string; headers: Headers; body: string; redir
 let sent: Sent[];
 /** Status the mock destination answers, or "throw" for a network error. */
 let reply: number | "throw";
+/** Retry-After header of the answer, if any. */
+let retryAfter: string | null;
 let clock: number;
 let app: ReturnType<typeof createApp>;
 let db: ReturnType<typeof openDb>;
@@ -61,7 +66,7 @@ const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
     redirect: init?.redirect ?? request.redirect,
   });
   if (reply === "throw") throw new TypeError("connection refused");
-  return new Response(null, { status: reply });
+  return new Response(null, { status: reply, headers: retryAfter === null ? {} : { "retry-after": retryAfter } });
 };
 
 const api = async (path: string, init: { method?: string; body?: unknown; bearer?: string } = {}) => {
@@ -106,6 +111,7 @@ const dispatch = () => Effect.runPromise(app.alerts.dispatch());
 beforeEach(async () => {
   sent = [];
   reply = 200;
+  retryAfter = null;
   clock = nowMillis();
   db = openDb(":memory:");
   app = createApp(db, {
@@ -505,6 +511,62 @@ describe("delivery retries", () => {
     reply = 200;
     clock += RETRY_DELAYS_MS[0] as number;
     expect(await dispatch()).toEqual({ sent: 2, retry: 0, failed: 0 });
+  });
+
+  const queue = (n: number) => ingest(Array.from({ length: n }, (_, i) => error({ fingerprint: `q-${i}` })));
+
+  it("stops at the first 429 and waits as long as the channel asks, without using up attempts", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack", "ops-hook"] });
+    await queue(3);
+    const start = clock;
+    reply = 429;
+    retryAfter = "300";
+    // One request per destination, not three.
+    expect(await dispatch()).toEqual({ sent: 0, retry: 2, failed: 0 });
+    expect(sent).toHaveLength(2);
+    expect(deliveries().every((d) => d.next_attempt_at === start + 300_000)).toBe(true);
+    expect(
+      deliveries()
+        .map((d) => d.attempts)
+        .sort(),
+    ).toEqual([0, 0, 0, 0, 1, 1]);
+
+    reply = 200;
+    clock = start + 299_999;
+    expect(await dispatch()).toEqual({ sent: 0, retry: 0, failed: 0 });
+    clock = start + 300_000;
+    expect(await dispatch()).toEqual({ sent: 6, retry: 0, failed: 0 });
+  });
+
+  it("does not let a destination that is down hold up the others", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["slack"] });
+    await queue(3);
+    reply = "throw";
+    expect(await dispatch()).toEqual({ sent: 0, retry: 1, failed: 0 });
+    reply = 200;
+    await api(`/api/apps/${created.id}/alerts/test`, { method: "POST", body: { destination: "discord" } });
+    expect(await dispatch()).toEqual({ sent: 1, retry: 0, failed: 0 });
+    expect((sent.at(-1) as Sent).url).toStartWith(DISCORD);
+    clock += DESTINATION_PAUSE_MS;
+    expect(await dispatch()).toEqual({ sent: 3, retry: 0, failed: 0 });
+  });
+
+  it("retries an email that the API is still working on, but not a conflict elsewhere", async () => {
+    await rule({ name: "New", kind: "new_issue", destinations: ["oncall", "slack"] });
+    await ingest([error()]);
+    reply = 409;
+    expect(await dispatch()).toEqual({ sent: 0, retry: 1, failed: 1 });
+    expect(deliveries().find((d) => d.destination === "oncall")).toMatchObject({ status: "pending", last_error: "HTTP 409" });
+  });
+
+  it("reads Retry-After in seconds or as a date, within reason", () => {
+    const at = Date.parse("2026-01-01T00:00:00Z");
+    expect(retryAfterMs("65", at)).toBe(65_000);
+    expect(retryAfterMs("0.5", at)).toBe(500);
+    expect(retryAfterMs("Thu, 01 Jan 2026 00:02:00 GMT", at)).toBe(120_000);
+    expect(retryAfterMs("Wed, 31 Dec 2025 00:00:00 GMT", at)).toBe(0);
+    expect(retryAfterMs("999999999", at)).toBe(MAX_RETRY_AFTER_MS);
+    for (const odd of [undefined, "", "soon", "-5"]) expect(retryAfterMs(odd, at)).toBe(0);
   });
 
   it("fails deliveries whose destination was removed from the configuration", async () => {

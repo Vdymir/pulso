@@ -259,7 +259,7 @@ Pulso writes each notification to an outbox in the same database transaction as 
 
 - **One notification per event.** Each new issue notifies once per rule and destination. A regression notifies once each time the issue goes from resolved back to regressed. A crash-free or metric rule notifies when it starts firing, not on every check, and at most once an hour; it notifies again when the value is back to normal.
 - **Flood limit.** A new-issue or regression rule sends at most 20 notifications an hour. The rest are kept as `suppressed`, visible in the dashboard, and not sent.
-- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
+- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h, or later when the answer has a `Retry-After` header that asks for it, up to 6 h. After a `429`, a timeout or a network error, the other notifications for that destination wait too, at least 1 min, without using up their attempts. Email APIs also get a retry after a `409`, their answer while an earlier attempt is still in progress. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
 - **Failures are audited.** A notification that gives up adds an `alert.failed` entry to the [audit log](../SECURITY.md#audit-log-and-security-center), with the destination ID and the reason (`HTTP 404`, `timeout`, `network error`), never its URL.
 - **History.** Sent, failed and suppressed notifications are deleted after 30 days.
 
