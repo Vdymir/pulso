@@ -32,7 +32,7 @@ bun run dev
 
 Open [localhost:4318](http://localhost:4318) and enter the temporary admin token printed by the server. Select **New app** to get a public SDK key and a RevenueCat webhook URL.
 
-The dashboard defaults to English. Select **Español** on the sign-in screen or in the header to switch languages. Pulso remembers the preference in that browser. Language changes leave event names, app data and user feedback untouched.
+The dashboard defaults to English. Select **Español** on the sign-in screen or in the account menu to switch languages. Pulso remembers the preference in that browser. Language changes leave event names, app data and user feedback untouched.
 
 For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in another terminal. Vite proxies `/api` and `/v1` to the server.
 
@@ -91,7 +91,7 @@ All screenshots use the simulated demo data from `apps/server/src/seed.ts`.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/07-retention.png" alt="Weekly retention cohorts"><br><sub><b>Retention</b> · weekly cohorts</sub></td>
-    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="User profile with plan, subscription and event timeline"><br><sub><b>Users</b> · profile, subscription and timeline</sub></td>
+    <td width="50%"><img src="docs/screenshots/13-user-timeline.png" alt="User profile with plan, subscription, revenue and recent sessions"><br><sub><b>Users</b> · profile, subscription and sessions</sub></td>
   </tr>
 </table>
 

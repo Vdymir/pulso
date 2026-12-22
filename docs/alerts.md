@@ -73,7 +73,7 @@ Restart the server after changing destinations. Removing a destination makes its
 
 ## Create rules
 
-Open an app, then **Configuration › Alerts**. Members with the **manage** permission (owners, admins and API tokens with the `manage` scope) can:
+Open an app, then **Setup › Alerts**. Members with the **manage** permission (owners, admins and API tokens with the `manage` scope) can:
 
 - create, edit, pause and delete rules;
 - send a test notification to a destination (5 per destination every 10 minutes).
@@ -140,7 +140,7 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
 
 ## Scheduled digests
 
-A digest is a daily or weekly summary of an app's main numbers, sent to the same destinations, so a team sees how the app is doing without opening the dashboard. People with the **manage** permission create them in **Configuration › Alerts › Digests**; an app can have up to 10. Everyone who can read the app sees them.
+A digest is a daily or weekly summary of an app's main numbers, sent to the same destinations, so a team sees how the app is doing without opening the dashboard. People with the **manage** permission create them in **Setup › Alerts › Digests**; an app can have up to 10. Everyone who can read the app sees them.
 
 | Setting      | Notes                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------- |

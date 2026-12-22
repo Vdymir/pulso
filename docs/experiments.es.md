@@ -144,7 +144,7 @@ Por defecto un experimento muestra cierres, errores no fatales, latencia de `app
 
 ## Comparación rápida
 
-Debajo de la lista de experimentos guardados, **Comparación rápida** compara cualquier flag sin guardarlo. Tiene las mismas cifras de conversión e ingresos, pero no tiene reparto esperado, comprobación del reparto ni veredicto. Usa `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, que mantiene su comportamiento anterior.
+Debajo de la lista de experimentos guardados, **Comparar dos grupos cualesquiera** abre una comparación rápida de cualquier flag sin guardarlo. Tiene las mismas cifras de conversión e ingresos, pero no tiene reparto esperado, comprobación del reparto ni veredicto. Usa `GET /api/apps/:appId/experiments?key=&goal=&start=&end=&windowHours=&control=`, que mantiene su comportamiento anterior.
 
 ## API
 

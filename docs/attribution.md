@@ -2,7 +2,7 @@
 
 [Español](attribution.es.md) · [Privacy](privacy.md)
 
-Under **Analytics → Attribution** the dashboard shows which campaigns bring new users and sessions, and how many of them reach a conversion event. Pulso keeps only five campaign fields, the `utm_*` query parameters without their prefix: `source`, `medium`, `campaign`, `term` and `content`.
+Under **Behavior → Attribution** the dashboard shows which campaigns bring new users and sessions, and how many of them reach a conversion event. Pulso keeps only five campaign fields, the `utm_*` query parameters without their prefix: `source`, `medium`, `campaign`, `term` and `content`.
 
 ## Send campaigns
 
@@ -45,6 +45,8 @@ Every SDK applies the same rules before sending:
 The server applies the same rules again and stores no other prop from `campaign_open`, so events sent by older SDKs or direct HTTP clients are cleaned too. Reports read events stored before those rules the same way: a `campaign_open` counts only when source, medium or campaign has a value the rules keep (a number stored by an older client reads as text), and booleans, objects and empty values count as missing. An open without any such value is skipped, so the session's next valid open counts, or the session is direct.
 
 ## Models
+
+The dashboard offers the first model as **new users, by their first campaign** and the second as **sessions, by the campaign in them**.
 
 | Model            | Counts                                          | Attributed to                                                                                                                                          |
 | ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

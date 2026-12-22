@@ -2,7 +2,7 @@
 
 [English](attribution.md) · [Privacidad](privacy.es.md)
 
-En **Analítica → Atribución** el panel muestra qué campañas traen usuarios y sesiones nuevas, y cuántos llegan a un evento de conversión. Pulso solo guarda cinco campos de campaña, los parámetros `utm_*` sin su prefijo: `source`, `medium`, `campaign`, `term` y `content`.
+En **Comportamiento → Atribución** el panel muestra qué campañas traen usuarios y sesiones nuevas, y cuántos llegan a un evento de conversión. Pulso solo guarda cinco campos de campaña, los parámetros `utm_*` sin su prefijo: `source`, `medium`, `campaign`, `term` y `content`.
 
 ## Enviar campañas
 
@@ -45,6 +45,8 @@ Todos los SDK aplican las mismas reglas antes de enviar:
 El servidor vuelve a aplicar las mismas reglas y no guarda ninguna otra propiedad de `campaign_open`, así que también se limpian los eventos de SDK antiguos o de clientes HTTP directos. Los informes leen igual los eventos guardados antes de esas reglas: un `campaign_open` solo cuenta si fuente, medio o campaña tiene un valor que las reglas conservan (un número guardado por un cliente antiguo se lee como texto), y los booleanos, objetos y valores vacíos cuentan como ausentes. Un `campaign_open` sin ningún valor así se ignora: cuenta el siguiente válido de la sesión o, si no hay ninguno, la sesión es directa.
 
 ## Modelos
+
+El panel ofrece el primer modelo como **usuarios nuevos, por su primera campaña** y el segundo como **sesiones, por la campaña que contienen**.
 
 | Modelo                      | Cuenta                                            | Se atribuye a                                                                                                                                                      |
 | --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

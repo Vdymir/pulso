@@ -31,7 +31,7 @@ Cada persona ve una encuesta como mucho una vez. El SDK recuerda en el dispositi
 
 ## Panel
 
-Abre **Encuestas** en una app, dentro de **Calidad**.
+Abre **Encuestas** en una app, dentro de **Personas**.
 
 1. Pulsa **Nueva encuesta**, ponle un nombre y añade preguntas. Elige el tipo, el ID y el texto de cada pregunta, escribe las opciones una por línea y marca las que hay que responder. **Subir** y **Bajar** cambian el orden.
 2. En **Quién la ve**, indica el evento que la abre, las plataformas, la versión mínima y la muestra.

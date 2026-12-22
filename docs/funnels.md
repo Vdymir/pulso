@@ -2,7 +2,7 @@
 
 [Español](funnels.es.md)
 
-Under **Engagement → Funnels** the dashboard answers two questions: how many users move through a sequence of steps, and what users do right before or after one event. Both read data only and need the `read` permission, so members and API tokens can call them.
+Under **Behavior → Funnels** the dashboard answers two questions: how many users move through a sequence of steps, and what users do right before or after one event. Both read data only and need the `read` permission, so members and API tokens can call them.
 
 ## Funnels
 

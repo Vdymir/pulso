@@ -2,7 +2,7 @@
 
 [Español](sessions.es.md)
 
-Under **Analytics → Users**, open a user and choose a session, either from **Recent sessions** or from any timeline row that carries a session. Pulso then shows everything that person's SDK sent with that session ID, in the order it happened: screens, tracked events, handled errors, crashes, performance samples and feedback. Errors and crashes link to their issue and feedback to the inbox.
+Under **People → Users**, open a user and choose a session, either from **Recent sessions** or from any timeline row that carries a session. Pulso then shows everything that person's SDK sent with that session ID, in the order it happened: screens, tracked events, handled errors, crashes, performance samples and feedback. Errors and crashes link to their issue and feedback to the inbox.
 
 Members and API tokens with the `read` permission can query the same data:
 

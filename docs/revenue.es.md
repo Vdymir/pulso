@@ -28,7 +28,7 @@ Los días son **D0, D1, D7, D14, D30, D60, D90, D180 y D365**: el primer día, l
 
 Un usuario cuenta en Dn solo cuando han pasado n + 1 días completos desde su primera sesión. Los valores nunca se extrapolan:
 
-- Una celda está **completa** cuando todos los usuarios del grupo llegaron a ese día. El panel colorea las celdas completas en una escala azul.
+- Una celda está **completa** cuando todos los usuarios del grupo llegaron a ese día. El panel colorea las celdas completas en una escala verde.
 - Una celda está **incompleta** cuando solo llegaron algunos. El valor cubre solo a esos usuarios, que son los más antiguos del grupo, y el panel la muestra rayada con cuántos usuarios cubre (por ejemplo `57/94`).
 - Cuando ningún usuario llegó a un día, la celda queda vacía. El panel oculta los días a los que no llegó ningún grupo.
 

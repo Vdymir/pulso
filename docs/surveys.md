@@ -31,7 +31,7 @@ Each person sees a survey at most once. The SDK remembers which surveys were com
 
 ## Dashboard
 
-Open **Surveys** in an app, under **Quality**.
+Open **Surveys** in an app, under **People**.
 
 1. Select **New survey**, give it a name and add questions. Choose each question's type, ID and text, list the choices one per line, and mark the ones that must be answered. **Move up** and **Move down** set the order.
 2. Under **Who sees it**, set the trigger event, platforms, minimum version and sample.

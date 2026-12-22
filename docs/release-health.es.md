@@ -2,7 +2,7 @@
 
 [English](release-health.md)
 
-En **Calidad → Versiones**, el dashboard compara las versiones de cada app por plataforma: adopción, sesiones y usuarios sin fallos, el cambio frente a la versión anterior, las incidencias nuevas y los compradores afectados. Los miembros y tokens de API con el permiso `read` obtienen los mismos datos:
+En **Estabilidad → Versiones**, el dashboard compara las versiones de cada app por plataforma: adopción, sesiones y usuarios sin fallos, el cambio frente a la versión anterior, las incidencias nuevas y los compradores afectados. Los miembros y tokens de API con el permiso `read` obtienen los mismos datos:
 
 ```sh
 curl -H "Authorization: Bearer $PULSO_TOKEN" "https://pulso.example.invalid/api/apps/$APP_ID/release-health?days=30"
