@@ -191,10 +191,7 @@ jobs:
     steps:
       - *checkout
       - run: |
-          cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
-          swift test --package-path sdks/swift && swift build --package-path examples/swiftui
-          # What an app gets when it adds the repository's address.
-          swift build
+          swift test --package-path sdks/swift
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-swift
@@ -203,6 +200,21 @@ jobs:
             ${{ env.PULSO_CAPTURE }}.parity
             ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
+
+  # The two packages that apps start from. They share nothing with the tests, so they build beside them.
+  swift-builds:
+    name: sdk (swift builds)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: macos-latest
+    steps:
+      - *checkout
+      - run: |
+          cp examples/generated/Events.swift examples/swiftui/Sources/Demo/
+          swift build --package-path examples/swiftui & sample=$!
+          # What an app gets when it adds the repository's address.
+          swift build
+          wait "$sample"
 
   kotlin:
     name: sdk (kotlin)
@@ -360,6 +372,7 @@ jobs:
         mcp,
         protocol,
         swift,
+        swift-builds,
         kotlin,
         flutter,
         flutter-android,
