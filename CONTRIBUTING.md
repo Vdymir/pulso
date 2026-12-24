@@ -16,7 +16,7 @@ Use Bun 1.5 or later.
 
 ```sh
 bun install
-bun run --filter @vdymirlabs/pulso-server seed   # optional simulated demo data
+bun run --filter @vdymirlabs/pulso-server seed   # optional simulated demo data; add `--scale 0.1` for a small demo in a second
 bun run dev                            # API and built dashboard on http://localhost:4318
 bun run dev:dashboard                  # dashboard with hot reload
 ```

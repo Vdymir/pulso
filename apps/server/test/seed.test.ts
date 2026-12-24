@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AUTOCAPTURE_EVENTS, isAutocaptureEvent } from "../src/autocapture.ts";
 import { type DB, openDb } from "../src/db.ts";
-import { seedDemo, type SeedResult } from "../src/seed.ts";
+import { seedDemo, type SeedResult, seedScale } from "../src/seed.ts";
 import { createSurveys } from "../src/surveys.ts";
 import { compareVersions, DAY, nowMillis } from "../src/util.ts";
 
@@ -180,5 +180,12 @@ describe("demo seed", () => {
       expect(compareVersions(p.version, p.previousVersion)).toBeGreaterThan(0);
       expect(p.build).not.toBe(p.previousBuild);
     }
+  });
+
+  it("reads the scale of the demo from the command line", () => {
+    expect(seedScale([])).toBe(1);
+    expect(seedScale(["--scale", "0.1"])).toBe(0.1);
+    for (const bad of ["0", "-1", "2", "all", ""]) expect(() => seedScale([`--scale=${bad}`])).toThrow("--scale must be");
+    expect(() => seedScale(["--size", "1"])).toThrow();
   });
 });
