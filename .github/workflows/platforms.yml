@@ -259,6 +259,10 @@ jobs:
           flutter analyze
           flutter build bundle
           flutter create --platforms=android --project-name pulso_demo --org dev.pulso --no-pub .
+          # Flutter asks for an NDK that the runner lacks and downloads it in every run. The sample has no native code
+          # to compile, so build it with the NDK that the runner already has.
+          sed -i "s/flutter\.ndkVersion/\"$(basename "$ANDROID_NDK_ROOT")\"/" android/app/build.gradle.kts
+          grep 'ndkVersion = "[0-9]' android/app/build.gradle.kts
           flutter build apk --debug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
