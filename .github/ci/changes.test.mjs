@@ -58,6 +58,6 @@ test.each([
 ])("a merge with %s is checked", async (_, change) => expect(await testedBy("main1", github(change))).toBe(null));
 test("a tested merge only refreshes the caches when dependencies changed", () => {
   expect(afterMerge(select(["sdks/kotlin/build.gradle.kts", "apps/server/src/metrics.ts"]))).toEqual(new Set(["kotlin"]));
-  expect(afterMerge(select(["sdks/kotlin/src/main/kotlin/A.kt", "bunfig.toml"]))).toEqual(new Set(["kotlin", "flutter"]));
+  expect(afterMerge(select(["sdks/kotlin/src/main/kotlin/A.kt", "bunfig.toml"]))).toEqual(new Set(["kotlin", "flutter", "kmp"]));
   expect(afterMerge(select(["sdks/kotlin/src/main/kotlin/A.kt"]))).toEqual(new Set());
 });

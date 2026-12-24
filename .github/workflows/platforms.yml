@@ -278,13 +278,24 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PULSO_CAPTURE: ${{ github.workspace }}/kmp.json
+      # Keeps the Kotlin/Native compiler inside the Gradle home, so that the cache below includes it.
+      KONAN_DATA_DIR: /home/runner/.gradle/konan
+      GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
     steps:
       - *checkout
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with: { distribution: temurin, java-version: "17" }
+      # Like the Kotlin job, it only tests; no released file comes from this cache.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
+        with:
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            konan
+      # --rerun runs the tests even when the build cache already has their result.
       - run: |
           cp examples/generated/SharedEvents.kt sdks/kotlin-multiplatform/src/commonMain/kotlin/
-          sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+          sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest --rerun compileKotlinIosArm64 compileKotlinIosSimulatorArm64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-kmp
