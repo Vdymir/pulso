@@ -1,0 +1,15 @@
+// Applied to the settings of the Flutter sample in CI. Some plugins compile C code, and each plugin asks for Flutter's
+// default NDK and the Android Gradle Plugin's default CMake. The runner has neither, so Gradle would download both in
+// every run. Build every module with the versions that the runner already has.
+def ndk = System.getenv('PULSO_NDK_VERSION')
+def cmake = System.getenv('PULSO_CMAKE_VERSION')
+if (!ndk || !cmake) throw new GradleException('Set PULSO_NDK_VERSION and PULSO_CMAKE_VERSION')
+
+gradle.allprojects { project ->
+  project.afterEvaluate {
+    def android = project.extensions.findByName('android')
+    if (android == null) return
+    android.ndkVersion = ndk
+    if (android.externalNativeBuild.cmake.path != null) android.externalNativeBuild.cmake.version = cmake
+  }
+}

@@ -259,6 +259,11 @@ jobs:
           flutter analyze
           flutter build bundle
           flutter create --platforms=android --project-name pulso_demo --org dev.pulso --no-pub .
+          # Build the plugins' C code with the NDK and CMake that the runner has, instead of downloading others.
+          PULSO_NDK_VERSION=$(basename "$ANDROID_NDK_ROOT")
+          PULSO_CMAKE_VERSION=$(ls "$ANDROID_HOME/cmake" | sort -V | head -1)
+          export PULSO_NDK_VERSION PULSO_CMAKE_VERSION
+          echo 'apply(from = "../../../.github/ci/android-native.gradle")' >> android/settings.gradle.kts
           flutter build apk --debug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
