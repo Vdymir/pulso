@@ -216,13 +216,9 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with: { distribution: temurin, java-version: "17" }
       # Only this test job uses the Gradle cache; no released file comes from it.
-      # The sample builds with the SDK's wrapper, so Dependabot keeps one Gradle version for both.
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
       - run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
-          sdks/kotlin/gradlew -p sdks/kotlin-compose testDebugUnitTest
-          cp examples/generated/Events.kt examples/android-compose/src/main/java/
-          sdks/kotlin/gradlew -p examples/android-compose assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-kotlin
@@ -231,6 +227,28 @@ jobs:
             ${{ env.PULSO_CAPTURE }}.parity
             ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
+
+  # The survey UI and the sample need the Android build tools, which the SDK's own tests do not.
+  kotlin-android:
+    name: sdk (kotlin android)
+    needs: changes
+    if: needs.changes.outputs.kotlin == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # Both builds compile the Kotlin SDK. The build cache lets the second one, and later runs, reuse it.
+      GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+    steps:
+      - *checkout
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { distribution: temurin, java-version: "17" }
+      # Like the Kotlin job, it only tests.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
+      # The sample builds with the SDK's wrapper, so Dependabot keeps one Gradle version for both.
+      # --rerun runs the tests even when the build cache already has their result.
+      - run: |
+          sdks/kotlin/gradlew -p sdks/kotlin-compose testDebugUnitTest --rerun
+          cp examples/generated/Events.kt examples/android-compose/src/main/java/
+          sdks/kotlin/gradlew -p examples/android-compose assembleDebug
 
   flutter:
     name: sdk (flutter)
@@ -311,6 +329,7 @@ jobs:
         protocol,
         swift,
         kotlin,
+        kotlin-android,
         flutter,
         kmp,
       ]
