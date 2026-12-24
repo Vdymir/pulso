@@ -11,7 +11,7 @@
     "backup": "bun src/backup-cli.ts",
     "seed": "bun src/seed.ts",
     "typecheck": "bun check",
-    "test": "bun test"
+    "test": "bun test --parallel"
   },
   "dependencies": {
     "@effect/platform-bun": "^4.2.1",
