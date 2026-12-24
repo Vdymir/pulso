@@ -107,8 +107,10 @@ describe("query workers", () => {
   it("stop after a while without queries, and start again with the next one", async () => {
     const small = createQueryPool({ dbPath, publicUrl: config.publicUrl }, 2, 50);
     try {
-      await Promise.all([small.run(portfolio), small.run(portfolio)]);
+      const both = Promise.all([small.run(portfolio), small.run(portfolio)]);
+      // Counted now: on a busy machine, the first worker to finish may stop before the other one answers.
       expect(small.workers()).toBe(2);
+      await both;
       for (let i = 0; i < 100 && small.workers() > 0; i++) await Bun.sleep(20);
       expect(small.workers()).toBe(0);
       expect((await small.run(portfolio)).status).toBe(200);
