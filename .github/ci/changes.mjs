@@ -1,8 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-const native = ["swift", "kotlin", "flutter", "kmp"];
-const all = [...native, "container", "dependencies", "dashboard", "website", "server", "sdk", "mcp", "protocol", "quality"];
+const all = [
+  "swift",
+  "kotlin",
+  "flutter",
+  "kmp",
+  "container",
+  "dependencies",
+  "dashboard",
+  "website",
+  "server",
+  "sdk",
+  "mcp",
+  "protocol",
+  "quality",
+];
 
 // Unknown paths run everything. Classify generated documentation before generic Markdown.
 export function select(paths, full = false) {
@@ -96,5 +109,4 @@ if (import.meta.main) {
   }
   console.log("Selected checks:", ["format", ...jobs].join(", "));
   for (const key of all) appendFileSync(GITHUB_OUTPUT, key + "=" + jobs.has(key) + "\n");
-  appendFileSync(GITHUB_OUTPUT, "platforms=" + native.filter((key) => jobs.has(key)).join(" ") + "\n");
 }
