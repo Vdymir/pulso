@@ -394,7 +394,11 @@ export const createMetrics = (db: DB) => {
         r.to,
       );
       const byDay = new Map<number, number[]>();
-      for (const row of rows) byDay.set(Number(row.day), [...(byDay.get(Number(row.day)) ?? []), Number(row.value)]);
+      for (const row of rows) {
+        const values = byDay.get(Number(row.day));
+        if (values) values.push(Number(row.value));
+        else byDay.set(Number(row.day), [Number(row.value)]);
+      }
       return fillDays(
         r,
         [...byDay.entries()].map(([day, v]) => ({ day, p75: percentile(v, 0.75) })),
