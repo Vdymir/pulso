@@ -2,6 +2,7 @@
 //
 // The SDKs already redact on the device, but older SDKs, clients built with `redact: false` and direct
 // HTTP callers do not. Scrubbing again on the server is idempotent and protects every client at once.
+import { Effect } from "effect";
 import { z } from "zod";
 import { type DB, parse, snapshot } from "./db.ts";
 import { userKeys } from "./erase.ts";
@@ -133,7 +134,7 @@ export type SweepResult = Record<
   number
 >;
 
-/** Deletes in chunks so one sweep never holds the write lock for long. */
+/** Deletes in chunks so one sweep never holds the write lock for long. A sweep pauses after each full one. */
 const CHUNK = 5_000;
 
 export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
@@ -169,7 +170,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
     return s.scrub ? (value) => scrub(value, s.scrubKeys) : (value) => value;
   };
 
-  const deleteOlder = (table: string, column: string, appId: string, cutoff: number) => {
+  const deleteOlder = function* (table: string, column: string, appId: string, cutoff: number): Generator<void, number> {
     const stmt = db.prepare(
       `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE app_id = ? AND ${column} < ? LIMIT ${CHUNK})`,
     );
@@ -178,11 +179,12 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
       const n = Number(stmt.run(appId, cutoff).changes);
       total += n;
       if (n < CHUNK) return total;
+      yield;
     }
   };
 
-  /** Applies one app's retention periods. */
-  const sweepApp = (appId: string): SweepResult => {
+  /** Applies one app's retention periods. The first sweep of a large app deletes for long, so it can be paused. */
+  const sweepSteps = function* (appId: string): Generator<void, SweepResult> {
     const { retention: r } = settings(appId);
     const at = now();
     const cutoff = (d: number | null) => (d === null ? null : at - d * DAY);
@@ -200,17 +202,17 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
     };
     const analytics = cutoff(r.analyticsDays);
     if (analytics !== null) {
-      result.events = deleteOlder("events", "ts", appId, analytics);
-      result.sessions = deleteOlder("sessions", "last_seen", appId, analytics);
-      result.perf = deleteOlder("perf", "ts", appId, analytics);
-      result.users = deleteOlder("users", "last_seen", appId, analytics);
+      result.events = yield* deleteOlder("events", "ts", appId, analytics);
+      result.sessions = yield* deleteOlder("sessions", "last_seen", appId, analytics);
+      result.perf = yield* deleteOlder("perf", "ts", appId, analytics);
+      result.users = yield* deleteOlder("users", "last_seen", appId, analytics);
       // Survey answers are kept like the events they come with.
-      result.surveyResponses = deleteOlder("survey_responses", "ts", appId, analytics);
-      deleteOlder("identities", "updated_at", appId, analytics);
+      result.surveyResponses = yield* deleteOlder("survey_responses", "ts", appId, analytics);
+      yield* deleteOlder("identities", "updated_at", appId, analytics);
     }
     const errors = cutoff(r.errorsDays);
     if (errors !== null) {
-      result.errors = deleteOlder("errors", "ts", appId, errors);
+      result.errors = yield* deleteOlder("errors", "ts", appId, errors);
       // Issue rows only keep counters, but one with no error left has nothing to show.
       result.issues = Number(
         db
@@ -221,7 +223,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
       );
     }
     const feedback = cutoff(r.feedbackDays);
-    if (feedback !== null) result.feedback = deleteOlder("feedback", "created_at", appId, feedback);
+    if (feedback !== null) result.feedback = yield* deleteOlder("feedback", "created_at", appId, feedback);
     const screenshots = cutoff(r.screenshotDays);
     if (screenshots !== null)
       result.screenshots = Number(
@@ -231,18 +233,28 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
       );
     const revenue = cutoff(r.revenueDays);
     if (revenue !== null) {
-      result.revenue = deleteOlder("revenue_events", "ts", appId, revenue);
-      deleteOlder("rc_aliases", "updated_at", appId, revenue);
+      result.revenue = yield* deleteOlder("revenue_events", "ts", appId, revenue);
+      yield* deleteOlder("rc_aliases", "updated_at", appId, revenue);
     }
     db.prepare("UPDATE app_privacy SET last_sweep_at = ? WHERE app_id = ?").run(at, appId);
     return result;
   };
 
+  /** Runs a sweep, letting the server answer other requests at each pause. */
+  const sweepApp = Effect.fn("privacy.sweepApp")(function* (appId: string) {
+    const steps = sweepSteps(appId);
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      yield* Effect.yieldNow;
+    }
+  });
+
   /** Applies retention to every app that has a privacy row. Runs hourly in the server. */
-  const sweep = () => {
+  const sweep = Effect.fn("privacy.sweep")(function* () {
     const ids = (db.prepare("SELECT app_id FROM app_privacy").all() as { app_id: string }[]).map((r) => r.app_id);
-    return Object.fromEntries(ids.map((id) => [id, sweepApp(id)]));
-  };
+    for (const id of ids) yield* sweepApp(id);
+  });
 
   /** Everything Pulso stores about one user of one app, for access and portability requests. */
   const exportUser = (appId: string, userId: string) =>

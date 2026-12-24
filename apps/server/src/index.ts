@@ -84,11 +84,13 @@ const ready = Layer.effectDiscard(Effect.log(`Pulso running at http://localhost:
 
 // Apply each app's retention periods and the audit log's at start and then every hour.
 const retention = Layer.effectDiscard(
-  Effect.sync(() => {
-    app.privacy.sweep();
-    app.audit.prune();
-    app.alerts.prune();
-  }).pipe(
+  Effect.suspend(() => app.privacy.sweep()).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        app.audit.prune();
+        app.alerts.prune();
+      }),
+    ),
     Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
     Effect.andThen(Effect.sleep("1 hour")),
     Effect.forever,

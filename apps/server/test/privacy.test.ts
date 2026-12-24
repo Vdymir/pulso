@@ -241,7 +241,7 @@ describe("retention", () => {
   it("keeps everything until a period is chosen", async () => {
     seed();
     expect((await api(`/api/apps/${created.id}/privacy`)).body).toMatchObject(settings({ lastSweepAt: null }));
-    app.privacy.sweep();
+    await Effect.runPromise(app.privacy.sweep());
     expect(ids("events")).toEqual(["new", "old"]);
   });
 
@@ -279,6 +279,29 @@ describe("retention", () => {
     });
     expect(ids("feedback")).toEqual(["new"]);
     expect(ids("revenue_events")).toEqual(["new"]);
+  });
+
+  it("answers other requests while it deletes a long history", async () => {
+    db.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12000)
+       INSERT INTO events (id, app_id, kind, name, ts, received_at) SELECT 'e' || i, ?, 'track', 'x', ?, ? FROM n`,
+    ).run(created.id, old, old);
+    const left = () => (db.prepare("SELECT count(*) n FROM events").get() as { n: number }).n;
+    const seen: number[] = [];
+    const saved = api(`/api/apps/${created.id}/privacy`, {
+      method: "PUT",
+      body: settings({
+        retention: { analyticsDays: 30, errorsDays: null, feedbackDays: null, screenshotDays: null, revenueDays: null },
+      }),
+    }).then((res) => (seen.push(-1), res));
+    while (!seen.includes(-1)) {
+      await new Promise((resolve) => setImmediate(resolve));
+      seen.push(left());
+    }
+    expect((await saved).body.deleted.events).toBe(12_000);
+    expect(left()).toBe(0);
+    // Another task ran between two chunks and saw the sweep half done.
+    expect(seen.some((n) => n > 0 && n < 12_000)).toBe(true);
   });
 
   it("validates periods and needs the manage permission to change them", async () => {

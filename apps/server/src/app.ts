@@ -1214,7 +1214,7 @@ export const createApp = (db: DB, config: Config) => {
         if (!body.success) return json({ error: "Invalid privacy settings" }, 400);
         privacy.save(a.id, body.data);
         // Apply shorter retention right away instead of waiting for the hourly sweep.
-        const deleted = privacy.sweepApp(a.id);
+        const deleted = yield* privacy.sweepApp(a.id);
         c.audit.details = { ...body.data, deleted };
         return json({ ...privacy.settings(a.id), deleted });
       }),
