@@ -248,7 +248,10 @@ jobs:
       # Only this test job uses the Flutter cache; no released file comes from it.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 # zizmor: ignore[cache-poisoning]
         with: { channel: stable }
+      # The sample's Android build downloads several hundred megabytes. Like the Kotlin job, it only tests.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
       - run: |
+          mkdir -p ~/.gradle/init.d && cp .github/ci/installed-ndk.gradle ~/.gradle/init.d/
           cp examples/generated/events.dart examples/flutter/lib/
           cd sdks/flutter
           flutter pub get
