@@ -241,26 +241,47 @@ jobs:
       PULSO_CAPTURE: ${{ github.workspace }}/flutter.json
     steps:
       - *checkout
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with: { distribution: temurin, java-version: "17" }
-      # Only this test job uses the Flutter cache; no released file comes from it.
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2 # zizmor: ignore[cache-poisoning]
-        with: { channel: stable }
-      # The sample's Android build downloads several hundred megabytes. Like the Kotlin job, it only tests.
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
+      - &flutter-version
+        name: Find the stable Flutter version
+        id: flutter
+        run: |
+          curl -fsS --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json |
+            jq -er '.current_release.stable as $hash | first(.releases[] | select(.hash == $hash and .channel == "stable")) | "version=\(.version)"' >> "$GITHUB_OUTPUT"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      # Unpacking the official archive takes 25 seconds, this cache about 6. Only main writes it, and only the
+      # Flutter test jobs read it; no released file comes from it.
+      - &flutter-cache
+        id: sdk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-${{ steps.flutter.outputs.version }}
+      - &flutter-install
+        name: Install Flutter without the cache
+        if: steps.sdk.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.flutter.outputs.version }}
+        run: |
+          git clone --quiet --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git ~/flutter
+          flutter precache --universal --no-android --no-ios --no-web --no-linux
       - run: |
-          mkdir -p ~/.gradle/init.d && cp .github/ci/installed-ndk.gradle ~/.gradle/init.d/
           cp examples/generated/events.dart examples/flutter/lib/
-          cd sdks/flutter
-          flutter pub get
-          flutter analyze
-          flutter test
-          cd ../../examples/flutter
-          flutter pub get
-          flutter analyze
-          flutter build bundle
-          flutter create --platforms=android --project-name pulso_demo --org dev.pulso --no-pub .
-          flutter build apk --debug
+          (cd sdks/flutter && flutter pub get)
+          (cd examples/flutter && flutter pub get)
+          (cd sdks/flutter && flutter analyze) & sdk=$!
+          (cd examples/flutter && flutter analyze) & sample=$!
+          (cd sdks/flutter && flutter test)
+          wait "$sdk"
+          wait "$sample"
+      - if: github.ref == 'refs/heads/main' && steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-${{ steps.flutter.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capture-flutter
@@ -269,6 +290,35 @@ jobs:
             ${{ env.PULSO_CAPTURE }}.parity
             ${{ env.PULSO_CAPTURE }}.surveys
           if-no-files-found: error
+
+  # Builds the sample as an Android app, which also compiles the plugin's Kotlin code.
+  flutter-android:
+    name: sdk (flutter android)
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # Later runs reuse what did not change, such as Flutter's own Gradle plugin.
+      GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+    steps:
+      - *checkout
+      - *flutter-version
+      - *flutter-cache
+      - *flutter-install
+      # Downloads while the next steps run. Later Flutter commands wait for it, and download again if it fails.
+      - run: nohup flutter precache --android > "$RUNNER_TEMP/precache.log" 2>&1 &
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { distribution: temurin, java-version: "17" }
+      # The sample's Android build downloads several hundred megabytes. Like the Kotlin job, it only tests.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 # zizmor: ignore[cache-poisoning]
+      # One architecture is enough: the plugin has no native code of its own.
+      - run: |
+          mkdir -p ~/.gradle/init.d && cp .github/ci/installed-ndk.gradle ~/.gradle/init.d/
+          cp examples/generated/events.dart examples/flutter/lib/
+          cd examples/flutter
+          flutter pub get
+          flutter create --platforms=android --project-name pulso_demo --org dev.pulso --no-pub .
+          flutter build apk --debug --target-platform android-x64
 
   kmp:
     name: sdk (kmp)
@@ -312,6 +362,7 @@ jobs:
         swift,
         kotlin,
         flutter,
+        flutter-android,
         kmp,
       ]
     if: always()
