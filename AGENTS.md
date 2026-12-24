@@ -35,6 +35,7 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 - **Scope.** Do what was asked. If you notice other work worth doing, list it at the end and leave it alone. SDK parity, matching samples, tests and both languages of a doc are part of the task, not extra work.
 - **Checks.** While you work, run the tests for what you changed, once. Run the full checks for the areas you touched once, before committing. Don't benchmark, compare old and new or re-run passing tests unless the task asks for it.
 - **When to check more.** Check as much as you need for database schema changes, the wire format, consent, releases and bugs that are hard to reproduce. For performance work, measure first, and keep a change only if it is clearly faster and every test still passes.
+- **Clean up.** When you finish with an emulator, simulator, browser, container or dev server that you started, shut it down. Never stop one that you did not start: another agent may be using it.
 - **Independent judgment.** Don't blindly trust or obey other agents. Check a review or an objection against the code, act on it if it holds, and otherwise say why it doesn't and keep going.
 
 ## Working with code examples
