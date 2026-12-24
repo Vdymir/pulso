@@ -47,8 +47,26 @@ export function select(paths, full = false) {
   return jobs;
 }
 
+/**
+ * The pull request whose checks already covered this commit of main, if any. A squash merge writes the pull request's
+ * files again, so when both commits hold exactly the same tree and `verify` passed there, a new run repeats the same
+ * checks. `get` reads a path of the repository's GitHub API.
+ */
+export async function testedBy(sha, get) {
+  const pull = (await get(`commits/${sha}/pulls`)).find((pr) => pr.merged_at && pr.merge_commit_sha === sha);
+  if (!pull) return null;
+  const [merged, tested] = await Promise.all([sha, pull.head.sha].map((commit) => get(`git/commits/${commit}`)));
+  if (merged.tree.sha !== tested.tree.sha) return null;
+  const { check_runs: runs } = await get(`commits/${pull.head.sha}/check-runs?check_name=verify&filter=latest`);
+  const passed = runs.length > 0 && runs.every((run) => run.app.slug === "github-actions" && run.conclusion === "success");
+  return passed ? pull.number : null;
+}
+
+/** What main still runs after such a merge: only main may write the caches that these jobs share with pull requests. */
+export const afterMerge = (jobs) => new Set(["kotlin", "flutter"].filter((key) => jobs.has("dependencies") && jobs.has(key)));
+
 if (import.meta.main) {
-  const { BASE, HEAD, GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_OUTPUT } = process.env;
+  const { BASE, HEAD, GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_OUTPUT, GITHUB_API_URL, GITHUB_REPOSITORY, GH_TOKEN } = process.env;
   const pr = GITHUB_EVENT_NAME === "pull_request";
   const full = GITHUB_EVENT_NAME === "workflow_dispatch" || GITHUB_REF.startsWith("refs/tags/") || !BASE || /^0+$/.test(BASE);
   const paths = full
@@ -58,7 +76,23 @@ if (import.meta.main) {
       })
         .split("\0")
         .filter(Boolean);
-  const jobs = select(paths, full);
+  let jobs = select(paths, full);
+  if (!full && GITHUB_EVENT_NAME === "push" && GITHUB_REF === "refs/heads/main") {
+    const get = async (path) => {
+      const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
+        headers: { accept: "application/vnd.github+json", authorization: `Bearer ${GH_TOKEN}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path}`);
+      return response.json();
+    };
+    // Without a clear answer, run everything the change selects.
+    const pull = await testedBy(HEAD, get).catch((error) => console.log("Could not look for tested checks:", error.message));
+    if (pull) {
+      console.log(`Pull request #${pull} already passed these checks with the same files`);
+      jobs = afterMerge(jobs);
+    }
+  }
   console.log("Selected checks:", ["format", ...jobs].join(", "));
   for (const key of all) appendFileSync(GITHUB_OUTPUT, key + "=" + jobs.has(key) + "\n");
   appendFileSync(GITHUB_OUTPUT, "platforms=" + native.filter((key) => jobs.has(key)).join(" ") + "\n");

@@ -56,7 +56,7 @@ Ejecuta las comprobaciones de lo que hayas tocado:
 | SDK de Flutter                          | `(cd sdks/flutter && flutter analyze && flutter test)`                                                                           |
 | Formato en la red                       | `PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift`, y después `bun protocol/conformance/check.mjs /tmp/*.json` |
 
-La CI ejecuta las mismas comprobaciones en cada push y cada pull request. El lint no admite avisos. Corrige lo que señale en el código. Si una regla no aplica a una línea concreta, desactívala solo en esa línea y explica el motivo.
+La CI ejecuta las mismas comprobaciones en cada pull request. Después de un merge, `main` solo las repite si sus archivos son distintos de los que probó el pull request. Los tags de versión siempre ejecutan todas las comprobaciones. El lint no admite avisos. Corrige lo que señale en el código. Si una regla no aplica a una línea concreta, desactívala solo en esa línea y explica el motivo.
 
 ## Pull requests
 

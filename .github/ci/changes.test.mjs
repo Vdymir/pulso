@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { select } from "./changes.mjs";
+import { afterMerge, select, testedBy } from "./changes.mjs";
 test.each([
   ["README.es.md", []],
   ["Dockerfile", ["container"]],
@@ -30,3 +30,34 @@ test.each(["protocol/events.json", "apps/server/src/protocol.ts", "bun.lock", ".
   "%s runs the full suite",
   (path) => expect(select([path])).toEqual(select([], true)),
 );
+
+// GitHub's answers for a squash merge of #7. `change` edits them before they are read.
+const github = (change = () => {}) => {
+  const answers = {
+    "commits/main1/pulls": [{ number: 7, merged_at: "2026-12-24T00:00:00Z", merge_commit_sha: "main1", head: { sha: "head1" } }],
+    "git/commits/main1": { tree: { sha: "tree1" } },
+    "git/commits/head1": { tree: { sha: "tree1" } },
+    "commits/head1/check-runs?check_name=verify&filter=latest": {
+      check_runs: [{ app: { slug: "github-actions" }, conclusion: "success" }],
+    },
+  };
+  change(answers);
+  return async (path) => answers[path] ?? Promise.reject(new Error(`unexpected ${path}`));
+};
+const verify = "commits/head1/check-runs?check_name=verify&filter=latest";
+test("a merge with the files its pull request tested is not checked again", async () =>
+  expect(await testedBy("main1", github())).toBe(7));
+test.each([
+  ["no pull request", (a) => (a["commits/main1/pulls"] = [])],
+  ["a pull request that only contains the commit", (a) => (a["commits/main1/pulls"][0].merge_commit_sha = "other")],
+  ["other files, because main moved", (a) => (a["git/commits/main1"].tree.sha = "tree2")],
+  ["failed checks", (a) => (a[verify].check_runs[0].conclusion = "failure")],
+  ["unfinished checks", (a) => (a[verify].check_runs[0].conclusion = null)],
+  ["no checks", (a) => (a[verify].check_runs = [])],
+  ["a check of another app", (a) => (a[verify].check_runs[0].app.slug = "other")],
+])("a merge with %s is checked", async (_, change) => expect(await testedBy("main1", github(change))).toBe(null));
+test("a tested merge only refreshes the caches when dependencies changed", () => {
+  expect(afterMerge(select(["sdks/kotlin/build.gradle.kts", "apps/server/src/metrics.ts"]))).toEqual(new Set(["kotlin"]));
+  expect(afterMerge(select(["sdks/kotlin/src/main/kotlin/A.kt", "bunfig.toml"]))).toEqual(new Set(["kotlin", "flutter"]));
+  expect(afterMerge(select(["sdks/kotlin/src/main/kotlin/A.kt"]))).toEqual(new Set());
+});
