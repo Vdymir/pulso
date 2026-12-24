@@ -14,6 +14,11 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To find out whether a merged pull request already passed the same checks.
+      checks: read
+      pull-requests: read
     outputs:
       container: ${{ steps.plan.outputs.container }}
       dependencies: ${{ steps.plan.outputs.dependencies }}
@@ -43,6 +48,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: bun .github/ci/changes.mjs
 
   format:

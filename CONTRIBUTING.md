@@ -56,7 +56,7 @@ Run the checks that match what you touched:
 | Flutter SDK                     | `(cd sdks/flutter && flutter analyze && flutter test)`                                                                      |
 | Wire format                     | `PULSO_CAPTURE=/tmp/swift.json swift test --package-path sdks/swift`, then `bun protocol/conformance/check.mjs /tmp/*.json` |
 
-CI runs the same checks on every push and pull request. Lint allows zero warnings. Fix findings in the code. If a rule is wrong for one line, disable it on that line with a reason.
+CI runs the same checks on every pull request. After a merge, `main` runs them again only if its files differ from the ones the pull request tested. Release tags always run every check. Lint allows zero warnings. Fix findings in the code. If a rule is wrong for one line, disable it on that line with a reason.
 
 ## Pull requests
 
