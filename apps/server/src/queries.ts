@@ -38,21 +38,39 @@ export type QueryResult = { ok: true; response: HeavyResponse } | { ok: false; m
 
 /** Enough for one slow report not to hold back the next screen, without taking the whole machine. */
 const WORKERS = 2;
+/** A worker that has had nothing to do for this long stops, which gives its memory back. */
+const IDLE_MS = 5 * 60_000;
 
 /** Workers start with the first query that finds none free, so a server nobody is looking at has none. */
-export const createQueryPool = (options: QueryWorkerOptions, size = WORKERS) => {
+export const createQueryPool = (options: QueryWorkerOptions, size = WORKERS, idleMs = IDLE_MS) => {
   type Job = { request: HeavyRequest; resolve: (response: HeavyResponse) => void; reject: (error: Error) => void };
   const queue: Job[] = [];
   const idle: Worker[] = [];
   const all = new Set<Worker>();
+  const timers = new Map<Worker, ReturnType<typeof setTimeout>>();
+
+  const rest = (worker: Worker) => {
+    idle.push(worker);
+    // @effect-diagnostics-next-line globalTimers:off -- the pool is plain callbacks, with no fiber to sleep in.
+    const timer = setTimeout(() => {
+      timers.delete(worker);
+      idle.splice(idle.indexOf(worker), 1);
+      all.delete(worker);
+      worker.terminate();
+    }, idleMs);
+    timer.unref();
+    timers.set(worker, timer);
+  };
 
   const start = (worker: Worker, job: Job) => {
+    clearTimeout(timers.get(worker));
+    timers.delete(worker);
     worker.onmessage = (event: MessageEvent<QueryResult>) => {
       if (event.data.ok) job.resolve(event.data.response);
       else job.reject(new Error(event.data.message));
       const next = queue.shift();
       if (next) start(worker, next);
-      else idle.push(worker);
+      else rest(worker);
     };
     // The worker itself broke. Its query fails and the next one gets a new worker.
     worker.onerror = (event) => {
@@ -86,6 +104,8 @@ export const createQueryPool = (options: QueryWorkerOptions, size = WORKERS) => 
     });
 
   const close = () => {
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
     for (const worker of all) worker.terminate();
     all.clear();
     idle.length = 0;

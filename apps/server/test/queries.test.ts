@@ -104,6 +104,20 @@ describe("query workers", () => {
     expect(await count()).toBe(before + 1);
   });
 
+  it("stop after a while without queries, and start again with the next one", async () => {
+    const small = createQueryPool({ dbPath, publicUrl: config.publicUrl }, 2, 50);
+    try {
+      await Promise.all([small.run(portfolio), small.run(portfolio)]);
+      expect(small.workers()).toBe(2);
+      for (let i = 0; i < 100 && small.workers() > 0; i++) await Bun.sleep(20);
+      expect(small.workers()).toBe(0);
+      expect((await small.run(portfolio)).status).toBe(200);
+      expect(small.workers()).toBe(1);
+    } finally {
+      small.close();
+    }
+  });
+
   it("start on demand, up to the limit, and wait their turn", async () => {
     const small = createQueryPool({ dbPath, publicUrl: config.publicUrl }, 2);
     try {
