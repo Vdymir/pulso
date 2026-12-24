@@ -265,7 +265,8 @@ jobs:
     name: sdk (kmp)
     needs: changes
     if: needs.changes.outputs.kmp == 'true'
-    runs-on: macos-latest
+    # Kotlin compiles the iOS libraries on any system since 2.2.20. Only linking an app or a test needs a Mac.
+    runs-on: ubuntu-latest
     env:
       PULSO_CAPTURE: ${{ github.workspace }}/kmp.json
     steps:
