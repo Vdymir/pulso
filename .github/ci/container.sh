@@ -20,8 +20,16 @@ else
   up=(up -d --build)
   down=(down --volumes --rmi all)
 fi
-compose() { docker compose -f docker-compose.yml -f compose.secrets.yml "$@"; }
-trap 'compose "${down[@]}"; rm -f "$PULSO_SECRET_FILE"; rmdir "$secret_dir"' EXIT
+# Same health check as the image, asked every second instead of every five while the server starts.
+cat > "$secret_dir/health.yml" <<'YAML'
+services:
+  pulso:
+    healthcheck:
+      start_period: 60s
+      start_interval: 1s
+YAML
+compose() { docker compose -f docker-compose.yml -f compose.secrets.yml -f "$secret_dir/health.yml" "$@"; }
+trap 'compose "${down[@]}"; rm -f "$PULSO_SECRET_FILE" "$secret_dir/health.yml"; rmdir "$secret_dir"' EXIT
 compose "${up[@]}"
 compose exec -T pulso sh -ec '
   test "$(id -u)" != 0
