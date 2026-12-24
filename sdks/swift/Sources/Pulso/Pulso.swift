@@ -173,12 +173,12 @@ public actor Pulso {
       try? JSONSerialization.data(withJSONObject: surveyOutbox), forKey: namespace + ".surveyOutbox")
     store.set(surveysDone.sorted(), forKey: namespace + ".surveysDone")
   }
-  private func schedule(_ delay: Double = 5) {
+  private func schedule(_ delay: Double? = nil) {
     guard timer == nil, !closed, !events.isEmpty || !outbox.isEmpty || !surveyOutbox.isEmpty else {
       return
     }
     let pause = pauseLeft
-    let wait = pause > 0 ? pause : delay
+    let wait = pause > 0 ? pause : delay ?? flushDelay
     timer = Task { [weak self] in
       try? await Task.sleep(nanoseconds: UInt64((wait * 1_000_000_000).rounded(.up)))
       if !Task.isCancelled { await self?.timerFired() }
@@ -191,6 +191,10 @@ public actor Pulso {
     await flush()
   }
   private var pauseLeft: TimeInterval { max(0, pausedUntil - ProcessInfo.processInfo.systemUptime) }
+  /// Seconds between the first queued item and its upload.
+  private var flushDelay: Double = 5
+  /// Shorten the wait before an upload (tests).
+  func setFlushDelay(_ seconds: Double) { flushDelay = seconds }
   /// Let `seconds` of the pause go by (tests).
   func elapsePause(_ seconds: TimeInterval) { pausedUntil -= seconds }
   /// Honor the `Retry-After` of a throttled upload: whole seconds, one hour at most.

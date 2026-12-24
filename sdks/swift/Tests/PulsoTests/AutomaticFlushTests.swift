@@ -28,12 +28,15 @@ final class AutomaticFlushTests: XCTestCase {
     let sdk = try Pulso(
       publicKey: "pk_automatic", endpoint: URL(string: "https://example.invalid")!, suite: suite,
       transport: { try await server.handle($0) })
+    // The timer waits 5 seconds after the first event, which is only a wait here.
+    await sdk.setFlushDelay(0.2)
     await sdk.track("event")
-    // The timer waits 5 seconds after the first event.
-    for _ in 0..<100 {
+    let early = await server.delivered
+    XCTAssertEqual(early, 0, "the event waits for the timer")
+    for _ in 0..<1000 {
       if await sdk.pending == 0 { break }
       if await server.cancelled > 0 { break }
-      try await Task.sleep(nanoseconds: 100_000_000)
+      try await Task.sleep(nanoseconds: 10_000_000)
     }
     let cancelled = await server.cancelled
     XCTAssertEqual(cancelled, 0, "the timer cancelled its own request")
