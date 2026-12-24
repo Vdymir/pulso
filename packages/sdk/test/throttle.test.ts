@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, spyOn, vi } from "bun:test";
+import { afterEach, describe, expect, it, jest, spyOn, vi } from "bun:test";
 import { createPulso } from "../src/index.js";
 import { options } from "./helpers.js";
 
 const clients: { close(): void }[] = [];
 afterEach(() => {
   for (const c of clients.splice(0)) c.close();
+  jest.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -156,10 +157,18 @@ describe("Retry-After", () => {
   it("sends by itself when the pause ends", async () => {
     const t = setup("1");
     await t.client.ready;
+    jest.useFakeTimers();
     t.client.track("event");
     await t.client.flush();
     t.state.status = 200;
-    for (let i = 0; i < 60 && t.queued() < 2; i++) await new Promise((resolve) => setTimeout(resolve, 25));
+    t.advance(900);
+    jest.advanceTimersByTime(900);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(t.queued()).toBe(1);
+    t.advance(200);
+    jest.advanceTimersByTime(200);
+    jest.useRealTimers();
+    for (let i = 0; i < 60 && t.queued() < 2; i++) await new Promise((resolve) => setTimeout(resolve, 5));
     expect(t.queued()).toBe(2);
     expect(t.ids("/v1/ingest")[1]).toEqual(t.ids("/v1/ingest")[0]!);
   });
