@@ -62,8 +62,8 @@ export async function testedBy(sha, get) {
   return passed ? pull.number : null;
 }
 
-/** What main still runs after such a merge: only main may write the Gradle cache that pull requests read. */
-export const afterMerge = (jobs) => new Set(jobs.has("dependencies") && jobs.has("kotlin") ? ["kotlin"] : []);
+/** What main still runs after such a merge: only main may write the caches that these jobs share with pull requests. */
+export const afterMerge = (jobs) => new Set(["kotlin", "flutter"].filter((key) => jobs.has("dependencies") && jobs.has(key)));
 
 if (import.meta.main) {
   const { BASE, HEAD, GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_OUTPUT, GITHUB_API_URL, GITHUB_REPOSITORY, GH_TOKEN } = process.env;
