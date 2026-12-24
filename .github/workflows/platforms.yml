@@ -72,7 +72,8 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with: { fail-on-severity: high }
 
-  lint:
+  # Lint and types share one job: each takes a few seconds, less than preparing a second runner.
+  quality:
     needs: changes
     if: needs.changes.outputs.quality == 'true'
     runs-on: ubuntu-latest
@@ -81,19 +82,10 @@ jobs:
       - *bun
       - &install
         run: bun install --frozen-lockfile
-      - run: |
-          bun run lint
-
-  typecheck:
-    needs: changes
-    if: needs.changes.outputs.quality == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - *checkout
-      - *bun
-      - *install
-      - run: |
-          bun run typecheck
+      - run: bun run lint
+      # Report type errors even when lint fails.
+      - if: ${{ !cancelled() }}
+        run: bun run typecheck
 
   dashboard:
     needs: changes
@@ -300,8 +292,7 @@ jobs:
         container,
         dependencies,
         format,
-        lint,
-        typecheck,
+        quality,
         dashboard,
         website,
         server,
