@@ -114,12 +114,30 @@ describe("large apps", () => {
     for (const step of purchases) expect(step).toContain("revenue_app_user_ts (app_id=? AND user_key=?");
   });
 
+  it("finds the rows of one user without reading the whole app", () => {
+    const db = openDb(":memory:");
+    const plan = (sql: string) => (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((r) => r.detail);
+    // The first sign-in of an anonymous user moves their rows inside the transaction that stores the batch.
+    for (const [table, index] of [
+      ["events", "events_app_user"],
+      ["sessions", "sessions_app_user"],
+      ["errors", "errors_app_user"],
+      ["perf", "perf_app_user"],
+    ])
+      expect(plan(`UPDATE ${table} SET user_key = 'u' WHERE app_id = 'a' AND user_key = 'anon'`)).toContainEqual(
+        expect.stringContaining(`${index} (app_id=? AND user_key=?)`),
+      );
+    db.close();
+  });
+
   it("replaces the narrower indexes of a database created by an earlier version", () => {
     folder = mkdtempSync(join(tmpdir(), "pulso-indexes-"));
     const path = join(folder, "pulso.db");
     const old = openDb(path);
     old.exec(`DROP INDEX events_app_name_ts_user; DROP INDEX sessions_app_user; DROP INDEX revenue_app_user_ts;
       CREATE INDEX events_app_name_ts ON events(app_id, kind, name, ts);
+      CREATE INDEX events_anon ON events(app_id, anonymous_id);
+      CREATE INDEX sessions_anon ON sessions(app_id, anonymous_id);
       CREATE INDEX sessions_user_latest ON sessions(app_id, user_key, last_seen DESC) WHERE platform IS NOT NULL;`);
     old.close();
     const db = openDb(path);
@@ -130,5 +148,7 @@ describe("large apps", () => {
     expect(indexes).toEqual(expect.arrayContaining(["events_app_name_ts_user", "sessions_app_user", "revenue_app_user_ts"]));
     expect(indexes).not.toContain("events_app_name_ts");
     expect(indexes).not.toContain("sessions_user_latest");
+    expect(indexes).not.toContain("events_anon");
+    expect(indexes).not.toContain("sessions_anon");
   });
 });

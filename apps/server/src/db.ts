@@ -86,7 +86,8 @@ CREATE INDEX IF NOT EXISTS events_received ON events(app_id,received_at);
 CREATE INDEX IF NOT EXISTS events_app_ts ON events(app_id, ts);
 -- user_key is in the index so that counting the users of every event name does not read the table.
 CREATE INDEX IF NOT EXISTS events_app_name_ts_user ON events(app_id, kind, name, ts, user_key);
-CREATE INDEX IF NOT EXISTS events_anon ON events(app_id, anonymous_id);
+-- A user's events: timelines, exports, erasure, and moving an anonymous user's rows when they sign in.
+CREATE INDEX IF NOT EXISTS events_app_user ON events(app_id, user_key, ts);
 -- Session path exploration reads whole sessions in order.
 CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
 
@@ -106,7 +107,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   PRIMARY KEY (app_id, id)
 );
 CREATE INDEX IF NOT EXISTS sessions_app_started ON sessions(app_id, started_at);
-CREATE INDEX IF NOT EXISTS sessions_anon ON sessions(app_id, anonymous_id);
 -- A user's sessions, latest first: which buyers use the app, and on which platform.
 CREATE INDEX IF NOT EXISTS sessions_app_user ON sessions(app_id, user_key, last_seen DESC);
 
@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS errors (
 );
 CREATE INDEX IF NOT EXISTS errors_issue_ts ON errors(issue_id, ts);
 CREATE INDEX IF NOT EXISTS errors_app_ts ON errors(app_id, ts);
+CREATE INDEX IF NOT EXISTS errors_app_user ON errors(app_id, user_key, ts);
 
 CREATE TABLE IF NOT EXISTS perf (
   id TEXT PRIMARY KEY,
@@ -297,6 +298,7 @@ CREATE TABLE IF NOT EXISTS ingest_limits (
 );
 CREATE INDEX IF NOT EXISTS sessions_app_seen ON sessions(app_id, last_seen);
 CREATE INDEX IF NOT EXISTS perf_app_ts ON perf(app_id, ts);
+CREATE INDEX IF NOT EXISTS perf_app_user ON perf(app_id, user_key);
 -- Session timelines read one session at a time. events_app_session is shared with session path exploration.
 CREATE INDEX IF NOT EXISTS events_app_session ON events(app_id, session_id, ts);
 CREATE INDEX IF NOT EXISTS errors_app_session ON errors(app_id, session_id) WHERE session_id IS NOT NULL;
@@ -506,6 +508,8 @@ CREATE INDEX IF NOT EXISTS survey_responses_app_ts ON survey_responses(app_id, t
 const REPLACED_INDEXES = `
 DROP INDEX IF EXISTS events_app_name_ts;
 DROP INDEX IF EXISTS sessions_user_latest;
+DROP INDEX IF EXISTS events_anon;
+DROP INDEX IF EXISTS sessions_anon;
 `;
 
 /**

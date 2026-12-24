@@ -114,8 +114,9 @@ export function guardrails(
   const errors = () => {
     if (errorUsers) return errorUsers;
     errorUsers = { crashed: new Set(), errored: new Set() };
+    // `+` keeps SQLite on the time index instead of looking every exposed user up.
     const rows = query<{ user_key: string; ts: number; fatal: number }>(
-      `SELECT user_key, ts, fatal FROM errors WHERE app_id = ? AND ts BETWEEN ? AND ? AND ${inCohort}`,
+      `SELECT user_key, ts, fatal FROM errors WHERE app_id = ? AND ts BETWEEN ? AND ? AND +${inCohort}`,
       app,
       cohort.from,
       cohort.to,

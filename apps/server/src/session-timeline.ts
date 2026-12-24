@@ -116,20 +116,21 @@ export const sessionTimelines = (db: DB) => {
     const keys = keysOf(appId, userKey);
     const k = inList(keys.length);
     const limit = Math.min(Math.max(Math.trunc(opts.limit ?? SESSION_PAGE_DEFAULT) || SESSION_PAGE_DEFAULT, 1), SESSION_PAGE_MAX);
-    // One scoped source per table. Feedback exposes neither the email nor the screenshot.
+    // One scoped source per table. `+user_key` keeps SQLite on the session index: a session has fewer rows than its
+    // user. Feedback exposes neither the email nor the screenshot.
     const sources = `
       SELECT ts, 'e:' || id k, kind, name title, props detail, NULL ref FROM events
-        WHERE app_id = ? AND session_id = ? AND user_key IN (${k}) AND kind IN ('track', 'screen')
+        WHERE app_id = ? AND session_id = ? AND +user_key IN (${k}) AND kind IN ('track', 'screen')
       UNION ALL
       SELECT ts, 'x:' || id, CASE WHEN fatal = 1 THEN 'crash' ELSE 'error' END, type || ': ' || substr(message, 1, 300), NULL, issue_id
-        FROM errors WHERE app_id = ? AND session_id = ? AND user_key IN (${k})
+        FROM errors WHERE app_id = ? AND session_id = ? AND +user_key IN (${k})
       UNION ALL
       SELECT ts, 'p:' || id, 'perf', name,
         CASE WHEN value = CAST(value AS INTEGER) THEN CAST(CAST(value AS INTEGER) AS TEXT) ELSE CAST(value AS TEXT) END || ' ' || unit, NULL FROM perf
-        WHERE app_id = ? AND session_id = ? AND user_key IN (${k})
+        WHERE app_id = ? AND session_id = ? AND +user_key IN (${k})
       UNION ALL
       SELECT created_at, 'f:' || id, 'feedback', kind || ': ' || substr(message, 1, 120), NULL, id FROM feedback
-        WHERE app_id = ? AND session_id = ? AND user_key IN (${k})`;
+        WHERE app_id = ? AND session_id = ? AND +user_key IN (${k})`;
     const scope = [appId, sessionId, ...keys];
     const params = [...scope, ...scope, ...scope, ...scope];
 
