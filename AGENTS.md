@@ -125,6 +125,8 @@ The workspace runs on Bun 1.5 and uses Bun's built-in tools. Shared settings liv
 | Format     | `bun fmt`           | Prettier-compatible, width 130. CI runs `bun run fmt:check`              |
 | Test       | `bun run test`      | `bun test` with `bun:test` imports. Set `AGENT=1` to print only failures |
 
+The server's test files run in parallel. In `apps/server`, use `bun run test` or `bun test --parallel` for the whole suite; a plain `bun test` runs one file after another.
+
 Fix lint findings in the code. When a rule is wrong for one line, disable it on that line with a reason (`// eslint-disable-next-line <rule> -- why`) and never for a whole file. Do not trust `bun lint --fix` blindly: it may drop type assertions that `noUncheckedIndexedAccess` still needs, so type check after it.
 
 Format before committing and never hand-format generated files; their generators own them and `bunfig.toml` keeps `bun fmt` away from them.
