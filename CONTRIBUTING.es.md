@@ -16,7 +16,7 @@ Usa Bun 1.5 o superior.
 
 ```sh
 bun install
-bun run --filter @vdymirlabs/pulso-server seed   # datos de demostración simulados, opcional
+bun run --filter @vdymirlabs/pulso-server seed   # datos de demostración simulados, opcional; con `--scale 0.1` crea una demo pequeña en un segundo
 bun run dev                            # API y panel compilado en http://localhost:4318
 bun run dev:dashboard                  # panel con recarga en caliente
 ```

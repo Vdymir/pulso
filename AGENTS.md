@@ -148,7 +148,7 @@ Run the commands that match what you touched, once, and report any you could not
 
 ```sh
 bun install
-bun run --filter @vdymirlabs/pulso-server seed   # demo data
+bun run --filter @vdymirlabs/pulso-server seed --scale 0.1   # small demo in a second; without --scale, the full one (about 20 s)
 bun run dev                            # API + built dashboard on http://localhost:4318
 bun run dev:dashboard                  # dashboard with hot reload
 bun run --filter @vdymirlabs/pulso-website deploy  # publish https://pulso.vdymirlabs.com (needs `wrangler login`)

@@ -4,10 +4,12 @@
  * renewals, cancellations and refunds).
  *
  *   DATABASE_PATH=./demo.db bun src/seed.ts
+ *   DATABASE_PATH=./demo.db bun src/seed.ts --scale 0.1   # a tenth of the users, in under a second
  *
  * Apps that already exist are skipped, so running it again adds nothing. Everything is SIMULATED: it is there to
  * see the dashboard with data, not to draw conclusions.
  */
+import { parseArgs } from "node:util";
 import { Console, Effect } from "effect";
 import { type DB, databasePath, openDb, tx } from "./db.ts";
 import { createExperiments } from "./experiments.ts";
@@ -1111,8 +1113,22 @@ function seedSurveys(
   return recorded;
 }
 
+/** Reads `--scale`, the share of the demo's users to create: 1 is the whole demo. */
+export const seedScale = (args: string[]): number => {
+  const { values } = parseArgs({ args, options: { scale: { type: "string" } } });
+  if (values.scale === undefined) return 1;
+  const scale = Number(values.scale);
+  if (!(scale > 0 && scale <= 1)) throw new Error("--scale must be a number above 0 and up to 1");
+  return scale;
+};
+
 if (import.meta.main) {
-  const db = openDb(databasePath(process.env));
-  seedDemo(db, { log: (line) => Effect.runSync(Console.log(line)) });
-  Effect.runSync(Console.log("Simulated demo data is ready."));
+  try {
+    const scale = seedScale(process.argv.slice(2));
+    seedDemo(openDb(databasePath(process.env)), { scale, log: (line) => Effect.runSync(Console.log(line)) });
+    Effect.runSync(Console.log("Simulated demo data is ready."));
+  } catch (error) {
+    Effect.runSync(Console.error(error instanceof Error ? error.message : String(error)));
+    process.exitCode = 1;
+  }
 }
