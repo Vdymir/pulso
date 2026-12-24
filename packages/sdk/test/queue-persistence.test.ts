@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, jest, test } from "bun:test";
 import { PersistentQueue } from "../src/queue.js";
 import { createWriter, memoryStorage } from "../src/storage.js";
 import type { StorageAdapter } from "../src/types.js";
@@ -47,6 +47,10 @@ const slowStorage = (disk: StorageAdapter, held: string[]) => {
   };
   return { storage, answer };
 };
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe("PersistentQueue persistence", () => {
   test("keeps the previous run's queue when the saved index cannot be read", async () => {
@@ -125,10 +129,19 @@ describe("PersistentQueue persistence", () => {
 
     // Cold start on slow storage: neither the index nor the emergency copy answers within the load timeout.
     const { storage, answer } = slowStorage(disk, ["q", "q:emergency"]);
+    jest.useFakeTimers();
     const next = queue(storage);
-    const loading = next.load();
+    let loaded = false;
+    const loading = next.load().then(() => {
+      loaded = true;
+    });
     next.push({ id: "app_open" });
+    jest.advanceTimersByTime(3_999);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(loaded).toBe(false);
+    jest.advanceTimersByTime(1);
     await loading;
+    jest.useRealTimers();
     await next.flush(); // the send fails and the queue persists: the unread copy must stay as it was
     expect(disk.getItem("q")).toBe(savedIndex);
     expect(ids(disk.getItem("q:emergency"))).toEqual(["crash1"]);
@@ -142,5 +155,5 @@ describe("PersistentQueue persistence", () => {
     await recovered.load();
     expect(recovered.snapshot().map((item) => item.id)).toEqual(["old1", "crash1", "app_open"]);
     recovered.close();
-  }, 10_000);
+  });
 });
