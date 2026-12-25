@@ -222,8 +222,7 @@ export const FunnelsTab = ({ app, days }: TabProps) => {
       setLoading(false);
     }
   };
-  // The saved funnel is calculated on arrival and again when the range changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the saved funnel runs on arrival and when the range changes, not on each edit
   useEffect(() => void run(), [days, app.id]);
 
   const submit = async (e: FormEvent) => {

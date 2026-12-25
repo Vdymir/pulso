@@ -1,0 +1,438 @@
+/* Themes, motion, forced colors and narrow screens. Last, so that it wins. */
+
+/* ───────── Themes, motion and forced colors ───────── */
+
+@media (prefers-color-scheme: dark) {
+  .cohort [style*="--heat"] {
+    --heat-fill: color-mix(in srgb, var(--trace) calc(8% + 38% * var(--heat)), var(--sheet));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .btn,
+  .rail nav a,
+  .tools a {
+    transition:
+      background-color 120ms,
+      color 120ms;
+  }
+  .loading {
+    transition: opacity 120ms;
+  }
+}
+@media (forced-colors: active) {
+  .bar,
+  .waterfall-bar {
+    background: CanvasText;
+  }
+  .ghost-bar {
+    background: GrayText;
+  }
+  .swatch,
+  .line-key,
+  .flatline {
+    forced-color-adjust: none;
+  }
+  .rail nav a[aria-current],
+  .seg button[aria-pressed="true"],
+  .menu-panel,
+  .find-results,
+  .dialog,
+  .tooltip {
+    outline: 2px solid Highlight;
+  }
+  .rec-trace,
+  .rec-critical {
+    --tone: CanvasText;
+  }
+  .rec-ghost,
+  .rec-grid,
+  .rec-base {
+    stroke: GrayText;
+  }
+  .rec-ghost-bar {
+    fill: GrayText;
+  }
+  .rec-release {
+    stroke: CanvasText;
+  }
+  .rec-flag,
+  .rec svg text {
+    fill: CanvasText;
+  }
+  .rec-cursor {
+    stroke: Highlight;
+  }
+}
+
+/* ───────── 1100 px: two columns become one ───────── */
+
+@media (max-width: 1100px) {
+  .cols,
+  .cols.wide-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ───────── 900 px: the rail becomes a bar and tables become lists ───────── */
+
+@media (max-width: 900px) {
+  .app {
+    display: block;
+    background: none;
+  }
+  .narrow-only {
+    display: inline-flex;
+  }
+  .rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    height: var(--bar-height);
+    padding: 0 8px 0 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .rail-head {
+    display: contents;
+  }
+  .rail nav {
+    display: none;
+  }
+  .brand {
+    min-width: 24px;
+    min-height: 44px;
+  }
+  .brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .switch,
+  .switch.narrow-only {
+    display: flex;
+    justify-content: flex-start;
+    min-width: 0;
+    min-height: 44px;
+    margin-right: auto;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+  }
+  .switch h1,
+  .switch > span {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .rail .icon-button {
+    flex: none;
+    margin-left: auto;
+  }
+  .switch + .icon-button {
+    margin-left: 0;
+  }
+  .find {
+    position: absolute;
+    top: var(--bar-height);
+    right: 0;
+    left: 0;
+    display: none;
+    min-height: 56px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+    background: var(--rail);
+  }
+  .find.expanded {
+    display: flex;
+  }
+  .find:has(input:focus) {
+    outline-offset: -1px;
+  }
+  .find kbd {
+    display: none;
+  }
+  .find-results {
+    top: 100%;
+    right: 8px;
+    left: 8px;
+  }
+  .find-results a:last-child:has(em) {
+    padding-block: 12px;
+  }
+  .account {
+    flex: none;
+    padding: 0;
+    border: 0;
+  }
+  .account > button {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .account > button > svg:first-child {
+    display: block;
+  }
+  .account > button > svg:last-child {
+    display: none;
+  }
+  .account .who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .account .menu-panel {
+    top: calc(100% + 4px);
+    right: 0;
+    bottom: auto;
+    left: auto;
+    min-width: 260px;
+  }
+  .account-who:empty {
+    display: block;
+  }
+  .account-who::before {
+    display: block;
+    color: var(--ink);
+    content: attr(data-who);
+    font-weight: 600;
+  }
+
+  main {
+    padding: 8px 16px 56px;
+  }
+  .page,
+  .page > .stack:not(.card),
+  .page > .stack:not(.card) > .stack:not(.card) {
+    gap: 28px;
+  }
+  .page-head {
+    gap: 8px;
+    min-height: 44px;
+  }
+  /* The picker shows the same words, so the title is left to screen readers. */
+  .has-picker .page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .section-select:not([multiple]) {
+    display: block;
+    min-height: 44px;
+    padding: 0 26px 0 0;
+    border: 0;
+    background-color: transparent;
+    background-position: right center;
+    field-sizing: content;
+    font: 620 24px/32px var(--sans);
+    letter-spacing: -0.012em;
+  }
+  .page-head > .seg {
+    order: 4;
+    flex: 1 0 100%;
+  }
+  .page-head > .seg button {
+    flex: 1;
+    min-height: 40px;
+  }
+  .page-head > .period {
+    order: 5;
+    flex-basis: 100%;
+  }
+  .sec,
+  .card {
+    scroll-margin-top: calc(var(--bar-height) + 12px);
+  }
+
+  button,
+  .btn,
+  .menu-panel :is(a, button),
+  .find-results a,
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select {
+    min-height: 44px;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .link-button {
+    min-height: 32px;
+  }
+  .jump button {
+    min-height: 36px;
+  }
+  .sec-head > p {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .tools > :is(a, button),
+  .tools > .menu > button {
+    min-height: 36px;
+  }
+  .row-actions button {
+    min-height: 36px;
+  }
+  .chip button {
+    width: 36px;
+    min-height: 36px;
+  }
+
+  .readings,
+  .readings.lead {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+  .readings > * {
+    padding: 0 12px 0 0;
+    border: 0;
+  }
+  .readings.lead > :first-child {
+    grid-column: 1 / -1;
+  }
+  .readings:not(.lead) .figure,
+  .readings.lead > :not(:first-child) .figure,
+  .tile .value {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .attention.pending {
+    min-height: 380px;
+  }
+  .attention li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 12px 0;
+  }
+  .attention li .btn {
+    justify-self: start;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .rec {
+    --label: 0px;
+  }
+  .rec-axis,
+  .chan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rec-axis > span,
+  .chan-reading .sub {
+    display: none;
+  }
+  /* The label sits on the surface that reads the days: only its link takes touches. */
+  .chan-label {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0 0;
+    pointer-events: none;
+  }
+  .chan-label > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    pointer-events: auto;
+  }
+  .chan-reading {
+    justify-items: end;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .chan-reading .figure {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  /* A row becomes an entry: its first cell is the title and the others keep their label. */
+  table.stack,
+  table.stack tbody {
+    display: block;
+  }
+  table.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table.stack tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  table.stack thead tr {
+    display: block;
+  }
+  table.stack td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table.stack tbody tr:hover td {
+    background: none;
+  }
+  table.stack td:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  table.stack td[data-label]::before {
+    color: var(--ink-2);
+    content: attr(data-label) " ";
+    font-size: 13px;
+  }
+  /* Moves under its label as one piece when both do not fit. */
+  table.stack td .status {
+    flex-wrap: nowrap;
+  }
+
+  .definitions dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .definitions dt:not(:first-child) {
+    margin-top: 8px;
+  }
+  :is(form, fieldset).card {
+    padding: 16px;
+  }
+  .modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .dialog,
+  .dialog:has(.field) {
+    max-width: none;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: var(--r-3) var(--r-3) 0 0;
+  }
+  .dialog:has(.screenshot) {
+    width: 100%;
+    max-width: none;
+  }
+}

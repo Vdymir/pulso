@@ -1,0 +1,366 @@
+/* Fonts, page, buttons and fields. */
+
+@font-face {
+  font-family: "Archivo Variable";
+  src: url("@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("../fonts/google-sans-code-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+:root {
+  --rail-width: 232px;
+  --bar-height: 52px;
+}
+
+/* ───────── Base ───────── */
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  font: 400 14px/20px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+h1,
+.page-title {
+  font: 620 24px/32px var(--sans);
+  letter-spacing: -0.012em;
+}
+h2 {
+  font: 620 16px/24px var(--sans);
+}
+h3 {
+  font: 600 14px/20px var(--sans);
+}
+strong,
+b {
+  font-weight: 600;
+}
+p,
+dd,
+li {
+  text-wrap: pretty;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+code,
+pre,
+kbd {
+  font: 400 12.5px/18px var(--mono);
+}
+pre {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-2);
+  background: var(--well);
+  overflow: auto;
+  line-height: 20px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* A copy button over the corner of the code. */
+pre:has(+ button) {
+  padding-right: 84px;
+}
+hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-1);
+}
+main:focus,
+h1:focus,
+h2:focus,
+h3:focus {
+  outline: none;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.skip-link {
+  position: fixed;
+  z-index: 40;
+  top: 8px;
+  left: 8px;
+  padding: 12px;
+  border-radius: var(--r-2);
+  background: var(--raised);
+  box-shadow: var(--float);
+}
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+.boot {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: var(--ghost);
+}
+
+/* ───────── Buttons ───────── */
+
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 1px solid var(--control);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 560;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover,
+.btn:hover {
+  background: var(--well);
+}
+button.primary,
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+button.primary:hover:not(:disabled, [aria-disabled="true"]),
+.btn.primary:hover {
+  background: var(--accent-hover);
+}
+button.danger {
+  border-color: currentColor;
+  color: var(--critical);
+}
+button.quiet {
+  padding-inline: 8px;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+button.quiet:hover {
+  color: var(--ink);
+}
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.link-button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover {
+  background: none;
+}
+.icon-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+}
+.more {
+  margin-top: 8px;
+}
+
+/* ───────── Fields ───────── */
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  border: 1px solid var(--control);
+  border-radius: var(--r-2);
+  background-color: var(--raised);
+  color: inherit;
+  font: inherit;
+}
+input:not([type="checkbox"], [type="radio"], [type="file"]),
+select {
+  min-height: 34px;
+  padding: 0 10px;
+}
+textarea {
+  width: 100%;
+  padding: 7px 10px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: var(--chev);
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select[multiple] {
+  padding: 4px;
+  background-image: none;
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+input:read-only:not([type="checkbox"], [type="radio"], [type="file"]) {
+  background-color: var(--well);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.field > span {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 560;
+}
+.field input,
+.field select {
+  width: 100%;
+}
+.field small,
+.choices small {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.field-error {
+  color: var(--critical);
+  font-size: 12.5px;
+}
+fieldset.plain,
+fieldset.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.choices,
+.choices-nested {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+fieldset.choices legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 560;
+}
+.choices-nested {
+  padding-left: 26px;
+}
+.choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.choice input {
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+.choice small {
+  display: block;
+}
+
+/* Two to four options that exclude each other. */
+.seg {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--control);
+  border-radius: var(--r-2);
+  overflow: hidden;
+}
+.seg button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-2);
+  font-weight: 520;
+  white-space: nowrap;
+}
+.seg button + button {
+  border-left: 1px solid var(--rule);
+}
+.seg button[aria-pressed="true"],
+.presets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 600;
+}
+.seg button:focus-visible {
+  outline-offset: -3px;
+}
+.seg button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--sheet);
+}

@@ -1,0 +1,93 @@
+// Outbound alerts and scheduled digests (alerts.ts and digests.ts in apps/server/src).
+
+export type DestinationType = "webhook" | "slack" | "teams" | "discord" | "email";
+/** A destination configured on the server. Its URL and secrets never reach the dashboard. */
+export interface AlertDestination {
+  id: string;
+  name: string;
+  type: DestinationType;
+}
+
+export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric";
+export type AlertMetric = "events" | "sessions" | "active_users" | "errors" | "revenue";
+export type AlertCondition = "above" | "below" | "drops" | "rises";
+
+/** What POST and PUT /api/apps/:appId/alerts take. */
+export type AlertRuleInput =
+  | { kind: "new_issue" | "regression"; name: string; destinations: string[]; enabled: boolean; fatalOnly: boolean }
+  | {
+      kind: "crash_free";
+      name: string;
+      destinations: string[];
+      enabled: boolean;
+      threshold: number;
+      windowHours: number;
+      minSessions: number;
+    }
+  | {
+      kind: "metric";
+      name: string;
+      destinations: string[];
+      enabled: boolean;
+      metric: AlertMetric;
+      eventName?: string;
+      condition: AlertCondition;
+      threshold: number;
+      windowHours: number;
+      minBaseline?: number;
+    };
+
+export type AlertRule = AlertRuleInput & {
+  id: string;
+  state: "ok" | "firing";
+  lastValue: number | null;
+  lastEvaluatedAt: number | null;
+  lastFiredAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export interface AlertDelivery {
+  id: string;
+  ruleId: string | null;
+  destination: string;
+  kind: AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
+  status: "pending" | "sent" | "failed" | "suppressed";
+  attempts: number;
+  nextAttemptAt: number | null;
+  lastError: string | null;
+  createdAt: number;
+  sentAt: number | null;
+  /** In the language the request asked for with `locale`. */
+  summary: string | null;
+}
+
+/** What GET /api/apps/:appId/alerts returns. */
+export interface AlertsState {
+  destinations: AlertDestination[];
+  rules: AlertRule[];
+  deliveries: AlertDelivery[];
+  /** Absent on servers older than digests. */
+  digests?: Digest[];
+}
+
+export type DigestFrequency = "daily" | "weekly";
+
+/** What POST and PUT /api/apps/:appId/digests take. `weekday` (1 is Monday) only for weekly ones. */
+export interface DigestInput {
+  name: string;
+  destinations: string[];
+  enabled: boolean;
+  frequency: DigestFrequency;
+  weekday?: number;
+  hour: number;
+  timeZone: string;
+}
+
+export type Digest = DigestInput & {
+  id: string;
+  /** Null while paused. */
+  nextRunAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+};
