@@ -1,7 +1,7 @@
 import { APPLE_FRAME, ELF_FRAME } from "./native.ts";
 import { sha1 } from "./util.ts";
 
-/** Quita lo variable de un mensaje para agrupar ("user 123 not found" ≈ "user 456 not found"). */
+/** Removes the variable parts of a message for grouping ("user 123 not found" ≈ "user 456 not found"). */
 export const normalizeMessage = (message: string): string =>
   message
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>")
@@ -47,8 +47,8 @@ const elfCulprit = (lines: string[]): string | null => {
 };
 
 /**
- * Primer frame útil del stack (sin línea/columna ni hash del bundle), p. ej.
- * "at checkout (app/screens/Checkout.tsx)" o "Checkout@index.bundle".
+ * First useful frame of the stack (without line, column or bundle hash), such as
+ * "at checkout (app/screens/Checkout.tsx)" or "Checkout@index.bundle".
  */
 export const topFrame = (stack: string | undefined): string | null => {
   if (!stack) return null;
