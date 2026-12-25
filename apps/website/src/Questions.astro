@@ -1,0 +1,59 @@
+---
+import Band from "./Band.astro";
+const { es, docs } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const demoGuide = docs + t("#optional-demo", "#demo-opcional");
+const questions = [
+  [
+    t("Can I try Pulso without connecting my app?", "¿Puedo probar Pulso sin conectar mi app?"),
+    t(
+      "Yes. Run the optional demo in a separate database to explore FitTrack and two other apps with 60 days of simulated activity.",
+      "Sí. Ejecuta la demo opcional en una base de datos aparte para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
+    ),
+    demoGuide,
+  ],
+  [
+    t("Do I need RevenueCat?", "¿Necesito RevenueCat?"),
+    t(
+      "Only for the subscription reports. You can already explore events, funnels, errors and performance with the SDK alone.",
+      "Solo para los informes de suscripciones. Con el SDK ya puedes explorar eventos, embudos, errores y rendimiento.",
+    ),
+    docs + "reference/integrations/#revenuecat",
+  ],
+  [
+    t("What happens offline?", "¿Qué pasa si el dispositivo pierde conexión?"),
+    t(
+      "The SDK queues events locally and retries delivery. SDK Health only counts requests once they reach your server.",
+      "El SDK guarda eventos en una cola local y reintenta el envío. Salud del SDK solo cuenta las solicitudes que llegan al servidor.",
+    ),
+    docs + "first-event/",
+  ],
+  [
+    t("Where does my data live?", "¿Dónde se guardan mis datos?"),
+    t(
+      "Pulso stores your data in SQLite. With Docker Compose, the database lives in a persistent volume on your server. You manage backups.",
+      "Pulso guarda los datos en SQLite. Con Docker Compose, la base de datos reside en un volumen persistente de tu servidor. Tú gestionas los respaldos.",
+    ),
+    docs + "deploy/",
+  ],
+];
+---
+
+<Band title={t("Before you start", "Antes de empezar")}>
+  <div class="faq">
+    {
+      questions.map(([question, answer, href], index) => (
+        <details open={index === 0}>
+          <summary>{question}</summary>
+          <p>{answer}</p>
+          <p>
+            <a href={href}>
+              {t("Read the guide", "Leer la guía")}
+              <span class="hidden">: {question}</span>
+            </a>
+          </p>
+        </details>
+      ))
+    }
+  </div>
+</Band>

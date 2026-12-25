@@ -2,78 +2,25 @@
 import "./tokens.css";
 import "./fonts.css";
 import "./home.css";
-import Axis from "./Axis.astro";
+import Attention from "./Attention.astro";
 import Band from "./Band.astro";
+import Crash from "./Crash.astro";
 import Footer from "./Footer.astro";
+import HomeHead from "./HomeHead.astro";
 import Interval from "./Interval.astro";
 import Mark from "./Mark.astro";
-import Plot from "./Plot.astro";
+import Questions from "./Questions.astro";
 import Recorder from "./Recorder.astro";
 import SharedHead from "./SharedHead.astro";
-import { demo, formats, indexOf, today } from "./demo";
-import { socialImage } from "./social";
+import { demo, formats, latestRelease } from "./demo";
 const { es = false } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
-const { int, usd, usdChange, percent, points, day, longDay, time } = formats(es);
+const { usd, usdChange, percent, points } = formats(es);
 const repo = "https://github.com/Vdymir/pulso";
 const docs = es ? "/es/docs/" : "/docs/";
-const demoGuide = docs + t("#optional-demo", "#demo-opcional");
-const title = t(
-  "Pulso: self-hosted app analytics and crash reporting",
-  "Pulso: analítica y errores de tus apps en tu servidor",
-);
-const description = t(
-  "See usage, crashes and subscription revenue for all your apps on one timeline, on your own server.",
-  "Mira el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo, en tu servidor.",
-);
-const home = new URL("/", Astro.site);
-const spanish = new URL("/es/", Astro.site);
-const canonical = es ? spanish : home;
 const start = t("Run it locally", "Pruébalo en tu equipo");
 
-const { issues, crash, risk, experiment, releases } = demo;
-const issue = (type: string) => issues.find((item) => item.type === type)!;
-const network = issue("NetworkError");
-const range = issue("RangeError");
-const month = today + 1 - range.daily.length;
-const latest = releases.at(-1)!.label;
-
-const attention = [
-  {
-    level: "watch",
-    title: t(
-      `${network.type} is reaching ${network.subscribers} active subscribers`,
-      `${network.type} afecta a ${network.subscribers} suscriptores activos`,
-    ),
-    facts: t(
-      `${network.users} users and ${network.events} events in 30 days.`,
-      `${network.users} usuarios y ${network.events} eventos en 30 días.`,
-    ),
-    issue: network,
-  },
-  {
-    level: "watch",
-    title: t(`${usd(risk.atRisk)} of MRR is at risk`, `${usd(risk.atRisk)} de MRR en riesgo`),
-    facts: t(
-      `${risk.billing} subscriptions have billing issues and ${risk.cancelled} are cancelled but still active.`,
-      `${risk.billing} suscripciones con problemas de cobro y ${risk.cancelled} canceladas que siguen activas.`,
-    ),
-  },
-  {
-    level: "quiet",
-    title: t(`${range.type} stopped on ${day(range.lastDay)}`, `${range.type} paró el ${longDay(range.lastDay)}`),
-    facts: t(
-      `It closed the app ${range.events} times in 30 days, only on ${range.lastRelease}.`,
-      `Cerró la app ${range.events} veces en 30 días, solo en la ${range.lastRelease}.`,
-    ),
-    issue: range,
-  },
-];
-const levels = {
-  watch: { label: t("Watch", "Vigila"), path: "M8 1l8 14H0z", fill: "currentColor" },
-  quiet: { label: t("Quiet", "En calma"), path: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", fill: "none" },
-} as const;
-
+const { issues, experiment } = demo;
 const paywall = [
   {
     label: t("Users who start a trial", "Usuarios que empiezan una prueba"),
@@ -154,40 +101,6 @@ const inside: [string, string[]][] = [
       : ["Alerts", "Daily and weekly digests", "Saved reports", "CSV downloads", "Roles and activity log"],
   ],
 ];
-const questions = [
-  [
-    t("Can I try Pulso without connecting my app?", "¿Puedo probar Pulso sin conectar mi app?"),
-    t(
-      "Yes. Run the optional demo in a separate database to explore FitTrack and two other apps with 60 days of simulated activity.",
-      "Sí. Ejecuta la demo opcional en una base de datos aparte para explorar FitTrack y otras dos apps con 60 días de actividad simulada.",
-    ),
-    demoGuide,
-  ],
-  [
-    t("Do I need RevenueCat?", "¿Necesito RevenueCat?"),
-    t(
-      "Only for the subscription reports. You can already explore events, funnels, errors and performance with the SDK alone.",
-      "Solo para los informes de suscripciones. Con el SDK ya puedes explorar eventos, embudos, errores y rendimiento.",
-    ),
-    docs + "reference/integrations/#revenuecat",
-  ],
-  [
-    t("What happens offline?", "¿Qué pasa si el dispositivo pierde conexión?"),
-    t(
-      "The SDK queues events locally and retries delivery. SDK Health only counts requests once they reach your server.",
-      "El SDK guarda eventos en una cola local y reintenta el envío. Salud del SDK solo cuenta las solicitudes que llegan al servidor.",
-    ),
-    docs + "first-event/",
-  ],
-  [
-    t("Where does my data live?", "¿Dónde se guardan mis datos?"),
-    t(
-      "Pulso stores your data in SQLite. With Docker Compose, the database lives in a persistent volume on your server. You manage backups.",
-      "Pulso guarda los datos en SQLite. Con Docker Compose, la base de datos reside en un volumen persistente de tu servidor. Tú gestionas los respaldos.",
-    ),
-    docs + "deploy/",
-  ],
-];
 ---
 
 <!doctype html>
@@ -196,37 +109,7 @@ const questions = [
     <meta charset="utf-8" />
     <SharedHead es={es} light="#fbfcfa" dark="#131714" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>{title}</title>
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="en" href={home} />
-    <link rel="alternate" hreflang="es" href={spanish} />
-    <link rel="alternate" hreflang="x-default" href={home} />
-    <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Pulso" />
-    <meta property="og:url" content={canonical.href} />
-    <meta property="og:locale" content={t("en_US", "es_ES")} />
-    <meta property="og:locale:alternate" content={t("es_ES", "en_US")} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <script
-      type="application/ld+json"
-      set:html={JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "Pulso",
-        url: canonical.href,
-        description,
-        applicationCategory: "DeveloperApplication",
-        author: { "@type": "Organization", name: "VdymirLabs", url: "https://vdymirlabs.com/" },
-        license: repo + "/blob/main/LICENSE",
-        sameAs: repo,
-        screenshot: new URL(socialImage(es).src, Astro.site).href,
-        inLanguage: ["en", "es"],
-      })}
-    />
-    <meta name="description" content={description} />
+    <HomeHead es={es} repo={repo} />
   </head>
   <body id="top">
     <a class="skip" href="#content">{t("Skip to content", "Saltar al contenido")}</a>
@@ -275,130 +158,9 @@ const questions = [
         </figcaption>
       </figure>
 
-      <Band
-        id="tour"
-        title={t("Start with what needs you", "Empieza por lo que pide tu atención")}
-        text={[
-          t(
-            "Pulso reads your apps before you do. The first screen lists the errors still happening, the ones that stopped and the subscriptions about to lapse.",
-            "Pulso revisa tus apps antes que tú. La primera pantalla te dice qué errores siguen ocurriendo, cuáles han parado y qué suscripciones están a punto de perderse.",
-          ),
-          t("When nothing needs you, it says so.", "Y si no hay nada pendiente, también te lo dice."),
-        ]}
-        link={{ label: t("Explore the demo", "Explorar la demo"), href: demoGuide }}
-      >
-        <ul class="attention">
-          {
-            attention.map(({ level, title, facts, issue }) => {
-              const { label, path, fill } = levels[level as keyof typeof levels];
-              return (
-                <li>
-                  <span class={`level ${level}`}>
-                    <svg viewBox="0 0 16 16" width="16" height="16" fill={fill} stroke={fill === "none" ? "currentColor" : "none"} stroke-width="2" aria-hidden="true">
-                      <path d={path} />
-                    </svg>
-                    {label}
-                  </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{facts}</p>
-                  </div>
-                  <div class="signal">
-                    {issue ? (
-                      <Plot values={issue.daily} from={month} tone={issue.fatal ? "critical" : "trace"} />
-                    ) : (
-                      <span class="share">
-                        <i style={`width:${((risk.atRisk / risk.mrr) * 100).toFixed(1)}%`} />
-                      </span>
-                    )}
-                    <small>
-                      {issue
-                        ? issue.fatal
-                          ? t(`Crashes a day, ${latest} marked`, `Cierres al día, con la ${latest} marcada`)
-                          : t(`Events a day, ${latest} marked`, `Eventos al día, con la ${latest} marcada`)
-                        : t(`of ${usd(risk.mrr)} MRR`, `de ${usd(risk.mrr)} de MRR`)}
-                    </small>
-                  </div>
-                </li>
-              );
-            })
-          }
-        </ul>
-        <p class="note">{t("Simulated data from the FitTrack demo.", "Datos simulados de la demo de FitTrack.")}</p>
-      </Band>
+      <Attention es={es} docs={docs} />
 
-      <Band
-        wide
-        title={t("Fix the crash your subscribers hit", "Arregla el error que sufren tus suscriptores")}
-        text={[
-          t(
-            "Connect RevenueCat and every issue shows how many paying people it reached, next to the stack trace, the release and the steps before it.",
-            "Conecta RevenueCat y cada error te dirá a cuántos usuarios de pago afectó, junto a la traza, la versión y los pasos previos.",
-          ),
-        ]}
-        link={{ label: t("Connect RevenueCat", "Conectar RevenueCat"), href: docs + "reference/integrations/#revenuecat" }}
-      >
-        <ul class="reach">
-          {
-            issues.map(({ type, message, subscribers, users }) => (
-              <li>
-                <h3>{type}</h3>
-                <p>{message}</p>
-                <p class="figure">
-                  <strong>{subscribers}</strong>{" "}
-                  <span>{t(`subscribers of ${users} users`, `suscriptores de ${users} usuarios`)}</span>
-                </p>
-                <span class="share" style={`width:${((users / issues[0]!.users) * 100).toFixed(1)}%`}>
-                  <i style={`width:${((subscribers / users) * 100).toFixed(1)}%`} />
-                </span>
-              </li>
-            ))
-          }
-        </ul>
-        <div class="issue">
-          <div>
-            <h3>
-              {
-                t(
-                  `${range.type}: ${range.events} crashes in 30 days, every one on ${range.lastRelease}`,
-                  `${range.type}: ${range.events} cierres en 30 días, todos en la ${range.lastRelease}`,
-                )
-              }
-            </h3>
-            <Axis days={range.daily.length} from={month} es={es} />
-            <Plot values={range.daily} from={month} tone="critical" scale={int} />
-          </div>
-          <div>
-            <h3>{t("Stack trace", "Traza")}</h3>
-            <ol class="frames">
-              {
-                crash.frames.map(({ fn, at }) => (
-                  <li class:list={{ library: at.startsWith("node_modules/") }}>
-                    <code>
-                      <b>{fn}</b> <span>{at}</span>
-                    </code>
-                  </li>
-                ))
-              }
-            </ol>
-            <h3>{t("What happened before", "Qué pasó antes")}</h3>
-            <ol class="steps">
-              {
-                [...crash.steps, { ts: crash.ts, category: "crash", message: range.type }].map(({ ts, category, message }) => (
-                  <li>
-                    <time datetime={new Date(ts).toISOString()}>{time(ts)}</time>
-                    <span>{category}</span>
-                    <b>{message}</b>
-                  </li>
-                ))
-              }
-            </ol>
-          </div>
-        </div>
-        <p class="note">
-          {t("Simulated data from the FitTrack demo, 30 days. Times in UTC.", "Datos simulados de la demo de FitTrack, 30 días. Horas en UTC.")}
-        </p>
-      </Band>
+      <Crash es={es} docs={docs} />
 
       <Band
         title={t("Know when a test has an answer", "Descubre cuándo un experimento ya tiene respuesta")}
@@ -539,7 +301,7 @@ const questions = [
         </p>
         <table>
           <caption>
-            {t("What ", "Lo que devuelve ")}<code>pulso_list_issues</code>{t(` returns for the demo. The latest release is ${latest}.`, ` con la demo. La última versión es la ${latest}.`)}
+            {t("What ", "Lo que devuelve ")}<code>pulso_list_issues</code>{t(` returns for the demo. The latest release is ${latestRelease}.`, ` con la demo. La última versión es la ${latestRelease}.`)}
           </caption>
           <thead>
             <tr>
@@ -564,24 +326,7 @@ const questions = [
         </table>
       </Band>
 
-      <Band title={t("Before you start", "Antes de empezar")}>
-        <div class="faq">
-          {
-            questions.map(([question, answer, href], index) => (
-              <details open={index === 0}>
-                <summary>{question}</summary>
-                <p>{answer}</p>
-                <p>
-                  <a href={href}>
-                    {t("Read the guide", "Leer la guía")}
-                    <span class="hidden">: {question}</span>
-                  </a>
-                </p>
-              </details>
-            ))
-          }
-        </div>
-      </Band>
+      <Questions es={es} docs={docs} />
     </main>
     <Footer es={es} docs={docs} repo={repo} />
   </body>

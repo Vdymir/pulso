@@ -1,0 +1,101 @@
+---
+// What the first screen of the dashboard says about the demo: issues still open, revenue at risk and issues that stopped.
+import Band from "./Band.astro";
+import Plot from "./Plot.astro";
+import { demo, formats, issueOf, latestRelease, month } from "./demo";
+const { es, docs } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const { usd, day, longDay } = formats(es);
+const demoGuide = docs + t("#optional-demo", "#demo-opcional");
+const { risk } = demo;
+const network = issueOf("NetworkError");
+const range = issueOf("RangeError");
+
+const attention = [
+  {
+    level: "watch",
+    title: t(
+      `${network.type} is reaching ${network.subscribers} active subscribers`,
+      `${network.type} afecta a ${network.subscribers} suscriptores activos`,
+    ),
+    facts: t(
+      `${network.users} users and ${network.events} events in 30 days.`,
+      `${network.users} usuarios y ${network.events} eventos en 30 días.`,
+    ),
+    issue: network,
+  },
+  {
+    level: "watch",
+    title: t(`${usd(risk.atRisk)} of MRR is at risk`, `${usd(risk.atRisk)} de MRR en riesgo`),
+    facts: t(
+      `${risk.billing} subscriptions have billing issues and ${risk.cancelled} are cancelled but still active.`,
+      `${risk.billing} suscripciones con problemas de cobro y ${risk.cancelled} canceladas que siguen activas.`,
+    ),
+  },
+  {
+    level: "quiet",
+    title: t(`${range.type} stopped on ${day(range.lastDay)}`, `${range.type} paró el ${longDay(range.lastDay)}`),
+    facts: t(
+      `It closed the app ${range.events} times in 30 days, only on ${range.lastRelease}.`,
+      `Cerró la app ${range.events} veces en 30 días, solo en la ${range.lastRelease}.`,
+    ),
+    issue: range,
+  },
+];
+const levels = {
+  watch: { label: t("Watch", "Vigila"), path: "M8 1l8 14H0z", fill: "currentColor" },
+  quiet: { label: t("Quiet", "En calma"), path: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", fill: "none" },
+} as const;
+---
+
+<Band
+  id="tour"
+  title={t("Start with what needs you", "Empieza por lo que pide tu atención")}
+  text={[
+    t(
+      "Pulso reads your apps before you do. The first screen lists the errors still happening, the ones that stopped and the subscriptions about to lapse.",
+      "Pulso revisa tus apps antes que tú. La primera pantalla te dice qué errores siguen ocurriendo, cuáles han parado y qué suscripciones están a punto de perderse.",
+    ),
+    t("When nothing needs you, it says so.", "Y si no hay nada pendiente, también te lo dice."),
+  ]}
+  link={{ label: t("Explore the demo", "Explorar la demo"), href: demoGuide }}
+>
+  <ul class="attention">
+    {
+      attention.map(({ level, title, facts, issue }) => {
+        const { label, path, fill } = levels[level as keyof typeof levels];
+        return (
+          <li>
+            <span class={`level ${level}`}>
+              <svg viewBox="0 0 16 16" width="16" height="16" fill={fill} stroke={fill === "none" ? "currentColor" : "none"} stroke-width="2" aria-hidden="true">
+                <path d={path} />
+              </svg>
+              {label}
+            </span>
+            <div>
+              <h3>{title}</h3>
+              <p>{facts}</p>
+            </div>
+            <div class="signal">
+              {issue ? (
+                <Plot values={issue.daily} from={month} tone={issue.fatal ? "critical" : "trace"} />
+              ) : (
+                <span class="share">
+                  <i style={`width:${((risk.atRisk / risk.mrr) * 100).toFixed(1)}%`} />
+                </span>
+              )}
+              <small>
+                {issue
+                  ? issue.fatal
+                    ? t(`Crashes a day, ${latestRelease} marked`, `Cierres al día, con la ${latestRelease} marcada`)
+                    : t(`Events a day, ${latestRelease} marked`, `Eventos al día, con la ${latestRelease} marcada`)
+                  : t(`of ${usd(risk.mrr)} MRR`, `de ${usd(risk.mrr)} de MRR`)}
+              </small>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ul>
+  <p class="note">{t("Simulated data from the FitTrack demo.", "Datos simulados de la demo de FitTrack.")}</p>
+</Band>
