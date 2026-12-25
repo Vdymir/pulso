@@ -14,24 +14,24 @@ public typealias Properties = [String: Any]
 public typealias Transport = @Sendable (URLRequest) async throws -> Data
 
 public actor Pulso {
-  private let endpoint: URL, key: String, namespace: String, platform: String, send: Transport
+  let endpoint: URL, key: String, namespace: String, platform: String, send: Transport
   let store: UserDefaults
   var diagnostics: AnyObject?
-  private var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
+  var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
     session = UUID().uuidString
-  private var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
+  var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
   // The pause a `Retry-After` asked for, in memory only and measured in uptime.
   private var pausedUntil: TimeInterval = 0
-  private var crashes = true, performance = true, closed = false, ready = false
-  private var outbox: [Properties] = [], history: [Properties] = [], crumbs: [Properties] = []
+  var crashes = true, performance = true, closed = false, ready = false
+  var outbox: [Properties] = [], history: [Properties] = [], crumbs: [Properties] = []
   private var extras: Properties = [:], overrides: Properties = [:], sent = 0
-  private var customer: String?, subscription: [String]?
-  private let launch = ProcessInfo.processInfo.systemUptime
+  var customer: String?, subscription: [String]?
+  let launch = ProcessInfo.processInfo.systemUptime
   private var observers: [UUID: @Sendable () -> Void] = [:]
-  private let debug: Bool, excludeScreens: Set<String>, eventSampleRates: [String: Double]
+  let debug: Bool, excludeScreens: Set<String>, eventSampleRates: [String: Double]
   private let beforeSend: @Sendable (Properties) throws -> Bool
   private var exposures: [String: String] = [:]
-  private var propagationTargets: Set<String> = []
+  var propagationTargets: Set<String> = []
   /// Whether this key had stored state (an anonymous ID) before this process created the client.
   private let preexisting: Bool
   private var launched = false
@@ -39,44 +39,12 @@ public actor Pulso {
   var lastAutoScreen: String?
   // Surveys: an in-memory cache, one fetch at a time, a persisted outbox of outcomes and the persisted IDs
   // of surveys completed or dismissed on this device.
-  private var surveyCache: [PulsoSurvey] = [], surveysAt: Date?, surveysFailedAt: Date?
-  private var surveyFetch: Task<Void, Never>?, surveyFetchEpoch = 0, surveyEpoch = 0
-  private var surveyOutbox: [Properties] = [], surveysDone: Set<String> = []
-  private var surveysTriggered: Set<String> = []
-  private var surveyListeners: [UUID: @Sendable (PulsoSurvey) -> Void] = [:]
+  var surveyCache: [PulsoSurvey] = [], surveysAt: Date?, surveysFailedAt: Date?
+  var surveyFetch: Task<Void, Never>?, surveyFetchEpoch = 0, surveyEpoch = 0
+  var surveyOutbox: [Properties] = [], surveysDone: Set<String> = []
+  var surveysTriggered: Set<String> = []
+  var surveyListeners: [UUID: @Sendable (PulsoSurvey) -> Void] = [:]
   static let surveyTTL: TimeInterval = 300
-  private func route(_ name: String) -> String? {
-    guard !excludeScreens.contains(name) else { return nil }
-    let clean = String(name.prefix { $0 != "?" && $0 != "#" }).replacingOccurrences(
-      of: #"(^|/)(?:[0-9]+|[a-fA-F0-9-]{32,36})(?=/|$)"#, with: "$1[id]",
-      options: .regularExpression)
-    return clean.isEmpty || excludeScreens.contains(clean) ? nil : clean
-  }
-  private func redact(_ value: Any, key: String = "") -> Any {
-    if key.range(
-      of:
-        "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
-      options: [.regularExpression, .caseInsensitive]) != nil
-    {
-      return "[redacted]"
-    }
-    if let obj = value as? Properties {
-      return obj.reduce(into: Properties()) { $0[$1.key] = redact($1.value, key: $1.key) }
-    }
-    if let array = value as? [Any] { return array.map { redact($0) } }
-    guard let text = value as? String,
-      !["id", "userId", "sessionId", "anonymousId", "externalId"].contains(key)
-    else { return value }
-    return text.replacingOccurrences(
-      of: #"(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}"#, with: "[email]", options: .regularExpression
-    )
-    .replacingOccurrences(
-      of: #"(?i)Bearer\s+\S+"#, with: "Bearer [redacted]", options: .regularExpression
-    )
-    .replacingOccurrences(
-      of: #"(?i)([?&](?:token|key|password|secret)=)[^&\s]+"#, with: "$1[redacted]",
-      options: .regularExpression)
-  }
   public init(
     publicKey: String, endpoint: URL, platform: String = Pulso.system, suite: String? = nil,
     debug: Bool = false, excludeScreens: Set<String> = [], eventSampleRates: [String: Double] = [:],
@@ -155,7 +123,7 @@ public actor Pulso {
       return "swift"
     #endif
   }
-  private var appVersion: String? {
+  var appVersion: String? {
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
   }
   private var context: Properties {
@@ -164,11 +132,11 @@ public actor Pulso {
     c["buildNumber"] = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
     return c
   }
-  private func persist() {
+  func persist() {
     store.set(try? JSONSerialization.data(withJSONObject: outbox), forKey: namespace + ".feedback")
     store.set(try? JSONSerialization.data(withJSONObject: events), forKey: namespace + ".queue")
   }
-  private func persistSurveys() {
+  func persistSurveys() {
     store.set(
       try? JSONSerialization.data(withJSONObject: surveyOutbox), forKey: namespace + ".surveyOutbox")
     store.set(surveysDone.sorted(), forKey: namespace + ".surveysDone")
@@ -217,7 +185,7 @@ public actor Pulso {
     timer = nil
   }
   private var began = false
-  private func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
+  func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
     guard !closed, kind == "error" ? crashes : enabled && (kind != "perf" || performance) else {
       return
     }
@@ -254,7 +222,7 @@ public actor Pulso {
     schedule()
     if kind == "track", let name = fields["name"] as? String { surveyTrigger(name) }
   }
-  private func post(_ route: String, _ body: Properties) async throws -> Properties {
+  func post(_ route: String, _ body: Properties) async throws -> Properties {
     guard !closed, enabled || (crashes && route == "ingest"),
       var url = URLComponents(
         url: endpoint.appendingPathComponent("v1/" + route), resolvingAgainstBaseURL: false)
@@ -424,129 +392,6 @@ public actor Pulso {
     ]
   }
   public func clearInspector() { history = [] }
-  public var recentErrors: [Properties] { history.filter { $0["kind"] as? String == "error" } }
-  public func addBreadcrumb(_ category: String, _ message: String, data: Properties = [:]) {
-    guard enabled && crashes && JSONSerialization.isValidJSONObject(data) else { return }
-    crumbs.append([
-      "ts": Int64(Date().timeIntervalSince1970 * 1000), "category": String(category.prefix(40)),
-      "message": String(message.prefix(300)), "data": data,
-    ])
-    if crumbs.count > 20 { crumbs.removeFirst() }
-  }
-  public func captureMessage(_ message: String) {
-    record("error", ["type": "Message", "message": String(message.prefix(4000)), "fatal": false])
-  }
-  /// Record a crash or hang the operating system reported for an earlier process, detached from the
-  /// current session. `version` and `build` name the build that produced it.
-  public func captureNativeCrash(
-    _ type: String, ts: Int64, stack: String? = nil, version: String? = nil,
-    message: String = "Native crash", fatal: Bool = true, build: String? = nil
-  ) {
-    guard ts > 0 else { return }
-    var ctx: Properties = ["platform": platform]
-    ctx["appVersion"] = version
-    ctx["buildNumber"] = build
-    var fields: Properties = [
-      "type": String(type.prefix(200)), "message": String(message.prefix(4000)), "fatal": fatal,
-      "handled": false, "ts": ts, "ctx": ctx, "tags": ["source": "native"],
-    ]
-    fields["stack"] = stack.map { String($0.prefix(10000)) }
-    record("error", fields, native: true)
-  }
-  /// Forward crash reports newer than the last forwarded one. Returns how many were recorded.
-  @discardableResult
-  public func captureNativeCrashes(_ reports: [NativeCrash]) -> Int {
-    guard crashes, !closed else { return 0 }
-    let cursor = "pulso.nativeCursor." + key
-    let last = (store.object(forKey: cursor) as? NSNumber)?.int64Value ?? 0
-    let fresh = reports.filter { $0.ts > last }
-    for report in fresh {
-      captureNativeCrash(
-        report.type, ts: report.ts, stack: report.stack, version: report.version,
-        message: report.message, fatal: report.fatal, build: report.build)
-    }
-    if let newest = fresh.map(\.ts).max() { store.set(NSNumber(value: newest), forKey: cursor) }
-    return fresh.count
-  }
-  public func linkRevenueCat(_ id: String) {
-    record("alias", ["provider": "revenuecat", "externalId": id])
-  }
-  public func captureException(_ error: Error) {
-    record(
-      "error",
-      [
-        "type": String(describing: type(of: error)), "message": String(describing: error),
-        "fatal": false,
-      ])
-  }
-  public func metric(_ name: String, _ value: Double, unit: String = "ms", attrs: Properties = [:])
-  {
-    record("perf", ["name": name, "value": value, "unit": unit, "attrs": attrs])
-  }
-  public func screenDuration(_ name: String, _ ms: Double) {
-    if let name = route(name), ms > 0 { metric("screen.duration", ms, attrs: ["screen": name]) }
-  }
-  /// Record `app.start` once, as the root span of its own trace. Only cold starts are measured.
-  public func markAppReady() {
-    guard !ready && enabled && performance else { return }
-    ready = true
-    record(
-      "perf",
-      [
-        "name": "app.start", "value": (ProcessInfo.processInfo.systemUptime - launch) * 1000,
-        "unit": "ms", "attrs": ["type": "cold"], "traceId": Trace.id(16), "spanId": Trace.id(8),
-        "status": "ok",
-      ])
-  }
-  public func startSpan(_ name: String, attrs: Properties = [:]) -> () async -> Double {
-    let span = SpanClock()
-    return { await span.end(self, name, attrs) }
-  }
-  /// Start a span. Pass `parent` to nest it in the parent's trace; otherwise it starts a new trace.
-  public nonisolated func beginSpan(
-    _ name: String, attrs: Properties = [:], parent: PulsoSpan? = nil
-  ) -> PulsoSpan {
-    PulsoSpan(client: self, name: name, attrs: attrs, parent: parent)
-  }
-  /// Start a `screen.load` span. End it when the screen shows its content.
-  public func startScreenLoad(_ screen: String, parent: PulsoSpan? = nil) -> PulsoSpan {
-    let name = route(screen)
-    return PulsoSpan(
-      client: self, name: "screen.load", attrs: name.map { ["screen": $0] } ?? [:], parent: parent,
-      record: name != nil)
-  }
-  /// Origins (`https://api.example.com`) whose requests get a `traceparent` header. Empty by default.
-  public func setTracePropagationTargets(_ origins: [String]) {
-    propagationTargets = Set(origins.compactMap { URL(string: $0).flatMap(Trace.origin) })
-  }
-  /// Start an `http.request` span for a request your code sends. Add `headers` to the request (or call
-  /// `apply(to:)`) and `end(status:)` when it finishes. Only the host and route are recorded.
-  public func startRequest(_ method: String, url: URL, parent: PulsoSpan? = nil) -> PulsoRequest {
-    let (host, path) = Trace.normalize(url)
-    let span = PulsoSpan(
-      client: self, name: "http.request",
-      attrs: ["method": String(method.uppercased().prefix(16)), "host": host, "path": path],
-      parent: parent)
-    let allowed =
-      !closed && enabled && performance
-      && Trace.origin(url).map(propagationTargets.contains) == true
-    return PulsoRequest(span: span, headers: allowed ? ["traceparent": span.traceparent] : [:])
-  }
-  func recordSpan(_ span: PulsoSpan, duration: Double, status: String, attrs: Properties) {
-    var fields: Properties = [
-      "name": span.name, "value": duration, "unit": "ms", "attrs": attrs,
-      "traceId": span.traceId, "spanId": span.spanId, "status": status,
-    ]
-    fields["parentSpanId"] = span.parentSpanId
-    record("perf", fields)
-  }
-  public func measure<T>(_ name: String, attrs: Properties = [:], _ action: () async throws -> T)
-    async rethrows -> T
-  {
-    let start = ProcessInfo.processInfo.systemUptime
-    defer { metric(name, (ProcessInfo.processInfo.systemUptime - start) * 1000, attrs: attrs) }
-    return try await action()
-  }
   public func background() async {
     if began {
       record("session_end", ["durationMs": max(0, Date().timeIntervalSince(started) * 1000)])
@@ -622,267 +467,6 @@ public actor Pulso {
     }
     trackReserved("app_opened", ["fromBackground": false])
   }
-  public var pendingFeedback: Int { outbox.count }
-  /// Survey outcomes waiting to be sent.
-  public var pendingSurveyResponses: Int { surveyOutbox.count }
-  /// Surveys this person may see now, without those completed or dismissed on this device. Uses a cache
-  /// of up to 5 minutes. Empty without analytics consent or after `close()`.
-  public func surveys() async -> [PulsoSurvey] {
-    guard enabled && !closed else { return [] }
-    if !surveysFresh { await loadSurveys() }
-    return eligibleSurveys
-  }
-  /// Call `handler` with the first eligible survey whose trigger is an event this client records. Each
-  /// survey fires at most once per process, only with analytics consent. Keep the token to remove it.
-  public func onSurvey(_ handler: @escaping @Sendable (PulsoSurvey) -> Void) -> UUID {
-    let token = UUID()
-    if !closed { surveyListeners[token] = handler }
-    return token
-  }
-  public func removeSurveyListener(_ token: UUID) { surveyListeners[token] = nil }
-  /// Record that the app displayed the survey. It is still offered later.
-  public func surveyShown(_ id: String) async { await surveyOutcome(id, "shown") }
-  /// Record that the person closed the survey without finishing it. It is never offered again.
-  public func dismissSurvey(_ id: String) async { await surveyOutcome(id, "dismissed") }
-  /// Record the answers, keyed by question ID. The survey is never offered again.
-  public func completeSurvey(_ id: String, answers: [String: PulsoSurveyAnswer]) async {
-    await surveyOutcome(id, "completed", answers: answers)
-  }
-  /// Treat the cached surveys as stale (tests).
-  func expireSurveyCache() { surveysAt = nil }
-  private var surveysFresh: Bool {
-    surveysAt.map { Date().timeIntervalSince($0) < Self.surveyTTL } ?? false
-  }
-  private var eligibleSurveys: [PulsoSurvey] {
-    enabled && !closed ? surveyCache.filter { !surveysDone.contains($0.id) } : []
-  }
-  private func dropSurveys() {
-    surveyEpoch += 1
-    surveyCache = []
-    surveysAt = nil
-    surveysFailedAt = nil
-  }
-  private func loadSurveys() async {
-    if let running = surveyFetch, surveyFetchEpoch == surveyEpoch { return await running.value }
-    let epoch = surveyEpoch
-    let task = Task { await self.fetchSurveys(epoch) }
-    surveyFetch = task
-    surveyFetchEpoch = epoch
-    await task.value
-  }
-  private func fetchSurveys(_ epoch: Int) async {
-    defer { if surveyFetchEpoch == epoch { surveyFetch = nil } }
-    var body: Properties = ["platform": platform, "anonymousId": anonymous]
-    body["appVersion"] = appVersion
-    body["userId"] = user
-    do {
-      guard let list = try await post("surveys", body)["surveys"] as? [Any] else {
-        throw URLError(.cannotParseResponse)
-      }
-      guard epoch == surveyEpoch && enabled && !closed else { return }
-      surveyCache = list.compactMap { ($0 as? Properties).flatMap(PulsoSurvey.init(json:)) }
-      surveysAt = Date()
-      surveysFailedAt = nil
-    } catch {
-      // Keep the previous cache.
-      if epoch == surveyEpoch { surveysFailedAt = Date() }
-    }
-  }
-  private func surveyTrigger(_ name: String) {
-    guard enabled && !closed && !surveyListeners.isEmpty else { return }
-    Task { await self.fireSurvey(name) }
-  }
-  private func fireSurvey(_ name: String) async {
-    guard enabled && !closed && !surveyListeners.isEmpty else { return }
-    // After a failed fetch, events wait a minute before fetching again, so offline apps don't retry
-    // on every event. The previous cache still answers.
-    let backoff = surveysFailedAt.map { Date().timeIntervalSince($0) < 60 } ?? false
-    if !surveysFresh && (!backoff || surveyFetch != nil) { await loadSurveys() }
-    guard enabled && !closed,
-      let survey = eligibleSurveys.first(where: {
-        $0.trigger == name && !surveysTriggered.contains($0.id)
-      })
-    else { return }
-    surveysTriggered.insert(survey.id)
-    for listener in surveyListeners.values { listener(survey) }
-  }
-  private func surveyOutcome(
-    _ id: String, _ kind: String, answers: [String: PulsoSurveyAnswer]? = nil
-  ) async {
-    guard enabled && !closed && !id.isEmpty && id.utf16.count <= 100 else { return }
-    var item: Properties = [
-      "id": UUID().uuidString, "surveyId": id, "kind": kind,
-      "ts": Int64(Date().timeIntervalSince1970 * 1000), "platform": platform,
-      "anonymousId": anonymous, "sessionId": session,
-    ]
-    item["appVersion"] = appVersion
-    item["userId"] = user
-    item["answers"] = answers?.mapValues(\.json)
-    // Completed and dismissed surveys are never offered again, even before the server knows.
-    if kind != "shown" { surveysDone.insert(id) }
-    surveyOutbox.append(item)
-    if surveyOutbox.count > 50 { surveyOutbox.removeFirst() }
-    persistSurveys()
-    await flush()
-  }
-  public func feedback(
-    _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,
-    metadata: Properties = [:]
-  ) async throws {
-    guard enabled && !closed else { throw URLError(.cancelled) }
-    guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      message.utf16.count <= 10000,
-      ["bug", "idea", "other"].contains(kind), (email?.utf16.count ?? 0) <= 200,
-      (screenshot?.utf16.count ?? 0) <= 8_000_000,
-      JSONSerialization.isValidJSONObject(metadata)
-    else { throw URLError(.badURL) }
-    var item: Properties = [
-      "kind": kind, "message": message, "id": UUID().uuidString, "anonymousId": anonymous,
-      "platform": platform, "sessionId": session, "metadata": redact(metadata),
-    ]
-    item["userId"] = user
-    item["email"] = email
-    item["screenshot"] = screenshot
-    outbox.append(item)
-    if outbox.count > 10 { outbox.removeFirst() }
-    persist()
-    await flush()
-  }
-  public func reportBug(_ message: String, screenshot: String? = nil) async throws {
-    try await feedback(message, kind: "bug", screenshot: screenshot)
-  }
-  public func requestFeature(_ message: String) async throws { try await feedback(message) }
-  public func updateSubscription(_ id: String, active: [String], entitlement: String? = nil) {
-    guard enabled else { return }
-    if customer != id {
-      linkRevenueCat(id)
-      customer = id
-      subscription = nil
-    }
-    let keys = Set(active).sorted()
-    let premium = entitlement.map { active.contains($0) } ?? !active.isEmpty
-    setSuperProperties(["premium": premium])
-    let signature = [String(premium)] + keys
-    if subscription != signature {
-      track(
-        subscription == nil ? "subscription_status" : "subscription_changed", ["entitlements": keys]
-      )
-    }
-    subscription = signature
-  }
-  public func commerce<T>(
-    _ kind: String, product: String? = nil,
-    cancelled: (Error) -> Bool = { $0 is CancellationError }, action: () async throws -> T
-  ) async rethrows -> T {
-    var props: Properties = [:]
-    props["product"] = product
-    track(kind == "paywall" ? "paywall_viewed" : kind + "_started", props)
-    defer { if kind == "paywall" { track("paywall_closed") } }
-    do {
-      let result = try await action()
-      if kind != "paywall" { track(kind + "_completed", props) }
-      return result
-    } catch {
-      track(kind + (cancelled(error) ? "_cancelled" : "_failed"), props)
-      throw error
-    }
-  }
   public var pending: Int { events.count }
   var isClosed: Bool { closed }
-}
-
-private actor SpanClock {
-  let start = ProcessInfo.processInfo.systemUptime
-  var duration: Double?
-  func end(_ client: Pulso, _ name: String, _ attrs: Properties) async -> Double {
-    if let duration { return duration }
-    let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
-    duration = elapsed
-    await client.metric(name, elapsed, attrs: attrs)
-    return elapsed
-  }
-}
-
-/// A timed operation in a W3C trace. Create it with `beginSpan`, `startScreenLoad` or `startRequest`.
-public actor PulsoSpan {
-  public nonisolated let name: String, traceId: String, spanId: String
-  public nonisolated let parentSpanId: String?
-  /// `traceparent` header value for this span.
-  public nonisolated var traceparent: String { "00-\(traceId)-\(spanId)-01" }
-  nonisolated let client: Pulso
-  private let start = ProcessInfo.processInfo.systemUptime, attrs: Properties, record: Bool
-  private var duration: Double?
-  init(client: Pulso, name: String, attrs: Properties, parent: PulsoSpan?, record: Bool = true) {
-    self.client = client
-    self.name = name
-    self.attrs = attrs
-    self.record = record
-    traceId = parent?.traceId ?? Trace.id(16)
-    spanId = Trace.id(8)
-    parentSpanId = parent?.spanId
-  }
-  /// Start a span in the same trace whose parent is this span.
-  public nonisolated func child(_ name: String, attrs: Properties = [:]) -> PulsoSpan {
-    PulsoSpan(client: client, name: name, attrs: attrs, parent: self)
-  }
-  /// Record the span once and return its duration in milliseconds. `status` is "ok" or "error".
-  @discardableResult
-  public func end(status: String = "ok", attrs extra: Properties = [:]) async -> Double {
-    if let duration { return duration }
-    let elapsed = (ProcessInfo.processInfo.systemUptime - start) * 1000
-    duration = elapsed
-    if record {
-      await client.recordSpan(
-        self, duration: elapsed, status: status == "error" ? "error" : "ok",
-        attrs: attrs.merging(extra) { _, v in v })
-    }
-    return elapsed
-  }
-}
-
-/// An outgoing HTTP request measured as an `http.request` span.
-public struct PulsoRequest: Sendable {
-  public let span: PulsoSpan
-  /// `traceparent` when the URL's origin is a propagation target and performance consent is granted.
-  public let headers: [String: String]
-  /// Add `headers` to a request without replacing a header the app already set.
-  public func apply(to request: inout URLRequest) {
-    for (name, value) in headers where request.value(forHTTPHeaderField: name) == nil {
-      request.setValue(value, forHTTPHeaderField: name)
-    }
-  }
-  /// Record the request with its HTTP status (0 for a network failure). 0 and 5xx mark an error.
-  @discardableResult
-  public func end(status: Int) async -> Double {
-    await span.end(status: status == 0 || status >= 500 ? "error" : "ok", attrs: ["status": status])
-  }
-}
-
-enum Trace {
-  /// Random lowercase hex of `bytes` bytes, never all zeros.
-  static func id(_ bytes: Int) -> String {
-    var raw = (0..<bytes).map { _ in UInt8.random(in: 0...255) }
-    if raw.allSatisfy({ $0 == 0 }) { raw[bytes - 1] = 1 }
-    return raw.map { String(format: "%02x", $0) }.joined()
-  }
-  /// `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins.
-  static func origin(_ url: URL) -> String? {
-    guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-      let host = url.host?.lowercased(), !host.isEmpty
-    else { return nil }
-    let port = url.port.flatMap { ($0 == 443 && scheme == "https") || ($0 == 80 && scheme == "http") ? nil : $0 }
-    return "\(scheme)://\(host)" + (port.map { ":\($0)" } ?? "")
-  }
-  /// Host and route of a URL: no query or fragment, and identifier segments replaced by `:id`.
-  static func normalize(_ url: URL) -> (host: String, path: String) {
-    let pattern =
-      #"^(?:\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,}|[A-Za-z0-9_-]{24,})$"#
-    let raw = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? ""
-    let path = raw.split(separator: "/", omittingEmptySubsequences: false).map {
-      $0.range(of: pattern, options: .regularExpression) != nil ? ":id" : String($0)
-    }.joined(separator: "/")
-    var host = url.host ?? ""
-    if let port = url.port { host += ":\(port)" }
-    return (host, String(path.prefix(200)))
-  }
 }
