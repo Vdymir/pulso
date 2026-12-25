@@ -81,7 +81,7 @@ Code examples are part of the product. Treat them like source code.
 
 ### Server routes (Effect 4)
 
-Routes are registered with the `add`/`get`/`post` helpers in `apps/server/src/app.ts`. They handle `/api` bearer auth, `/v1` CORS and body limits for you. Use `Effect.gen` when the handler reads the body:
+Routes are registered with the `add`/`get`/`post` helpers of `apps/server/src/routes/router.ts`, one file per area in the same folder. They handle `/api` bearer auth, `/v1` CORS and body limits for you. Use `Effect.gen` when the handler reads the body:
 
 ```ts
 post(

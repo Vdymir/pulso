@@ -1,0 +1,118 @@
+import { createAccess } from "./access.ts";
+import { createAlerts } from "./alerts.ts";
+import { createAudit } from "./audit.ts";
+import { createCohorts } from "./cohorts.ts";
+import type { Config } from "./config.ts";
+import { type DB, parse } from "./db.ts";
+import { createDigests } from "./digests.ts";
+import { createExperiments } from "./experiments.ts";
+import { createExplore } from "./explore.ts";
+import type { FlagDef } from "./flags.ts";
+import { sdkHealth } from "./health.ts";
+import { createIngestLimits } from "./ingest-limits.ts";
+import { createIngest } from "./ingest.ts";
+import { createLtv } from "./ltv.ts";
+import { createMetrics, type Row } from "./metrics.ts";
+import { createSymbolicator } from "./native.ts";
+import { createPrivacy } from "./privacy.ts";
+import { createReleaseHealth } from "./release-health.ts";
+import { createReports } from "./reports.ts";
+import { createRevenueCat } from "./revenuecat.ts";
+import { createSurveys } from "./surveys.ts";
+import { createSystem } from "./system.ts";
+import { createTrackingPlan } from "./tracking-plan.ts";
+import { nowMillis } from "./util.ts";
+
+export type AppRow = {
+  id: string;
+  name: string;
+  public_key: string;
+  rc_webhook_auth: string;
+  rc_signing_secret: string | null;
+  created_at: number;
+};
+
+/** Everything the routes work with, built once per server over the same database. */
+export const createServices = (db: DB, config: Config) => {
+  const health = sdkHealth(db);
+  const privacy = createPrivacy(db, config.now);
+  const now = config.now ?? nowMillis;
+  const audit = createAudit(db, now);
+  const alerts = createAlerts(db, {
+    destinations: config.alertDestinations ?? [],
+    publicUrl: config.publicUrl,
+    audit,
+    now,
+    ...(config.alertFetch ? { fetch: config.alertFetch } : {}),
+    ...(config.readOnly ? { readOnly: true } : {}),
+  });
+  const ingest = createIngest(db, { scrubberFor: privacy.scrubberFor, onIssue: alerts.onIssue });
+  const limits = createIngestLimits(db, { serverDefault: config.ingestLimit ?? null, now });
+  const metrics = createMetrics(db);
+  const digests = createDigests(db, { alerts, metrics, now });
+  const explore = createExplore(db);
+  const symbols = createSymbolicator(db, {
+    toolchain: config.toolchain ?? { retrace: null, symbolizer: null, swiftDemangle: null },
+    ...(config.symbolCacheDir ? { cacheDir: config.symbolCacheDir } : {}),
+    now,
+  });
+  const releaseHealth = createReleaseHealth(db);
+  const cohorts = createCohorts(db, now);
+  const ltv = createLtv(db, now);
+  const rc = createRevenueCat(db);
+  const reports = createReports(db, { now });
+  const experiments = createExperiments(db, {
+    now,
+    flag: (appId, key) => loadFlags(appId).find((f) => f.key === key) ?? null,
+  });
+  const surveys = createSurveys(db, { now });
+  const trackingPlan = createTrackingPlan(db, { now });
+  const access = createAccess(db, config.adminToken, now);
+  const system = createSystem(db, now);
+
+  const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
+  const appById = db.prepare("SELECT * FROM apps WHERE id = ?");
+  const flagRows = db.prepare("SELECT * FROM flags WHERE app_id = ? ORDER BY key");
+
+  const loadFlags = (appId: string): FlagDef[] =>
+    (flagRows.all(appId) as Row[]).map((f) => ({
+      key: f.key,
+      type: f.type,
+      defaultValue: parse(f.default_value) as FlagDef["defaultValue"],
+      enabled: f.enabled === 1,
+      description: f.description ?? undefined,
+      rules: parse(f.rules) ?? [],
+      rollout: parse(f.rollout),
+    }));
+
+  return {
+    db,
+    config,
+    health,
+    privacy,
+    now,
+    audit,
+    alerts,
+    ingest,
+    limits,
+    metrics,
+    digests,
+    explore,
+    symbols,
+    releaseHealth,
+    cohorts,
+    ltv,
+    rc,
+    reports,
+    experiments,
+    surveys,
+    trackingPlan,
+    access,
+    system,
+    appByKey,
+    appById,
+    loadFlags,
+  };
+};
+
+export type Services = ReturnType<typeof createServices>;
