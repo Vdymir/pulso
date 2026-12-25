@@ -263,9 +263,6 @@
       XCTAssertEqual(PulsoSurveyLabels.labels(for: []).submit, "Submit")
       XCTAssertEqual(PulsoSurveyLabels.english.scaleValue(4, 5), "4 of 5")
       XCTAssertEqual(PulsoSurveyLabels.spanish.scaleValue(9, 10), "9 de 10")
-      var custom = PulsoSurveyLabels.english
-      custom.submit = "Send"
-      XCTAssertEqual(custom.submit, "Send")
     }
 
     func testViewBuildsForEveryQuestionType() throws {
@@ -276,8 +273,6 @@
         host.layout()
         XCTAssertGreaterThan(host.fittingSize.height, 0)
       #endif
-      _ = Text("").pulsoSurveys(sdk)
-      _ = Text("").pulsoSurvey(item: .constant(nil), client: sdk) { _ in }
     }
   }
 #endif

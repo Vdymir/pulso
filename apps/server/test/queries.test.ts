@@ -195,13 +195,14 @@ describe("the server's connection", () => {
   });
 
   it("waits in a transaction that reads before it writes", async () => {
+    rename("Before the lock");
     await whileLocked(() =>
       tx(db, () => {
         const name = value("SELECT name FROM apps WHERE id = ?");
         rename(`${name}, twice`);
       }),
     );
-    expect(value("SELECT name FROM apps WHERE id = ?")).toBe("After the lock, twice");
+    expect(value("SELECT name FROM apps WHERE id = ?")).toBe("Before the lock, twice");
   });
 });
 

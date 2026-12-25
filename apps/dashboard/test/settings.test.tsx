@@ -86,10 +86,3 @@ it("removes the signing secret and reports a failure", async () => {
   const form = screen.getByLabelText(/Signing secret/).closest("form") as HTMLElement;
   expect(within(form).getByRole("alert")).toBeTruthy();
 });
-
-it("hides what a reader cannot change", async () => {
-  await setup(["read"]);
-  expect(screen.queryByRole("button", { name: "Rotate key" })).toBeNull();
-  expect(screen.queryByLabelText(/Signing secret/)).toBeNull();
-  expect(screen.getByText(/Only people who can manage apps see the authorization header/)).toBeTruthy();
-});

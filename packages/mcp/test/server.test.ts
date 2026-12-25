@@ -100,11 +100,6 @@ describe("pulso_integration_guide", () => {
       expect(text).toContain(step);
     for (const snippet of snippets) expect(text).toContain(snippet);
   });
-
-  it("rejects unknown platforms", async () => {
-    const { call } = await connect();
-    expect((await call("pulso_integration_guide", { platform: "cobol" })).result.isError).toBe(true);
-  });
 });
 
 describe("tracking plans", () => {

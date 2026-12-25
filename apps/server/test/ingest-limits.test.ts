@@ -23,7 +23,8 @@ const admin = async (path: string, init: { method?: string; body?: unknown } = {
   });
   return { status: res.status, body: (await res.json()) as any };
 };
-const limit = (eventsPerMinute: unknown) => admin(`/api/apps/${id}/limits`, { method: "PUT", body: { eventsPerMinute } });
+const limit = (eventsPerMinute: unknown, appId = id) =>
+  admin(`/api/apps/${appId}/limits`, { method: "PUT", body: { eventsPerMinute } });
 let n = 0;
 const send = (count: number, publicKey = key) =>
   app.request(`/v1/ingest?key=${publicKey}`, {
@@ -110,6 +111,7 @@ describe("ingest", () => {
   it("limits each app on its own", async () => {
     const other = (await admin("/api/apps", { method: "POST", body: { name: "B" } })).body;
     await limit(60);
+    await limit(60, other.id);
     await fill();
     expect((await send(1)).status).toBe(429);
     expect((await send(1, other.publicKey)).status).toBe(200);
@@ -145,9 +147,11 @@ describe("ingest", () => {
   it("caps the wait and survives a clock that goes back", () => {
     let at = T0;
     const limits = createIngestLimits(db, { serverDefault: 60, now: () => at, random: () => 1 });
-    limits.charge(id, 100_000);
-    expect(limits.retryAfter(id)).toBe(3600);
+    limits.charge(id, 1500);
+    const wait = limits.retryAfter(id);
     at -= 10 * MINUTE;
+    expect(limits.retryAfter(id)).toBe(wait);
+    limits.charge(id, 100_000);
     expect(limits.retryAfter(id)).toBe(3600);
   });
 });

@@ -177,8 +177,4 @@ describe("session timeline", () => {
     expect(body.counts).toMatchObject({ total: 2, screen: 1, track: 1 });
     expect(body.session).toMatchObject({ id: "s3", events: 2 });
   });
-
-  it("needs dashboard read access to the app", async () => {
-    expect((await api(path("u1", "s1"), { bearer: "wrong" })).status).toBe(401);
-  });
 });

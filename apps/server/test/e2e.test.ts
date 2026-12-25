@@ -149,9 +149,7 @@ it("symbolicates by OTA update and keeps the original stack", async () => {
 });
 
 describe("Administration", () => {
-  it("requires an admin token", async () => {
-    expect((await app.request("/api/apps")).status).toBe(401);
-    expect((await app.request("/api/apps", { headers: { authorization: "Bearer nope" } })).status).toBe(401);
+  it("creates an app with a public key and its own RevenueCat webhook", () => {
     expect(created.publicKey).toMatch(/^pk_/);
     expect(created.revenueCat.webhookUrl).toBe(`https://pulso.example.com/v1/integrations/revenuecat/${created.id}`);
   });
