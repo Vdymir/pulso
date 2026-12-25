@@ -1,0 +1,85 @@
+---
+// Issues of the demo with the subscribers they reached, and the crash of release 3.2.0 in detail.
+import Axis from "./Axis.astro";
+import Band from "./Band.astro";
+import Plot from "./Plot.astro";
+import { demo, formats, issueOf, month } from "./demo";
+const { es, docs } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const { int, time } = formats(es);
+const { issues, crash } = demo;
+const range = issueOf("RangeError");
+---
+
+<Band
+  wide
+  title={t("Fix the crash your subscribers hit", "Arregla el error que sufren tus suscriptores")}
+  text={[
+    t(
+      "Connect RevenueCat and every issue shows how many paying people it reached, next to the stack trace, the release and the steps before it.",
+      "Conecta RevenueCat y cada error te dirá a cuántos usuarios de pago afectó, junto a la traza, la versión y los pasos previos.",
+    ),
+  ]}
+  link={{ label: t("Connect RevenueCat", "Conectar RevenueCat"), href: docs + "reference/integrations/#revenuecat" }}
+>
+  <ul class="reach">
+    {
+      issues.map(({ type, message, subscribers, users }) => (
+        <li>
+          <h3>{type}</h3>
+          <p>{message}</p>
+          <p class="figure">
+            <strong>{subscribers}</strong>{" "}
+            <span>{t(`subscribers of ${users} users`, `suscriptores de ${users} usuarios`)}</span>
+          </p>
+          <span class="share" style={`width:${((users / issues[0]!.users) * 100).toFixed(1)}%`}>
+            <i style={`width:${((subscribers / users) * 100).toFixed(1)}%`} />
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="issue">
+    <div>
+      <h3>
+        {
+          t(
+            `${range.type}: ${range.events} crashes in 30 days, every one on ${range.lastRelease}`,
+            `${range.type}: ${range.events} cierres en 30 días, todos en la ${range.lastRelease}`,
+          )
+        }
+      </h3>
+      <Axis days={range.daily.length} from={month} es={es} />
+      <Plot values={range.daily} from={month} tone="critical" scale={int} />
+    </div>
+    <div>
+      <h3>{t("Stack trace", "Traza")}</h3>
+      <ol class="frames">
+        {
+          crash.frames.map(({ fn, at }) => (
+            <li class:list={{ library: at.startsWith("node_modules/") }}>
+              <code>
+                <b>{fn}</b> <span>{at}</span>
+              </code>
+            </li>
+          ))
+        }
+      </ol>
+      <h3>{t("What happened before", "Qué pasó antes")}</h3>
+      <ol class="steps">
+        {
+          [...crash.steps, { ts: crash.ts, category: "crash", message: range.type }].map(({ ts, category, message }) => (
+            <li>
+              <time datetime={new Date(ts).toISOString()}>{time(ts)}</time>
+              <span>{category}</span>
+              <b>{message}</b>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+  <p class="note">
+    {t("Simulated data from the FitTrack demo, 30 days. Times in UTC.", "Datos simulados de la demo de FitTrack, 30 días. Horas en UTC.")}
+  </p>
+</Band>

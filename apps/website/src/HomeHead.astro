@@ -1,0 +1,49 @@
+---
+// Title, canonical and alternate URLs, Open Graph and structured data of the landing page.
+import { socialImage } from "./social";
+const { es, repo } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const title = t(
+  "Pulso: self-hosted app analytics and crash reporting",
+  "Pulso: analítica y errores de tus apps en tu servidor",
+);
+const description = t(
+  "See usage, crashes and subscription revenue for all your apps on one timeline, on your own server.",
+  "Mira el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo, en tu servidor.",
+);
+const home = new URL("/", Astro.site);
+const spanish = new URL("/es/", Astro.site);
+const canonical = es ? spanish : home;
+---
+
+<title>{title}</title>
+<link rel="canonical" href={canonical} />
+<link rel="alternate" hreflang="en" href={home} />
+<link rel="alternate" hreflang="es" href={spanish} />
+<link rel="alternate" hreflang="x-default" href={home} />
+<link rel="sitemap" href="/sitemap-index.xml" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Pulso" />
+<meta property="og:url" content={canonical.href} />
+<meta property="og:locale" content={t("en_US", "es_ES")} />
+<meta property="og:locale:alternate" content={t("es_ES", "en_US")} />
+<meta name="twitter:card" content="summary_large_image" />
+<script
+  type="application/ld+json"
+  set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Pulso",
+    url: canonical.href,
+    description,
+    applicationCategory: "DeveloperApplication",
+    author: { "@type": "Organization", name: "VdymirLabs", url: "https://vdymirlabs.com/" },
+    license: repo + "/blob/main/LICENSE",
+    sameAs: repo,
+    screenshot: new URL(socialImage(es).src, Astro.site).href,
+    inLanguage: ["en", "es"],
+  })}
+/>
+<meta name="description" content={description} />

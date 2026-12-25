@@ -10,6 +10,11 @@ export const dayAt = (index: number) => new Date(start + index * DAY);
 export const indexOf = (day: string) => (Date.parse(day) - start) / DAY;
 export const releases = demo.releases.map((release) => ({ ...release, index: indexOf(release.day) }));
 
+export const latestRelease = releases.at(-1)!.label;
+export const issueOf = (type: string) => demo.issues.find((item) => item.type === type)!;
+/** The index of the first day in the daily counts of an issue, which cover the last 30 days. */
+export const month = today + 1 - issueOf("RangeError").daily.length;
+
 /** The first round number above every value, so that the scale can be read at a glance. */
 export const ceiling = (values: number[]) => {
   const max = Math.max(...values, 1);
