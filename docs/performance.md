@@ -10,12 +10,44 @@ Performance data needs both analytics and performance consent. Performance is it
 
 | Span           | Recorded by                             | Attributes                                       |
 | -------------- | --------------------------------------- | ------------------------------------------------ |
-| `app.start`    | `markAppReady()`, once per launch       | `type`: `cold`                                   |
+| `app.start`    | `markAppReady()`, once per launch       | `type`: `cold`, `source`, `beforeSdkMs`          |
 | `screen.load`  | `startScreenLoad(screen)` … `end()`     | `screen`: the route, with IDs replaced by `[id]` |
 | `http.request` | `startRequest(method, url)` … `end(n)`  | `method`, `host`, `path` (no query), `status`    |
 | any name       | `beginSpan(name)` or `span.child(name)` | the attributes you pass                          |
 
 Each span is a `perf` event with `traceId`, `spanId`, an optional `parentSpanId` and a `status` of `ok` or `error`. Requests with status 0 (network failure) or 5xx are errors. Request URLs are reduced to host and route: the query string and fragment are dropped and identifier segments (numbers, UUIDs, long hex or tokens) become `:id`. The server strips queries again, so older clients cannot store them either. Request and response headers are never recorded.
+
+## App start
+
+`app.start` is the time a person waits after opening the app. It ends when you call `markAppReady()`, so call it when the first useful screen shows. `source` tells what it counts from:
+
+| `source`     | Counts from                                             | When                                                                          |
+| ------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `process`    | The start of the process, before any of your code ran   | iOS, Android 7.0+, and React Native with `@vdymirlabs/pulso-native`           |
+| `sdk_init`   | The creation of the client, so native launch is missing | Without that package (Expo Go), after a reload, and when iOS prewarms the app |
+| `navigation` | The start of the page navigation                        | Browsers                                                                      |
+| `custom`     | The `startedAt` you pass                                | JavaScript                                                                    |
+
+With `process`, `beforeSdkMs` is the part before the client existed: native launch, libraries, and the JavaScript bundle or the Dart VM. If it is most of the time, look there before you optimize your first screen.
+
+**Create the client as early as you can**: in `Application.onCreate` on Android, in the `App` or app delegate on iOS, and at the top level of a module in React Native. The SDK looks at the launch at that moment, and iOS stops telling whether it prewarmed the app soon after.
+
+Pulso leaves out values that nobody waited for: launches in the background (a push, a job, a location change), even if the person opens the app later, and starts longer than three minutes. Only the first client of a process counts from its start, because an over-the-air update or a hot restart keeps the process.
+
+`createExpoPulso` reads the launch when `@vdymirlabs/pulso-native` is installed. With `createPulso`, pass it yourself:
+
+```ts
+import { createPulso } from "@vdymirlabs/pulso";
+import { nativeLaunch } from "@vdymirlabs/pulso-native";
+
+export const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  launch: nativeLaunch(),
+});
+```
+
+SDKs older than the one that added `source` count from the creation of the client on every platform except the web. Startup times rise when you update, although the app is not slower.
 
 ## Record spans
 

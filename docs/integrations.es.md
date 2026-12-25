@@ -63,7 +63,7 @@ export const pulso = createExpoPulso({
 });
 ```
 
-Los segmentos de Expo Router conservan plantillas como /users/[id]. screen.duration suma tiempo en primer plano hasta desmontar o cambiar la ruta. app.start mide desde la creación del cliente hasta el montaje del proveedor. Para medir la primera vista útil desactiva startup y llama a markAppReady cuando esté visible. first_open indica primera apertura observada con ese almacenamiento y clave. Reinstalar o borrar datos puede cambiar el conteo. app_open registra arranque y retorno del fondo. NetInfo pausa envíos y registra connectivity_changed. Los bloqueos js.stall son retrasos del temporizador de JS y pueden incluir pausas del sistema.
+Los segmentos de Expo Router conservan plantillas como /users/[id]. screen.duration suma tiempo en primer plano hasta desmontar o cambiar la ruta. app.start mide hasta el montaje del proveedor, [desde el inicio del proceso](performance.es.md#arranque-de-la-app) si está instalado `@vdymirlabs/pulso-native` y desde la creación del cliente si no. Para medir la primera vista útil desactiva startup y llama a markAppReady cuando esté visible. first_open indica primera apertura observada con ese almacenamiento y clave. Reinstalar o borrar datos puede cambiar el conteo. app_open registra arranque y retorno del fondo. NetInfo pausa envíos y registra connectivity_changed. Los bloqueos js.stall son retrasos del temporizador de JS y pueden incluir pausas del sistema.
 
 ## Tipos, entornos y consentimiento
 

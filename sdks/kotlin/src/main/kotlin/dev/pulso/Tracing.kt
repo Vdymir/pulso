@@ -94,15 +94,20 @@ internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String,
         )
     }
 
-internal fun Pulso.recordAppStart() =
+/** Record `app.start` from the start of the process when Android tells it, else from the client. */
+internal fun Pulso.recordAppStart(elapsedMs: Double) = enqueue {
+    if (ready || !enabled || !performance) return@enqueue
+    ready = true
+    val (value, attrs) = appLaunch.start(elapsedMs) ?: return@enqueue
     record(
         "perf",
         JSONObject()
             .put("name", "app.start")
             .put("unit", "ms")
-            .put("value", (System.nanoTime() - launch) / 1e6)
-            .put("attrs", JSONObject().put("type", "cold"))
+            .put("value", value)
+            .put("attrs", attrs)
             .put("traceId", Trace.id(16))
             .put("spanId", Trace.id(8))
             .put("status", "ok"),
     )
+}

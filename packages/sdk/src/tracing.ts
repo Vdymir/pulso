@@ -6,6 +6,9 @@ import type { Attrs, Flags, PulsoClient, RequestSpan, Span, SpanParent, SpanStat
 import { normalizeUrl } from "./url.js";
 import { monotonic } from "./util.js";
 
+/** A longer start is a process that waited in the background, not a slow app. */
+const MAX_APP_START_MS = 180_000;
+
 export const createTracing = (core: ClientCore) => {
   const { options, state, platform, endpoint, breadcrumbs, cleanups, initAt, emit, base, log } = core;
   const perfSampleRate = options.performance?.sampleRate ?? 1;
@@ -121,6 +124,20 @@ export const createTracing = (core: ClientCore) => {
     }
   };
 
+  /** How long the app took to start and what that counts from, or null when it was not a real start. */
+  const appStart = (startedAt?: number) => {
+    if (startedAt !== undefined) return { value: Date.now() - startedAt, source: "custom" };
+    if (platform === "web") return { value: monotonic(), source: "navigation" };
+    const { launch } = options;
+    if (launch?.background) return null;
+    const sinceInit = Date.now() - initAt;
+    const age = launch?.processAgeMs;
+    const known = typeof age === "number" && age >= 0;
+    const value = known ? age + sinceInit : sinceInit;
+    if (value > MAX_APP_START_MS) return null;
+    return known ? { value, source: "process", beforeSdkMs: Math.round(age * 1000) / 1000 } : { value, source: "sdk_init" };
+  };
+
   const methods: Pick<PulsoClient<Flags>, "measure" | "markAppReady"> = {
     measure: async (name, fn, attrs) => {
       const span = startSpan(name, attrs);
@@ -136,15 +153,11 @@ export const createTracing = (core: ClientCore) => {
     markAppReady: (opts = {}) => {
       if (appReadyMarked) return;
       appReadyMarked = true;
-      const [value, source] =
-        opts.startedAt !== undefined
-          ? [Date.now() - opts.startedAt, "custom"]
-          : platform === "web"
-            ? [monotonic(), "navigation"]
-            : [Date.now() - initAt, "sdk_init"];
+      const start = appStart(opts.startedAt);
       // A root span, so app.start opens a trace like any other span. Warm starts are not measured yet.
-      if (!performanceOn() || !Number.isFinite(value) || Math.random() >= perfSampleRate) return;
-      const safe = safeAttrs({ source, type: "cold" });
+      if (!start || !performanceOn() || !Number.isFinite(start.value) || Math.random() >= perfSampleRate) return;
+      const { value, ...attrs } = start;
+      const safe = safeAttrs({ ...attrs, type: "cold" });
       emit({
         ...base(),
         kind: "perf",

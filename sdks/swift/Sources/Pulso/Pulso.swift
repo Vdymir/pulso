@@ -27,6 +27,7 @@ public actor Pulso {
   private var extras: Properties = [:], overrides: Properties = [:], sent = 0
   var customer: String?, subscription: [String]?
   let launch = ProcessInfo.processInfo.systemUptime
+  var appLaunch = AppLaunch.current()
   private var observers: [UUID: @Sendable () -> Void] = [:]
   let debug: Bool, excludeScreens: Set<String>, eventSampleRates: [String: Double]
   private let beforeSend: @Sendable (Properties) throws -> Bool

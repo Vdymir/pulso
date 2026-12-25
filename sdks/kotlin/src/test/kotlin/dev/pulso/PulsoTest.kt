@@ -30,6 +30,7 @@ class PulsoTest {
         sdk.captureMessage("oops")
         sdk.captureNativeCrash("Crash", 1700000000000)
         sdk.screenDuration("Home", 42.0)
+        sdk.appLaunch = AppLaunch(1500.0)
         sdk.markAppReady()
         sdk.markAppReady()
         sdk.setTracePropagationTargets(listOf("https://api.example.invalid"))
