@@ -4,31 +4,7 @@ English · [Español](mcp.es.md) · [Platform SDKs](platforms.md) · [Protocol v
 
 `packages/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI coding agents (Claude Code, Cursor, VS Code, Codex and other MCP clients) instrument apps with Pulso and read app metrics. It runs locally over stdio with Node.js 18 or newer, or Bun 1.5 or newer.
 
-## Evaluation
-
-### Why MCP is worth it for Pulso
-
-Agents that integrate an analytics SDK fail in predictable ways: they guess API names from other products, invent event names that drift between platforms, never check that events reach the server and cannot see whether a release made things worse. Pulso supports seven client targets with different initialization, consent and crash APIs, so a generic answer is usually wrong for at least one of them.
-
-An MCP server fixes this with tools that agents discover automatically and call with validated arguments:
-
-- **Accurate integration code.** Guides are maintained next to the SDKs and cover installation, initialization, tracking, consent, crash collection and lifecycle for each platform.
-- **One source of truth for event names.** Validation and code generation reuse `protocol/generate-events.mjs`, so agent output matches what CI checks.
-- **A closed feedback loop.** The agent sends a real test event with the public key and, with a read-only API token, confirms it in Live and SDK Health.
-- **Grounded questions about production.** Read-only tools answer questions such as "which issues regressed in the last 7 days?", "what is the NPS of the checkout survey?" or "which campaign converts best?" from real data instead of guesses.
-
-### Alternatives considered
-
-| Option                     | Strengths                                                                                                                                                                                                 | Limits for Pulso                                                                                                                                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Skill or instructions only | No process to run. Good for workflow and conventions.                                                                                                                                                     | Static text. Cannot validate a plan, generate code deterministically, send a test event or read live data. Content can go stale per client.                                                          |
-| OpenAPI document only      | `protocol/openapi.yaml` already describes the SDK API.                                                                                                                                                    | Covers the wire protocol, not SDK usage. Agents would call HTTP directly with no guardrails, and the admin API would need the token in the agent's context with write and delete endpoints in reach. |
-| CLI (`packages/cli`)       | Works in any terminal and CI. Already handles project setup and source maps.                                                                                                                              | Agents must know it exists and parse human-oriented output. No discovery, typed inputs or resource browsing.                                                                                         |
-| **MCP server**             | Discoverable typed tools, structured results, docs as resources, one configuration for every MCP client. Admin access is narrowed to an allowlist that is read-only unless writes are explicitly enabled. | One more local process to configure.                                                                                                                                                                 |
-
-### Decision
-
-Build the MCP server and keep the other pieces as complements. The MCP server is the agent-facing surface for integration and verification. Skills describe when and why to call its tools. The CLI stays the human and CI tool for setup and source map uploads. OpenAPI stays the protocol contract. The server reuses repository code (`protocol/generate-events.mjs`, the docs) instead of duplicating it, and it calls only existing HTTP routes, so it needs no server changes.
+The options that were compared, and why this one won, are in [Why Pulso has an MCP server](mcp-evaluation.md).
 
 ## Security model
 
@@ -52,7 +28,7 @@ Build the MCP server and keep the other pieces as complements. The MCP server is
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
 ```sh
-PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.9.1
+PULSO_URL=https://pulso.example.invalid npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
 
 Version 0.9.1 bundles the event generator and all six documentation resources. Make sure your MCP client can find `npx` on its PATH; desktop apps may not inherit your shell's, so use the absolute path to `npx` as the command if the server fails to start. With Bun, replace `npx -y` with `bunx` in the commands and configurations below.
@@ -60,7 +36,7 @@ Version 0.9.1 bundles the event generator and all six documentation resources. M
 Create the token in the dashboard under **Access** with only the `read` scope and only the apps the agent needs. An admin can also create it through the API. The response shows the `secret` once:
 
 ```sh
-curl -X POST https://pulso.example.com/api/access/tokens \
+curl -X POST https://pulso.example.invalid/api/access/tokens \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
   -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
 ```
@@ -142,7 +118,7 @@ Omit `PULSO_API_TOKEN` to expose only the integration tools. To add the write to
 
 ```sh
 claude mcp add pulso \
-  --env PULSO_URL=https://pulso.example.com \
+  --env PULSO_URL=https://pulso.example.invalid \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
   -- npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
@@ -155,7 +131,7 @@ The default scope is local to the current project. For a shared `.mcp.json`, ref
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
 }
@@ -171,7 +147,7 @@ Add to `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`:
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
 }
@@ -191,7 +167,7 @@ Add to `.vscode/mcp.json`. VS Code prompts for the token once and stores it secu
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
 }
@@ -205,11 +181,11 @@ Add to `~/.codex/config.toml`:
 [mcp_servers.pulso]
 command = "npx"
 args = ["-y", "@vdymirlabs/pulso-mcp@0.9.1"]
-env = { PULSO_URL = "https://pulso.example.com" }
+env = { PULSO_URL = "https://pulso.example.invalid" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
+`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.invalid -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
 
 ## Development
 

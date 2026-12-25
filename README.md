@@ -44,7 +44,7 @@ Install the packages from npm with `npx @vdymirlabs/pulso-cli init`, as describe
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   app: { version: "1.4.0" },
   defaults: { "new-paywall": "control" },
@@ -137,7 +137,7 @@ Pulso deduplicates webhook deliveries by event ID, counts refunds as negative re
 ```sh
 curl -fsSLO https://github.com/Vdymir/pulso/releases/latest/download/docker-compose.yml
 export ADMIN_TOKEN="$(openssl rand -hex 32)"
-export PUBLIC_URL="https://pulso.example.com"
+export PUBLIC_URL="https://pulso.example.invalid"
 docker compose up -d
 ```
 
@@ -145,7 +145,7 @@ This runs the published image, `ghcr.io/vdymir/pulso`, for `amd64` and `arm64`. 
 
 Compose publishes only on `127.0.0.1:4318`. See the [deployment guide](apps/website/src/content/docs/docs/deploy.md) to keep the token in a file, choose a version, back up and upgrade.
 
-Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log and Security Center](SECURITY.md#audit-log-and-security-center). **Security → System** shows storage and traffic, and `/health` backs the container health check: see [Health and system status](apps/website/src/content/docs/docs/deploy.md#health-and-system-status). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
+Store the admin token securely for future restarts. Use it to set Pulso up and as break-glass access: invite your team as members with roles and give the MCP server and CI their own scoped API tokens, as described in [Team access](apps/website/src/content/docs/docs/deploy.md#team-access). Under **Security**, admins see recommendations for the server and an activity log of sign-ins, denied requests and changes, kept for 365 days. See [Audit log](docs/audit-log.md) and [Security Center](docs/security-center.md). **Security → System** shows storage and traffic, and `/health` backs the container health check: see [Health and system status](apps/website/src/content/docs/docs/deploy.md#health-and-system-status). The container serves the API and dashboard together. Use HTTPS, persistent storage and regular backups of the SQLite database, and choose [retention periods](docs/privacy.md#retention) for each app.
 
 | Variable                                            | Default                                                    | Purpose                                                                                                                                                                                |
 | --------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

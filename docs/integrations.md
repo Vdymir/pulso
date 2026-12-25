@@ -1,6 +1,6 @@
 # Pulso integrations
 
-English · [Español](integraciones.md) · [SDK reference](sdk.md)
+English · [Español](integrations.es.md) · [SDK reference](sdk.md)
 
 ## Install
 
@@ -55,7 +55,7 @@ import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   debug: __DEV__,
   autoTrack: { device: false, screens: true, startup: true, network: true, install: true, opens: true },
@@ -138,7 +138,7 @@ Install `@vdymirlabs/pulso-native`, add `nativeCrashes()` to `integrations` and 
 Upload flat v3 source maps from CI with `PULSO_API_TOKEN` in the process environment: an API token created under **Access** with only the `sourcemaps` scope, limited to the app. Never embed it in the app. The deprecated `PULSO_ADMIN_TOKEN` still works with a warning. Match the stack filename exactly. Use `updateId` as the release for OTA bundles and the app version otherwise. Compose Hermes maps before uploading.
 
 ```sh
-npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.invalid \
   --app APP_ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 

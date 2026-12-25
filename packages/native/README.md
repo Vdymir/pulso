@@ -38,7 +38,7 @@ With EAS, create a new development or production build instead (`eas build`). An
    import { nativeCrashes } from "@vdymirlabs/pulso-native";
 
    export const pulso = createExpoPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      integrations: [nativeCrashes()],
    });
@@ -49,11 +49,11 @@ With EAS, create a new development or production build instead (`eas build`). An
 
    ```sh
    # iOS: the dSYMs of the archive you ship
-   npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.com --app APP_ID \
+   npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.invalid --app APP_ID \
      --file build/MyApp.xcarchive/dSYMs
 
    # Android, when R8 minification is on: the mapping of the same versionName and versionCode
-   npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.com --app APP_ID \
+   npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.invalid --app APP_ID \
      --release 1.4.0 --build 42 --file android/app/build/outputs/mapping/release/mapping.txt
    ```
 
@@ -85,7 +85,7 @@ import { createPulso } from "@vdymirlabs/pulso";
 import { nativeCrashes } from "@vdymirlabs/pulso-native";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   app: {
     version: Application.nativeApplicationVersion,

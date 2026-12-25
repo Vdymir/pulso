@@ -19,7 +19,7 @@ npx expo install react-native-purchases react-native-purchases-ui
 
 ## Step-by-step setup
 
-1. **Send revenue to Pulso.** In Pulso, open **Settings** for the app and copy the webhook URL (`https://pulso.example.com/v1/integrations/revenuecat/<appId>`) and the authorization header. In RevenueCat, add a webhook under **Project settings → Integrations → Webhooks**, paste both values and choose the environments. If you enable signing, save the signing secret in Pulso too.
+1. **Send revenue to Pulso.** In Pulso, open **Settings** for the app and copy the webhook URL (`https://pulso.example.invalid/v1/integrations/revenuecat/<appId>`) and the authorization header. In RevenueCat, add a webhook under **Project settings → Integrations → Webhooks**, paste both values and choose the environments. If you enable signing, save the signing secret in Pulso too.
 2. **Test the webhook.** Send a test event from RevenueCat. Pulso acknowledges `TEST` without recording a sale.
 3. **Configure Purchases before the Pulso client**, then add the integration:
 
@@ -31,7 +31,7 @@ npx expo install react-native-purchases react-native-purchases-ui
    Purchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_KEY ?? "" });
 
    export const pulso = createExpoPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      integrations: [revenueCat({ purchases: Purchases, entitlement: "pro" })],
    });

@@ -72,7 +72,7 @@ Members come newest activity first. Pass `nextCursor` back as `cursor` to get th
 
 - Up to 100 cohorts per app, 10 conditions per cohort, windows of 1 to 365 days and pages of up to 100 members.
 - Each condition runs as one indexed query over its time window in that app, so computing a cohort costs about the same as one dashboard report. On a test database with 1 million events and 50,000 users, a five-condition cohort returns its size and first page in under half a second.
-- Creating, changing and deleting cohorts is recorded in the [audit log](../SECURITY.md#audit-log-and-security-center) as `cohort.create`, `cohort.update` and `cohort.delete`, with the condition types but never the values you filter on.
+- Creating, changing and deleting cohorts is recorded in the [audit log](audit-log.md) as `cohort.create`, `cohort.update` and `cohort.delete`, with the condition types but never the values you filter on.
 
 ## Privacy
 

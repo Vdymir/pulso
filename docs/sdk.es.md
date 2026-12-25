@@ -1,7 +1,7 @@
 # SDK de Pulso
 
 [English](sdk.md) · Español
-Ver también [instalación local, automatización de Expo, privacidad e integraciones](integraciones.md).
+Ver también [instalación local, automatización de Expo, privacidad e integraciones](integrations.es.md).
 
 `@vdymirlabs/pulso` no tiene dependencias y funciona en navegador, React Native/Expo y Node. Nunca
 bloquea el arranque ni lanza excepciones hacia tu app. Sin `endpoint` o `publicKey`, o con
@@ -17,7 +17,7 @@ import { createPulso } from "@vdymirlabs/pulso";
 import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack, useBugReport } from "@vdymirlabs/pulso/react";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   app: { version: import.meta.env.VITE_APP_VERSION },
   defaults: { "new-paywall": "control" },
@@ -53,7 +53,7 @@ import Purchases from "react-native-purchases";
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   storage: AsyncStorage, // cola offline y caché de flags persistentes
   appState: AppState, // sesiones: segundo plano / primer plano
@@ -98,7 +98,7 @@ terminando ante un error no capturado.
 
 **Nombres reservados.** Pulso filtra las propiedades de `app_installed`, `app_updated`, `app_opened`, `app_backgrounded` y `element_clicked` incluso si la captura automática está desactivada. También se aplica a las llamadas manuales a `track`. Solo se conservan los campos documentados. Si usas estos nombres para eventos propios, cámbialos antes de actualizar y ajusta los embudos y disparadores de encuestas que los usan. Las pantallas con el mismo nombre no se ven afectadas.
 
-La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes. Los equivalentes para Swift, Android, Flutter y Kotlin Multiplatform están en [plataformas](platforms.md#autocapture).
+La captura automática registra pantallas, ciclo de vida de la app y clics sin llamadas manuales. Está desactivada por defecto: sin la opción `autocapture`, el SDK envía exactamente lo mismo que antes. Los equivalentes para Swift, Android, Flutter y Kotlin Multiplatform están en [plataformas](platforms.es.md#captura-automática).
 
 ```ts
 const pulso = createPulso({
@@ -116,7 +116,7 @@ const pulso = createPulso({
 | `lifecycle` | React Native y Expo, con `appState` | `app_installed` y `app_updated` (`version`, `build`, `previousVersion`, `previousBuild`), `app_opened` (`fromBackground`) y `app_backgrounded`. Nunca en la web              |
 | `clicks`    | Navegador                           | `element_clicked` en enlaces, botones, `input[type=button\|submit\|reset]`, `[role=button]` y elementos `[data-pulso]`, solo con `tag`, `name`, `id` y `route`               |
 
-**Pantallas.** Los segmentos de la ruta numéricos, UUID, hexadecimales de 16 o más caracteres o que contienen `@` pasan a ser `:id`, así que `/users/42/orders` se registra como `/users/:id/orders`. Después se aplican `excludeScreens` y `normalizeScreen` a ese nombre, igual que con `screen()`. La query y el hash nunca se envían. React Native no tiene pantallas automáticas: sigue llamando a `pulso.screen()` desde el listener de navegación, `useScreen` o la [integración de Expo Router](integraciones.md#expo-router).
+**Pantallas.** Los segmentos de la ruta numéricos, UUID, hexadecimales de 16 o más caracteres o que contienen `@` pasan a ser `:id`, así que `/users/42/orders` se registra como `/users/:id/orders`. Después se aplican `excludeScreens` y `normalizeScreen` a ese nombre, igual que con `screen()`. La query y el hash nunca se envían. React Native no tiene pantallas automáticas: sigue llamando a `pulso.screen()` desde el listener de navegación, `useScreen` o la [integración de Expo Router](integrations.es.md#expo-router).
 
 **Ciclo de vida.** `app_opened` lleva `fromBackground: false` en un arranque en frío y `true` cada vez que la app vuelve al primer plano. El SDK sigue haciendo su propia gestión del segundo plano, así que las sesiones y los envíos con `keepalive` funcionan como antes. Una vez por arranque compara `app.version` y `app.buildNumber` con los valores que guardó la última vez:
 
@@ -124,7 +124,7 @@ const pulso = createPulso({
 - Sin valor guardado, pero la app ya usaba Pulso antes de activar la captura automática: nada, para no contar instalaciones falsas al actualizar.
 - Un valor distinto: `app_updated`.
 
-Después guarda el valor actual. Sin `app.version` no hay detección de instalación ni de actualización. Con [Expo](integraciones.md#expo-router), `createExpoPulso` ya pasa `appState`; desactiva sus interruptores `opens` e `install` si usas la captura del ciclo de vida, para no contar las aperturas dos veces.
+Después guarda el valor actual. Sin `app.version` no hay detección de instalación ni de actualización. Con [Expo](integrations.es.md#expo-router), `createExpoPulso` ya pasa `appState`; desactiva sus interruptores `opens` e `install` si usas la captura del ciclo de vida, para no contar las aperturas dos veces.
 
 **Clics.** Añade `data-pulso="checkout"` para nombrar un elemento: el valor se envía como `name`. Un clic dentro de `data-pulso-ignore` nunca se registra:
 

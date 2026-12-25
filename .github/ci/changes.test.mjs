@@ -12,6 +12,7 @@ test.each([
   ["docs/sdk.es.md", ["website", "quality"]],
   ["docs/alerts.md", ["website", "quality"]],
   ["docs/privacy.es.md", ["website", "quality"]],
+  ["docs/security-center.md", ["website", "quality"]],
   ["apps/dashboard/src/App.tsx", ["dashboard", "quality", "container"]],
   ["apps/website/src/Home.astro", ["website", "quality"]],
   ["apps/website/src/tokens.css", ["dashboard", "website", "quality", "container"]],

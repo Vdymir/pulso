@@ -1,34 +1,10 @@
 # Servidor MCP de Pulso
 
-[English](mcp.md) · Español · [SDK por plataforma](platforms.md) · [Protocolo v1](../protocol/README.md)
+[English](mcp.md) · Español · [SDK por plataforma](platforms.es.md) · [Protocolo v1](../protocol/README.md)
 
 `packages/mcp` es un servidor [Model Context Protocol](https://modelcontextprotocol.io) que permite a los agentes de programación con IA (Claude Code, Cursor, VS Code, Codex y otros clientes MCP) instrumentar apps con Pulso y leer sus métricas. Se ejecuta en local por stdio con Node.js 18 o posterior, o con Bun 1.5 o posterior.
 
-## Evaluación
-
-### Por qué MCP merece la pena en Pulso
-
-Los agentes que integran un SDK de analítica fallan de forma predecible: deducen nombres de API de otros productos, inventan nombres de eventos que divergen entre plataformas, nunca comprueban que los eventos llegan al servidor y no pueden ver si una versión empeoró las cosas. Pulso admite siete clientes con APIs distintas de inicialización, consentimiento y fallos, así que una respuesta genérica suele estar mal en al menos uno de ellos.
-
-Un servidor MCP lo resuelve con herramientas que los agentes descubren automáticamente y llaman con argumentos validados:
-
-- **Código de integración preciso.** Las guías se mantienen junto a los SDK y cubren instalación, inicialización, seguimiento, consentimiento, recogida de fallos y ciclo de vida en cada plataforma.
-- **Una única fuente de verdad para los nombres de eventos.** La validación y la generación de código reutilizan `protocol/generate-events.mjs`, así que lo que produce el agente coincide con lo que comprueba la CI.
-- **Un ciclo de verificación cerrado.** El agente envía un evento de prueba real con la clave pública y, con un token de API de solo lectura, lo confirma en Live y en SDK Health.
-- **Preguntas sobre producción con datos reales.** Las herramientas de solo lectura responden a preguntas como «¿qué incidencias volvieron a aparecer en los últimos 7 días?», «¿cuál es el NPS de la encuesta de checkout?» o «¿qué campaña convierte mejor?» con datos reales en lugar de suposiciones.
-
-### Alternativas consideradas
-
-| Opción                         | Ventajas                                                                                                                                                                                                                                                                            | Límites para Pulso                                                                                                                                                                                                                       |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Solo una skill o instrucciones | No hay proceso que ejecutar. Útil para flujos de trabajo y convenciones.                                                                                                                                                                                                            | Texto estático. No puede validar un plan, generar código de forma determinista, enviar un evento de prueba ni leer datos en vivo. El contenido puede quedar desfasado en cada cliente.                                                   |
-| Solo un documento OpenAPI      | `protocol/openapi.yaml` ya describe la API del SDK.                                                                                                                                                                                                                                 | Cubre el protocolo de red, no el uso de los SDK. Los agentes llamarían a HTTP directamente sin salvaguardas, y la API de administración requeriría el token en el contexto del agente con endpoints de escritura y borrado a su alcance. |
-| CLI (`packages/cli`)           | Funciona en cualquier terminal y en CI. Ya configura proyectos y sube mapas de código.                                                                                                                                                                                              | Los agentes tienen que saber que existe e interpretar una salida pensada para personas. Sin descubrimiento, entradas tipadas ni recursos navegables.                                                                                     |
-| **Servidor MCP**               | Herramientas tipadas y descubribles, resultados estructurados, documentación como recursos y una sola configuración para todos los clientes MCP. El acceso de administración se reduce a una lista cerrada, de solo lectura salvo que se activen las escrituras de forma explícita. | Un proceso local más que configurar.                                                                                                                                                                                                     |
-
-### Decisión
-
-Construir el servidor MCP y mantener el resto como complementos. El servidor MCP es la interfaz para agentes en integración y verificación. Las skills describen cuándo y por qué llamar a sus herramientas. La CLI sigue siendo la herramienta para personas y CI en la configuración y la subida de mapas de código. OpenAPI sigue siendo el contrato del protocolo. El servidor reutiliza código del repositorio (`protocol/generate-events.mjs` y la documentación) en lugar de duplicarlo y solo llama a rutas HTTP existentes, así que no requiere cambios en el servidor.
+Las opciones que se compararon, y por qué ganó esta, están en [Por qué Pulso tiene un servidor MCP](mcp-evaluation.es.md).
 
 ## Modelo de seguridad
 
@@ -52,7 +28,7 @@ Construir el servidor MCP y mantener el resto como complementos. El servidor MCP
 Ejecútalo directamente para comprobar la configuración. Espera a un cliente MCP en stdin y termina con un mensaje en stderr si la configuración no es válida.
 
 ```sh
-PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.9.1
+PULSO_URL=https://pulso.example.invalid npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
 
 La versión 0.9.1 incluye el generador de eventos y los seis recursos de documentación. Asegúrate de que el cliente MCP encuentre `npx` en su PATH; las apps de escritorio pueden no heredar el de tu shell, así que usa la ruta absoluta de `npx` como comando si el servidor no arranca. Con Bun, cambia `npx -y` por `bunx` en los comandos y configuraciones siguientes.
@@ -60,7 +36,7 @@ La versión 0.9.1 incluye el generador de eventos y los seis recursos de documen
 Crea el token en el panel, en **Acceso**, solo con el alcance `read` y solo con las apps que necesita el agente. Un administrador también puede crearlo con la API. La respuesta muestra el `secret` una sola vez:
 
 ```sh
-curl -X POST https://pulso.example.com/api/access/tokens \
+curl -X POST https://pulso.example.invalid/api/access/tokens \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
   -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
 ```
@@ -142,7 +118,7 @@ Omite `PULSO_API_TOKEN` para exponer solo las herramientas de integración. Para
 
 ```sh
 claude mcp add pulso \
-  --env PULSO_URL=https://pulso.example.com \
+  --env PULSO_URL=https://pulso.example.invalid \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
   -- npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
@@ -155,7 +131,7 @@ El ámbito por defecto es local al proyecto actual. En un `.mcp.json` compartido
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
 }
@@ -171,7 +147,7 @@ Añade a `.cursor/mcp.json` en el proyecto o a `~/.cursor/mcp.json`:
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
 }
@@ -191,7 +167,7 @@ Añade a `.vscode/mcp.json`. VS Code pide el token una vez y lo guarda de forma 
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
 }
@@ -205,11 +181,11 @@ Añade a `~/.codex/config.toml`:
 [mcp_servers.pulso]
 command = "npx"
 args = ["-y", "@vdymirlabs/pulso-mcp@0.9.1"]
-env = { PULSO_URL = "https://pulso.example.com" }
+env = { PULSO_URL = "https://pulso.example.invalid" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` reenvía `PULSO_API_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
+`env_vars` reenvía `PULSO_API_TOKEN` desde tu shell, así el token no queda en el archivo. También puedes ejecutar `codex mcp add pulso --env PULSO_URL=https://pulso.example.invalid -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
 
 ## Desarrollo
 

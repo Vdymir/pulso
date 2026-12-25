@@ -1,5 +1,7 @@
 # Platform SDKs and typed events
 
+English · [Español](platforms.es.md) · [SDK reference](sdk.md) · [Surveys](surveys.md)
+
 All clients use [Protocol v1](../protocol/README.md). Start with a test app and a public key. Use HTTPS and separate keys for different environments. Open SDK Health in the app dashboard to inspect delivery by client and version. Ingestion counters describe requests reaching the server. Offline queues remain invisible until they connect.
 
 | Target                           | Integration                                                                                                                     |

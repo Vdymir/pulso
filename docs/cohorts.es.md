@@ -62,7 +62,7 @@ Los miembros llegan ordenados por actividad más reciente. Devuelve `nextCursor`
 
 - Hasta 100 cohortes por app, 10 condiciones por cohorte, ventanas de 1 a 365 días y páginas de hasta 100 miembros.
 - Cada condición se ejecuta como una consulta indexada sobre su ventana de tiempo en esa app, así que calcular una cohorte cuesta lo mismo que un informe del panel. En una base de pruebas con 1 millón de eventos y 50.000 usuarios, una cohorte de cinco condiciones devuelve su tamaño y su primera página en menos de medio segundo.
-- Crear, cambiar y borrar cohortes queda en el [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad) como `cohort.create`, `cohort.update` y `cohort.delete`, con los tipos de condición pero nunca los valores por los que filtras.
+- Crear, cambiar y borrar cohortes queda en el [registro de actividad](audit-log.es.md) como `cohort.create`, `cohort.update` y `cohort.delete`, con los tipos de condición pero nunca los valores por los que filtras.
 
 ## Privacidad
 

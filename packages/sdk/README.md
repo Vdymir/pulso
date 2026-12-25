@@ -35,7 +35,7 @@ You can also let the CLI detect your package manager, install the packages and w
    import { createPulso } from "@vdymirlabs/pulso";
 
    export const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      app: { version: "1.4.0", buildNumber: "42" }, // lets crash reports match the exact build
      defaults: { "new-paywall": "control" }, // local flag values until the server answers
@@ -46,7 +46,7 @@ You can also let the CLI detect your package manager, install the packages and w
 
    ```ts
    const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      consent: { analytics: false, performance: false, crashes: true },
    });
@@ -112,7 +112,7 @@ declare module "@vdymirlabs/pulso" {
 }
 
 export const pulso = createPulso<RegisteredFlags>({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   defaults: { "new-paywall": "control" },
 });
@@ -154,7 +154,7 @@ On the web the client also collects Web Vitals (LCP, INP, CLS, FCP and TTFB). Pe
 
 ```ts
 createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   performance: {
     instrumentFetch: true, // record every fetch as an http.request span, except Pulso's own traffic
@@ -223,14 +223,14 @@ Autocaptured events follow analytics consent, sampling and `beforeSend`. See [Au
 import { createTypedPulso, forEnvironment } from "@vdymirlabs/pulso";
 
 type Events = { paywall_viewed: { source: "home" | "settings" } };
-const typed = createTypedPulso<Events>({ endpoint: "https://pulso.example.com", publicKey: "pk_demo" });
+const typed = createTypedPulso<Events>({ endpoint: "https://pulso.example.invalid", publicKey: "pk_demo" });
 typed.track("paywall_viewed", { source: "home" });
 
 // One app and public key per environment
 const env = forEnvironment(
   "staging",
   { dev: "pk_demo_dev", staging: "pk_demo_staging", prod: "pk_demo" },
-  { endpoint: "https://pulso.example.com" },
+  { endpoint: "https://pulso.example.invalid" },
 );
 ```
 
@@ -244,7 +244,7 @@ import { AppState, Platform } from "react-native";
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   storage: AsyncStorage, // or mmkvStorage(mmkv) for synchronous writes
   appState: AppState,

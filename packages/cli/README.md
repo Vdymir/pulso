@@ -40,7 +40,7 @@ pulso init
 2. **Initialize your app.** In the directory that contains your app's `package.json`:
 
    ```sh
-   npx @vdymirlabs/pulso-cli init --endpoint https://pulso.example.com --key pk_demo --test
+   npx @vdymirlabs/pulso-cli init --endpoint https://pulso.example.invalid --key pk_demo --test
    ```
 
    Without `--endpoint` or `--key`, the CLI prompts for them. Add `--dry-run` first to preview what it would install and write.
@@ -50,7 +50,7 @@ pulso init
    ```ts
    import { createPulso } from "@vdymirlabs/pulso";
    export const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
    });
    ```
@@ -62,19 +62,19 @@ pulso init
 
    ```sh
    # JavaScript bundle (React Native, Expo, web)
-   npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
+   npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.invalid \
      --app APP_ID --release 1.4.0 --platform ios --file main.jsbundle --map ./main.jsbundle.map
 
    # Android: after assembleRelease or bundleRelease
-   npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.com \
+   npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.invalid \
      --app APP_ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt
 
    # iOS / macOS: a .dSYM, a folder of them or one DWARF file
-   npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.com \
+   npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.invalid \
      --app APP_ID --file build/MyApp.xcarchive/dSYMs
 
    # Flutter (--split-debug-info) and Android NDK libraries: one ELF file or a folder
-   npx @vdymirlabs/pulso-cli upload-symbols --endpoint https://pulso.example.com \
+   npx @vdymirlabs/pulso-cli upload-symbols --endpoint https://pulso.example.invalid \
      --app APP_ID --file build/symbols
    ```
 
@@ -191,13 +191,13 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
   ```yaml
   - name: Upload R8 mapping
     run: >-
-      npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.com --app APP_ID
+      npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.invalid --app APP_ID
       --release "$VERSION_NAME" --build "$VERSION_CODE" --file app/build/outputs/mapping/release/mapping.txt
     env:
       PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
 
   - name: Upload dSYMs
-    run: npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.com --app APP_ID --file build/MyApp.xcarchive/dSYMs
+    run: npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.invalid --app APP_ID --file build/MyApp.xcarchive/dSYMs
     env:
       PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
   ```

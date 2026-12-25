@@ -1,6 +1,6 @@
 # Ingresos
 
-[English](revenue.md) · Español · [Conectar RevenueCat](integraciones.md#revenuecat) · [Cohortes](cohorts.es.md)
+[English](revenue.md) · Español · [Conectar RevenueCat](integrations.es.md#revenuecat) · [Cohortes](cohorts.es.md)
 
 La pestaña **Ingresos** muestra lo que RevenueCat envía por su webhook: ventas brutas, reembolsos, ingresos netos, ganancia estimada, MRR, suscripciones, pruebas gratuitas, bajas e ingresos por producto, tienda, país y plataforma. Los precios están en USD. Los reembolsos cuentan como ingresos negativos y los eventos de sandbox quedan fuera salvo que los incluyas. Para conectar RevenueCat, consulta [Conectar RevenueCat](../README.es.md#conectar-revenuecat).
 

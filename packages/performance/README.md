@@ -30,7 +30,7 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-performance
    import { stalls } from "@vdymirlabs/pulso-performance";
 
    export const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      performance: { instrumentFetch: true, sampleRate: 0.2, tracePropagationTargets: ["https://example.invalid"] },
      integrations: [stalls({ appState: AppState, threshold: 500 })],
@@ -91,7 +91,7 @@ import { createPulso } from "@vdymirlabs/pulso";
 import { instrumentFetch, observeWebVitals } from "@vdymirlabs/pulso-performance";
 
 const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   performance: { webVitals: false, tracePropagationTargets: ["https://example.invalid"] },
 });
@@ -102,7 +102,7 @@ const stopVitals = observeWebVitals((name, value, unit) => pulso.recordMetric(na
 // Wraps global fetch and skips URLs that start with the first argument. The optional tracer
 // records an http.request span and adds its headers (traceparent for listed origins).
 const stopFetch = instrumentFetch(
-  "https://pulso.example.com",
+  "https://pulso.example.invalid",
   ({ method, host, path, status, durationMs }) => console.debug(method, host, path, status, durationMs),
   (method, url) => pulso.startRequest(method, url),
 );

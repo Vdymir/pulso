@@ -188,7 +188,7 @@ Cómo se comportan los SDK:
 - Las respuestas forman parte de la [exportación y el borrado](privacy.es.md#solicitudes-de-acceso-portabilidad-y-supresión) de cada usuario, y el plazo de conservación de analítica de la app (`analyticsDays`) las borra igual que los eventos.
 - Las respuestas nunca se adjuntan a los informes de errores.
 - Los resultados muestran las respuestas de texto con su fecha, plataforma y versión, nunca el ID de usuario.
-- Crear, cambiar, empezar, detener y borrar encuestas queda en el [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad) como `survey.create`, `survey.update`, `survey.start`, `survey.stop` y `survey.delete`, con el nombre, el estado y el número de preguntas, pero nunca las preguntas ni las respuestas.
+- Crear, cambiar, empezar, detener y borrar encuestas queda en el [registro de actividad](audit-log.es.md) como `survey.create`, `survey.update`, `survey.start`, `survey.stop` y `survey.delete`, con el nombre, el estado y el número de preguntas, pero nunca las preguntas ni las respuestas.
 
 ## Límites
 
