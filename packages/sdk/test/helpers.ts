@@ -8,7 +8,7 @@ export interface Call {
   body: any;
 }
 
-/** Servidor falso: `handler` decide la respuesta por ruta. */
+/** Fake server: `handler` decides the response for each path. */
 export const fakeServer = (
   handler: (path: string, body: any) => { status?: number; json?: unknown; text?: string } | "network-error" = () => ({
     json: { ok: true },

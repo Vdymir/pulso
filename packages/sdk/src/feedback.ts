@@ -5,11 +5,11 @@ import type { FeedbackKind, FeedbackPayload, FeedbackResult, Props, StorageAdapt
 import { backoff, randomId, unref } from "./util.js";
 
 const MAX_QUEUE = 5;
-/** Si un envío encolado pasa de ~1 MB se descarta la captura (el storage móvil es pequeño). */
+/** A queued submission over ~1 MB drops its screenshot, because mobile storage is small. */
 const MAX_QUEUED_BYTES = 1_000_000;
 const RETRY_MS = 60_000;
 const RETRY_MAX_MS = 30 * 60_000;
-/** Tras tantos timeouts (subida lenta, no falta de red) se reintenta sin la captura. */
+/** After this many timeouts (a slow upload, not a missing network), it retries without the screenshot. */
 const ATTEMPTS_WITH_SCREENSHOT = 3;
 
 export interface FeedbackBody {
@@ -81,7 +81,7 @@ export const createFeedback = (opts: {
     );
   };
 
-  /** Reintenta en orden; se detiene en el primer fallo de red. */
+  /** Retries in order and stops at the first network failure. */
   const flush = (): Promise<void> => {
     if (inflight) return inflight;
     if (timer) clearTimeout(timer);
@@ -157,7 +157,7 @@ export const createFeedback = (opts: {
     async submit(body: FeedbackBody): Promise<FeedbackResult> {
       try {
         const { id } = await post(body);
-        if (queue.length > 0) void flush(); // hay red: se aprovecha para vaciar la cola
+        if (queue.length > 0) void flush(); // the network works: use it to empty the queue
         return { queued: false, id };
       } catch (e) {
         if (!(e instanceof RetryableError)) throw e;

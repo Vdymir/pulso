@@ -16,7 +16,7 @@ export type Flags = Record<string, FlagValue>;
  * }
  */
 // Apps extend this interface through declaration merging.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- it is empty so that apps can add their flags
 export interface Register {}
 
 export type RegisteredFlags = Register extends { flags: infer F extends Flags } ? F : Flags;
@@ -62,7 +62,7 @@ export interface AppInfo {
   channel?: string | null;
 }
 
-// ───────────────────────── Eventos (formato de red) ─────────────────────────
+// ───────────────────────── Events (wire format) ─────────────────────────
 
 export type Props = Record<string, unknown>;
 export type Attrs = Record<string, string | number | boolean>;
@@ -224,7 +224,7 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   /** Flag refresh interval in milliseconds. Defaults to five minutes. Zero disables polling. */
   refreshIntervalMs?: number;
 
-  // Analítica y sesiones
+  // Analytics and sessions
   /** Set to false to disable analytics, sessions and performance. */
   analytics?: boolean;
   excludeScreens?: readonly string[];
@@ -319,7 +319,7 @@ export type SurveyAnswers = Record<string, SurveyAnswer>;
  */
 export type SurveyOutcomeStatus = "sent" | "queued" | "dropped" | "ignored";
 
-// ───────────────────────── Cliente ─────────────────────────
+// ───────────────────────── Client ─────────────────────────
 
 /** A client with any flag registry, for helpers that accept every client. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- flag registries are invariant, so only any accepts every client

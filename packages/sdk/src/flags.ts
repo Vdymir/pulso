@@ -13,7 +13,7 @@ export interface FlagContext {
 
 const own = (record: Flags, key: string): FlagValue | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
 
-/** Valor de un flag: `fallback` explícito o el de `defaults`; si el tipo remoto no coincide, el fallback. */
+/** A flag's value, or the explicit `fallback` or default when it is missing or the remote type does not match. */
 export const readFlag = (flags: Flags, defaults: Flags, key: string, fallback?: FlagValue): FlagValue | undefined => {
   const fb = fallback === undefined ? own(defaults, key) : fallback;
   const value = own(flags, key);
@@ -84,8 +84,8 @@ export const createFlagStore = (opts: {
   };
 
   /**
-   * Una petición por contexto; si el contexto cambia a mitad, se encadena otra. Espera a `ready`
-   * para que el contexto ya incluya el id anónimo guardado.
+   * One request per context. If the context changes meanwhile, another one follows. It waits for `ready`
+   * so that the context already includes the stored anonymous ID.
    */
   const refresh = async (): Promise<void> => {
     await opts.ready();

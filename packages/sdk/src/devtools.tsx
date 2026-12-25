@@ -36,7 +36,7 @@ export function Debugger({ client, language = "en" }: { client: AnyPulsoClient; 
                 const next = JSON.parse(prompt(tr("JSON value", "Valor JSON"), JSON.stringify(v)) ?? "null");
                 if (typeof next === typeof v) client.simulateFlag?.(k, next);
               } catch {
-                /* Cancelado o valor inválido */
+                /* Canceled or invalid value */
               }
             }}
           >

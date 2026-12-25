@@ -83,7 +83,7 @@ export function createExpoPulso(options) {
   return client;
 }
 
-// El cliente vive fuera del árbol para sobrevivir a remontajes de React.
+// The client lives outside the tree so that it survives React remounts.
 const tracking = new WeakMap();
 export function PulsoProvider({ client, children, autoTrack, apiKey, endpoint, options }) {
   const [owned, setOwned] = useState(null);

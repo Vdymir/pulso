@@ -8,9 +8,9 @@ import { readJson, type Writer } from "./storage.js";
 export interface QueueOptions<T extends { id: string }> {
   storage: StorageAdapter;
   writer: Writer;
-  /** Clave de la cola persistida. */
+  /** Key of the persisted queue. */
   key: string;
-  /** Clave para escrituras de emergencia antes de cargar (crash al arrancar). */
+  /** Key for emergency writes before loading (a crash at startup). */
   emergencyKey: string;
   maxItems: number;
   batchSize: number;
@@ -18,12 +18,12 @@ export interface QueueOptions<T extends { id: string }> {
   persistDelayMs: number;
   retryBaseMs: number;
   retryMaxMs: number;
-  /** `fetch` con keepalive rechaza cuerpos de más de 64 KiB: se deja margen. */
+  /** `fetch` with keepalive rejects bodies over 64 KiB, so this leaves some margin. */
   keepaliveMaxBytes: number;
   send: (batch: T[], keepalive: boolean) => Promise<SendResult>;
-  /** Al desbordar se descarta primero el elemento más antiguo de menor prioridad. */
+  /** On overflow, the oldest item with the lowest priority is dropped first. */
   priority?: (item: T) => number;
-  /** Se aplica a los elementos restaurados del disco (p. ej. completar el sessionId). */
+  /** Applied to items restored from disk (for example, to complete the sessionId). */
   restore?: (item: T) => T | null;
   log: (...args: unknown[]) => void;
   /** Milliseconds during which the server asked not to be sent anything, or 0. */
@@ -31,11 +31,11 @@ export interface QueueOptions<T extends { id: string }> {
 }
 
 /**
- * Cola persistente con envío en lotes:
- *  - sobrevive a reinicios (se guarda agrupando escrituras) y a crashes (`push(…, { urgent })`)
- *  - un solo envío a la vez; lo que llega durante el envío va en el siguiente lote
- *  - reintentos con backoff exponencial y jitter
- *  - un 400/413/422 se reintenta elemento a elemento para descartar solo los inválidos
+ * Persistent queue that sends in batches:
+ *  - survives restarts (writes are grouped) and crashes (`push(…, { urgent })`)
+ *  - one delivery at a time; items that arrive meanwhile go in the next batch
+ *  - retries with exponential backoff and jitter
+ *  - a 400, 413 or 422 is retried item by item, to drop only the invalid ones
  */
 export class PersistentQueue<T extends { id: string }> {
   private items: T[] = [];
@@ -77,7 +77,7 @@ export class PersistentQueue<T extends { id: string }> {
 
   private loading: Promise<void> | null = null;
 
-  /** Mezcla lo guardado en disco con lo que llegó antes de cargar. Nunca falla. */
+  /** Merges what is on disk with what arrived before loading. Never fails. */
   load(): Promise<void> {
     this.loading ??= this.doLoad();
     return this.loading;
@@ -221,12 +221,12 @@ export class PersistentQueue<T extends { id: string }> {
     } else this.schedule();
   }
 
-  /** Modifica en memoria los elementos que cumplan `match` (p. ej. asignar sessionId). */
+  /** Changes the items in memory (for example, to assign a sessionId). */
   patch(fn: (item: T) => T): void {
     this.items = this.items.map((item) => (this.sending.has(item) ? item : fn(item)));
   }
 
-  /** Borra (memoria y disco) los elementos que cumplan `match`; sin argumento, todos. */
+  /** Deletes the items that match from memory and disk; without an argument, all of them. */
   clear(match: (item: T) => boolean = () => true): void {
     this.items = this.items.filter((item) => !match(item));
     this.carry = this.carry.filter((item) => !match(item));
@@ -238,7 +238,7 @@ export class PersistentQueue<T extends { id: string }> {
     void this.persist();
   }
 
-  /** Mientras está en pausa no envía (sigue aceptando y guardando). */
+  /** While paused it does not send, but it keeps accepting and saving items. */
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!paused && this.items.length > 0) this.schedule();
@@ -258,7 +258,7 @@ export class PersistentQueue<T extends { id: string }> {
       if (this.items.length > 0) this.schedule(hold);
       return keepalive ? Promise.resolve() : this.persist();
     }
-    // Al cerrar la página no se espera a nada: se guarda ya y se envía lo que no esté en vuelo.
+    // When the page closes there is no time to wait: save now and send what is not already in flight.
     if (keepalive) {
       this.persistNow();
       if (!this.loaded) return Promise.resolve();
@@ -269,8 +269,8 @@ export class PersistentQueue<T extends { id: string }> {
       });
     }
     if (this.inflight) return this.inflight;
-    // Antes de cargar no se envía (los eventos aún no tienen el contexto completo, p. ej. el id
-    // anónimo): lo urgente ya está a salvo en disco y se enviará en cuanto cargue.
+    // Nothing is sent before loading, because events lack part of their context (for example, the
+    // anonymous ID). Urgent items are already safe on disk and go out as soon as it loads.
     if (!this.loading) {
       this.schedule();
       return Promise.resolve();
@@ -328,13 +328,13 @@ export class PersistentQueue<T extends { id: string }> {
     }
   }
 
-  /** Hasta cargar, escribir la cola sobrescribiría la guardada: `load` persiste al final. */
+  /** Until it loads, writing the queue would overwrite the stored one: `load` persists at the end. */
   private persist(): Promise<void> {
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = null;
     if (!this.loaded) return Promise.resolve();
     if (this.incompleteRead) {
-      // El índice anterior es la única referencia a bloques temporalmente inaccesibles.
+      // The previous index is the only reference to blocks that are temporarily unreadable.
       // Nothing urgent is pending here: until the emergency read answers (and writes the copy itself),
       // writing would replace a copy this run has not read.
       if (this.emergencyKnown) this.writeEmergency();
@@ -362,7 +362,7 @@ export class PersistentQueue<T extends { id: string }> {
         for (const b of next) if (!this.blocks.includes(b)) await remove(b.key);
         return;
       }
-      // Publicar el índice sólo después de escribir todos sus bloques.
+      // Publish the index only after writing all its blocks.
       await storage.setItem(key, JSON.stringify({ blocks: next.map((b) => b.key) }));
       const prev = this.blocks;
       this.blocks = next;
@@ -385,7 +385,7 @@ export class PersistentQueue<T extends { id: string }> {
     );
   }
 
-  /** Escritura síncrona: un crash puede matar el proceso en cuanto vuelve el handler. */
+  /** Synchronous write: a crash can kill the process as soon as the handler returns. */
   private persistNow(): void {
     this.generation++;
     this.wroteEmergency = true;
@@ -441,7 +441,7 @@ export class PersistentQueue<T extends { id: string }> {
     }
   }
 
-  /** Devuelve false si toca reintentar más tarde. */
+  /** Returns false when it must retry later. */
   private async sendAll(keepalive: boolean): Promise<boolean> {
     const pending = new Set(this.items);
     const active = () => !this.closed && !this.paused;

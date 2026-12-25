@@ -7,8 +7,8 @@ type Report = (name: string, value: number, unit: "ms" | "score") => void;
 type Entry = Record<string, any>;
 
 /**
- * Web Vitals sin dependencias (aproximación fiel a la librería `web-vitals`):
- * FCP y TTFB al cargar; LCP, CLS e INP al ocultar la página por primera vez.
+ * Web Vitals without dependencies (a close approximation of the `web-vitals` library):
+ * FCP and TTFB on load; LCP, CLS and INP when the page is hidden for the first time.
  */
 export const observeWebVitals = (report: Report): (() => void) => {
   const g = runtimeGlobals();
@@ -26,7 +26,7 @@ export const observeWebVitals = (report: Report): (() => void) => {
       po.observe({ type, buffered: true, ...extra });
       observers.push(po);
     } catch {
-      // tipo no soportado en este navegador
+      // type not supported in this browser
     }
   };
 
@@ -45,7 +45,7 @@ export const observeWebVitals = (report: Report): (() => void) => {
   });
   observe("layout-shift", (e) => {
     if (e.hadRecentInput) return;
-    // Ventanas de sesión: <1 s entre cambios y <5 s en total; CLS es la peor ventana.
+    // Session windows: <1 s between shifts and <5 s in total. CLS is the worst window.
     if (windowValue > 0 && e.startTime - windowLast < 1000 && e.startTime - windowFirst < 5000) {
       windowValue += e.value;
     } else {
@@ -142,7 +142,7 @@ export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) 
         traced?.end(status);
         onRequest({ method, ...normalizeUrl(url), status, durationMs: monotonic() - start });
       } catch {
-        // la medición nunca rompe la petición
+        // measuring never breaks the request
       }
     };
     try {
