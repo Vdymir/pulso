@@ -1,0 +1,43 @@
+package dev.pulso.shared
+
+import kotlinx.serialization.json.*
+
+// Removes identifiers from screen names, and secrets and personal data from everything the SDK records.
+
+private val secret =
+    Regex(
+        "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
+        RegexOption.IGNORE_CASE,
+    )
+private val emailPattern = Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
+private val bearer = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
+private val querySecret =
+    Regex("""([?&](?:token|key|password|secret)=)[^&\s]+""", RegexOption.IGNORE_CASE)
+private val routeId = Regex("[0-9]+|[a-fA-F0-9-]{32,36}")
+private val identifiers = setOf("id", "userId", "anonymousId", "externalId", "sessionId")
+
+internal fun Pulso.route(name: String): String? {
+    if (name in excludeScreens) return null
+    val normalized =
+        name.substringBefore('?').substringBefore('#').split('/').joinToString("/") {
+            if (routeId.matches(it)) "[id]" else it
+        }
+    return normalized.takeIf { it.isNotBlank() && it !in excludeScreens }
+}
+
+private fun redactText(value: String) =
+    querySecret.replace(
+        bearer.replace(emailPattern.replace(value, "[email]"), "Bearer [redacted]")
+    ) {
+        it.groupValues[1] + "[redacted]"
+    }
+
+internal fun redact(value: JsonElement, key: String = ""): JsonElement =
+    when {
+        secret.containsMatchIn(key) -> JsonPrimitive("[redacted]")
+        value is JsonObject -> JsonObject(value.mapValues { (k, v) -> redact(v, k) })
+        value is JsonArray -> JsonArray(value.map { redact(it) })
+        value is JsonPrimitive && value.isString && key !in identifiers ->
+            JsonPrimitive(redactText(value.content))
+        else -> value
+    }
