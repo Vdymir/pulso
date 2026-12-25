@@ -3,7 +3,7 @@ import type { Principal } from "./access.ts";
 /**
  * Dashboard queries in worker threads. SQLite runs a query on the thread that asks for it, so a report over
  * millions of events would hold back every SDK that is sending data at that moment. Routes marked `heavy` in
- * app.ts are answered by a worker with its own read-only connection. In WAL mode it reads while the server writes,
+ * routes/ are answered by a worker with its own read-only connection. In WAL mode it reads while the server writes,
  * and sees everything committed before the query began.
  */
 

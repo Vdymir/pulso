@@ -50,6 +50,8 @@ export function select(paths, full = false) {
     // The server tests drive the CLI's debug file uploads end to end.
     else if (path.startsWith("packages/cli/")) jobs.add("sdk").add("server");
     else if (path.startsWith("apps/server/") && path !== "apps/server/src/protocol.ts") {
+      // The same dashboard test reads the actions that the routes record.
+      if (path.startsWith("apps/server/src/routes/")) jobs.add("dashboard");
       jobs.add("server");
       jobs.add("protocol");
     } else if (/^(packages\/|examples\/(expo|react-web)\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");

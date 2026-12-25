@@ -39,7 +39,7 @@ const zDrop = (goodA: number, totalA: number, goodB: number, totalB: number) => 
   return (pa - pb) / se;
 };
 
-interface Release {
+export interface Release {
   version: string;
   firstSeen: number | null;
   lastSeen: number | null;

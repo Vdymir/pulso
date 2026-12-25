@@ -1,0 +1,35 @@
+import type { Destination, Fetch } from "./alerts.ts";
+import type { BackupStatus } from "./backup.ts";
+import type { Toolchain } from "./native.ts";
+import type { QueryRunner } from "./queries.ts";
+
+export interface Config {
+  adminToken: string;
+  /** Public server URL, used to show the RevenueCat webhook URL and to mark session cookies Secure over HTTPS. */
+  publicUrl: string;
+  /** Clock for sessions, invites and tokens. Injected by tests. */
+  now?: () => number;
+  /** Where ADMIN_TOKEN came from, for the Security Center. */
+  adminTokenSource?: "env" | "file" | "temporary";
+  /**
+   * Behind one reverse proxy that appends to X-Forwarded-For, take the client address from its last entry.
+   * Leave it off when clients reach Pulso directly: they could forge the header.
+   */
+  trustProxy?: boolean;
+  /** Outbound alert destinations from PULSO_ALERT_DESTINATIONS. Only their ID, name and type reach the API. */
+  alertDestinations?: readonly Destination[];
+  /** HTTP client for outbound alerts. Injected by tests so nothing is really sent. */
+  alertFetch?: Fetch;
+  /** Native symbolication tools (see native.ts resolveToolchain). Without them native stacks stay as sent. */
+  toolchain?: Toolchain;
+  /** Private directory for the debug files the tools read (PULSO_SYMBOL_CACHE_DIR). Defaults to a temporary one. */
+  symbolCacheDir?: string;
+  /** State of the scheduled backups, for the Security Center. Without it they count as off. */
+  backupStatus?: () => BackupStatus;
+  /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */
+  ingestLimit?: number | null;
+  /** Runs heavy routes on other threads (see queries.ts). Without it they run here, as in tests. */
+  queries?: QueryRunner;
+  /** Set in query workers, whose connection cannot write. */
+  readOnly?: boolean;
+}

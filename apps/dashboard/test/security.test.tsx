@@ -233,8 +233,8 @@ it.each<[string, AuditEntry["details"], string]>([
 
 it("has a sentence for every action the server records", async () => {
   const server = new URL("../../server/src/", import.meta.url).pathname;
-  const actions = new Set(["survey.start", "survey.stop"]); // app.ts builds these two from a list
-  for await (const file of new Bun.Glob("*.ts").scan(server))
+  const actions = new Set(["survey.start", "survey.stop"]); // routes/surveys.ts builds these two from a list
+  for await (const file of new Bun.Glob("**/*.ts").scan(server))
     for (const [, action] of (await Bun.file(server + file).text()).matchAll(/\b(?:audit|action): "([a-z]+\.[a-z_]+)"/g))
       actions.add(action!);
   expect(actions.size).toBeGreaterThan(40);
