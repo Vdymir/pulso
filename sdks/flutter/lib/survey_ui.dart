@@ -13,6 +13,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'pulso_sdk.dart';
 
+part 'src/survey_labels.dart';
+part 'src/survey_text_limit.dart';
+
 /// How a survey form ended: [PulsoSurveyCompleted] or [PulsoSurveyDismissed].
 sealed class PulsoSurveyOutcome {
   const PulsoSurveyOutcome();
@@ -27,70 +30,6 @@ final class PulsoSurveyCompleted extends PulsoSurveyOutcome {
 /// The person closed the survey without submitting it.
 final class PulsoSurveyDismissed extends PulsoSurveyOutcome {
   const PulsoSurveyDismissed();
-}
-
-/// Texts of the survey form. Start from [english] or [spanish] and replace any of them with
-/// [copyWith]. Survey names, prompts, choices and scale labels come from the dashboard.
-@immutable
-class PulsoSurveyLabels {
-  final String submit, dismiss, required, requiredError, textPlaceholder, multipleHint;
-
-  /// Accessibility label of a scale value, such as "4 of 5".
-  final String Function(int value, int max) scaleValue;
-
-  const PulsoSurveyLabels(
-      {required this.submit,
-      required this.dismiss,
-      required this.required,
-      required this.requiredError,
-      required this.textPlaceholder,
-      required this.multipleHint,
-      required this.scaleValue});
-
-  static String _englishScale(int value, int max) => '$value of $max';
-  static String _spanishScale(int value, int max) => '$value de $max';
-
-  static const english = PulsoSurveyLabels(
-      submit: 'Submit',
-      dismiss: 'Not now',
-      required: 'Required',
-      requiredError: 'Please answer this question.',
-      textPlaceholder: 'Your answer',
-      multipleHint: 'Select all that apply.',
-      scaleValue: _englishScale);
-
-  static const spanish = PulsoSurveyLabels(
-      submit: 'Enviar',
-      dismiss: 'Ahora no',
-      required: 'Obligatoria',
-      requiredError: 'Responde esta pregunta.',
-      textPlaceholder: 'Tu respuesta',
-      multipleHint: 'Elige todas las que apliquen.',
-      scaleValue: _spanishScale);
-
-  /// [spanish] for a Spanish locale, [english] otherwise.
-  static PulsoSurveyLabels forLocale(ui.Locale locale) => locale.languageCode == 'es' ? spanish : english;
-
-  /// The labels for the app's locale where [context] is, or the device's when the app has none.
-  static PulsoSurveyLabels of(BuildContext context) =>
-      forLocale(Localizations.maybeLocaleOf(context) ?? ui.PlatformDispatcher.instance.locale);
-
-  PulsoSurveyLabels copyWith(
-          {String? submit,
-          String? dismiss,
-          String? required,
-          String? requiredError,
-          String? textPlaceholder,
-          String? multipleHint,
-          String Function(int value, int max)? scaleValue}) =>
-      PulsoSurveyLabels(
-          submit: submit ?? this.submit,
-          dismiss: dismiss ?? this.dismiss,
-          required: required ?? this.required,
-          requiredError: requiredError ?? this.requiredError,
-          textPlaceholder: textPlaceholder ?? this.textPlaceholder,
-          multipleHint: multipleHint ?? this.multipleHint,
-          scaleValue: scaleValue ?? this.scaleValue);
 }
 
 /// Opens [survey] in a modal bottom sheet and returns how it ended. Closing the sheet without
@@ -531,48 +470,4 @@ class _PulsoSurveyFormState extends State<PulsoSurveyForm> {
           onChanged: (_) => _changed(q.id, () {}),
         ),
       );
-}
-
-/// The longest start of [text] with at most [max] UTF-16 code units that doesn't split a character.
-///
-/// Dart strings count UTF-16 code units like the server does, so an emoji counts as 2 or more.
-String _clipUtf16(String text, int max) {
-  if (text.length <= max) return text;
-  var end = 0;
-  for (final character in text.characters) {
-    if (end + character.length > max) break;
-    end += character.length;
-  }
-  return text.substring(0, end);
-}
-
-/// Limits a field to [max] UTF-16 code units, the unit the server counts.
-///
-/// [LengthLimitingTextInputFormatter] counts characters (grapheme clusters) instead, so a text full of
-/// emoji could pass the field and then be rejected by the server.
-class _Utf16LengthFormatter extends TextInputFormatter {
-  final int max;
-  const _Utf16LengthFormatter(this.max);
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    if (newValue.text.length <= max) return newValue;
-    // A full field (no room for one more emoji) keeps its text instead of losing its end to the new input.
-    if (oldValue.text.length <= max && oldValue.text.length > max - 2 && oldValue.selection.isCollapsed) {
-      return oldValue;
-    }
-    final text = _clipUtf16(newValue.text, max);
-    int clamp(int offset) => offset < text.length ? offset : text.length;
-    final composing = newValue.composing;
-    return TextEditingValue(
-      text: text,
-      selection: newValue.selection.copyWith(
-        baseOffset: clamp(newValue.selection.baseOffset),
-        extentOffset: clamp(newValue.selection.extentOffset),
-      ),
-      composing: !composing.isCollapsed && composing.start < text.length
-          ? TextRange(start: composing.start, end: clamp(composing.end))
-          : TextRange.empty,
-    );
-  }
 }
