@@ -4,7 +4,7 @@
 
 [English](README.md) · Español
 
-[SDK por plataforma y eventos tipados](docs/platforms.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Encuestas](docs/surveys.es.md) · [Ingresos y LTV](docs/revenue.es.md) · [Comprobación del plan de tracking](docs/tracking-plan.es.md)
+[SDK por plataforma y eventos tipados](docs/platforms.es.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Encuestas](docs/surveys.es.md) · [Ingresos y LTV](docs/revenue.es.md) · [Comprobación del plan de tracking](docs/tracking-plan.es.md)
 
 Plataforma propia para medir tus apps: **analítica, sesiones, rendimiento, errores, feature flags,
 feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada app.
@@ -70,11 +70,11 @@ Una sola imagen (API + panel) con los datos en un volumen. Sirve en cualquier si
 persistente (Railway, Fly.io, un VPS…). Ponlo detrás de HTTPS: RevenueCat y los navegadores lo exigen.
 Haz copias de seguridad de la base de datos y elige [plazos de conservación](docs/privacy.es.md#conservación) para cada app.
 
-Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita a tu equipo como miembros con roles y da al servidor MCP y a CI sus propios tokens de API con alcances limitados, como se explica en [Acceso del equipo](apps/website/src/content/docs/es/docs/deploy.md#acceso-del-equipo). En **Seguridad**, los administradores ven recomendaciones para el servidor y un registro de actividad con los inicios de sesión, los accesos denegados y los cambios, que se conserva 365 días. Consulta [Registro de actividad y Centro de seguridad](SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad). **Seguridad → Sistema** muestra el almacenamiento y el tráfico, y `/health` alimenta la comprobación de salud del contenedor: consulta [Salud y estado del sistema](apps/website/src/content/docs/es/docs/deploy.md#salud-y-estado-del-sistema). Nunca pongas un token en una app.
+Usa `ADMIN_TOKEN` solo para configurar Pulso y como acceso de emergencia. Invita a tu equipo como miembros con roles y da al servidor MCP y a CI sus propios tokens de API con alcances limitados, como se explica en [Acceso del equipo](apps/website/src/content/docs/es/docs/deploy.md#acceso-del-equipo). En **Seguridad**, los administradores ven recomendaciones para el servidor y un registro de actividad con los inicios de sesión, los accesos denegados y los cambios, que se conserva 365 días. Consulta [Registro de actividad](docs/audit-log.es.md) y [Centro de seguridad](docs/security-center.es.md). **Seguridad → Sistema** muestra el almacenamiento y el tráfico, y `/health` alimenta la comprobación de salud del contenedor: consulta [Salud y estado del sistema](apps/website/src/content/docs/es/docs/deploy.md#salud-y-estado-del-sistema). Nunca pongas un token en una app.
 
 ## Usar el SDK
 
-Consulta la [guía de integración modular](docs/integraciones.md) para instalar los paquetes de npm con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
+Consulta la [guía de integración modular](docs/integrations.es.md) para instalar los paquetes de npm con la CLI, configurar Expo Router, RevenueCat y experimentos, o subir mapas de código.
 
 ```ts
 import { createPulso } from "@vdymirlabs/pulso";
@@ -217,7 +217,7 @@ Antes de abrir un pull request, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
 
 - **Escala**: SQLite va bien para empezar (cientos de miles de eventos al día en un servidor
   modesto). Al crecer, mueve los eventos a ClickHouse o Postgres con TimescaleDB. Todo el SQL está
-  en `apps/server/src/db.ts`, `ingest.ts` y `metrics.ts`.
+  en `apps/server/src`.
 - **Simbolización** de JavaScript mediante mapas v3 planos. Los binarios nativos necesitan sus propias herramientas de símbolos.
 - **Días en UTC** en las series.
 - **Histórico de RevenueCat**: solo llega lo que pase después de configurar el webhook. Para

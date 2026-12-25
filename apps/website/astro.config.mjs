@@ -30,7 +30,16 @@ export default defineConfig({
         {
           label: "Operations",
           translations: { es: "Operación" },
-          items: ["docs/deploy", "docs/reference/alerts", "docs/reference/privacy", "docs/reference/security"],
+          items: [
+            "docs/deploy",
+            "docs/reference/alerts",
+            "docs/reference/digests",
+            "docs/reference/privacy",
+            "docs/reference/stored-data",
+            "docs/reference/security",
+            "docs/reference/audit-log",
+            "docs/reference/security-center",
+          ],
         },
       ],
       defaultLocale: "root",

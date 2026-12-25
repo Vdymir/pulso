@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const sources = {
   integrations: {
-    files: ["docs/integrations.md", "docs/integraciones.md"],
+    files: ["docs/integrations.md", "docs/integrations.es.md"],
     descriptions: [
       "Install Pulso in your app, configure Expo Router, link RevenueCat and measure performance and experiments.",
       "Instala Pulso en tu app, configura Expo Router, conecta RevenueCat y mide el rendimiento y los experimentos.",
@@ -39,6 +39,13 @@ const sources = {
       "Recibe alertas y resúmenes de Pulso en Slack, Microsoft Teams, Discord, email o un webhook cuando falla una app o cambian su uso o sus ingresos.",
     ],
   },
+  digests: {
+    files: ["docs/digests.md", "docs/digests.es.md"],
+    descriptions: [
+      "Send a daily or weekly summary of your app to Slack, Microsoft Teams, Discord, email or a webhook with Pulso digests.",
+      "Envía un resumen diario o semanal de tu app a Slack, Microsoft Teams, Discord, email o un webhook con los resúmenes de Pulso.",
+    ],
+  },
   privacy: {
     files: ["docs/privacy.md", "docs/privacy.es.md"],
     descriptions: [
@@ -46,11 +53,32 @@ const sources = {
       "Descubre qué guarda Pulso, cómo limpia los datos personales, cuánto conserva cada tipo de dato y cómo exportar o borrar los datos de un usuario.",
     ],
   },
+  "stored-data": {
+    files: ["docs/stored-data.md", "docs/stored-data.es.md"],
+    descriptions: [
+      "See every kind of data that Pulso stores about your apps and their users, and the setting that decides how long it is kept.",
+      "Consulta cada tipo de dato que Pulso guarda sobre tus apps y sus usuarios, y el ajuste que decide cuánto tiempo se conserva.",
+    ],
+  },
   security: {
     files: ["SECURITY.md", "SECURITY.es.md"],
     descriptions: [
-      "Learn how to report Pulso vulnerabilities privately, protect your deployment, review the audit log and verify releases.",
-      "Aprende a reportar vulnerabilidades de Pulso en privado, proteger tu instalación, revisar la actividad y verificar las versiones.",
+      "Learn how to report Pulso vulnerabilities privately, protect your deployment, choose public keys and verify releases.",
+      "Aprende a reportar vulnerabilidades de Pulso en privado, proteger tu instalación, usar las claves públicas y verificar las versiones.",
+    ],
+  },
+  "audit-log": {
+    files: ["docs/audit-log.md", "docs/audit-log.es.md"],
+    descriptions: [
+      "See what the Pulso audit log records, who can read it and how to query it with the API.",
+      "Consulta qué guarda el registro de actividad de Pulso, quién puede verlo y cómo leerlo con la API.",
+    ],
+  },
+  "security-center": {
+    files: ["docs/security-center.md", "docs/security-center.es.md"],
+    descriptions: [
+      "Understand each check of the Pulso Security Center, its levels and how to fix what it finds.",
+      "Entiende cada comprobación del Centro de seguridad de Pulso, sus niveles y cómo corregir lo que encuentra.",
     ],
   },
 };

@@ -266,4 +266,4 @@ Results look like this (shortened):
 
 - Up to 200 saved experiments per app and 10 variants per experiment.
 - Results read the app's exposure events for the run, as the quick comparison does, so opening an experiment costs about the same as one comparison. Each guardrail adds one read of the errors, sessions, perf or revenue of the run, limited to exposed users.
-- Creating, changing and deleting experiments is recorded in the [audit log](../SECURITY.md#audit-log-and-security-center) as `experiment.create`, `experiment.update` and `experiment.delete`, with the name, flag key, goal, status (and the previous status when it changes) and the number of variants.
+- Creating, changing and deleting experiments is recorded in the [audit log](audit-log.md) as `experiment.create`, `experiment.update` and `experiment.delete`, with the name, flag key, goal, status (and the previous status when it changes) and the number of variants.

@@ -1,6 +1,6 @@
 # Pulso integrations
 
-English · [Español](integraciones.md) · [SDK reference](sdk.md)
+English · [Español](integrations.es.md) · [SDK reference](sdk.md)
 
 ## Install
 

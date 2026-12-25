@@ -1,6 +1,6 @@
 # Experimentos
 
-[English](experiments.md) · Español · [Integraciones](integraciones.md)
+[English](experiments.md) · Español · [Integraciones](integrations.es.md)
 
 Un experimento en Pulso es un feature flag cuyos valores son variantes, un evento de **exposición** cada vez que un usuario ve de verdad una variante y un evento objetivo que cuenta como conversión. Abre **Experimentos** en una app para guardar un experimento, seguir cómo se reparten los usuarios expuestos entre las variantes y leer un veredicto que espera a que los datos sean suficientes.
 
@@ -266,4 +266,4 @@ Los resultados tienen esta forma (abreviada):
 
 - Hasta 200 experimentos guardados por app y 10 variantes por experimento.
 - Los resultados leen los eventos de exposición de la app durante la ejecución, igual que la comparación rápida, así que abrir un experimento cuesta lo mismo que una comparación. Cada métrica de protección añade una lectura de los errores, sesiones, medidas de rendimiento o ingresos de la ejecución, limitada a los usuarios expuestos.
-- Crear, cambiar y borrar experimentos queda en el [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad) como `experiment.create`, `experiment.update` y `experiment.delete`, con el nombre, la clave del flag, el objetivo, el estado (y el anterior cuando cambia) y el número de variantes.
+- Crear, cambiar y borrar experimentos queda en el [registro de actividad](audit-log.es.md) como `experiment.create`, `experiment.update` y `experiment.delete`, con el nombre, la clave del flag, el objetivo, el estado (y el anterior cuando cambia) y el número de variantes.

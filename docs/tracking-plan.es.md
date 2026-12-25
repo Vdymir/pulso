@@ -1,6 +1,6 @@
 # Comprobación del plan de tracking
 
-[English](tracking-plan.md) · Español · [SDKs por plataforma y eventos tipados](platforms.md#share-a-tracking-plan)
+[English](tracking-plan.md) · Español · [SDKs por plataforma y eventos tipados](platforms.es.md#compartir-un-plan-de-eventos)
 
 Un plan de tracking enumera los eventos propios que envía tu app y las propiedades de cada uno, en el formato de [events.json](../protocol/events.json) que también genera helpers tipados para cada SDK. El servidor puede comparar un plan con los eventos `track` que guardó para una app, para que veas qué se ha desviado antes de fiarte de un gráfico: eventos planificados que nunca llegaron, eventos que nadie planificó y propiedades que faltan, sobran o tienen otro tipo.
 

@@ -2,7 +2,7 @@
 
 [English](alerts.md) · Español · [Privacidad](privacy.es.md) · [Política de seguridad](../SECURITY.es.md)
 
-Pulso puede avisar a un webhook, a un canal de Slack, Microsoft Teams o Discord o a una dirección de email cuando algo va mal en una app, o cuando cambian su uso o sus ingresos. También puede enviar [resúmenes programados](#resúmenes-programados).
+Pulso puede avisar a un webhook, a un canal de Slack, Microsoft Teams o Discord o a una dirección de email cuando algo va mal en una app, o cuando cambian su uso o sus ingresos. También puede enviar [resúmenes programados](digests.es.md).
 
 | Regla                | Se dispara cuando                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -169,98 +169,6 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
 - Mientras una regla no se puede evaluar conserva su estado. Así, una regla `drops` disparada sigue así si, una semana después, su base es la propia caída; se recupera cuando las dos ventanas se pueden comparar otra vez.
 - Las apps que encolan datos sin conexión los entregan tarde, así que las ventanas muy cortas pueden leer de menos durante un rato.
 
-## Resúmenes programados
-
-Un resumen es un informe diario o semanal de las cifras principales de una app, enviado a los mismos destinos, para que el equipo vea cómo va sin abrir el panel. Quien tiene el permiso **manage** los crea en **Configuración › Alertas › Resúmenes**; una app puede tener hasta 10. Todo el que puede leer la app los ve.
-
-| Ajuste       | Notas                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| Nombre       | De 1 a 80 caracteres                                                                                      |
-| Destinos     | De 1 a 5                                                                                                  |
-| Frecuencia   | `daily` (diaria) o `weekly` (semanal)                                                                     |
-| Día          | Solo semanal: de 1 (lunes) a 7 (domingo)                                                                  |
-| Hora         | De 0 a 23, en el reloj de la zona horaria                                                                 |
-| Zona horaria | Un nombre IANA como `Europe/Madrid`. `UTC` por defecto. No se admiten desplazamientos fijos como `+02:00` |
-| Activado     | Un resumen en pausa no se envía                                                                           |
-
-### Qué dice un resumen
-
-Cubre el último día completo (diario) o los últimos 7 días completos (semanal) en su zona horaria, e indica las fechas y la zona. Cada cifra se compara con el mismo número de días anteriores:
-
-| Cifra                | Significado                                                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Usuarios activos     | Usuarios distintos con una sesión iniciada en el periodo, como en el panel                                                 |
-| Sesiones             | Sesiones iniciadas en el periodo                                                                                           |
-| Sesiones sin crashes | Porcentaje de esas sesiones sin crash. El cambio va en puntos porcentuales                                                 |
-| Nuevas incidencias   | Incidencias vistas por primera vez en el periodo, con las 3 que llegaron a más usuarios: tipo, título y número de usuarios |
-| Ingresos netos (USD) | Compras menos reembolsos de producción de RevenueCat. Se omite si la app no tiene datos de RevenueCat                      |
-| Eventos principales  | Los 5 nombres de evento más registrados (sin las vistas de pantalla)                                                       |
-
-El panel cuenta los días en UTC, así que un resumen en otra zona horaria puede diferir un poco.
-
-Un resumen dice **sin datos** en lugar de mostrar 0 %, y no da un cambio cuando no hay con qué comparar: la app no existía o aún no enviaba datos durante todo el periodo anterior, ese periodo estaba a cero, o una [retención de errores](privacy.es.md) de como mucho ambos periodos ya borró sus incidencias.
-
-### Reglas de programación
-
-- El primer resumen sale en la siguiente hora programada. Crear, editar o reanudar un resumen nunca envía uno pasado.
-- Hay un envío por resumen, destino y periodo, también tras reinicios. Pasa por la bandeja de salida descrita abajo, con los mismos reintentos.
-- Si el servidor estaba parado a la hora prevista, al volver envía el último resumen perdido si lleva menos de 24 horas de retraso. Si no, lo omite.
-- Los días en que cambia la hora, el día dura 23 o 25 horas. Una hora que no existe se adelanta lo que dura el salto, y de una hora que ocurre dos veces cuenta la primera: sigue saliendo exactamente un resumen.
-- El servidor calcula como mucho un resumen cada 30 segundos, así que varios a la misma hora salen un poco separados.
-
-**Enviar ahora** pone en cola el resumen actual, marcado como prueba. Comparte el límite de las notificaciones de prueba: 5 por destino cada 10 minutos.
-
-```sh
-curl -X POST https://pulso.example.invalid/api/apps/APP_ID/digests \
-  -H "authorization: Bearer $PULSO_TOKEN" \
-  -d '{"name":"Resumen del lunes","destinations":["slack-alerts"],"frequency":"weekly","weekday":1,"hour":9,"timeZone":"Europe/Madrid"}'
-```
-
-| Ruta                                           | Permiso  | Cuerpo                                                                           |
-| ---------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| `GET /api/apps/:appId/alerts`                  | `read`   | La respuesta incluye `digests`, cada uno con `nextRunAt` (null si está en pausa) |
-| `POST /api/apps/:appId/digests`                | `manage` | `{ name, destinations, frequency, weekday, hour, timeZone, enabled }`            |
-| `PUT /api/apps/:appId/digests/:digestId`       | `manage` | Igual que `POST`                                                                 |
-| `DELETE /api/apps/:appId/digests/:digestId`    | `manage` |                                                                                  |
-| `POST /api/apps/:appId/digests/:digestId/send` | `manage` |                                                                                  |
-
-Los cambios y «Enviar ahora» quedan en el registro como `digest.create`, `digest.update`, `digest.delete` y `digest.test`. Borrar un resumen elimina también sus notificaciones, pendientes y pasadas.
-
-### Webhooks de resúmenes
-
-Un resumen usa el mismo sobre y la misma firma que las alertas, con `kind` `digest`. `facts` lleva las cifras; `value`, `previous` y `change` son null cuando no se conocen, y `netRevenue` no aparece sin datos de RevenueCat:
-
-```json
-{
-  "type": "pulso.alert",
-  "version": 1,
-  "id": "delivery id",
-  "kind": "digest",
-  "app": { "id": "app id", "name": "Shop" },
-  "title": "[Shop] Resumen diario",
-  "text": "2026-06-09 (Europe/Madrid)\nCambios respecto al día anterior.\nUsuarios activos: 120 (+20 % desde 100)\n…",
-  "facts": {
-    "digestId": "…",
-    "frequency": "daily",
-    "timeZone": "Europe/Madrid",
-    "from": "2026-06-09",
-    "to": "2026-06-09",
-    "test": false,
-    "activeUsers": { "value": 120, "previous": 100, "change": 20 },
-    "sessions": { "value": 300, "previous": 316, "change": -5.1 },
-    "crashFreeSessions": { "value": 99.1, "previous": 98.8, "change": 0.3 },
-    "newIssues": { "value": 1, "previous": 0, "change": null },
-    "netRevenue": { "value": 42.5, "previous": null, "change": null },
-    "topIssues": [{ "type": "TypeError", "title": "Cannot read properties of undefined", "users": 4 }],
-    "topEvents": [{ "name": "checkout", "value": 30, "previous": 27, "change": 11.1 }]
-  },
-  "url": "https://pulso.example.invalid/#/apps/…/overview",
-  "at": 1781074800000
-}
-```
-
-Los resúmenes solo llevan agregados, nunca identificadores de usuario ni nada sobre una persona concreta. Los títulos de incidencias y los nombres de evento se depuran como el texto de las alertas de incidencias y se recortan a 120 y 80 caracteres.
-
 ## Envío, deduplicación y reintentos
 
 Pulso guarda cada notificación en una bandeja de salida dentro de la misma transacción de base de datos que los datos que la provocan, y una tarea en segundo plano envía las pendientes cada 30 segundos. Las notificaciones sobreviven a un reinicio.
@@ -268,7 +176,7 @@ Pulso guarda cada notificación en una bandeja de salida dentro de la misma tran
 - **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes o de métrica avisa al empezar a dispararse, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el valor vuelve a la normalidad.
 - **Límite de avalancha.** Una regla de nuevas incidencias o regresiones envía como mucho 20 notificaciones por hora. El resto se guarda como `suppressed`, visible en el panel, y no se envía.
 - **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h, o más tarde si la respuesta lo pide con una cabecera `Retry-After`, hasta 6 h. Tras un `429`, un tiempo agotado o un error de red, las demás notificaciones de ese destino también esperan, al menos 1 min, sin gastar sus intentos. Las API de email también se reintentan tras un `409`, su respuesta mientras un intento anterior sigue en curso. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
-- **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](../SECURITY.es.md#registro-de-actividad-y-centro-de-seguridad), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
+- **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](audit-log.es.md), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
 - **Historial.** Las notificaciones enviadas, fallidas u omitidas se borran a los 30 días.
 
 Los cambios de reglas y las pruebas se registran como `alert.create`, `alert.update`, `alert.delete` y `alert.test`.
@@ -303,7 +211,7 @@ Un webhook genérico recibe un `POST` JSON:
 }
 ```
 
-`kind` es `new_issue`, `regression`, `crash_free`, `crash_free_recovered`, `metric`, `metric_recovered`, `test` o `digest` (ver [Webhooks de resúmenes](#webhooks-de-resúmenes)). Usa la cabecera `x-pulso-delivery` para ignorar un reintento que ya procesaste. Si el destino tiene `secret`, `x-pulso-signature` vale `sha256=` seguido del HMAC-SHA256 en hexadecimal de `${x-pulso-timestamp}.${cuerpo sin modificar}`:
+`kind` es `new_issue`, `regression`, `crash_free`, `crash_free_recovered`, `metric`, `metric_recovered`, `test` o `digest` (ver [Webhooks de resúmenes](digests.es.md#webhooks-de-resúmenes)). Usa la cabecera `x-pulso-delivery` para ignorar un reintento que ya procesaste. Si el destino tiene `secret`, `x-pulso-signature` vale `sha256=` seguido del HMAC-SHA256 en hexadecimal de `${x-pulso-timestamp}.${cuerpo sin modificar}`:
 
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";

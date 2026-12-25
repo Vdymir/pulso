@@ -222,7 +222,7 @@ How the SDKs behave:
 - Survey answers are part of the per-user [export and erasure](privacy.md#access-portability-and-erasure-requests), and the app's analytics retention period (`analyticsDays`) deletes them like events.
 - Answers are never attached to error reports.
 - Results show text answers with their date, platform and version, never the user ID.
-- Creating, changing, starting, stopping and deleting surveys is recorded in the [audit log](../SECURITY.md#audit-log-and-security-center) as `survey.create`, `survey.update`, `survey.start`, `survey.stop` and `survey.delete`, with the name, status and number of questions but never the questions or answers.
+- Creating, changing, starting, stopping and deleting surveys is recorded in the [audit log](audit-log.md) as `survey.create`, `survey.update`, `survey.start`, `survey.stop` and `survey.delete`, with the name, status and number of questions but never the questions or answers.
 
 ## Limits
 
