@@ -169,6 +169,7 @@ describe("the server's connection", () => {
     const source = `
       import { DatabaseSync } from "node:sqlite";
       const db = new DatabaseSync(${JSON.stringify(dbPath)});
+      db.exec("PRAGMA busy_timeout = 5000"); // a worker of an earlier test may still be closing
       db.exec("BEGIN IMMEDIATE");
       postMessage("locked");
       Bun.sleepSync(100);
