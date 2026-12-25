@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "bun:test";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- restarts and migrations need a database file.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -6,8 +5,6 @@ import { tmpdir } from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- restarts and migrations need a database file.
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe as describeNotification, parseDestinations, signature, TEST_LIMIT } from "../src/alerts.ts";
-import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 import {
   canonicalTimeZone,
@@ -19,116 +16,27 @@ import {
   periodBefore,
   type Schedule,
 } from "../src/digests.ts";
-import { DAY, nowMillis, shortId } from "../src/util.ts";
+import { DAY } from "../src/util.ts";
+import {
+  api,
+  app,
+  appId,
+  daily,
+  db,
+  digest,
+  dispatch,
+  facts,
+  fake,
+  HOUR,
+  reset,
+  restart,
+  rows,
+  sent,
+  setup,
+  utc,
+} from "./helpers/digests.ts";
 
-const ADMIN = "adm_test";
-const SECRET = "whsec_0123456789abcdef";
-const HOUR = 3_600_000;
-const destinations = parseDestinations(
-  JSON.stringify([
-    { id: "hook", name: "Hook", type: "webhook", url: "https://hooks.example.invalid/pulso", secret: SECRET },
-    { id: "slack", name: "Slack", type: "slack", url: "https://hooks.slack.com/services/T000/B000/secret-path", locale: "es" },
-    { id: "discord", name: "Discord", type: "discord", url: "https://discord.com/api/webhooks/1/x" },
-    {
-      id: "mail",
-      name: "Mail",
-      type: "email",
-      endpoint: "https://mail.example.invalid/emails",
-      apiKey: "re_secret_key",
-      from: "Pulso <alerts@example.invalid>",
-      to: ["team@example.invalid"],
-    },
-  ]),
-);
-
-let sent: { url: string; headers: Headers; body: string }[];
-let clock: number;
-let app: ReturnType<typeof createApp>;
-let db: ReturnType<typeof openDb>;
-let appId: string;
-
-const start = (database: ReturnType<typeof openDb>) =>
-  createApp(database, {
-    adminToken: ADMIN,
-    publicUrl: "https://pulso.example.invalid",
-    now: () => clock,
-    alertDestinations: destinations,
-    alertFetch: async (input, init) => {
-      const request = new Request(String(input), init);
-      sent.push({ url: request.url, headers: request.headers, body: await request.text() });
-      return new Response(null, { status: 200 });
-    },
-  });
-
-const api = async (path: string, init: { method?: string; body?: unknown; bearer?: string } = {}) => {
-  const res = await app.request(path, {
-    method: init.method ?? "GET",
-    headers: { authorization: `Bearer ${init.bearer ?? ADMIN}` },
-    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-  });
-  const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null } as { status: number; body: any };
-};
-const dispatch = () => Effect.runPromise(app.alerts.dispatch(100));
-
-const utc = (iso: string) => Date.parse(iso);
-const daily = (timeZone: string, hour = 9): Schedule => ({ frequency: "daily", weekday: null, hour, timeZone });
-const digest = (body: Record<string, unknown> = {}) =>
-  api(`/api/apps/${appId}/digests`, {
-    method: "POST",
-    body: { name: "Team", destinations: ["hook"], frequency: "daily", hour: 9, ...body },
-  });
-const rows = () =>
-  db.prepare("SELECT * FROM alert_deliveries ORDER BY created_at, rowid").all() as {
-    app_id: string;
-    digest_id: string | null;
-    destination: string;
-    kind: string;
-    status: string;
-    dedup_key: string;
-    payload: string;
-  }[];
-const facts = (row = 0) => JSON.parse(rows()[row]?.payload ?? "{}").facts;
-
-// ───────── Data ─────────
-
-const session = (ts: number, user: string, crashed = false) =>
-  db
-    .prepare("INSERT INTO sessions (app_id, id, user_key, started_at, last_seen, crashed) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(appId, shortId(), user, ts, ts, crashed ? 1 : 0);
-const event = (ts: number, name: string, user = "ana@example.com", kind = "track") =>
-  db
-    .prepare("INSERT INTO events (id, app_id, kind, name, ts, received_at, user_key) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(shortId(), appId, kind, name, ts, ts, user);
-const issue = (ts: number, type: string, message: string, users: (string | null)[]) => {
-  const id = shortId();
-  db.prepare(
-    "INSERT INTO issues (id, app_id, fingerprint, type, message, culprit, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, 'secretFile', ?, ?)",
-  ).run(id, appId, id, type, message, ts, ts);
-  for (const user of users)
-    db.prepare(
-      "INSERT INTO errors (id, app_id, issue_id, ts, type, message, fatal, handled, user_key) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)",
-    ).run(shortId(), appId, id, ts, type, message, user);
-};
-const purchase = (ts: number, price: number, environment = "PRODUCTION") =>
-  db
-    .prepare(
-      "INSERT INTO revenue_events (id, app_id, type, price_usd, ts, environment, raw, received_at) VALUES (?, ?, 'RENEWAL', ?, ?, ?, '{}', ?)",
-    )
-    .run(shortId(), appId, price, ts, environment, ts);
-const createdAt = (ts: number) => db.prepare("UPDATE apps SET created_at = ? WHERE id = ?").run(ts, appId);
-
-const setup = async (database = openDb(":memory:")) => {
-  db = database;
-  app = start(db);
-  appId = (await api("/api/apps", { method: "POST", body: { name: "Shop" } })).body.id;
-};
-
-beforeEach(async () => {
-  sent = [];
-  clock = utc("2026-06-10T12:00:00Z");
-  await setup();
-});
+beforeEach(reset);
 
 // ───────── Calendar ─────────
 
@@ -183,9 +91,9 @@ describe("time zones", () => {
     ["Europe/Madrid", 2, "2026-10-23T12:00:00Z"],
     ["Asia/Kolkata", 9, "2026-05-30T12:00:00Z"],
   ])("sends exactly one digest a day in %s at %i:00 from %s", async (timeZone, hour, from) => {
-    clock = utc(from);
+    fake.clock = utc(from);
     await digest({ timeZone, hour });
-    for (const end = clock + 4 * DAY; clock <= end; clock += HOUR / 4) app.digests.tick();
+    for (const end = fake.clock + 4 * DAY; fake.clock <= end; fake.clock += HOUR / 4) app.digests.tick();
     const periods = rows().map((_, i) => facts(i).to);
     expect(periods).toEqual([...new Set(periods)]);
     expect(periods).toHaveLength(4);
@@ -281,7 +189,7 @@ describe("scheduling", () => {
   it("never sends a past digest when one is created or edited", async () => {
     const id = (await digest()).body.id; // 12:00, after today's 9:00
     expect(app.digests.tick()).toBeNull();
-    clock += DAY - 4 * HOUR; // 8:00 tomorrow
+    fake.clock += DAY - 4 * HOUR; // 8:00 tomorrow
     await api(`/api/apps/${appId}/digests/${id}`, {
       method: "PUT",
       body: { name: "Team", destinations: ["hook"], frequency: "daily", hour: 7 },
@@ -296,15 +204,13 @@ describe("scheduling", () => {
     try {
       await setup(openDb(path));
       const id = (await digest({ destinations: ["hook", "mail"] })).body.id;
-      clock = utc("2026-06-11T09:00:10Z");
+      fake.clock = utc("2026-06-11T09:00:10Z");
       db.close();
-      db = openDb(path);
-      app = start(db);
+      restart(path);
       expect(app.digests.tick()).toBe("queued");
       expect(app.digests.tick()).toBeNull();
       db.close();
-      db = openDb(path);
-      app = start(db);
+      restart(path);
       expect(app.digests.tick()).toBeNull();
       // Even if the schedule were rewound, the outbox keeps one per destination and period.
       db.prepare("UPDATE alert_digests SET next_run_at = ? WHERE id = ?").run(utc("2026-06-11T09:00:00Z"), id);
@@ -324,7 +230,7 @@ describe("scheduling", () => {
 
   it("sends only the latest missed digest when it is less than 24 hours late", async () => {
     await digest();
-    clock = utc("2026-06-15T10:00:00Z"); // four were missed
+    fake.clock = utc("2026-06-15T10:00:00Z"); // four were missed
     expect(app.digests.tick()).toBe("queued");
     expect(app.digests.tick()).toBeNull();
     expect(rows()).toHaveLength(1);
@@ -334,7 +240,7 @@ describe("scheduling", () => {
 
   it("skips a digest that is 24 hours late or more", async () => {
     await digest({ frequency: "weekly", weekday: 4 }); // Thursday, June 11
-    clock = utc("2026-06-12T09:00:00Z");
+    fake.clock = utc("2026-06-12T09:00:00Z");
     expect(app.digests.tick()).toBe("skipped");
     expect(rows()).toHaveLength(0);
     expect((await api(`/api/apps/${appId}/alerts`)).body.digests[0].nextRunAt).toBe(utc("2026-06-18T09:00:00Z"));
@@ -343,7 +249,7 @@ describe("scheduling", () => {
   it("queues one digest per pass", async () => {
     await digest();
     await digest({ name: "Second" });
-    clock = utc("2026-06-11T09:00:30Z");
+    fake.clock = utc("2026-06-11T09:00:30Z");
     expect(app.digests.tick()).toBe("queued");
     expect(rows()).toHaveLength(1);
     expect(app.digests.tick()).toBe("queued");
@@ -353,178 +259,8 @@ describe("scheduling", () => {
 
   it("does not queue a paused digest", async () => {
     await digest({ enabled: false });
-    clock += DAY;
+    fake.clock += DAY;
     expect(app.digests.tick()).toBeNull();
-  });
-});
-
-// ───────── Content ─────────
-
-describe("content", () => {
-  const seed = (yesterday: number) => {
-    createdAt(yesterday - 30 * DAY);
-    const before = yesterday - DAY;
-    session(before - 5 * DAY, "old");
-    event(before - 5 * DAY, "checkout");
-    purchase(before - 5 * DAY, 1);
-    for (const user of ["u1", "u2"]) session(before, user);
-    session(before, "u1", true);
-    for (const user of ["u1", "u2", "u3"]) session(yesterday, user);
-    session(yesterday, "u1", true);
-    for (let i = 0; i < 4; i++) event(yesterday, "checkout");
-    for (let i = 0; i < 2; i++) event(before, "checkout");
-    event(yesterday, "signup");
-    event(yesterday, "Home", "u1", "screen");
-    issue(yesterday, "TypeError", "boom for ana@example.com", ["user-42", "user-43"]);
-    issue(yesterday, "RangeError", "one", ["user-42"]);
-    issue(yesterday, "Error", "two", [null]);
-    issue(yesterday, "Error", "three", [null]);
-    issue(before, "Error", "earlier", ["user-42"]);
-    purchase(yesterday, 10);
-    purchase(yesterday, -2.5);
-    purchase(yesterday, 99, "SANDBOX");
-    purchase(before, 5);
-  };
-
-  it("matches the dashboard's numbers and compares them with the period before", async () => {
-    clock = nowMillis();
-    const yesterday = Math.floor(clock / DAY) * DAY - DAY / 2;
-    seed(yesterday);
-    const id = (await digest()).body.id;
-    expect((await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" })).status).toBe(202);
-    const f = facts();
-    expect(f).toMatchObject({
-      test: true,
-      timeZone: "UTC",
-      from: isoDate(yesterday / DAY - 0.5),
-      activeUsers: { value: 3, previous: 2, change: 50 },
-      sessions: { value: 4, previous: 3, change: 33.3 },
-      crashFreeSessions: { value: 75, previous: 66.67, change: 8.33 },
-      newIssues: { value: 4, previous: 1, change: 300 },
-      netRevenue: { value: 7.5, previous: 5, change: 50 },
-      topEvents: [
-        { name: "checkout", value: 4, previous: 2, change: 100 },
-        { name: "signup", value: 1, previous: 0, change: null },
-      ],
-    });
-    expect(f.topIssues).toHaveLength(3);
-    expect(f.topIssues.slice(0, 2)).toEqual([
-      { type: "TypeError", title: "boom for [email]", users: 2 },
-      { type: "RangeError", title: "one", users: 1 },
-    ]);
-
-    // Nothing was recorded today, so the dashboard's last two days are exactly the digest's day.
-    const overview = (await api(`/api/apps/${appId}/overview?days=2`)).body;
-    expect(overview.kpis.activeUsers).toBe(f.activeUsers.value);
-    expect(overview.kpis.sessions).toBe(f.sessions.value);
-    expect(overview.kpis.crashFreeSessions * 100).toBe(f.crashFreeSessions.value);
-    expect(overview.kpis.netRevenue).toBe(f.netRevenue.value);
-    expect(overview.topEvents.map((e: any) => [e.name, e.count])).toEqual(f.topEvents.map((e: any) => [e.name, e.value]));
-    const issues = (await api(`/api/apps/${appId}/issues?days=2`)).body;
-    for (const top of f.topIssues) expect(issues.find((i: any) => i.type === top.type && i.users === top.users)).toBeDefined();
-  });
-
-  it("carries no personal data", async () => {
-    clock = nowMillis();
-    seed(Math.floor(clock / DAY) * DAY - DAY / 2);
-    event(Math.floor(clock / DAY) * DAY - DAY / 2, "invite bob@example.com");
-    const id = (await digest({ destinations: ["hook", "slack", "discord", "mail"] })).body.id;
-    await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    await dispatch();
-    expect(sent).toHaveLength(4);
-    const everything = sent.map((s) => s.body).join("\n") + rows()[0]?.payload;
-    for (const secret of ["ana@example.com", "bob@example.com", "user-42", "secretFile"])
-      expect(everything).not.toContain(secret);
-  });
-
-  it("says there is no data instead of 0% or an endless change", async () => {
-    const id = (await digest()).body.id;
-    await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    const empty = { value: null, previous: null, change: null };
-    expect(facts()).toMatchObject({
-      activeUsers: empty,
-      sessions: empty,
-      crashFreeSessions: empty,
-      newIssues: empty,
-      topEvents: [],
-      topIssues: [],
-    });
-    expect(facts()).not.toHaveProperty("netRevenue");
-    const lines = describeNotification(JSON.parse(rows()[0]?.payload ?? "{}")).lines;
-    expect(lines).toContain("Crash-free sessions: no data");
-    expect(lines.join("\n")).not.toContain("%");
-    expect(lines.join("\n")).not.toContain("revenue");
-  });
-
-  it("does not compare with a period the app was not sending data for", async () => {
-    createdAt(clock - DAY - 2 * HOUR);
-    session(clock - DAY, "u1");
-    purchase(clock - DAY, 3);
-    const id = (await digest()).body.id;
-    await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    expect(facts().sessions).toEqual({ value: 1, previous: null, change: null });
-    expect(facts().netRevenue).toEqual({ value: 3, previous: null, change: null });
-    expect(describeNotification(JSON.parse(rows()[0]?.payload ?? "{}")).lines).toContain("Sessions: 1 (no earlier data)");
-  });
-
-  it("does not compare issues that error retention has already deleted", async () => {
-    createdAt(clock - 30 * DAY);
-    session(clock - 10 * DAY, "u1");
-    db.prepare("INSERT INTO app_privacy (app_id, errors_days, updated_at) VALUES (?, 2, ?)").run(appId, clock);
-    const id = (await digest()).body.id;
-    await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    expect(facts().newIssues).toEqual({ value: 0, previous: null, change: null });
-  });
-
-  it("uses the existing envelope, signature and renderers", async () => {
-    createdAt(clock - 30 * DAY);
-    session(clock - 10 * DAY, "u1");
-    event(clock - DAY, "a_<b>");
-    const id = (await digest({ destinations: ["hook", "slack", "discord", "mail"], frequency: "weekly", weekday: 1 })).body.id;
-    await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    await dispatch();
-    const to = (host: string) => sent.find((s) => s.url.includes(host)) as (typeof sent)[number];
-
-    const hook = to("hooks.example.invalid");
-    const body = JSON.parse(hook.body);
-    expect(body).toMatchObject({
-      type: "pulso.alert",
-      version: 1,
-      kind: "digest",
-      app: { id: appId, name: "Shop" },
-      title: "[Shop] Weekly digest (test)",
-      url: `https://pulso.example.invalid/#/apps/${appId}/overview`,
-      facts: { frequency: "weekly", from: "2026-06-03", to: "2026-06-09", timeZone: "UTC" },
-    });
-    expect(body.text).toStartWith("2026-06-03 to 2026-06-09 (UTC)\nChanges are against the 7 days before.");
-    const timestamp = Number(hook.headers.get("x-pulso-timestamp"));
-    expect(hook.headers.get("x-pulso-signature")).toBe(`sha256=${signature(SECRET, timestamp, hook.body)}`);
-
-    expect(to("slack").body).toContain("Resumen semanal (prueba)");
-    expect(to("slack").body).toContain("Sesiones: 0");
-    expect(to("slack").body).toContain("a_&lt;b&gt;");
-    expect(JSON.parse(to("discord").body).embeds[0].description).toContain("a\\_\\<b\\>");
-    expect(JSON.parse(to("mail").body).subject).toBe("[Pulso] [Shop] Weekly digest (test)");
-
-    const history = (await api(`/api/apps/${appId}/alerts`)).body.deliveries;
-    expect(history[0]).toMatchObject({ kind: "digest", status: "sent", summary: "2026-06-03 to 2026-06-09 (UTC)" });
-    const summary = async (query: string) => (await api(`/api/apps/${appId}/alerts${query}`)).body.deliveries[0].summary;
-    expect(await summary("?locale=es")).toBe("Del 2026-06-03 al 2026-06-09 (UTC)");
-    expect(await summary("?locale=fr")).toBe("2026-06-03 to 2026-06-09 (UTC)");
-  });
-
-  it("limits Send now like test notifications", async () => {
-    const id = (await digest()).body.id;
-    const send = () => api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
-    for (let i = 0; i < TEST_LIMIT - 1; i++) expect((await send()).status).toBe(202);
-    await api(`/api/apps/${appId}/alerts/test`, { method: "POST", body: { destination: "hook" } });
-    const limited = await send();
-    expect(limited.status).toBe(429);
-    expect(limited.body).toEqual({ error: "Too many test notifications. Try again later." });
-    expect((await api(`/api/apps/${appId}/alerts/test`, { method: "POST", body: { destination: "hook" } })).status).toBe(429);
-    expect(rows()).toHaveLength(TEST_LIMIT);
-    clock += 11 * 60_000;
-    expect((await send()).status).toBe(202);
   });
 });
 
