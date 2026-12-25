@@ -112,7 +112,7 @@ export const PathsCard = ({ appId, days, names }: { appId: string; days: number;
       setLoading(false);
     }
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new period or app runs it again; edits to the form wait for its button
   useEffect(() => void run(), [days, appId]);
 
   const byParent = new Map<number, PathNode[]>();

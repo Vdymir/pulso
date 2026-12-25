@@ -152,7 +152,7 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
   );
 };
 
-/** Enlace a la línea de tiempo de un usuario. */
+/** Link to a person's timeline. */
 export const UserLink = ({ appId, userKey }: { appId: string; userKey: string | null | undefined }) =>
   userKey ? (
     <a href={`#/apps/${appId}/users/${encodeURIComponent(userKey)}`} onClick={(e) => e.stopPropagation()}>

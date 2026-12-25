@@ -6,8 +6,8 @@ import { completeDays, daysToCompare, type Split, splitDaily } from "./period.ts
 import type { ReleaseHealth } from "./tabs/Releases.tsx";
 
 /**
- * GET con estado. Al recargar conserva los datos anteriores (la vista se atenúa, sin saltos
- * ni esqueletos) hasta que llegan los nuevos.
+ * GET with state. While it reloads it keeps the previous data (the view dims, with no jumps or
+ * skeletons) until the new data arrives.
  */
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);

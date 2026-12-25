@@ -1,0 +1,409 @@
+/* Bar lists, charts, states, dialogs, layout and definitions. */
+
+/* ───────── Bar lists ───────── */
+
+.bars {
+  display: grid;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 5px 0;
+}
+.bar-row[role="button"] {
+  cursor: pointer;
+}
+.bar-row[role="button"]:hover .name {
+  text-decoration: underline;
+}
+.bar-row .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bar-row .name a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.bar-row .name a:hover {
+  text-decoration: underline;
+}
+.bar-value {
+  text-align: right;
+}
+.bar-value .muted {
+  margin-left: 6px;
+  font-size: 13px;
+}
+.bar-track {
+  grid-column: 1 / -1;
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  background: var(--rule-soft);
+}
+.bar {
+  display: block;
+  height: 100%;
+  background: var(--trace);
+}
+.bar.neg {
+  background: var(--critical);
+}
+
+/* ───────── Single charts ───────── */
+
+.chart {
+  position: relative;
+}
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+.chart svg:focus-visible {
+  outline-offset: 4px;
+}
+.axis-text,
+.end-label {
+  fill: var(--ink-2);
+  font-size: 11px;
+}
+.end-label {
+  fill: var(--ink);
+}
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  min-width: 120px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--r-2);
+  background: var(--raised);
+  box-shadow: var(--float);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tooltip .t-title {
+  margin-bottom: 4px;
+  color: var(--ink-2);
+}
+.tooltip .t-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.line-key {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 2px;
+}
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+/* ───────── States ───────── */
+
+/* New data is on its way: the old one stays, paler. */
+.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* The first load. Nothing shows for 200 ms, so a fast answer never flashes. */
+.loading-rows {
+  display: grid;
+  gap: 1px;
+  animation: appear 1ms 200ms both;
+}
+.loading-rows i {
+  display: block;
+  border-block: 6px solid var(--sheet);
+  background: var(--rule-soft);
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+.error-box,
+.notice {
+  padding: 10px 12px;
+  border-radius: var(--r-1);
+  background: var(--critical-wash);
+  color: var(--critical);
+  overflow-wrap: anywhere;
+}
+.notice {
+  background: var(--warning-wash);
+  color: var(--ink);
+}
+.error-box button,
+.notice button {
+  color: var(--ink);
+}
+.empty {
+  padding: 4px 0 8px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.card.empty {
+  padding-top: 14px;
+}
+.muted {
+  color: var(--ink-2);
+}
+.small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ───────── Dialog ───────── */
+
+body:has(.modal) {
+  overflow: hidden;
+}
+.modal {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(13 16 14 / 0.5);
+}
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: 90dvh;
+  padding: 24px;
+  border-radius: var(--r-3);
+  background: var(--raised);
+  box-shadow: var(--float);
+  overflow: auto;
+}
+.dialog:has(.field) {
+  max-width: 560px;
+}
+.dialog:focus-visible {
+  outline-offset: -2px;
+}
+.dialog:has(.screenshot) {
+  width: fit-content;
+  max-width: 90vw;
+}
+.thumb {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.screenshot {
+  padding: 0;
+  border: 0;
+  cursor: zoom-out;
+}
+.screenshot img {
+  display: block;
+  max-width: 100%;
+  max-height: 68dvh;
+  margin: auto;
+}
+
+/* ───────── Shared layout ───────── */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.row > * {
+  min-width: 0;
+}
+.row > a {
+  overflow-wrap: anywhere;
+}
+.stack:not(table) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.page > .stack:not(.card),
+.page > .stack:not(.card) > .stack:not(.card) {
+  gap: 32px;
+}
+/* Something being edited is the only thing in a box: it means "not saved yet". */
+:is(form, fieldset).card,
+.dialog fieldset.card {
+  padding: 24px;
+  border: 1px solid var(--control);
+  border-radius: var(--r-3);
+  background: var(--raised);
+}
+:is(form, fieldset).card .card {
+  padding: 16px;
+  border-color: var(--rule);
+}
+.with-icon,
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-actions button {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copy code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--r-2);
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding-left: 8px;
+  border: 1px solid var(--control);
+  border-radius: var(--r-1);
+}
+.chip code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chip button {
+  flex: none;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+}
+
+/* ───────── Definitions and data coverage ───────── */
+
+.definitions summary {
+  width: fit-content;
+  color: var(--ink-2);
+  font-weight: 520;
+  cursor: pointer;
+}
+.definitions > p {
+  max-width: 80ch;
+  margin-top: 16px;
+}
+.definitions dl {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 80ch);
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+.definitions dt {
+  font-weight: 560;
+}
+.definitions dd {
+  color: var(--ink-2);
+}
+.coverage h3 {
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.coverage ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+}
+
+.audit-text {
+  overflow-wrap: anywhere;
+}
+
+/* ───────── Trace waterfall: one row per span, bars placed by offset and duration within the trace ───────── */
+
+.waterfall {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.waterfall li {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) 3fr 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 13px;
+}
+.waterfall-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waterfall-track {
+  position: relative;
+  height: 10px;
+  background: var(--rule-soft);
+}
+.waterfall-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--trace);
+}
+.waterfall li.failed .waterfall-bar {
+  background: var(--critical);
+}
+.waterfall li.failed strong {
+  color: var(--critical);
+}
+.waterfall-ms {
+  text-align: right;
+}

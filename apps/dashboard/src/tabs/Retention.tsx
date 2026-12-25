@@ -1,5 +1,5 @@
 import "../styles/explore.css";
-import type { Cohort } from "../api.ts";
+import type { RetentionCohort } from "../api.ts";
 import type { TabProps } from "../AppView.tsx";
 import { type Column, DataTable, rampCell, TableViewport } from "../charts.tsx";
 import { CsvButton, ratioHeader } from "../CsvButton.tsx";
@@ -11,13 +11,13 @@ import { Loading, Readings, Section } from "../section.tsx";
 const weekName = (k: number) => `${tr("W", "S")}${k}`;
 
 /** The last week of every cohort is the current one, so its figure can still grow. */
-export const inProgress = (cohort: Cohort, week: number) => week === cohort.retention.length - 1;
+export const inProgress = (cohort: RetentionCohort, week: number) => week === cohort.retention.length - 1;
 
 /**
  * How many people came back in a given week, over every cohort that has already finished it. Each cohort weighs as much
  * as its users: a plain average would let a cohort of 3 people count as much as one of 3,000.
  */
-export const averageRetention = (cohorts: readonly Cohort[], week: number) => {
+export const averageRetention = (cohorts: readonly RetentionCohort[], week: number) => {
   let users = 0;
   let back = 0;
   let count = 0;
@@ -31,7 +31,7 @@ export const averageRetention = (cohorts: readonly Cohort[], week: number) => {
   return users > 0 ? { ratio: back / users, users, cohorts: count } : null;
 };
 
-const Averages = ({ cohorts }: { cohorts: Cohort[] }) => {
+const Averages = ({ cohorts }: { cohorts: RetentionCohort[] }) => {
   const items = [1, 2, 4, 8].flatMap((week) => {
     const average = averageRetention(cohorts, week);
     if (!average) return [];
@@ -56,7 +56,7 @@ const Averages = ({ cohorts }: { cohorts: Cohort[] }) => {
   );
 };
 
-const Heatmap = ({ cohorts, weeks }: { cohorts: Cohort[]; weeks: number[] }) => (
+const Heatmap = ({ cohorts, weeks }: { cohorts: RetentionCohort[]; weeks: number[] }) => (
   <>
     <TableViewport>
       <table className="cohort">
@@ -108,7 +108,7 @@ const Heatmap = ({ cohorts, weeks }: { cohorts: Cohort[]; weeks: number[] }) => 
 export const RetentionTab = ({ app }: TabProps) => {
   const [weeks, setWeeks] = useStored("pulso:retention-weeks", 8);
   const [showTable, setShowTable] = useStored("pulso:retention-table", false);
-  const { data, error, loading, reload } = useApi<Cohort[]>(`/api/apps/${app.id}/retention?weeks=${weeks}`);
+  const { data, error, loading, reload } = useApi<RetentionCohort[]>(`/api/apps/${app.id}/retention?weeks=${weeks}`);
   if (error)
     return (
       <div className="error-box" role="alert">
@@ -121,16 +121,16 @@ export const RetentionTab = ({ app }: TabProps) => {
   const title = tr("Weekly cohort retention", "Retención por cohortes semanales");
   const maxK = Math.max(0, ...(data ?? []).map((c) => c.retention.length));
   const weekNumbers = Array.from({ length: maxK }, (_, k) => k);
-  const columns: Column<Cohort>[] = [
+  const columns: Column<RetentionCohort>[] = [
     { key: "w", label: tr("Cohort", "Cohorte"), render: (c) => c.week, value: (c) => c.week },
     { key: "s", label: tr("Users", "Usuarios"), num: true, render: (c) => int(c.size), value: (c) => c.size },
     ...weekNumbers.map((k) => ({
       key: `k${k}`,
       label: weekName(k),
       num: true,
-      render: (c: Cohort) => pct(c.retention[k] ?? null),
+      render: (c: RetentionCohort) => pct(c.retention[k] ?? null),
       csvLabel: ratioHeader(weekName(k)),
-      value: (c: Cohort) => c.retention[k],
+      value: (c: RetentionCohort) => c.retention[k],
     })),
   ];
   const range = (

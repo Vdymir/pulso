@@ -1,10 +1,10 @@
 import "./metrics.css";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { AlertsState, Breakdown, Issue, Overview, PayerAlert, Revenue } from "../api.ts";
 import type { TabProps } from "../AppView.tsx";
 import { attention, latestReleases } from "../attention.ts";
 import { Attention } from "../attention.tsx";
-import { BarList, type Column, DataTable, useCopy } from "../charts.tsx";
+import { BarList, type Column, DataTable } from "../charts.tsx";
 import { CsvButton, CsvMenu, ratioHeader, usdHeader } from "../CsvButton.tsx";
 import { spanOf } from "../csv.ts";
 import { Coverage, CoverageLine, DefinitionList } from "../definitions.tsx";
@@ -14,7 +14,7 @@ import { LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
 import { type Channel, crashFreeDomain, Recorder, RecorderTable } from "../recorder.tsx";
 import { Change, Facts, Loading, Section, useCompared, useSectionCounts } from "../section.tsx";
-import { useAccess } from "../session.tsx";
+import { NewApp } from "./overview/NewApp.tsx";
 
 type Day = Overview["daily"][number];
 type Named = Overview["topEvents"][number];
@@ -445,104 +445,3 @@ const pair = (compared: { now: number | null; before: number | null } | undefine
   now: compared?.now,
   before: compared?.before,
 });
-
-// ───────── New app ─────────
-
-const CHECK_EVERY = 10_000;
-
-const Snippet = ({ code }: { code: string }) => {
-  const { copied, copy } = useCopy();
-  return (
-    <div className="snippet">
-      <pre>{code}</pre>
-      <button type="button" className="quiet" onClick={() => copy(code)}>
-        {copied === code ? tr("Copied", "Copiado") : tr("Copy", "Copiar")}
-      </button>
-    </div>
-  );
-};
-
-/** Before the first event: how to send it. The page checks on its own and leaves this state when data arrives. */
-const NewApp = ({ app, reload }: { app: TabProps["app"]; reload: () => void }) => {
-  const { can } = useAccess();
-  const link = (section: string) => `#/apps/${app.id}/${section}`;
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState === "visible") reload();
-    };
-    const timer = setInterval(check, CHECK_EVERY);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [reload]);
-  return (
-    <>
-      <Section title={tr("Waiting for the first event", "Esperando el primer evento")}>
-        <div className="flatline" aria-hidden="true" />
-        <ol className="steps">
-          <li>
-            <h3>{tr("Install the SDK", "Instala el SDK")}</h3>
-            <Snippet code="npx @vdymirlabs/pulso-cli init" />
-            <p className="muted small">
-              {tr(
-                "Other platforms: Swift, Kotlin, Flutter, Kotlin Multiplatform",
-                "Otras plataformas: Swift, Kotlin, Flutter, Kotlin Multiplatform",
-              )}
-            </p>
-          </li>
-          <li>
-            <h3>{tr("Create the client with this app’s key", "Crea el cliente con la clave de esta app")}</h3>
-            <Snippet code={`createPulso({\n  endpoint: "${window.location.origin}",\n  publicKey: "${app.publicKey}",\n});`} />
-            <p className="muted small">
-              {tr(
-                "The key is public. Never ship an admin or API token.",
-                "La clave es pública. Nunca incluyas un token de administrador o de API.",
-              )}
-            </p>
-          </li>
-          <li>
-            <h3>{tr("Open your app", "Abre tu app")}</h3>
-            <p>
-              {tr(
-                "This page checks for new data every 10 seconds and fills in on its own.",
-                "Esta página busca datos nuevos cada 10 segundos y se completa sola.",
-              )}
-            </p>
-            <p className="muted small">
-              {tr(
-                "Nothing after a minute? SDK health shows what the server received.",
-                "¿Nada después de un minuto? Salud del SDK muestra lo que ha recibido el servidor.",
-              )}
-            </p>
-            <a className="btn" href={link("sdk-health")}>
-              {tr("Open SDK health", "Abrir Salud del SDK")}
-            </a>
-          </li>
-        </ol>
-      </Section>
-      <Section title={tr("Then, when you need them", "Después, cuando lo necesites")}>
-        <Facts
-          items={[
-            {
-              label: tr("Revenue", "Ingresos"),
-              value: <a href={link("settings")}>{tr("Connect RevenueCat", "Conectar RevenueCat")}</a>,
-            },
-            {
-              label: tr("Readable stack traces", "Trazas legibles"),
-              value: <a href={link("settings")}>{tr("Upload debug files", "Subir archivos de depuración")}</a>,
-            },
-            {
-              label: tr("A daily summary", "Un resumen diario"),
-              value: <a href={link("alerts")}>{tr("Create a digest", "Crear un resumen")}</a>,
-            },
-            ...(can("admin")
-              ? [{ label: tr("Your team", "Tu equipo"), value: <a href="#/access">{tr("Invite people", "Invitar a gente")}</a> }]
-              : []),
-          ]}
-        />
-      </Section>
-    </>
-  );
-};

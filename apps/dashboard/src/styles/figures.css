@@ -1,0 +1,403 @@
+/* Figures, levels, the recorder and tables. */
+
+/* ───────── Figures ───────── */
+
+.figure,
+.tile .value,
+.hero .value {
+  font: 560 26px/32px var(--sans);
+  font-stretch: 90%;
+  letter-spacing: -0.01em;
+}
+.sub {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.readings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 0;
+}
+.readings > * {
+  min-width: 0;
+  padding: 2px 20px;
+  border-left: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.readings > :nth-child(4n + 1) {
+  padding-left: 0;
+  border-left: 0;
+}
+.readings dt,
+.tile .label,
+.hero .label {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.tile .hint,
+.hero .muted {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.readings.lead {
+  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+.readings.lead > :first-child .figure,
+.hero .value {
+  font-size: 38px;
+  line-height: 44px;
+}
+.delta {
+  color: var(--ink);
+  font: 560 13px/18px var(--sans);
+  white-space: nowrap;
+}
+.figure + :is(.delta, .chan-day) {
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+.delta.bad {
+  color: var(--critical);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr));
+  column-gap: 40px;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  font-weight: 560;
+  text-align: right;
+}
+
+/* ───────── Levels and status ───────── */
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.level-icon {
+  flex: none;
+}
+.level.act,
+.status.act {
+  color: var(--critical);
+}
+.level.watch,
+.status.watch {
+  color: var(--warning);
+}
+.level-icon.watch {
+  color: var(--warning-mark);
+}
+.level.quiet {
+  color: var(--ink-2);
+  font-weight: 520;
+}
+.level.ok {
+  color: var(--good);
+}
+.status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+}
+.num .status {
+  justify-content: flex-end;
+}
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--control);
+  border-radius: var(--r-1);
+  color: var(--ink-2);
+  font: 520 12px/18px var(--sans);
+  overflow-wrap: normal;
+}
+
+/* ───────── Needs attention ───────── */
+
+.attention ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attention.pending {
+  min-height: 191px;
+}
+.attention li {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 63px;
+  padding: 11px 0;
+}
+.attention li + li {
+  border-top: 1px solid var(--rule);
+}
+.attention strong {
+  display: block;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.attention li p {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.attention-none {
+  padding: 4px 0 8px;
+  color: var(--ink-2);
+}
+
+/* ───────── Recorder ───────── */
+
+.rec {
+  --label: 220px;
+}
+.rec-body {
+  position: relative;
+}
+.rec-axis,
+.chan {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+}
+.rec svg {
+  display: block;
+  overflow: visible;
+}
+.rec svg text {
+  fill: var(--ink-2);
+  font: 400 11px var(--sans);
+}
+.rec svg .rec-version {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.chan {
+  border-top: 1px solid var(--rule);
+}
+.chan-label {
+  min-width: 0;
+  padding: 10px 12px 8px 0;
+}
+.chan-label > a,
+.chan-name {
+  color: var(--ink);
+  font-weight: 520;
+}
+.chan-label > a {
+  text-decoration: none;
+}
+.chan-label > a:hover {
+  text-decoration: underline;
+}
+.chan-reading {
+  display: grid;
+}
+.chan-reading > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.chan-reading .resting {
+  visibility: hidden;
+}
+.chan-day {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.rec-surface {
+  position: absolute;
+  inset: 0 0 0 var(--label);
+  touch-action: pan-y;
+}
+.rec-grid {
+  stroke: var(--grid);
+}
+.rec-base {
+  stroke: var(--control);
+}
+.rec-release {
+  stroke: var(--release);
+  stroke-width: 1.5;
+}
+.rec-flag {
+  fill: var(--release);
+}
+.rec-trace {
+  --tone: var(--trace);
+}
+.rec-critical {
+  --tone: var(--critical);
+}
+.rec-line,
+.rec-ghost {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.rec-ghost {
+  stroke: var(--ghost);
+  stroke-width: 1.5;
+}
+.rec-today {
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.rec-bar,
+.rec-dot,
+.rec-point {
+  fill: var(--tone);
+}
+.rec-point {
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+.rec-ghost-bar {
+  fill: var(--ghost);
+  opacity: 0.36;
+}
+.rec-cursor {
+  stroke: var(--accent);
+}
+.rec-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.rec-key i {
+  display: inline-block;
+  margin-right: 6px;
+}
+.ghost-line {
+  width: 16px;
+  border-top: 1.5px solid var(--ghost);
+  vertical-align: 3px;
+}
+.ghost-bar {
+  width: 10px;
+  height: 10px;
+  background: var(--ghost);
+  opacity: 0.4;
+  vertical-align: -1px;
+}
+.release-line {
+  height: 12px;
+  border-left: 1.5px solid var(--release);
+  vertical-align: -2px;
+}
+
+/* ───────── Tables ───────── */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
+  font: 520 12.5px/16px var(--sans);
+  font-stretch: 94%;
+  text-align: left;
+  vertical-align: bottom;
+}
+td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  text-align: left;
+  vertical-align: top;
+}
+:is(th, td):last-child {
+  padding-right: 0;
+}
+:is(th, td).num {
+  text-align: right;
+  white-space: nowrap;
+}
+/* Figures that end where words start need air between them. */
+@media (min-width: 901px) {
+  .num + :is(th, td):not(.num) {
+    padding-left: 12px;
+  }
+}
+table:not(.cohort) tbody tr:hover td {
+  background: var(--well);
+}
+tr.clickable {
+  cursor: pointer;
+}
+tr:focus-visible {
+  outline-offset: -2px;
+}
+td strong {
+  font-weight: 600;
+}
+/* The link of a row, in its first cell. */
+a.go {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.go:hover {
+  text-decoration: underline;
+}
+.table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.table-wrap th {
+  white-space: nowrap;
+}
+/* Long values break anywhere, but a short word beside one keeps its room. */
+.table-wrap td:not(.num) {
+  min-width: 68px;
+  overflow-wrap: anywhere;
+}
+
+/* Matrices keep their shape: the first column stays while the rest scrolls. */
+.cohort :is(th, td) {
+  padding: 6px 8px;
+  border: 1px solid var(--sheet);
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+.cohort [style*="--heat"] {
+  --heat-fill: color-mix(in srgb, var(--trace) calc(6% + 30% * var(--heat)), var(--sheet));
+}
+.cohort :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--sheet);
+  text-align: left;
+}
