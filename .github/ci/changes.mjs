@@ -52,6 +52,8 @@ export function select(paths, full = false) {
     else if (path.startsWith("apps/server/") && path !== "apps/server/src/protocol.ts") {
       jobs.add("server");
       jobs.add("protocol");
+      // The same dashboard test reads the actions that the routes record.
+      if (path.startsWith("apps/server/src/routes/")) jobs.add("dashboard");
     } else if (/^(packages\/|examples\/(expo|react-web)\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");
     else return new Set(all);
   }
