@@ -300,7 +300,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
           ...keys,
         ),
         performance: rows(
-          `SELECT id, ts, name, value, unit, session_id, platform, app_version, attrs
+          `SELECT id, ts, name, value, unit, session_id, platform, app_version, update_id, attrs
            FROM perf WHERE app_id = ? AND user_key IN (${marks}) ORDER BY ts`,
           appId,
           ...keys,

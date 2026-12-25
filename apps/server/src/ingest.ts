@@ -191,8 +191,8 @@ export const createIngest = (
        WHERE id = ?4`,
     ),
     insertPerf: db.prepare(
-      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status, update_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     upsertAlias: db.prepare(
       `INSERT INTO rc_aliases (app_id, rc_app_user_id, user_key, updated_at) VALUES (?, ?, ?, ?)
@@ -311,6 +311,7 @@ export const createIngest = (
               e.traceId && e.spanId ? e.spanId : null,
               e.traceId && e.spanId ? (e.parentSpanId ?? null) : null,
               e.status ?? null,
+              e.ctx?.updateId || null,
             );
             break;
           case "identify":

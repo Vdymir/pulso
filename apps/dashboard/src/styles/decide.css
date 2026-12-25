@@ -478,3 +478,7 @@
     white-space: normal;
   }
 }
+.performance-note {
+  max-width: 80ch;
+  margin-top: 12px;
+}
