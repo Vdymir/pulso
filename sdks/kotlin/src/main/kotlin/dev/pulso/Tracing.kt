@@ -3,6 +3,7 @@ package dev.pulso
 import java.net.URI
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
 
 /** A timed operation in a W3C trace. Create it with `beginSpan`, `startScreenLoad` or `startRequest`. */
 class PulsoSpan
@@ -76,3 +77,32 @@ internal object Trace {
         return host to path.take(200)
     }
 }
+
+internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: Map<String, Any>) =
+    enqueue {
+        record(
+            "perf",
+            JSONObject()
+                .put("name", span.name)
+                .put("unit", "ms")
+                .put("value", duration)
+                .put("attrs", JSONObject(attrs))
+                .put("traceId", span.traceId)
+                .put("spanId", span.spanId)
+                .put("parentSpanId", span.parentSpanId)
+                .put("status", status),
+        )
+    }
+
+internal fun Pulso.recordAppStart() =
+    record(
+        "perf",
+        JSONObject()
+            .put("name", "app.start")
+            .put("unit", "ms")
+            .put("value", (System.nanoTime() - launch) / 1e6)
+            .put("attrs", JSONObject().put("type", "cold"))
+            .put("traceId", Trace.id(16))
+            .put("spanId", Trace.id(8))
+            .put("status", "ok"),
+    )

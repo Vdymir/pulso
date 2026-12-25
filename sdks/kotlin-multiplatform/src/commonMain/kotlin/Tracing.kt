@@ -81,3 +81,34 @@ internal object Trace {
         return (m.groupValues[2] + if (port.isNotEmpty()) ":$port" else "") to path.take(200)
     }
 }
+
+internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: JsonObject) {
+    if (!duration.isFinite()) return
+    record(
+        "perf",
+        buildJsonObject {
+            put("name", span.name)
+            put("unit", "ms")
+            put("value", duration)
+            put("attrs", attrs)
+            put("traceId", span.traceId)
+            put("spanId", span.spanId)
+            span.parentSpanId?.let { put("parentSpanId", it) }
+            put("status", status)
+        },
+    )
+}
+
+internal fun Pulso.recordAppStart() =
+    record(
+        "perf",
+        buildJsonObject {
+            put("name", "app.start")
+            put("unit", "ms")
+            put("value", launch.elapsedNow().inWholeNanoseconds / 1e6)
+            put("attrs", buildJsonObject { put("type", "cold") })
+            put("traceId", Trace.id(16))
+            put("spanId", Trace.id(8))
+            put("status", "ok")
+        },
+    )

@@ -3,7 +3,6 @@ package dev.pulso.shared
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 import kotlin.uuid.ExperimentalUuidApi
@@ -15,17 +14,17 @@ import kotlinx.serialization.json.*
 class Pulso(
     endpoint: String,
     publicKey: String,
-    private val platform: String,
+    internal val platform: String,
     restored: String? = null,
-    private val persist: (String?) -> Unit = {},
+    internal val persist: (String?) -> Unit = {},
     private val debug: Boolean = false,
-    private val excludeScreens: Set<String> = emptySet(),
-    private val eventSampleRates: Map<String, Double> = emptyMap(),
+    internal val excludeScreens: Set<String> = emptySet(),
+    internal val eventSampleRates: Map<String, Double> = emptyMap(),
     private val beforeSend: (JsonObject) -> Boolean = { true },
     /** App version and build number sent with every event. R8 mappings are matched by both. */
     internal val appVersion: String? = null,
     internal val buildNumber: String? = null,
-    private val post: (String, String) -> String,
+    internal val post: (String, String) -> String,
 ) {
     constructor(
         endpoint: String,
@@ -36,84 +35,65 @@ class Pulso(
         post: (String, String) -> String,
     ) : this(endpoint, publicKey, platform, restored, persist, debug = false, post = post)
 
-    private val base = endpoint.trimEnd('/') + "/v1/"
-    private val query = "?key=$publicKey"
-
-    private fun id() = Uuid.random().toString()
-
-    private fun now() = Clock.System.now().toEpochMilliseconds()
-
-    private val empty = buildJsonObject {}
-    private val launch = TimeSource.Monotonic.markNow()
-    // The pause a `Retry-After` asked for, in memory only. Tests replace the clock.
-    internal var clock: TimeSource.WithComparableMarks = TimeSource.Monotonic
-    private var pausedUntil: ComparableTimeMark? = null
-    private val exposures = mutableMapOf<String, String>()
-    private val secret =
-        Regex(
-            "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
-            RegexOption.IGNORE_CASE,
-        )
-    private val emailPattern = Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
-    private val bearer = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
-    private val querySecret =
-        Regex("""([?&](?:token|key|password|secret)=)[^&\s]+""", RegexOption.IGNORE_CASE)
-    private val routeId = Regex("[0-9]+|[a-fA-F0-9-]{32,36}")
-
-    private fun route(name: String): String? {
-        if (name in excludeScreens) return null
-        val normalized =
-            name.substringBefore('?').substringBefore('#').split('/').joinToString("/") {
-                if (routeId.matches(it)) "[id]" else it
-            }
-        return normalized.takeIf { it.isNotBlank() && it !in excludeScreens }
-    }
-
-    private fun redactText(value: String) =
-        querySecret.replace(
-            bearer.replace(emailPattern.replace(value, "[email]"), "Bearer [redacted]")
-        ) {
-            it.groupValues[1] + "[redacted]"
+    internal val sdk
+        get() = buildJsonObject {
+            put("protocol", 1)
+            put("language", "kotlin")
+            put("name", "pulso-kmp")
+            put("version", "0.9.1")
         }
 
-    private val identifiers = setOf("id", "userId", "anonymousId", "externalId", "sessionId")
+    internal val base = endpoint.trimEnd('/') + "/v1/"
+    internal val query = "?key=$publicKey"
+
+    internal fun id() = Uuid.random().toString()
+
+    internal fun now() = Clock.System.now().toEpochMilliseconds()
+
+    internal val empty = buildJsonObject {}
+    internal val launch = TimeSource.Monotonic.markNow()
+    // The pause a `Retry-After` asked for, in memory only. Tests replace the clock.
+    internal var clock: TimeSource.WithComparableMarks = TimeSource.Monotonic
+    internal var pausedUntil: ComparableTimeMark? = null
+    internal val exposures = mutableMapOf<String, String>()
+
     private var ready = false
-    private var anonymous = id()
-    private var session = id()
-    private var started: Long? = null
-    private var user: String? = null
-    private var enabled = true
-    private var crashes = true
-    private var performance = true
-    private var closed = false
+    internal var anonymous = id()
+    internal var session = id()
+    internal var started: Long? = null
+    internal var user: String? = null
+    internal var enabled = true
+    internal var crashes = true
+    internal var performance = true
+    internal var closed = false
     private var propagationTargets = emptySet<String>()
-    private val events = mutableListOf<JsonObject>()
-    private val outbox = mutableListOf<JsonObject>()
-    private val history = mutableListOf<JsonObject>()
-    private val crumbs = mutableListOf<JsonObject>()
+    internal val events = mutableListOf<JsonObject>()
+    internal val outbox = mutableListOf<JsonObject>()
+    internal val history = mutableListOf<JsonObject>()
+    internal val crumbs = mutableListOf<JsonObject>()
     private val observers = mutableSetOf<() -> Unit>()
-    private var extras = empty
-    private var flags = empty
-    private val overrides = mutableMapOf<String, JsonElement>()
-    private var customer: String? = null
-    private var subscription: Pair<Boolean, List<String>>? = null
-    private var sent = 0
-    private var nativeCursor = 0L
+    internal var extras = empty
+    internal var flags = empty
+    internal val overrides = mutableMapOf<String, JsonElement>()
+    internal var customer: String? = null
+    internal var subscription: Pair<Boolean, List<String>>? = null
+    internal var sent = 0
+    internal var nativeCursor = 0L
     internal var handlesFatal = false
     /** Whether the host restored earlier state for this client. */
-    private val preexisting = restored != null
-    private var releaseVersion: String? = null
-    private var releaseBuild: String? = null
-    private var launched = false
+    internal val preexisting = restored != null
+    internal var releaseVersion: String? = null
+    internal var releaseBuild: String? = null
+    internal var launched = false
     // Surveys: an in-memory cache, a persisted outbox of outcomes and the persisted IDs of surveys
     // completed or dismissed on this device. Triggers that need a fetch wait for the next flush.
-    private var surveyCache = emptyList<PulsoSurvey>()
-    private var surveysAt = 0L
-    private val surveyOutbox = mutableListOf<JsonObject>()
-    private val surveysDone = mutableSetOf<String>()
-    private val surveysTriggered = mutableSetOf<String>()
-    private val surveyListeners = mutableSetOf<(PulsoSurvey) -> Unit>()
-    private val waitingTriggers = mutableListOf<String>()
+    internal var surveyCache = emptyList<PulsoSurvey>()
+    internal var surveysAt = 0L
+    internal val surveyOutbox = mutableListOf<JsonObject>()
+    internal val surveysDone = mutableSetOf<String>()
+    internal val surveysTriggered = mutableSetOf<String>()
+    internal val surveyListeners = mutableSetOf<(PulsoSurvey) -> Unit>()
+    internal val waitingTriggers = mutableListOf<String>()
     // Platform integrations that hold this client elsewhere, such as MetricKit routing, let go on close.
     private val closeHooks = mutableMapOf<String, () -> Unit>()
     val pending
@@ -149,64 +129,18 @@ class Pulso(
                 endpoint.matches(Regex("http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?(/.*)?"))
         ) { "endpoint must use HTTPS" }
         require(platform.length in 1..80)
-        restored?.let {
-            val state = Json.parseToJsonElement(it).jsonObject
-            enabled = state.getValue("enabled").jsonPrimitive.boolean
-            crashes = state["crashes"]?.jsonPrimitive?.boolean ?: enabled
-            performance = state["performance"]?.jsonPrimitive?.boolean ?: enabled
-            nativeCursor = state["nativeCursor"]?.jsonPrimitive?.long ?: 0L
-            releaseVersion = state["appVersion"]?.jsonPrimitive?.contentOrNull
-            releaseBuild = state["appBuild"]?.jsonPrimitive?.contentOrNull
-            if (enabled) {
-                anonymous = state.getValue("anonymous").jsonPrimitive.content
-                user = state["user"]?.jsonPrimitive?.content
-                state["feedback"]?.jsonArray?.takeLast(10)?.forEach { item ->
-                    outbox.add(item.jsonObject)
-                }
-                state["surveyOutbox"]?.jsonArray?.takeLast(50)?.forEach { item ->
-                    surveyOutbox.add(item.jsonObject)
-                }
-                state["surveysDone"]?.jsonArray?.forEach { item ->
-                    surveysDone.add(item.jsonPrimitive.content)
-                }
-            }
-            state["events"]?.jsonArray?.takeLast(1000)?.forEach { item ->
-                if (allowed(item.jsonObject.getValue("kind").jsonPrimitive.content))
-                    events.add(item.jsonObject)
-            }
-        }
+        restored?.let { restore(it) }
     }
 
-    private fun allowed(kind: String) =
+    internal fun allowed(kind: String) =
         if (kind == "error") crashes else enabled && (kind != "perf" || performance)
-
-    private fun save() =
-        persist(
-            buildJsonObject {
-                    put("enabled", enabled)
-                    put("crashes", crashes)
-                    put("performance", performance)
-                    put("nativeCursor", nativeCursor)
-                    releaseVersion?.let { put("appVersion", it) }
-                    releaseBuild?.let { put("appBuild", it) }
-                    if (enabled) {
-                        put("anonymous", anonymous)
-                        user?.let { put("user", it) }
-                        put("feedback", JsonArray(outbox))
-                        put("surveyOutbox", JsonArray(surveyOutbox))
-                        put("surveysDone", JsonArray(surveysDone.sorted().map { JsonPrimitive(it) }))
-                    }
-                    put("events", JsonArray(events))
-                }
-                .toString()
-        )
 
     fun subscribe(listener: () -> Unit): () -> Unit {
         observers.add(listener)
         return { observers.remove(listener) }
     }
 
-    private fun notifyChanges() = observers.toList().forEach { runCatching(it) }
+    internal fun notifyChanges() = observers.toList().forEach { runCatching(it) }
 
     fun identify(value: String, traits: JsonObject = empty) {
         if (!enabled || closed) return
@@ -221,24 +155,7 @@ class Pulso(
         notifyChanges()
     }
 
-    fun reset() {
-        user = null
-        anonymous = id()
-        session = id()
-        started = null
-        customer = null
-        subscription = null
-        flags = empty
-        extras = empty
-        exposures.clear()
-        overrides.clear()
-        history.clear()
-        crumbs.clear()
-        dropSurveys()
-        surveysDone.clear()
-        save()
-        notifyChanges()
-    }
+    fun reset() = forgetPerson()
 
     fun setConsent(value: Boolean) = configureConsent(value, value, value)
 
@@ -287,17 +204,7 @@ class Pulso(
         )
     }
 
-    private fun redact(value: JsonElement, key: String = ""): JsonElement =
-        when {
-            secret.containsMatchIn(key) -> JsonPrimitive("[redacted]")
-            value is JsonObject -> JsonObject(value.mapValues { (k, v) -> redact(v, k) })
-            value is JsonArray -> JsonArray(value.map { redact(it) })
-            value is JsonPrimitive && value.isString && key !in identifiers ->
-                JsonPrimitive(redactText(value.content))
-            else -> value
-        }
-
-    private fun record(kind: String, fields: JsonObject = empty, native: Boolean = false) {
+    internal fun record(kind: String, fields: JsonObject = empty, native: Boolean = false) {
         if (closed || !allowed(kind)) return
         // Reports of an earlier process never belong to the current session.
         val detached = native || !enabled || fields["fatal"] == JsonPrimitive(true)
@@ -368,18 +275,7 @@ class Pulso(
     fun markAppReady() {
         if (!ready && enabled && performance) {
             ready = true
-            record(
-                "perf",
-                buildJsonObject {
-                    put("name", "app.start")
-                    put("unit", "ms")
-                    put("value", launch.elapsedNow().inWholeNanoseconds / 1e6)
-                    put("attrs", buildJsonObject { put("type", "cold") })
-                    put("traceId", Trace.id(16))
-                    put("spanId", Trace.id(8))
-                    put("status", "ok")
-                },
-            )
+            recordAppStart()
         }
     }
 
@@ -415,23 +311,6 @@ class Pulso(
         return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
     }
 
-    internal fun recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: JsonObject) {
-        if (!duration.isFinite()) return
-        record(
-            "perf",
-            buildJsonObject {
-                put("name", span.name)
-                put("unit", "ms")
-                put("value", duration)
-                put("attrs", attrs)
-                put("traceId", span.traceId)
-                put("spanId", span.spanId)
-                span.parentSpanId?.let { put("parentSpanId", it) }
-                put("status", status)
-            },
-        )
-    }
-
     fun startSpan(name: String, attrs: JsonObject = empty): () -> Double {
         val start = TimeSource.Monotonic.markNow()
         val duration by lazy {
@@ -449,18 +328,8 @@ class Pulso(
         }
     }
 
-    fun addBreadcrumb(category: String, message: String, data: JsonObject = empty) {
-        if (!enabled || !crashes) return
-        crumbs.add(
-            buildJsonObject {
-                put("ts", now())
-                put("category", category.take(40))
-                put("message", message.take(300))
-                put("data", data)
-            }
-        )
-        if (crumbs.size > 20) crumbs.removeAt(0)
-    }
+    fun addBreadcrumb(category: String, message: String, data: JsonObject = empty) =
+        recordBreadcrumb(category, message, data)
 
     fun captureException(error: Throwable) =
         record(
@@ -496,40 +365,12 @@ class Pulso(
         fatal: Boolean = true,
         build: String? = null,
     ) {
-        if (ts > 0)
-            record(
-                "error",
-                buildJsonObject {
-                    put("type", type.take(200))
-                    put("message", message.take(4000))
-                    put("fatal", fatal)
-                    put("handled", false)
-                    put("ts", ts)
-                    stack?.let { put("stack", it.take(10000)) }
-                    putJsonObject("tags") { put("source", "native") }
-                    putJsonObject("ctx") {
-                        put("platform", platform)
-                        version?.let { put("appVersion", it) }
-                        build?.let { put("buildNumber", it) }
-                    }
-                },
-                native = true,
-            )
+        if (ts > 0) recordNativeCrash(NativeCrash(type, ts, stack, version, message, fatal, build))
     }
 
     /** Record a hang of the main thread seen in this process, with the stack it was blocked in. */
     fun captureHang(blockedMs: Long, stack: String?) =
-        record(
-            "error",
-            buildJsonObject {
-                put("type", "AppHang")
-                put("message", "Main thread blocked for at least $blockedMs ms")
-                put("fatal", false)
-                put("handled", false)
-                stack?.let { put("stack", it.take(10000)) }
-                putJsonObject("tags") { put("source", "watchdog") }
-            },
-        )
+        recordHang(blockedMs, stack)
 
     /** Record crash reports newer than the last forwarded one and return the count. */
     fun captureNativeCrashes(reports: List<NativeCrash>): Int {
@@ -570,48 +411,7 @@ class Pulso(
     val recentErrors
         get() = history.filter { it["kind"] == JsonPrimitive("error") }
 
-    private fun request(route: String, body: JsonObject) =
-        try {
-            Json.parseToJsonElement(post(base + route + query, body.toString())).jsonObject
-        } catch (error: PulsoHttpException) {
-            // Flags and surveys are not limited, so they never start a pause.
-            if (route == "ingest" || route == "feedback" || route == "surveys/responses") throttle(error)
-            throw error
-        }
-
-    private val paused
-        get() = pausedUntil?.hasNotPassedNow() == true
-
-    private fun throttle(error: PulsoHttpException) {
-        val seconds = error.retryAfter ?: return
-        if ((error.status != 429 && error.status != 503) || seconds <= 0) return
-        val until = clock.markNow() + seconds.coerceAtMost(3600).seconds
-        val current = pausedUntil
-        if (current == null || until > current) pausedUntil = until
-    }
-
-    fun refreshFlags(): Boolean {
-        if (!enabled || closed) return false
-        val result =
-            runCatching {
-                    request(
-                            "flags",
-                            buildJsonObject {
-                                putJsonObject("context") {
-                                    put("platform", platform)
-                                    put("anonymousId", anonymous)
-                                    user?.let { put("userId", it) }
-                                }
-                            },
-                        )
-                        .getValue("flags")
-                        .jsonObject
-                }
-                .getOrNull() ?: return false
-        flags = result
-        notifyChanges()
-        return true
-    }
+    fun refreshFlags() = fetchFlags()
 
     val allFlags
         get() = JsonObject(flags + overrides)
@@ -653,57 +453,6 @@ class Pulso(
         )
     }
 
-    /** Record a reserved lifecycle event with only its own props: no super properties. */
-    private fun reserved(name: String, props: JsonObject = empty) {
-        if (kotlin.random.Random.nextDouble() >= (eventSampleRates[name] ?: 1.0)) return
-        record(
-            "track",
-            buildJsonObject {
-                put("name", name)
-                put("props", props)
-            },
-        )
-    }
-
-    /**
-     * Once per launch: `app_installed` or `app_updated` when the stored version and build differ from
-     * [appVersion] and [buildNumber], then the cold `app_opened`. Detection needs a known version.
-     */
-    internal fun recordLaunch() {
-        if (launched || closed) return
-        launched = true
-        val current = appVersion
-        if (current != null) {
-            val previous = releaseVersion
-            val previousBuild = releaseBuild
-            val props = buildJsonObject {
-                put("version", current.take(100))
-                buildNumber?.let { put("build", it.take(100)) }
-                if (previous != null) {
-                    put("previousVersion", previous.take(100))
-                    previousBuild?.let { put("previousBuild", it.take(100)) }
-                }
-            }
-            if (previous != null) {
-                if (previous != current || previousBuild != buildNumber) reserved("app_updated", props)
-            } else if (!preexisting) {
-                // Without restored state this is the first launch with Pulso, not an SDK upgrade.
-                reserved("app_installed", props)
-            }
-            releaseVersion = current
-            releaseBuild = buildNumber
-            save()
-        }
-        reserved("app_opened", buildJsonObject { put("fromBackground", false) })
-    }
-
-    internal fun appOpened() = reserved("app_opened", buildJsonObject { put("fromBackground", true) })
-
-    internal fun appBackgrounded() {
-        reserved("app_backgrounded")
-        background()
-    }
-
     fun linkRevenueCat(id: String) =
         record(
             "alias",
@@ -713,24 +462,8 @@ class Pulso(
             },
         )
 
-    fun updateSubscription(id: String, active: List<String>, entitlement: String? = null) {
-        if (!enabled || closed) return
-        if (customer != id) {
-            linkRevenueCat(id)
-            customer = id
-            subscription = null
-        }
-        val keys = active.distinct().sorted()
-        val premium = entitlement?.let { it in keys } ?: keys.isNotEmpty()
-        setSuperProperties(buildJsonObject { put("premium", premium) })
-        val signature = premium to keys
-        if (signature != subscription)
-            track(
-                if (subscription == null) "subscription_status" else "subscription_changed",
-                buildJsonObject { put("entitlements", JsonArray(keys.map { JsonPrimitive(it) })) },
-            )
-        subscription = signature
-    }
+    fun updateSubscription(id: String, active: List<String>, entitlement: String? = null) =
+        subscriptionStatus(id, active, entitlement)
 
     fun <T> commerce(
         kind: String,
@@ -738,18 +471,7 @@ class Pulso(
         cancelled: (Throwable) -> Boolean = { it is CancellationException },
         action: () -> T,
     ): T {
-        val props = buildJsonObject { product?.let { put("product", it) } }
-        track(if (kind == "paywall") "paywall_viewed" else kind + "_started", props)
-        try {
-            val result = action()
-            if (kind != "paywall") track(kind + "_completed", props)
-            return result
-        } catch (error: Throwable) {
-            track(kind + if (cancelled(error)) "_cancelled" else "_failed", props)
-            throw error
-        } finally {
-            if (kind == "paywall") track("paywall_closed")
-        }
+        return purchaseFlow(kind, product, cancelled, action)
     }
 
     fun feedback(
@@ -758,34 +480,7 @@ class Pulso(
         email: String? = null,
         screenshot: String? = null,
         metadata: JsonObject = empty,
-    ): Boolean {
-        if (
-            !enabled ||
-                closed ||
-                message.isBlank() ||
-                message.length > 10000 ||
-                kind !in listOf("bug", "idea", "other") ||
-                (email?.length ?: 0) > 200 ||
-                (screenshot?.length ?: 0) > 8000000
-        )
-            return false
-        val item = buildJsonObject {
-            put("id", id())
-            put("message", message)
-            put("kind", kind)
-            put("platform", platform)
-            put("anonymousId", anonymous)
-            put("sessionId", session)
-            user?.let { put("userId", it) }
-            email?.let { put("email", it) }
-            screenshot?.let { put("screenshot", it) }
-            put("metadata", redact(metadata))
-        }
-        if (outbox.size >= 10) outbox.removeAt(0)
-        outbox.add(item)
-        save()
-        return flush()
-    }
+    ): Boolean = queueFeedback(message, kind, email, screenshot, metadata)
 
     fun reportBug(message: String, screenshot: String? = null) =
         feedback(message, "bug", screenshot = screenshot)
@@ -841,134 +536,9 @@ class Pulso(
      */
     fun completeSurvey(id: String, answers: Map<String, Any>) = surveyOutcome(id, "completed", answers)
 
-    /** Treat the cached surveys as stale (tests). */
-    internal fun expireSurveyCache() {
-        surveysAt = 0
-    }
-
-    private fun fresh() = surveysAt != 0L && now() - surveysAt < 300_000
-
-    private fun eligible() = if (enabled && !closed) surveyCache.filter { it.id !in surveysDone } else emptyList()
-
-    private fun dropSurveys() {
-        surveyCache = emptyList()
-        surveysAt = 0
-        waitingTriggers.clear()
-    }
-
-    private fun loadSurveys() {
-        val body = buildJsonObject {
-            put("platform", platform)
-            appVersion?.let { put("appVersion", it) }
-            user?.let { put("userId", it) }
-            put("anonymousId", anonymous)
-        }
-        // A failed fetch keeps the previous cache.
-        val list = runCatching { request("surveys", body).getValue("surveys").jsonArray }.getOrNull() ?: return
-        surveyCache = list.mapNotNull { parseSurvey(it) }
-        surveysAt = now()
-    }
-
-    private fun surveyTrigger(name: String) {
-        if (!enabled || closed) return
-        if (fresh()) fireSurvey(name) else if (waitingTriggers.size < 20) waitingTriggers.add(name)
-    }
-
-    private fun resolveTriggers() {
-        if (waitingTriggers.isEmpty()) return
-        if (enabled && !closed && surveyListeners.isNotEmpty() && !fresh()) loadSurveys()
-        val names = waitingTriggers.toList()
-        waitingTriggers.clear()
-        names.forEach { fireSurvey(it) }
-    }
-
-    private fun fireSurvey(name: String) {
-        if (!enabled || closed) return
-        val survey = eligible().firstOrNull { it.trigger == name && it.id !in surveysTriggered } ?: return
-        surveysTriggered.add(survey.id)
-        surveyListeners.toList().forEach { runCatching { it(survey) } }
-    }
-
-    private fun surveyOutcome(id: String, kind: String, answers: Map<String, Any>?): Boolean {
-        if (!enabled || closed || id.length !in 1..100) return false
-        val item = buildJsonObject {
-            put("id", id())
-            put("surveyId", id)
-            put("kind", kind)
-            put("ts", now())
-            put("platform", platform)
-            appVersion?.let { put("appVersion", it) }
-            put("anonymousId", anonymous)
-            put("sessionId", session)
-            user?.let { put("userId", it) }
-            answers?.let { put("answers", JsonObject(it.mapValues { (_, value) -> answerJson(value) })) }
-        }
-        // Completed and dismissed surveys are never offered again, even before the server knows.
-        if (kind != "shown") surveysDone.add(id)
-        if (surveyOutbox.size >= 50) surveyOutbox.removeAt(0)
-        surveyOutbox.add(item)
-        save()
-        return flush()
-    }
-
     /**
      * Send one event batch and pending messages. The host schedules retries. Returns false without
      * sending while a `Retry-After` pause lasts.
      */
-    fun flush(): Boolean {
-        if (closed) return false
-        resolveTriggers()
-        if (paused) return false
-        if (pending > 0) {
-            val batch = events.take(50)
-            val body = buildJsonObject {
-                putJsonObject("sdk") {
-                    put("protocol", 1)
-                    put("language", "kotlin")
-                    put("name", "pulso-kmp")
-                    put("version", "0.9.1")
-                }
-                put("events", JsonArray(batch))
-            }
-            val accepted =
-                runCatching {
-                        val result = request("ingest", body)
-                        val count = result.getValue("accepted").jsonPrimitive.int
-                        check(
-                            count in 0..batch.size &&
-                                result.getValue("rejected").jsonPrimitive.int == batch.size - count
-                        )
-                        count
-                    }
-                    .getOrNull() ?: return false
-            sent += accepted
-            events.subList(0, batch.size).clear()
-            save()
-        }
-        while (enabled && surveyOutbox.isNotEmpty()) {
-            val item = surveyOutbox.first()
-            val result = runCatching { request("surveys/responses", item)["accepted"] }
-            val error = result.exceptionOrNull()
-            if (error == null && result.getOrNull() != JsonPrimitive(true)) return false
-            // Retry network errors, 408, 429 and 5xx later with the same ID; drop what the server rejected.
-            if (
-                error != null &&
-                    (error !is PulsoHttpException ||
-                        error.status !in 400..499 ||
-                        error.status == 408 ||
-                        error.status == 429)
-            )
-                return false
-            surveyOutbox.removeAt(0)
-            save()
-        }
-        while (enabled && outbox.isNotEmpty()) {
-            val item = outbox.first()
-            if (runCatching { request("feedback", item)["id"] }.getOrNull() != item["id"])
-                return false
-            outbox.removeAt(0)
-            save()
-        }
-        return true
-    }
+    fun flush() = sendQueues()
 }
