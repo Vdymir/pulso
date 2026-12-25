@@ -40,6 +40,7 @@ Los SDK nativos necesitan sus propias herramientas: Xcode para Swift, JDK 17 y G
 - Escribe el asunto en inglés y en imperativo, por ejemplo `Count trial conversions as new paid subscriptions`.
 - Usa el cuerpo para explicar por qué hace falta el cambio, no solo qué cambia.
 - Añade un test que falle sin la corrección y pase con ella.
+- `bun install` activa un hook de pre-commit que rechaza los archivos de texto de más de 20 KB. Los que ya eran más grandes se pueden editar, pero no crecer. Consulta [AGENTS.md](AGENTS.md#file-size-limit).
 
 ## Verificar
 

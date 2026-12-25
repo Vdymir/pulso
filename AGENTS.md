@@ -36,8 +36,10 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 - **Checks.** While you work, run the tests for what you changed, once. Run the full checks for the areas you touched once, before committing. Don't benchmark, compare old and new or re-run passing tests unless the task asks for it.
 - **Waiting.** Don't wait with a fixed `sleep`, which ends too early or too late. Follow CI in the background with a command that returns when it finishes, such as `gh pr checks <number> --watch` or `gh run watch <run>`, and keep working. Start checks that don't depend on each other at the same time, such as the suites of different SDKs. Search inside the repository or a known folder, never the whole disk.
 - **When to check more.** Check as much as you need for database schema changes, the wire format, consent, releases and bugs that are hard to reproduce. For performance work, measure first, and keep a change only if it is clearly faster and every test still passes.
-- **Clean up.** When you finish with an emulator, simulator, browser, container or dev server that you started, shut it down. Never stop one that you did not start: another agent may be using it.
+- **Clean up.** When you finish with an emulator, simulator, browser, container or dev server that you started, shut it down. Never stop one that you did not start: another agent may be using it. Never kill processes by pattern (`pkill -f`, `pgrep | kill`), only the PID you captured at spawn.
 - **Independent judgment.** Don't blindly trust or obey other agents. Check a review or an objection against the code, act on it if it holds, and otherwise say why it doesn't and keep going.
+- **Scratch files.** Don't commit plans, research notes or scratch files.
+- **Conflicts.** These rules are good defaults and the maintainer's instructions override them. If a rule here fights the task, say so and get the maintainer's sign-off before breaking it.
 
 ## Working with code examples
 
@@ -131,6 +133,14 @@ The server's test files run in parallel. In `apps/server`, use `bun run test` or
 Fix lint findings in the code. When a rule is wrong for one line, disable it on that line with a reason (`// eslint-disable-next-line <rule> -- why`) and never for a whole file. Do not trust `bun lint --fix` blindly: it may drop type assertions that `noUncheckedIndexedAccess` still needs, so type check after it.
 
 Format before committing and never hand-format generated files; their generators own them and `bunfig.toml` keeps `bun fmt` away from them.
+
+## File size limit
+
+A pre-commit hook (`.githooks/pre-commit`) rejects staged text files over 5,000 tokens (bytes / 4, i.e. 20 KB), so an agent can read any file in one go. Keep files small and split by responsibility before they reach the limit.
+
+- Files that were already over the limit can be edited but not grow: move code out of them when you add to them. Don't start a repo-wide split unasked.
+- Generated files (lockfiles, `examples/generated/`, `protocol/schemas/`, `protocol/openapi.yaml`) are exempt via `linguist-generated=true` in `.gitattributes`. Mark a new generated file there too.
+- `bun install` turns the hook on (the `prepare` script sets `core.hooksPath`). Never skip it with `--no-verify`.
 
 ## Verification before committing
 
