@@ -40,6 +40,7 @@ Native SDKs need their own toolchains: Xcode for Swift, JDK 17 and Gradle for Ko
 - Write the subject in English in the imperative mood, for example `Count trial conversions as new paid subscriptions`.
 - Use the body to explain why the change is needed, not only what changed.
 - Add a test that fails without the fix and passes with it.
+- `bun install` turns on a pre-commit hook that rejects text files over 20 KB. Files that were already larger can be edited but not grow. See [AGENTS.md](AGENTS.md#file-size-limit).
 
 ## Verify
 

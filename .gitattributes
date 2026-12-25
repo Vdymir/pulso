@@ -1,0 +1,9 @@
+# Exempt from the file size limit in .githooks/pre-commit.
+# linguist-generated also collapses the diff on GitHub; -size-limit keeps it visible.
+
+bun.lock linguist-generated=true
+examples/flutter/pubspec.lock linguist-generated=true
+sdks/flutter/pubspec.lock linguist-generated=true
+examples/generated/** linguist-generated=true
+protocol/schemas/** linguist-generated=true
+protocol/openapi.yaml linguist-generated=true
