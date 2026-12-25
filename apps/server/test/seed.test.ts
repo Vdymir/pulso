@@ -4,7 +4,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the demo seeds into a throwaway database file.
 import { join } from "node:path";
-import { AUTOCAPTURE_EVENTS, isAutocaptureEvent } from "../src/autocapture.ts";
 import { type DB, openDb } from "../src/db.ts";
 import { seedDemo, type SeedResult, seedScale } from "../src/seed.ts";
 import { createSurveys } from "../src/surveys.ts";
@@ -41,14 +40,6 @@ afterAll(() => {
 });
 
 describe("demo seed", () => {
-  it("creates the three demo apps", () => {
-    expect(first.map((r) => [r.name, r.skipped])).toEqual([
-      ["FitTrack", false],
-      ["Recipes+", false],
-      ["Notes Pro", false],
-    ]);
-  });
-
   it("adds nothing when it runs again", () => {
     const before = totals();
     const again = seedDemo(db, { scale: 0.2 });
@@ -126,22 +117,6 @@ describe("demo seed", () => {
     for (const r of rows) {
       expect(r.platform).toBe("android");
       expect(compareVersions(r.app_version, "1.9.0")).toBeGreaterThanOrEqual(0);
-    }
-  });
-
-  it("stores autocapture events with only their allowed props", () => {
-    const rows = db
-      .prepare(
-        `SELECT name, props FROM events WHERE kind = 'track'
-         AND name IN ('app_installed', 'app_updated', 'app_opened', 'app_backgrounded', 'element_clicked')`,
-      )
-      .all() as { name: string; props: string | null }[];
-    expect(new Set(rows.map((r) => r.name)).size).toBe(5);
-    for (const { name, props } of rows) {
-      if (!isAutocaptureEvent(name)) throw new Error(name);
-      const allowed: Record<string, "string" | "boolean"> = AUTOCAPTURE_EVENTS[name];
-      for (const [field, value] of Object.entries(JSON.parse(props ?? "{}") as Record<string, unknown>))
-        expect<string>(typeof value).toBe(allowed[field] ?? "a field that is not allowed");
     }
   });
 

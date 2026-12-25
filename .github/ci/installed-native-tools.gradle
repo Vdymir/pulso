@@ -1,0 +1,14 @@
+// Flutter's plugins ask for an Android NDK and a CMake that the runner lacks, and Gradle would download them in every
+// run. CI copies this file to Gradle's init.d folder so that every module builds with the ones already installed, and
+// only for the architecture that the sample is packaged for.
+allprojects { project ->
+  ["com.android.application", "com.android.library"].each { id ->
+    project.plugins.withId(id) {
+      project.androidComponents.finalizeDsl {
+        it.ndkVersion = new File(System.getenv("ANDROID_NDK_ROOT")).name
+        it.externalNativeBuild.cmake.version = new File(System.getenv("ANDROID_HOME"), "cmake").list().findAll { it.startsWith("3.") }.max()
+        it.defaultConfig.externalNativeBuild.cmake.abiFilters("x86_64")
+      }
+    }
+  }
+}

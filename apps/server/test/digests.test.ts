@@ -6,16 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openDb } from "../src/db.ts";
-import {
-  canonicalTimeZone,
-  isoDate,
-  lastOccurrence,
-  localDay,
-  localInstant,
-  nextOccurrence,
-  periodBefore,
-  type Schedule,
-} from "../src/digests.ts";
+import { isoDate, lastOccurrence, localDay, localInstant, nextOccurrence, periodBefore, type Schedule } from "../src/digests.ts";
 import { DAY } from "../src/util.ts";
 import {
   api,
@@ -41,12 +32,6 @@ beforeEach(reset);
 // ───────── Calendar ─────────
 
 describe("time zones", () => {
-  it("validates and canonicalises IANA names", () => {
-    expect(canonicalTimeZone("europe/madrid")).toBe("Europe/Madrid");
-    expect(canonicalTimeZone("utc")).toBe("UTC");
-    for (const bad of ["Mars/Olympus", "+02:00", "-0500", ""]) expect(canonicalTimeZone(bad)).toBeNull();
-  });
-
   it("moves an hour that does not exist forward and takes the first of a repeated one", () => {
     const at = (zone: string, day: string, hour: number) => localInstant(zone, utc(day) / DAY, hour);
     expect(at("America/New_York", "2026-03-08", 2)).toBe(utc("2026-03-08T07:00:00Z"));

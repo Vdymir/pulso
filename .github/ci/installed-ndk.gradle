@@ -1,9 +1,0 @@
-// Flutter and its plugins ask for an Android NDK that the runner lacks, and Gradle would download it in every run.
-// CI copies this file to Gradle's init.d folder so that every module builds with the NDK that is already installed.
-allprojects { project ->
-  ["com.android.application", "com.android.library"].each { id ->
-    project.plugins.withId(id) {
-      project.androidComponents.finalizeDsl { it.ndkVersion = new File(System.getenv("ANDROID_NDK_ROOT")).name }
-    }
-  }
-}

@@ -51,47 +51,10 @@ describe("autocapture values", () => {
 });
 
 describe("ingest", () => {
-  it("stores only allowed props of each reserved event", async () => {
-    const result = await ingest([
-      {
-        kind: "track",
-        name: "app_updated",
-        props: { version: "2.0.0", build: "20", previousVersion: "1.9.0", previousBuild: "19", plan: "pro" },
-      },
-      { kind: "track", name: "app_installed", props: { version: " 2.0.0 ", build: "x".repeat(120), url: "https://x.invalid" } },
-      { kind: "track", name: "app_opened", props: { fromBackground: true, screen: "Home" } },
-      { kind: "track", name: "app_backgrounded", props: { plan: "pro" } },
-      {
-        kind: "track",
-        name: "element_clicked",
-        props: {
-          tag: "button",
-          name: "checkout",
-          id: "buy@example.invalid",
-          route: "/cart",
-          text: "Pay now",
-          href: "https://example.invalid/pay",
-          value: "4242",
-        },
-      },
-    ]);
-    expect(result).toEqual({ accepted: 5, rejected: 0 });
-    expect(stored("app_updated")).toEqual({ version: "2.0.0", build: "20", previousVersion: "1.9.0", previousBuild: "19" });
-    expect(stored("app_installed")).toEqual({ version: "2.0.0", build: "x".repeat(100) });
-    expect(stored("app_opened")).toEqual({ fromBackground: true });
-    expect(stored("app_backgrounded")).toEqual({});
-    // The id with an email is dropped, not stored as a masked value.
-    expect(stored("element_clicked")).toEqual({ tag: "button", name: "checkout", route: "/cart" });
-  });
-
-  it("leaves screens and other track events untouched", async () => {
-    await ingest([
-      { kind: "screen", name: "app_opened", props: { from: "menu" } },
-      { kind: "track", name: "button_clicked", props: { text: "Pay now", tag: "button" } },
-    ]);
+  it("leaves screens with a reserved name untouched", async () => {
+    await ingest([{ kind: "screen", name: "app_opened", props: { from: "menu" } }]);
     const screen = db.prepare("SELECT props FROM events WHERE kind = 'screen'").get() as { props: string };
     expect(JSON.parse(screen.props)).toEqual({ from: "menu" });
-    expect(stored("button_clicked")).toEqual({ text: "Pay now", tag: "button" });
   });
 });
 

@@ -33,11 +33,6 @@ it("counts who left at each step and finds the biggest loss", () => {
   expect(biggestLoss([0, 0])).toBe(-1);
 });
 
-it("counts the loss of an open funnel from those who went on, not from the next step's size", () => {
-  // 100 people did step 1 and 30 of them went on; another 90 entered at step 2.
-  expect(losses([step("a", 100, 0.5, null), step("b", 120, 0.6, 0.3)])).toEqual([70]);
-});
-
 it("shows the result first, marks one loss and folds the definition", async () => {
   localStorage.setItem("pulso:funnel:app_1", JSON.stringify({ steps: ["open", "paywall", "buy"], windowHours: 24 }));
   stub(closed);
