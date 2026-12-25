@@ -16,6 +16,7 @@ async function reference() {
     captureUnhandled: false,
     refreshIntervalMs: 0,
     debug: true,
+    launch: { processAgeMs: 1500 },
     fetch: async (url, init) => {
       if (new URL(url).pathname === "/v1/flags") return Response.json({ flags: { test: "A" }, etag: "v1" });
       const batch = JSON.parse(init.body);
