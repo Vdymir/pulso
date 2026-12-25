@@ -14,13 +14,16 @@ attribute() { git check-attr "$1" -- "$2" | sed 's/.*: //'; }
 
 failed=0
 while IFS=$'\t' read -r -d '' added _ file; do
+  original=$file
+  # With -z, a rename has an empty path here and then the old and the new one.
+  if [ -z "$file" ]; then IFS= read -r -d '' original; IFS= read -r -d '' file; fi
   [ "$added" = "-" ] && continue # binary
   size=$(git cat-file -s ":$file")
   [ "$size" -le "$limit" ] && continue
   [ "$(attribute linguist-generated "$file")" = "true" ] && continue
   [ "$(attribute size-limit "$file")" = "unset" ] && continue
 
-  previous=$(git cat-file -s "HEAD:$file" 2>/dev/null || echo 0)
+  previous=$(git cat-file -s "HEAD:$original" 2>/dev/null || echo 0)
   if [ "$previous" -le "$limit" ]; then
     echo "error: $file is $size bytes, over the $limit byte (5,000 token) limit. Split it by responsibility." >&2
     failed=1
@@ -28,6 +31,6 @@ while IFS=$'\t' read -r -d '' added _ file; do
     echo "error: $file was already over the $limit byte limit and grew from $previous to $size bytes. Move code out of it instead." >&2
     failed=1
   fi
-done < <(git diff --cached --numstat -M --diff-filter=ACM -z)
+done < <(git diff --cached --numstat -M --diff-filter=ACMR -z)
 
 exit "$failed"

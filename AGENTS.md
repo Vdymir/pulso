@@ -8,6 +8,7 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `apps/server`                                                                  | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite           |
 | `apps/dashboard`                                                               | React + Vite dashboard (English default, Spanish via `locale.ts`)                         |
+| `apps/website`                                                                 | Astro site: landing page and guides, built from `docs/` by `guides.mjs`                   |
 | `packages/sdk`                                                                 | Core JavaScript SDK (web, React Native, Node)                                             |
 | `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations                                                          |
 | `packages/mcp`                                                                 | MCP server for AI agents ([docs/mcp.md](docs/mcp.md))                                     |
@@ -114,7 +115,7 @@ Each new SDK capability follows the same checklist in all five clients:
 - Gate it on consent and on `closed`.
 - Persist anything that must survive a restart (queue, consent, cursors) in the platform store.
 - Detach fatal or pre-consent reports from the current session (`fatal: true`, no `sessionId`).
-- Add it to the shared 12-event parity scenario only if it changes the wire format, and update every SDK test at once.
+- Add it to the shared parity scenario (`protocol/conformance/parity.mjs`) only if it changes the wire format, and update every SDK test at once.
 
 ## Tooling
 
