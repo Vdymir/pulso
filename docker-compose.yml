@@ -1,6 +1,6 @@
 services:
   pulso:
-    # The published image. PULSO_IMAGE picks a version, such as ghcr.io/vdymir/pulso:0.9.0, or one with "-native".
+    # The published image. PULSO_IMAGE picks a version, such as ghcr.io/vdymir/pulso:0.9.1, or one with "-native".
     image: ${PULSO_IMAGE:-ghcr.io/vdymir/pulso:latest}
     # `up --build` builds this checkout instead.
     build:
