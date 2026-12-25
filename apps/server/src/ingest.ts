@@ -5,7 +5,7 @@ import { isAutocaptureEvent, sanitizeAutocapture } from "./autocapture.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import { nowMillis, DAY, shortId } from "./util.ts";
 
-// ───────── Contrato del SDK (mismos límites que packages/sdk/src/sanitize.ts) ─────────
+// ───────── SDK contract (same limits as packages/sdk/src/sanitize.ts) ─────────
 
 const id = z.string().min(1).max(100);
 const str = (max: number) => z.string().max(max);
@@ -106,7 +106,7 @@ export const feedbackSchema = z.object({
   metadata: record.default({}),
 });
 
-// ───────── Procesado ─────────
+// ───────── Processing ─────────
 
 type Scrubber = <T>(value: T) => T;
 
@@ -134,7 +134,7 @@ export const createIngest = (
     onIssue?: (event: IssueEvent) => void;
   } = {},
 ) => {
-  /** Eventos con fecha absurda (reloj del móvil mal) se acotan a [ahora - 30 días, ahora + 1 h]. */
+  /** Events with an absurd date (a wrong device clock) are clamped to [now - 30 days, now + 1 h]. */
   const maxAge = opts.maxAgeMs ?? 30 * DAY;
   const clampTs = (ts: number, now: number) => Math.min(Math.max(ts, now - maxAge), now + 3_600_000);
 
@@ -144,7 +144,7 @@ export const createIngest = (
       `INSERT INTO identities (app_id, anonymous_id, user_id, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT (app_id, anonymous_id) DO UPDATE SET user_id = excluded.user_id, updated_at = excluded.updated_at`,
     ),
-    // Al identificar, lo que hizo como anónimo pasa a contar para el usuario.
+    // Once identified, what someone did while anonymous counts for the user.
     backfillEvents: db.prepare("UPDATE events SET user_key = ? WHERE app_id = ? AND anonymous_id = ? AND user_key = ?"),
     backfillSessions: db.prepare("UPDATE sessions SET user_key = ? WHERE app_id = ? AND anonymous_id = ? AND user_key = ?"),
     backfillRevenue: db.prepare("UPDATE revenue_events SET user_key = ? WHERE app_id = ? AND user_key = ?"),
@@ -204,7 +204,7 @@ export const createIngest = (
     ),
   };
 
-  /** Clave de usuario para contar: el userId; si no, el usuario ya ligado al id anónimo; si no, "anon:<id>". */
+  /** User key for counting: the userId, else the user already linked to the anonymous ID, else "anon:<id>". */
   const userKeyOf = (appId: string, e: { userId?: string | undefined; anonymousId?: string | undefined }): string | null => {
     if (e.userId) return e.userId;
     if (!e.anonymousId) return null;
@@ -250,7 +250,7 @@ export const createIngest = (
       events.push(clean(event));
     }
     const deviceInfo = device && clean(device);
-    // Primero las identidades: así los eventos del mismo lote ya cuentan para el usuario.
+    // Identities first, so events in the same batch already count for the user.
     events.sort((a, b) => (a.kind === "identify" ? -1 : 0) - (b.kind === "identify" ? -1 : 0) || a.ts - b.ts);
 
     tx(db, () => {
@@ -290,7 +290,7 @@ export const createIngest = (
             break;
           }
           case "session_start":
-            break; // touchSession ya la creó
+            break; // touchSession already created it
           case "session_end":
             if (e.sessionId) q.sessionDuration.run(Math.round(e.durationMs), appId, e.sessionId);
             break;

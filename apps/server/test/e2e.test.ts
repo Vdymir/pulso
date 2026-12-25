@@ -165,7 +165,7 @@ describe("Administration", () => {
 describe("SDK to dashboard", () => {
   it("analytics, sessions, identities and funnels", async () => {
     const a = sdk(created.publicKey, { app: { version: "2.0.0", platform: "ios" } });
-    a.track("app_opened"); // anónimo todavía
+    a.track("app_opened"); // still anonymous
     await a.identify("ana", { plan: "free" });
     a.screen("Home");
     a.track("paywall_viewed");
@@ -178,7 +178,7 @@ describe("SDK to dashboard", () => {
     await b.flush();
 
     const o = (await api(`/api/apps/${created.id}/overview?days=7`)).body;
-    expect(o.kpis.activeUsers).toBe(2); // "ana" cuenta una vez: lo anónimo se unió al identificarse
+    expect(o.kpis.activeUsers).toBe(2); // "ana" counts once: the anonymous activity was linked on identify
     expect(o.kpis.sessions).toBe(2);
     expect(o.kpis.crashFreeSessions).toBe(0.5);
     expect(o.topEvents.find((e: any) => e.name === "paywall_viewed")).toMatchObject({ count: 2, users: 2 });
@@ -186,7 +186,7 @@ describe("SDK to dashboard", () => {
     expect(o.daily).toHaveLength(7);
 
     const issues = (await api(`/api/apps/${created.id}/issues`)).body;
-    expect(issues).toHaveLength(1); // los dos timeouts se agrupan en una incidencia
+    expect(issues).toHaveLength(1); // both timeouts group into one issue
     expect(issues[0]).toMatchObject({ events: 2, fatal: 1 });
     const detail = (await api(`/api/apps/${created.id}/issues/${issues[0].id}`)).body;
     expect(detail.latest.stack).toContain("Error");
@@ -264,7 +264,7 @@ describe("RevenueCat", () => {
     expect((await rcEvent(created.id, "wrong", { id: "x", type: "TEST" })).status).toBe(401);
     expect(((await (await rcEvent(created.id, auth, { id: "t", type: "TEST" })).json()) as any).stored).toBe(false);
 
-    // El usuario usa la app y se une su id anónimo de RevenueCat.
+    // The user opens the app and their anonymous RevenueCat ID is linked.
     const c = sdk(created.publicKey, { app: { platform: "android" } });
     await c.identify("luis");
     c.linkRevenueCat("$RCAnonymousID:luis");
@@ -304,8 +304,8 @@ describe("RevenueCat", () => {
       country_code: "MX",
     };
     await rcEvent(created.id, auth, renewal);
-    await rcEvent(created.id, auth, renewal); // reintento de RevenueCat: se ignora
-    // Otro usuario (identificado con el mismo id en RevenueCat) compra y pide reembolso.
+    await rcEvent(created.id, auth, renewal); // RevenueCat retry: ignored
+    // Another user (identified with the same ID in RevenueCat) buys and asks for a refund.
     await rcEvent(created.id, auth, {
       app_user_id: "maria",
       product_id: "pro_yearly",
@@ -329,7 +329,7 @@ describe("RevenueCat", () => {
       event_timestamp_ms: now - DAY,
       expiration_at_ms: now - DAY,
     });
-    // Sandbox no cuenta por defecto.
+    // Sandbox does not count by default.
     await rcEvent(created.id, auth, {
       app_user_id: "qa",
       product_id: "pro_monthly",
@@ -354,8 +354,8 @@ describe("RevenueCat", () => {
       newPaidSubscriptions: 2, // maria bought directly, luis converted from a trial
       payersWithCrashes: 1,
     });
-    expect(r.kpis.mrr).toBeCloseTo(10.14, 1); // 9.99 por un periodo de 30 días → mensual
-    expect(r.kpis.proceeds).toBeCloseTo(9.99 * 0.75, 1); // la compra reembolsada se anula
+    expect(r.kpis.mrr).toBeCloseTo(10.14, 1); // 9.99 for a 30-day period → monthly
+    expect(r.kpis.proceeds).toBeCloseTo(9.99 * 0.75, 1); // the refunded purchase cancels out
     expect(r.byPlatform).toEqual(expect.arrayContaining([{ key: "android", revenue: 9.99 }]));
     expect(r.recent.find((x: any) => x.id === "e2").user_key).toBe("luis");
 

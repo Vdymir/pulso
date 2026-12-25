@@ -14,7 +14,7 @@ export const safeEqual = (a: string, b: string): boolean => {
   return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 };
 
-/** Hash estable 0-99 para repartir rollouts. */
+/** Stable 0-99 hash that spreads rollouts. */
 export const bucket = (seed: string): number => {
   const h = Bun.CryptoHasher.hash("sha256", seed);
   return h.readUInt32BE(0) % 100;
@@ -22,7 +22,7 @@ export const bucket = (seed: string): number => {
 
 export const DAY = 86_400_000;
 
-/** Percentil (interpolación lineal) de una lista ordenada ascendente. */
+/** Percentile (linear interpolation) of a list in ascending order. */
 export const percentile = (sorted: number[], p: number): number | null => {
   if (sorted.length === 0) return null;
   const idx = (sorted.length - 1) * p;
@@ -33,7 +33,7 @@ export const percentile = (sorted: number[], p: number): number | null => {
   return Math.round((a + (b - a) * (idx - lo)) * 100) / 100;
 };
 
-/** Compara versiones semver simples ("1.2.10" > "1.2.9"). */
+/** Compares simple semver versions ("1.2.10" > "1.2.9"). */
 export const compareVersions = (a: string, b: string): number => {
   const pa = a.split(/[.+-]/).map((x) => Number.parseInt(x, 10) || 0);
   const pb = b.split(/[.+-]/).map((x) => Number.parseInt(x, 10) || 0);

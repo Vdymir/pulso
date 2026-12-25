@@ -1,0 +1,102 @@
+// Destinations (webhook, Slack, Teams, Discord, email) are configured only by whoever runs the server, through
+// PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
+// name and type, so a dashboard user can neither point Pulso at an arbitrary URL nor read a secret.
+
+import { z } from "zod";
+
+const httpsUrl = z
+  .string()
+  .url()
+  .refine((u) => u.startsWith("https://"), "must use https://");
+const destinationBase = {
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "use 1-40 lowercase letters, digits, _ or -"),
+  name: z.string().trim().min(1).max(80),
+  /** Language of the notification text. */
+  locale: z.enum(["en", "es"]).default("en"),
+};
+
+/** Hosts of Teams Workflows webhooks: the public cloud, then US Government GCC, GCC High and DoD. */
+const TEAMS_HOSTS = [
+  ".api.powerplatform.com",
+  ".api.gov.powerplatform.microsoft.us",
+  ".api.high.powerplatform.microsoft.us",
+  ".api.appsplatform.us",
+];
+
+export const destinationSchema = z.discriminatedUnion("type", [
+  z.object({
+    ...destinationBase,
+    type: z.literal("webhook"),
+    url: httpsUrl,
+    /** Signs each request with HMAC-SHA256 so the receiver can verify it came from Pulso. */
+    secret: z.string().min(16).max(256).optional(),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("slack"),
+    /** hooks.slack-gov.com is the same service for GovSlack. */
+    url: httpsUrl.refine(
+      (u) => ["hooks.slack.com", "hooks.slack-gov.com"].includes(new URL(u).hostname),
+      "must be a hooks.slack.com URL",
+    ),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("teams"),
+    /** Only Workflows webhooks: Microsoft retired the older ones, on webhook.office.com, in May 2026. */
+    url: httpsUrl.refine((u) => {
+      const url = new URL(u);
+      return TEAMS_HOSTS.some((host) => url.hostname.endsWith(host)) && url.pathname.includes("/workflows/");
+    }, "must be the URL of a Teams Workflows webhook, on api.powerplatform.com"),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("discord"),
+    url: httpsUrl.refine((u) => {
+      const url = new URL(u);
+      // The test versions of the Discord app, PTB and Canary, copy webhook URLs with their own subdomain.
+      return (
+        /^((ptb|canary)\.)?(discord|discordapp)\.com$/.test(url.hostname) && /^\/api\/(v\d+\/)?webhooks\//.test(url.pathname)
+      );
+    }, "must be a discord.com/api/webhooks URL"),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("email"),
+    /** HTTP email API that accepts { from, to, subject, text } with a bearer key, such as Resend's /emails. */
+    endpoint: httpsUrl,
+    apiKey: z.string().min(1).max(512),
+    from: z.string().min(3).max(200),
+    to: z.array(z.email()).min(1).max(20),
+  }),
+]);
+export type Destination = z.infer<typeof destinationSchema>;
+export const DESTINATION_TYPES = ["webhook", "slack", "teams", "discord", "email"] as const;
+
+/**
+ * Parses the destinations JSON. Errors name the entry and field, never a value, because the JSON
+ * holds webhook URLs and API keys.
+ */
+export const parseDestinations = (raw: string | undefined): Destination[] => {
+  if (!raw?.trim()) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error("PULSO_ALERT_DESTINATIONS is not valid JSON");
+  }
+  const parsed = z.array(destinationSchema).max(50).safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`PULSO_ALERT_DESTINATIONS: ${issue?.path.join(".") || "value"} ${issue?.message ?? "is invalid"}`);
+  }
+  const ids = new Set<string>();
+  for (const d of parsed.data) {
+    if (ids.has(d.id)) throw new Error(`PULSO_ALERT_DESTINATIONS: duplicate id "${d.id}"`);
+    ids.add(d.id);
+  }
+  return parsed.data;
+};
+
+/** What the API shows of a destination. */
+export const publicDestination = (d: Destination) => ({ id: d.id, name: d.name, type: d.type });

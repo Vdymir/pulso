@@ -16,12 +16,12 @@ export const flagSchema = z
     defaultValue: flagValue,
     enabled: z.boolean().default(true),
     description: z.string().max(500).optional(),
-    /** La primera regla cuyas condiciones se cumplen todas decide el valor. */
+    /** The first rule whose conditions all match decides the value. */
     rules: z
       .array(z.object({ conditions: z.array(conditionSchema).max(20), value: flagValue }))
       .max(50)
       .default([]),
-    /** Reparto gradual por usuario (o id anónimo): `percentage` % recibe `value`. */
+    /** Gradual rollout by user (or anonymous ID): `percentage` % get `value`. */
     rollout: z
       .object({ percentage: z.number().min(0).max(100), value: flagValue })
       .nullable()

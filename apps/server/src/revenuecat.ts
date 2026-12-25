@@ -2,13 +2,13 @@ import { type DB, json } from "./db.ts";
 import { nowMillis, safeEqual } from "./util.ts";
 
 /**
- * Integración con RevenueCat por webhook (Project settings → Integrations → Webhooks):
+ * RevenueCat integration through webhooks (Project settings → Integrations → Webhooks):
  *  - URL: {PUBLIC_URL}/v1/integrations/revenuecat/{appId}
- *  - Authorization header: el `rc_webhook_auth` de la app (se compara en tiempo constante).
- *  - Opcional: firma HMAC (`X-RevenueCat-Webhook-Signature: t=…,v1=…`) si se configura el secreto.
- * RevenueCat entrega "al menos una vez" y reintenta: se deduplica por `event.id`.
- * Los reembolsos llegan como CANCELLATION con `cancel_reason: CUSTOMER_SUPPORT` y precio negativo,
- * así que sumar `price` da directamente los ingresos netos de reembolsos.
+ *  - Authorization header: the app's `rc_webhook_auth` (compared in constant time).
+ *  - Optional: HMAC signature (`X-RevenueCat-Webhook-Signature: t=…,v1=…`) when the secret is set.
+ * RevenueCat delivers at least once and retries, so events are deduplicated by `event.id`.
+ * Refunds arrive as CANCELLATION with `cancel_reason: CUSTOMER_SUPPORT` and a negative price,
+ * so adding up `price` gives revenue net of refunds.
  */
 
 const SIGNATURE_MAX_AGE_S = 5 * 60;
@@ -55,9 +55,9 @@ export const createRevenueCat = (db: DB) => {
   };
 
   /**
-   * ¿Quién es en Pulso? 1) un alias enviado por el SDK (`linkRevenueCat`) para cualquiera de sus ids;
-   * 2) un usuario identificado con el mismo id (lo recomendado: `Purchases.logIn(userId)`);
-   * 3) si no, el propio appUserID (se corrige cuando llegue el alias).
+   * Who is this in Pulso? 1) an alias sent by the SDK (`linkRevenueCat`) for any of its IDs;
+   * 2) a user identified with the same ID (recommended: `Purchases.logIn(userId)`);
+   * 3) otherwise the appUserID itself (corrected when the alias arrives).
    */
   const resolveUserKey = (appId: string, e: RcEvent): string | null => {
     const ids = [s(e.app_user_id), s(e.original_app_user_id), ...(Array.isArray(e.aliases) ? e.aliases.map(s) : [])].filter(
