@@ -1,4 +1,4 @@
-/** Límites del servidor: superarlos hace que rechace el evento. */
+/** Server limits: it rejects an event that exceeds them. */
 export const LIMITS = {
   name: 120,
   type: 200,
@@ -13,7 +13,7 @@ export const LIMITS = {
   breadcrumb: 300,
 } as const;
 
-/** Tamaño máximo (caracteres JSON) de `props`, `extra`, `traits`, `device` y `metadata`. */
+/** Maximum size, in JSON characters, of `props`, `extra`, `traits`, `device` and `metadata`. */
 export const MAX_PROPS_CHARS = 16_000;
 export const MAX_METADATA_CHARS = 64_000;
 const MAX_DEPTH = 6;
@@ -24,8 +24,8 @@ export const clipOptional = (value: unknown, max: number): string | undefined =>
   typeof value === "string" && value !== "" ? clip(value, max) : undefined;
 
 /**
- * Copia apta para JSON de cualquier valor: corta ciclos, profundidad y claves; convierte
- * BigInt, NaN, Date y Error; nunca lanza (un getter que falla se omite).
+ * JSON-safe copy of any value: cuts cycles, depth and keys; converts BigInt, NaN, Date and Error;
+ * never throws (a getter that fails is skipped).
  */
 export const toJsonSafe = (value: unknown): unknown => {
   const ancestors = new Set<object>();
@@ -66,7 +66,7 @@ export const toJsonSafe = (value: unknown): unknown => {
   return walk(value, 0);
 };
 
-/** Objeto apto para JSON y acotado; si se pasa del límite queda `{ truncated: true }`. */
+/** Bounded, JSON-safe object; over the limit it becomes `{ truncated: true }`. */
 export const safeRecord = (value: unknown, maxChars = MAX_PROPS_CHARS): Record<string, unknown> | undefined => {
   if (value === undefined || value === null) return undefined;
   const safe = toJsonSafe(value);

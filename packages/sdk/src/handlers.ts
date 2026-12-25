@@ -4,7 +4,7 @@ import { runtimeGlobals } from "./util.js";
 type Client = Pick<PulsoClient, "captureException" | "flush">;
 
 const installed = new WeakMap<Client, () => void>();
-/** Hermes solo admite un tracker de rechazos y no se puede quitar: se registra una vez y reparte. */
+/** Hermes accepts a single rejection tracker that cannot be removed: register it once and fan out. */
 const hermesClients = new Set<Client>();
 let hermesTrackerEnabled = false;
 
@@ -35,7 +35,7 @@ export const installGlobalHandlers = (client: Client): (() => void) => {
     };
     errorUtils.setGlobalHandler(handler);
     cleanups.push(() => {
-      // Solo se restaura si nadie ha encadenado otro handler encima.
+      // Restore it only if nobody chained another handler on top.
       if (errorUtils.getGlobalHandler?.() === handler) errorUtils.setGlobalHandler(previous);
     });
     const enableTracker = g.HermesInternal?.enablePromiseRejectionTracker;

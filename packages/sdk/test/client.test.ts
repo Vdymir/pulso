@@ -69,7 +69,7 @@ describe("Events", () => {
       anonymousId: c.getAnonymousId(),
       ctx: { appVersion: "1.2.0", platform: "ios" },
     });
-    // El userId nunca va en la URL.
+    // The userId never goes in the URL.
     expect(server.calls.every((x) => !x.url.includes("user-1"))).toBe(true);
   });
 
@@ -193,7 +193,7 @@ describe("Errors", () => {
     const storage = memoryStorage();
     const server = fakeServer(() => "network-error");
     const c = make(options({ fetch: server.fetch, storage }));
-    c.captureException(new Error("crash"), { fatal: true }); // antes de `ready`
+    c.captureException(new Error("crash"), { fatal: true }); // before `ready`
     const saved = [await storage.getItem("pulso:pk_test_123:queue"), await storage.getItem("pulso:pk_test_123:emergency")].join(
       "",
     );

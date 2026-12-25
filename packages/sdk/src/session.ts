@@ -10,9 +10,9 @@ export interface SessionState {
 const PERSIST_EVERY_MS = 5_000;
 
 /**
- * Sesiones: una sesión termina tras `timeoutMs` sin actividad (o en `reset`). En web sobrevive a
- * recargas de la misma pestaña (se guarda la última actividad). Emite `onStart` al empezar y
- * `onProgress` (duración hasta ahora) al ir a segundo plano; el servidor se queda con la mayor.
+ * Sessions: a session ends after `timeoutMs` without activity (or on `reset`). On the web it survives
+ * reloads of the same tab, because the last activity is stored. It calls `onStart` when one starts and
+ * `onProgress` (duration so far) when the app goes to the background; the server keeps the longest.
  */
 export const createSessions = (opts: {
   timeoutMs: number;
@@ -24,7 +24,7 @@ export const createSessions = (opts: {
 }) => {
   const clock = opts.clock ?? Date.now;
   const t0 = clock();
-  /** Provisional hasta leer el storage: si había una sesión viva, se adopta su id. */
+  /** Provisional until the storage is read: if a session was still alive, its ID is adopted. */
   let state: SessionState = { id: randomId(), startedAt: t0, lastActivity: t0 };
   let loaded = false;
   let lastPersist = 0;
@@ -50,7 +50,7 @@ export const createSessions = (opts: {
     get state(): SessionState {
       return state;
     },
-    /** Devuelve el id provisional reemplazado (para corregir eventos ya encolados) o null. */
+    /** Returns the provisional ID that was replaced, to fix events already queued, or null. */
     load(stored: unknown): string | null {
       loaded = true;
       const t = clock();
@@ -70,7 +70,7 @@ export const createSessions = (opts: {
       persist(true);
       return null;
     },
-    /** Registra actividad; si la sesión caducó, empieza otra. */
+    /** Records activity and starts another session if this one expired. */
     touch() {
       const t = clock();
       if (loaded && t - state.lastActivity >= opts.timeoutMs) start(t);

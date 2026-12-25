@@ -6,7 +6,7 @@ import { options, fakeServer } from "./helpers.js";
 it("checks event types and separates environments", () => {
   const c = createTypedPulso<{ buy: { source: "home" } }>({ enabled: false });
   c.track("buy", { source: "home" });
-  // @ts-expect-error contrato de propiedades
+  // @ts-expect-error typed properties contract
   c.track("buy", { source: "settings" });
   // @ts-expect-error nombre desconocido
   c.track("unknown", {});

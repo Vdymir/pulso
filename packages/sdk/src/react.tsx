@@ -91,7 +91,7 @@ const useSubmission = <P,>(submit: (client: AnyPulsoClient, payload: P) => Promi
   const inflight = useRef<Promise<SubmitOutcome> | null>(null);
   const send = useCallback(
     (payload: P): Promise<SubmitOutcome> => {
-      // Un doble toque no envía dos veces: devuelve el envío en curso.
+      // A double tap does not send twice: it returns the submission in progress.
       if (inflight.current) return inflight.current;
       setState("sending");
       setError(null);

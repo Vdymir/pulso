@@ -2,7 +2,7 @@ import { createPulso, memoryStorage } from "./dist/index.js";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 
-// Está fuera de la medición de inicio. Sigue sólo las importaciones estáticas del núcleo.
+// Not part of the startup measurement. It follows only the static imports of the core.
 const seen = new Map();
 function visit(name) {
   if (seen.has(name)) return;

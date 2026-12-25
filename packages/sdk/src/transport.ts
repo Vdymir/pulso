@@ -2,7 +2,7 @@ import type { FetchLike } from "./types.js";
 import { isRecord, monotonic, unref } from "./util.js";
 
 export const REQUEST_TIMEOUT_MS = 15_000;
-/** Ritmo de subida supuesto para alargar el timeout de un envío grande (~25 KB/s). */
+/** Assumed upload rate, used to extend the timeout of a large request (~25 KB/s). */
 const UPLOAD_CHARS_PER_MS = 25;
 /** The queued uploads. Only these can be throttled: flags and survey fetches ignore the pause. */
 const QUEUED_PATHS = new Set(["/v1/ingest", "/v1/feedback", "/v1/surveys/responses"]);
@@ -37,7 +37,7 @@ export class PulsoDisabledError extends Error {
   }
 }
 
-/** Un 2xx solo cuenta como entregado si es 204 o JSON: un portal cautivo responde 200 con HTML. */
+/** A 2xx only counts as delivered if it is a 204 or JSON: a captive portal answers 200 with HTML. */
 export const delivered = (reply: Reply): boolean => reply.ok && (reply.status === 204 || isRecord(reply.data));
 
 export const classify = (reply: Reply): SendResult => {
@@ -63,9 +63,9 @@ export interface Transport {
 }
 
 /**
- * Todas las peticiones son POST con `content-type: text/plain` y la clave pública en la query:
- * así son "simple requests" de CORS y el navegador no hace un preflight OPTIONS por cada envío.
- * Los datos del usuario (userId…) van en el cuerpo, nunca en la URL (que acaba en logs de proxies).
+ * Every request is a POST with `content-type: text/plain` and the public key in the query,
+ * so it is a CORS "simple request" and the browser sends no OPTIONS preflight for each delivery.
+ * User data (userId…) goes in the body, never in the URL, which ends up in proxy logs.
  */
 export const createTransport = (opts: {
   compression?: boolean;
@@ -103,7 +103,7 @@ export const createTransport = (opts: {
           const packed = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
           if (packed.byteLength < blob.size * 0.9) payload = packed;
         } catch {
-          /* El entorno sólo admite texto. */
+          /* This environment only accepts text. */
         }
       }
       if (closed) throw new PulsoClosedError();

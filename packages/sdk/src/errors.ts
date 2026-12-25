@@ -15,7 +15,7 @@ const stringify = (value: unknown): string => {
   }
 };
 
-/** Nunca lanza: los getters de un error pueden fallar y `name`/`message` pueden no ser strings. */
+/** Never throws: an error's getters can fail, and `name` or `message` may not be strings. */
 export const describeError = (error: unknown): DescribedError => {
   try {
     if (typeof error === "object" && error !== null && "message" in error) {
@@ -45,13 +45,13 @@ export const errorFields = (error: unknown, opts: CaptureOptions) => {
   };
 };
 
-/** Errores de scripts de otro origen sin CORS: el navegador no da ninguna información útil. */
+/** Errors from cross-origin scripts without CORS: the browser gives no useful information. */
 const BUILTIN_IGNORED = [/^Script error\.?$/];
 
 export const isIgnored = (message: string, patterns: (string | RegExp)[]): boolean =>
   [...BUILTIN_IGNORED, ...patterns].some((p) => (typeof p === "string" ? message.includes(p) : p.test(message)));
 
-/** Token bucket: como mucho `perMinute` errores por minuto (los fatales siempre pasan). */
+/** Token bucket: at most `perMinute` errors per minute (fatal errors always pass). */
 export const createRateLimiter = (perMinute: number, clock: () => number = Date.now) => {
   let tokens = perMinute;
   let last = clock();

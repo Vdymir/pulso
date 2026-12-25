@@ -50,8 +50,8 @@ export const readJson = async (storage: StorageAdapter, key: string): Promise<un
 };
 
 /**
- * Escrituras en serie: cada una se ejecuta tras la anterior y con el valor vigente al escribir,
- * así una escritura lenta no pisa a otra más nueva.
+ * Serial writes: each one runs after the previous one, with the value current at that moment,
+ * so a slow write never replaces a newer one.
  */
 export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) => void) => {
   let chain: Promise<void> = Promise.resolve();
@@ -64,7 +64,7 @@ export const createWriter = (storage: StorageAdapter, log: (...args: unknown[]) 
     json: (key: string, value: () => unknown) => enqueue(key, () => storage.setItem(key, JSON.stringify(value()))),
     raw: (key: string, value: string) => enqueue(key, () => storage.setItem(key, value)),
     remove: (key: string) => enqueue(key, () => (storage.removeItem ? storage.removeItem(key) : storage.setItem(key, ""))),
-    /** Escritura inmediata y síncrona cuando el storage lo es (crash fatal: el proceso puede morir ya). */
+    /** Immediate write, synchronous when the storage is (after a fatal crash the process may die right away). */
     now: (key: string, value: unknown) => {
       try {
         const pending = storage.setItem(key, JSON.stringify(value));
