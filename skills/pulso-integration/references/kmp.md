@@ -1,6 +1,6 @@
 # Kotlin Multiplatform (shared code for Android/JVM and iOS)
 
-Artifact `dev.pulso:pulso-multiplatform:0.9.0` from `sdks/kotlin-multiplatform` in the Pulso
+Artifact `dev.pulso:pulso-multiplatform:0.9.1` from `sdks/kotlin-multiplatform` in the Pulso
 checkout. Package `dev.pulso.shared`. Targets: `jvm` (used by Android), `iosArm64`,
 `iosSimulatorArm64`. API dependency: `kotlinx-serialization-json` (props are `JsonObject`).
 
@@ -24,7 +24,7 @@ dependencyResolutionManagement { repositories { mavenLocal(); google(); mavenCen
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("dev.pulso:pulso-multiplatform:0.9.0") }
+        commonMain.dependencies { implementation("dev.pulso:pulso-multiplatform:0.9.1") }
     }
 }
 ```
