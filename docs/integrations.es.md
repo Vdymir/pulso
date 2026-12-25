@@ -53,8 +53,8 @@ import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
-  endpoint: "https://pulso.example.com",
-  publicKey: "pk_ejemplo",
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
   debug: __DEV__,
   autoTrack: { device: false, screens: true, startup: true, network: true, install: true, opens: true },
   excludeScreens: ["/checkout/card"],
@@ -129,7 +129,7 @@ Instala `@vdymirlabs/pulso-native`, añade `nativeCrashes()` a integrations y re
 Sube mapas JavaScript v3 planos desde CI con `PULSO_API_TOKEN` en el entorno del proceso, nunca en la app: un token de API creado en **Acceso** solo con el alcance `sourcemaps` y limitado a la app. `PULSO_ADMIN_TOKEN` está obsoleto, pero sigue funcionando con un aviso. Usa el nombre exacto del archivo que aparece en el stack. Para OTA usa el updateId como release, en otros casos usa la versión. Si utilizas Hermes, genera primero el mapa compuesto correspondiente al bundle.
 
 ```sh
-npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.com \
+npx @vdymirlabs/pulso-cli upload-map --endpoint https://pulso.example.invalid \
   --app APP_ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map
 ```
 

@@ -29,7 +29,7 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-react react
    import { createPulso } from "@vdymirlabs/pulso";
 
    export const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      app: { version: "1.4.0" },
      defaults: { "new-paywall": "control" },

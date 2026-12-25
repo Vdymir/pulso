@@ -7,7 +7,7 @@ feedback y encuestas. Funciona en web, React Native/Expo y Node.
 ```ts
 import { createPulso } from "@vdymirlabs/pulso";
 
-const pulso = createPulso({ endpoint: "https://pulso.midominio.com", publicKey: "pk_…" });
+const pulso = createPulso({ endpoint: "https://pulso.example.invalid", publicKey: "pk_…" });
 pulso.track("signup_completed");
 ```
 

@@ -26,7 +26,7 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-devtools
    import { createPulso } from "@vdymirlabs/pulso";
 
    export const pulso = createPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      debug: import.meta.env.DEV, // Vite; use your bundler's development flag
      defaults: { "new-paywall": "control" },

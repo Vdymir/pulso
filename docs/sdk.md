@@ -11,7 +11,7 @@ import { createPulso } from "@vdymirlabs/pulso";
 import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack } from "@vdymirlabs/pulso/react";
 
 const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   defaults: { "new-paywall": "control" },
   performance: { instrumentFetch: true },
@@ -50,7 +50,7 @@ import { AppState, Platform } from "react-native";
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   storage: AsyncStorage,
   appState: AppState,

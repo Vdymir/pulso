@@ -17,7 +17,7 @@ import { createPulso } from "@vdymirlabs/pulso";
 import { PulsoErrorBoundary, PulsoProvider, useFlag, useScreen, useTrack, useBugReport } from "@vdymirlabs/pulso/react";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   app: { version: import.meta.env.VITE_APP_VERSION },
   defaults: { "new-paywall": "control" },
@@ -53,7 +53,7 @@ import Purchases from "react-native-purchases";
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   storage: AsyncStorage, // cola offline y caché de flags persistentes
   appState: AppState, // sesiones: segundo plano / primer plano

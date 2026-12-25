@@ -161,7 +161,7 @@ Todas las rutas pertenecen a una app y siguen las reglas de acceso del panel: qu
 
 ```sh
 curl -X POST -H "Authorization: Bearer $PULSO_TOKEN" \
-  "https://pulso.example.com/api/apps/$APP_ID/experiments/saved" \
+  "https://pulso.example.invalid/api/apps/$APP_ID/experiments/saved" \
   -d '{"key":"paywall_v2","name":"Primer mes más barato","goal":"purchase_completed","status":"running","end":1767225600000}'
 ```
 

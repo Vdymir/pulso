@@ -59,7 +59,7 @@ Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal
 
 ```bash
 curl -fsSLO https://github.com/Vdymir/pulso/releases/latest/download/docker-compose.yml
-ADMIN_TOKEN=… PUBLIC_URL=https://pulso.midominio.com docker compose up -d
+ADMIN_TOKEN=… PUBLIC_URL=https://pulso.example.invalid docker compose up -d
 ```
 
 Usa la imagen publicada, `ghcr.io/vdymir/pulso`, para `amd64` y `arm64`. En una copia de este repositorio, `docker compose up -d --build` la compila en su lugar. Para actualizar, ejecuta `docker compose pull` y repite el último comando.
@@ -80,7 +80,7 @@ Consulta la [guía de integración modular](docs/integrations.es.md) para instal
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.midominio.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   app: { version: "1.4.0" }, // la plataforma se detecta sola
   defaults: { "new-paywall": "control" },

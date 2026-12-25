@@ -44,7 +44,7 @@ Install the packages from npm with `npx @vdymirlabs/pulso-cli init`, as describe
 import { createPulso } from "@vdymirlabs/pulso";
 
 export const pulso = createPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_…",
   app: { version: "1.4.0" },
   defaults: { "new-paywall": "control" },
@@ -137,7 +137,7 @@ Pulso deduplicates webhook deliveries by event ID, counts refunds as negative re
 ```sh
 curl -fsSLO https://github.com/Vdymir/pulso/releases/latest/download/docker-compose.yml
 export ADMIN_TOKEN="$(openssl rand -hex 32)"
-export PUBLIC_URL="https://pulso.example.com"
+export PUBLIC_URL="https://pulso.example.invalid"
 docker compose up -d
 ```
 

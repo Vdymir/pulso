@@ -33,7 +33,7 @@ npx expo install expo-application expo-device expo-updates @react-native-async-s
    import { createExpoPulso } from "@vdymirlabs/pulso-expo";
 
    export const pulso = createExpoPulso({
-     endpoint: "https://pulso.example.com",
+     endpoint: "https://pulso.example.invalid",
      publicKey: "pk_demo",
      debug: __DEV__,
    });
@@ -81,7 +81,7 @@ import { stalls } from "@vdymirlabs/pulso/performance";
 import { AppState } from "react-native";
 
 export const pulso = createExpoPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   autoTrack: { device: false, screens: true, startup: true, network: true, install: true, opens: true },
   excludeScreens: ["/checkout/card"],
@@ -129,7 +129,7 @@ Requests measured by `instrumentFetch` each start their own trace. To nest a req
 Pass an existing client with `client`, or let the provider create and close one from `apiKey`, `endpoint` and `options`. It also exposes the client to every `@vdymirlabs/pulso/react` hook. Do not call `pulso.screen()` for routes the provider already tracks.
 
 ```tsx
-<PulsoProvider apiKey="pk_demo" endpoint="https://pulso.example.com" autoTrack={{ device: false }}>
+<PulsoProvider apiKey="pk_demo" endpoint="https://pulso.example.invalid" autoTrack={{ device: false }}>
   <Stack />
 </PulsoProvider>
 ```
@@ -155,7 +155,7 @@ Analytics, crashes and performance are separate consent switches, and performanc
 
 ```ts
 const pulso = createExpoPulso({
-  endpoint: "https://pulso.example.com",
+  endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   consent: { analytics: false, crashes: false, performance: false },
 });

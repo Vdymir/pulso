@@ -28,7 +28,7 @@ The options that were compared, and why this one won, are in [Why Pulso has an M
 Run it directly to check the setup. It waits for an MCP client on stdin and exits with a message on stderr if the configuration is invalid.
 
 ```sh
-PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp@0.9.1
+PULSO_URL=https://pulso.example.invalid npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
 
 Version 0.9.1 bundles the event generator and all six documentation resources. Make sure your MCP client can find `npx` on its PATH; desktop apps may not inherit your shell's, so use the absolute path to `npx` as the command if the server fails to start. With Bun, replace `npx -y` with `bunx` in the commands and configurations below.
@@ -36,7 +36,7 @@ Version 0.9.1 bundles the event generator and all six documentation resources. M
 Create the token in the dashboard under **Access** with only the `read` scope and only the apps the agent needs. An admin can also create it through the API. The response shows the `secret` once:
 
 ```sh
-curl -X POST https://pulso.example.com/api/access/tokens \
+curl -X POST https://pulso.example.invalid/api/access/tokens \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
   -d '{"name":"MCP agent","scopes":["read"],"appIds":["APP_ID"],"expiresInDays":90}'
 ```
@@ -118,7 +118,7 @@ Omit `PULSO_API_TOKEN` to expose only the integration tools. To add the write to
 
 ```sh
 claude mcp add pulso \
-  --env PULSO_URL=https://pulso.example.com \
+  --env PULSO_URL=https://pulso.example.invalid \
   --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
   -- npx -y @vdymirlabs/pulso-mcp@0.9.1
 ```
@@ -131,7 +131,7 @@ The default scope is local to the current project. For a shared `.mcp.json`, ref
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
     }
   }
 }
@@ -147,7 +147,7 @@ Add to `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`:
     "pulso": {
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${env:PULSO_API_TOKEN}" }
     }
   }
 }
@@ -167,7 +167,7 @@ Add to `.vscode/mcp.json`. VS Code prompts for the token once and stores it secu
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@vdymirlabs/pulso-mcp@0.9.1"],
-      "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
+      "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
     }
   }
 }
@@ -181,11 +181,11 @@ Add to `~/.codex/config.toml`:
 [mcp_servers.pulso]
 command = "npx"
 args = ["-y", "@vdymirlabs/pulso-mcp@0.9.1"]
-env = { PULSO_URL = "https://pulso.example.com" }
+env = { PULSO_URL = "https://pulso.example.invalid" }
 env_vars = ["PULSO_API_TOKEN"]
 ```
 
-`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.com -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
+`env_vars` forwards `PULSO_API_TOKEN` from your shell so the token stays out of the file. Alternatively run `codex mcp add pulso --env PULSO_URL=https://pulso.example.invalid -- npx -y @vdymirlabs/pulso-mcp@0.9.1`.
 
 ## Development
 

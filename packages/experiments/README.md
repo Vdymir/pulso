@@ -30,7 +30,7 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-react @vdymirlabs/pulso-experiments
    import { createPulso } from "@vdymirlabs/pulso";
    import { PulsoProvider } from "@vdymirlabs/pulso-react";
 
-   const pulso = createPulso({ endpoint: "https://pulso.example.com", publicKey: "pk_demo" });
+   const pulso = createPulso({ endpoint: "https://pulso.example.invalid", publicKey: "pk_demo" });
 
    export function Root() {
      return (
@@ -78,7 +78,7 @@ The same analysis is available to scripts with an API token that has the `read` 
 
 ```sh
 curl -H "Authorization: Bearer $PULSO_API_TOKEN" \
-  "https://pulso.example.com/api/apps/APP_ID/experiments?key=paywall_v2&goal=purchase_completed&windowHours=72"
+  "https://pulso.example.invalid/api/apps/APP_ID/experiments?key=paywall_v2&goal=purchase_completed&windowHours=72"
 ```
 
 ## Privacy and consent

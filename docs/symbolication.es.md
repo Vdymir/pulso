@@ -25,16 +25,16 @@ Crea en **Acceso** un token de API solo con el alcance `sourcemaps`, limitado a 
 
 ```sh
 # Android: después de assembleRelease o bundleRelease
-npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.com --app APP_ID \
+npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.invalid --app APP_ID \
   --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt
 
 # Apple: un .dSYM, una carpeta con varios (como MyApp.xcarchive/dSYMs) o un archivo DWARF
-npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.com --app APP_ID \
+npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.invalid --app APP_ID \
   --file build/MyApp.xcarchive/dSYMs
 
 # NDK de Android y Flutter: un archivo ELF o una carpeta donde se buscan archivos ELF de forma recursiva
 flutter build apk --release --obfuscate --split-debug-info=build/symbols
-npx @vdymirlabs/pulso-cli upload-symbols --endpoint https://pulso.example.com --app APP_ID \
+npx @vdymirlabs/pulso-cli upload-symbols --endpoint https://pulso.example.invalid --app APP_ID \
   --file build/symbols
 ```
 

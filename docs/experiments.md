@@ -161,7 +161,7 @@ All routes belong to one app and follow the dashboard's access rules: anyone who
 
 ```sh
 curl -X POST -H "Authorization: Bearer $PULSO_TOKEN" \
-  "https://pulso.example.com/api/apps/$APP_ID/experiments/saved" \
+  "https://pulso.example.invalid/api/apps/$APP_ID/experiments/saved" \
   -d '{"key":"paywall_v2","name":"Cheaper first month","goal":"purchase_completed","status":"running","end":1767225600000}'
 ```
 

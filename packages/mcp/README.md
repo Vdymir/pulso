@@ -26,7 +26,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
 1. **Check the configuration.** The server waits for an MCP client on stdin (press Ctrl+C to quit). It exits with code 1 and a message on stderr if the configuration is invalid:
 
    ```sh
-   PULSO_URL=https://pulso.example.com npx -y @vdymirlabs/pulso-mcp
+   PULSO_URL=https://pulso.example.invalid npx -y @vdymirlabs/pulso-mcp
    ```
 
 2. **Create a read-only API token** (optional). In the dashboard, open **Access**, create a token with only the `read` scope and only the apps the agent needs, and export it in your shell as `PULSO_API_TOKEN`. Skip this step to expose only the integration tools.
@@ -36,7 +36,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
 
    ```sh
    claude mcp add pulso \
-     --env PULSO_URL=https://pulso.example.com \
+     --env PULSO_URL=https://pulso.example.invalid \
      --env PULSO_API_TOKEN="$PULSO_API_TOKEN" \
      -- npx -y @vdymirlabs/pulso-mcp
    ```
@@ -49,7 +49,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
        "pulso": {
          "command": "npx",
          "args": ["-y", "@vdymirlabs/pulso-mcp"],
-         "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
+         "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${PULSO_API_TOKEN}" }
        }
      }
    }
@@ -63,7 +63,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
        "pulso": {
          "command": "npx",
          "args": ["-y", "@vdymirlabs/pulso-mcp"],
-         "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "<api-token>" }
+         "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "<api-token>" }
        }
      }
    }
@@ -83,7 +83,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
          "type": "stdio",
          "command": "npx",
          "args": ["-y", "@vdymirlabs/pulso-mcp"],
-         "env": { "PULSO_URL": "https://pulso.example.com", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
+         "env": { "PULSO_URL": "https://pulso.example.invalid", "PULSO_API_TOKEN": "${input:pulso-api-token}" }
        }
      }
    }
@@ -95,7 +95,7 @@ Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setup
    [mcp_servers.pulso]
    command = "npx"
    args = ["-y", "@vdymirlabs/pulso-mcp"]
-   env = { PULSO_URL = "https://pulso.example.com" }
+   env = { PULSO_URL = "https://pulso.example.invalid" }
    env_vars = ["PULSO_API_TOKEN"]
    ```
 
