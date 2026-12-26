@@ -8,7 +8,7 @@ import { type Ctx, json, noContent, noStore } from "./http.ts";
 import type { Router } from "./router.ts";
 
 /** Sign-in and sessions (/api/auth). */
-export const authRoutes = ({ get, post }: Router, { config, now, audit, access }: Services) => {
+export const authRoutes = ({ add, get, post }: Router, { config, now, audit, access }: Services) => {
   const accountLimit = createLimiter(5, 15 * 60_000, now);
   const clientLimit = createLimiter(30, 15 * 60_000, now);
 
@@ -100,6 +100,59 @@ export const authRoutes = ({ get, post }: Router, { config, now, audit, access }
   get("/api/auth/me", (c) => json(describePrincipal(c.principal as Principal)).pipe(HttpServerResponse.setHeaders(noStore)), {
     guard: "session",
   });
+
+  // The sessions and the password belong to someone signed in to the dashboard, not to a bearer credential.
+  const dashboardOnly = () => json({ error: "Sign in to the dashboard to do this" }, 403);
+
+  get(
+    "/api/auth/sessions/others",
+    (c) =>
+      c.principal?.sessionHash
+        ? json({ count: access.countOtherSessions(c.principal) }).pipe(HttpServerResponse.setHeaders(noStore))
+        : dashboardOnly(),
+    { guard: "session" },
+  );
+
+  add(
+    "DELETE",
+    "/api/auth/sessions/others",
+    (c) => {
+      if (!c.principal?.sessionHash) return dashboardOnly();
+      const closed = access.closeOtherSessions(c.principal);
+      c.audit.details = { closed };
+      return json({ closed });
+    },
+    { guard: "session", audit: "auth.sessions_closed" },
+  );
+
+  post(
+    "/api/auth/password",
+    (c) =>
+      Effect.gen(function* () {
+        const { principal } = c;
+        if (!principal?.sessionHash) return dashboardOnly();
+        if (principal.kind !== "member") return json({ error: "The admin token has no password" }, 400);
+        const body = z.object({ current: z.string().min(1).max(256), password: passwordSchema }).safeParse(yield* c.body);
+        if (!body.success) {
+          const issue = body.error.issues.find((i) => i.path[0] === "password");
+          return json({ error: issue?.message ?? "Enter your current password" }, 400);
+        }
+        // The same limit as signing in, so an open session gives no extra guesses.
+        const keys = [`client:${c.remote ?? "unknown"}`, `email:${principal.email}`];
+        const blocked = throttled(keys);
+        if (blocked) return blocked;
+        const { current, password } = body.data;
+        if (!(yield* Effect.promise(() => access.changePassword(principal, current, password)))) {
+          failed(keys);
+          audit.record({ action: "auth.password_failed", actor: principal, target: principal.id, client: c.remote });
+          return json({ error: "The current password is wrong" }, 403);
+        }
+        accountLimit.reset(`email:${principal.email}`);
+        audit.record({ action: "auth.password_changed", actor: principal, target: principal.id, client: c.remote });
+        return noContent().pipe(HttpServerResponse.setHeaders(noStore));
+      }),
+    { guard: "session", limit: 10_000 },
+  );
 
   const inviteBody = z.object({ token: z.string().trim().min(1).max(200) });
   post(

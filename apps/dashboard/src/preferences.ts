@@ -7,6 +7,8 @@ import { useState } from "react";
 const CHOICES = {
   mode: ["system", "light", "dark"],
   theme: ["pulso", "ocean", "ember", "iris", "graphite"],
+  density: ["comfortable", "compact"],
+  series: ["standard", "distinct"],
   hours: ["auto", "12", "24"],
   period: ["last", "7", "30", "90"],
 } as const;
@@ -21,10 +23,9 @@ export const preference = <N extends Name>(name: N): Choice<N> => {
   return (saved !== null && values.includes(saved) ? saved : values[0]) as Choice<N>;
 };
 
-/** Writes the mode and the theme where `styles/themes.css` reads them. `index.html` does the same before the first paint. */
+/** Writes the look where the stylesheets read it. `index.html` does the same before the first paint. */
 const applyAppearance = () => {
-  document.documentElement.dataset.mode = preference("mode");
-  document.documentElement.dataset.theme = preference("theme");
+  for (const name of ["mode", "theme", "density", "series"] as const) document.documentElement.dataset[name] = preference(name);
 };
 applyAppearance();
 // Another tab changed them.

@@ -16,11 +16,14 @@ const tokensOf = (css: string, theme: string) => {
   );
 };
 
-const luminance = (hex: string) =>
-  [0.2126, 0.7152, 0.0722].reduce((total, weight, i) => {
-    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return total + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  }, 0);
+type Rgb = [number, number, number];
+const linear = (hex: string) =>
+  [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as Rgb;
+const apply = (matrix: Rgb[], [x, y, z]: Rgb) => matrix.map(([a, b, c]) => a * x + b * y + c * z) as Rgb;
+const luminance = (hex: string) => apply([[0.2126, 0.7152, 0.0722]], linear(hex))[0];
 const contrast = (a: string, b: string) => {
   const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (high + 0.05) / (low + 0.05);
@@ -62,4 +65,55 @@ it.each([...THEMES])("stays readable in light and dark (%s)", (theme) => {
 
 it("keeps the alert and series colors out of the themes", () => {
   expect(themes.match(/--(critical|warning|good|s\d)[\w-]*:/g)).toBeNull();
+});
+
+/** What people with each type of color blindness see, in linear RGB (Machado, Oliveira and Fernandes, 2009). */
+const VISION: Record<string, Rgb[]> = {
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039],
+  ],
+};
+const oklab = (rgb: Rgb) => {
+  const cones = apply(
+    [
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005],
+    ],
+    rgb.map((c) => Math.min(1, Math.max(0, c))) as Rgb,
+  ).map(Math.cbrt) as Rgb;
+  return apply(
+    [
+      [0.2104542553, 0.793617785, -0.0040720468],
+      [1.9779984951, -2.428592205, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.808675766],
+    ],
+    cones,
+  );
+};
+
+it.each(["light", "dark"])("tells any two series apart with every type of color blindness (%s)", (mode) => {
+  const i = mode === "light" ? 0 : 1;
+  const rule = read("styles/display.css").split('[data-series="distinct"] {')[1]!.split("}")[0]!;
+  const series = [...rule.matchAll(/light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/g)].map((pair) => pair[i + 1]!);
+  expect(series).toHaveLength(8);
+  for (const color of series) expect(contrast(color, base.get("sheet")![i]!)).toBeGreaterThanOrEqual(3);
+  const closest = Object.values(VISION).flatMap((matrix) => {
+    const seen = series.map((color) => oklab(apply(matrix, linear(color))));
+    return seen.flatMap((a, at) => seen.slice(at + 1).map((b) => 100 * Math.hypot(...a.map((v, j) => v - b[j]!))));
+  });
+  // 8 is what two neighbors need. The standard set, meant for legends in a fixed order, goes below 2 here.
+  expect(Math.min(...closest)).toBeGreaterThan(10);
 });

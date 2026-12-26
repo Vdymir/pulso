@@ -43,12 +43,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   window.location.hash = "";
-  delete document.documentElement.dataset.mode;
-  delete document.documentElement.dataset.theme;
+  for (const name of Object.keys(document.documentElement.dataset)) delete document.documentElement.dataset[name];
   vi.resetModules();
 });
 
-it("changes the mode and the theme at once and keeps them after a reload", async () => {
+it("changes the look at once and keeps it after a reload", async () => {
   await open("#/preferences");
   expect(await screen.findByRole("heading", { name: "Preferences", level: 1 })).toBeTruthy();
   expect(pressed("Mode")).toEqual(["System"]);
@@ -56,14 +55,16 @@ it("changes the mode and the theme at once and keeps them after a reload", async
 
   press("Mode", "Dark");
   fireEvent.click(screen.getByRole("radio", { name: "Ocean" }));
+  press("Density", "Compact");
+  press("Chart colors", "For color blindness");
   const { dataset } = document.documentElement;
-  expect({ ...dataset }).toEqual({ mode: "dark", theme: "ocean" });
+  const chosen = { mode: "dark", theme: "ocean", density: "compact", series: "distinct" };
+  expect({ ...dataset }).toEqual(chosen);
 
-  delete dataset.mode;
-  delete dataset.theme;
+  for (const name of Object.keys(dataset)) delete dataset[name];
   await open("#/preferences");
   await screen.findByRole("radio", { name: "Ocean" });
-  expect({ ...dataset }).toEqual({ mode: "dark", theme: "ocean" });
+  expect({ ...dataset }).toEqual(chosen);
   expect(pressed("Mode")).toEqual(["Dark"]);
   expect((screen.getByRole("radio", { name: "Ocean" }) as HTMLInputElement).checked).toBe(true);
 });

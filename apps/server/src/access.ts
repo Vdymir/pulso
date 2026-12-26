@@ -223,6 +223,32 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = now
   const closeSession = (hash: string) => db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(hash);
   const closeMemberSessions = (memberId: string) => db.prepare("DELETE FROM auth_sessions WHERE member_id = ?").run(memberId);
 
+  /** The other sessions of the same person: a member, or everyone who signed in with the current ADMIN_TOKEN. */
+  const OTHERS = "id_hash != ? AND member_id IS ? AND owner_hash IS ? AND expires_at > ? AND last_seen_at > ?";
+  const othersOf = (p: Principal) => {
+    const at = now();
+    const [memberId, owner] = p.kind === "member" ? [p.id, null] : [null, ownerHash];
+    return [p.sessionHash ?? "", memberId, owner, at, at - SESSION_IDLE_MS] as const;
+  };
+  const countOtherSessions = (p: Principal) =>
+    (db.prepare(`SELECT COUNT(*) AS n FROM auth_sessions WHERE ${OTHERS}`).get(...othersOf(p)) as { n: number }).n;
+  const closeOtherSessions = (p: Principal) =>
+    db.prepare(`DELETE FROM auth_sessions WHERE ${OTHERS}`).run(...othersOf(p)).changes;
+
+  /** Replaces the password of a signed-in member and signs their other sessions out. False when `current` is wrong. */
+  const changePassword = async (p: Principal, current: string, next: string): Promise<boolean> => {
+    const m = memberById.get(p.id) as MemberRow | undefined;
+    if (!m?.password_hash || !(await Bun.password.verify(current, m.password_hash))) return false;
+    const hash = await Bun.password.hash(next, { algorithm: "argon2id" });
+    // Not if an admin reset the access, or another request changed the password, while this one was hashing.
+    const res = db
+      .prepare("UPDATE members SET password_hash = ?, updated_at = ? WHERE id = ? AND password_hash = ?")
+      .run(hash, now(), m.id, m.password_hash);
+    if (!res.changes) return false;
+    closeOtherSessions(p);
+    return true;
+  };
+
   /** Checks email and password. Unknown emails and pending invites cost one hash verification too. */
   const verifyPassword = async (email: string, password: string): Promise<MemberRow | null> => {
     const m = memberByEmail.get(email.trim().toLowerCase()) as MemberRow | undefined;
@@ -356,6 +382,9 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = now
     fromSession,
     openSession,
     closeSession,
+    countOtherSessions,
+    closeOtherSessions,
+    changePassword,
     verifyPassword,
     memberByInvite,
     acceptInvite,

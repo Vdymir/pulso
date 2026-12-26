@@ -36,9 +36,9 @@ ADMIN_TOKEN=elige-un-token-largo bun run dev      # → http://localhost:4318
 Abre `http://localhost:4318`, entra con tu `ADMIN_TOKEN` y crea una app: obtienes su clave
 pública (`pk_…`) y la URL del webhook de RevenueCat.
 
-Abre **Preferencias** desde el menú de la cuenta para elegir el modo claro u oscuro, un tema, el
-idioma, el formato de hora, el período por defecto y la página con la que se abre Pulso. Se
-guardan en ese navegador, no en el servidor.
+Abre **Preferencias** desde el menú de la cuenta para elegir el modo claro u oscuro, un tema, una
+densidad compacta, colores de gráficos para daltonismo, el idioma, el formato de hora, el período
+por defecto y la página con la que se abre Pulso. Se guardan en ese navegador, no en el servidor.
 
 Para trabajar en el panel con recarga en caliente: `bun run dev` en una terminal y
 `bun run dev:dashboard` en otra (Vite reenvía `/api` y `/v1` al servidor).

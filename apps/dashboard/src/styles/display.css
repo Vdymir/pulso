@@ -1,0 +1,63 @@
+/* What Preferences changes besides the theme. Last, so that it wins. */
+
+/* ───────── Compact spacing ───────── */
+
+/* Only on wide windows: on a phone the controls keep their size, to stay easy to tap. Text never shrinks. */
+@media (min-width: 901px) {
+  :root[data-density="compact"] {
+    & main {
+      padding-top: 12px;
+    }
+    & :is(.page, .page > .stack:not(.card), .page > .stack:not(.card) > .stack:not(.card)) {
+      gap: 20px;
+    }
+    & .rail nav a {
+      min-height: 24px;
+    }
+    & .rail .group {
+      padding-top: 8px;
+    }
+    & .sec {
+      padding-top: 6px;
+    }
+    & .sec-head {
+      margin-bottom: 4px;
+    }
+    & table:not(.cohort) td {
+      padding-block: 5px;
+    }
+    & table:not(.cohort) th {
+      padding-block: 4px;
+    }
+    & .attention li {
+      min-height: 50px;
+      padding-block: 5px;
+    }
+    & .attention.pending {
+      min-height: 152px;
+    }
+    & :is(.pref, .set-check) {
+      padding-block: 9px;
+    }
+    & .set-entry {
+      padding-block: 5px;
+    }
+  }
+}
+
+/* ───────── Series colors for color blindness ───────── */
+
+/*
+ * Chosen by search so that any two of the eight stay apart with protanopia, deuteranopia and tritanopia, not only
+ * neighbors. They differ in lightness too, which is why they look less even. `test/themes.test.ts` checks them.
+ */
+:root[data-series="distinct"] {
+  --s1: light-dark(#ac77fa, #4660db);
+  --s2: light-dark(#8a3400, #b5d519);
+  --s3: light-dark(#1e249e, #c0851f);
+  --s4: light-dark(#289f9f, #ab3f84);
+  --s5: light-dark(#592656, #ae84f2);
+  --s6: light-dark(#4159d4, #6c6610);
+  --s7: light-dark(#be6438, #86cdff);
+  --s8: light-dark(#914a8c, #f09da3);
+}

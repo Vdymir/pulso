@@ -6,8 +6,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Pulso</title>
     <script>
-      // Before the first paint, so that a saved mode or theme never flashes. `src/preferences.ts` owns both.
-      for (const name of ["mode", "theme"]) {
+      // Before the first paint, so that a saved look never flashes. `src/preferences.ts` owns these names.
+      for (const name of ["mode", "theme", "density", "series"]) {
         const saved = localStorage.getItem("pulso:" + name);
         if (saved) document.documentElement.dataset[name] = saved;
       }

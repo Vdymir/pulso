@@ -25,6 +25,17 @@
   flex-wrap: wrap;
 }
 
+.series-colors {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.series-colors i {
+  width: 24px;
+  height: 12px;
+  border-radius: var(--r-1);
+}
+
 .themes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
@@ -66,4 +77,11 @@
   .pref {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.password-form {
+  max-width: 400px;
+}
+.account-done:empty {
+  display: none;
 }
