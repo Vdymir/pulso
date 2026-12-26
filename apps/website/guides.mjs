@@ -53,6 +53,14 @@ const sources = {
       "Envía un resumen diario o semanal de tu app a Slack, Microsoft Teams, Discord, email o un webhook con los resúmenes de Pulso.",
     ],
   },
+  modules: {
+    files: ["docs/modules.md", "docs/modules.es.md"],
+    titles: ["Use only error tracking, analytics or flags", "Usa solo errores, analítica o flags"],
+    descriptions: [
+      "Choose which parts of Pulso each app uses, such as only error tracking, and see just those sections in the dashboard.",
+      "Elige qué partes de Pulso usa cada app, como solo el seguimiento de errores, y ve únicamente esas secciones en el dashboard.",
+    ],
+  },
   privacy: {
     files: ["docs/privacy.md", "docs/privacy.es.md"],
     titles: ["Privacy and data protection in app analytics", "Privacidad y protección de datos en analítica"],

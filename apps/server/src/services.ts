@@ -14,6 +14,7 @@ import { createIngest } from "./ingest.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
+import { createModuleActivity } from "./modules.ts";
 import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
@@ -31,6 +32,8 @@ export type AppRow = {
   rc_webhook_auth: string;
   rc_signing_secret: string | null;
   created_at: number;
+  /** See modules.ts. */
+  modules: string | null;
 };
 
 /** Everything the routes work with, built once per server over the same database. */
@@ -58,6 +61,7 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const releaseHealth = createReleaseHealth(db);
+  const moduleActivity = createModuleActivity(db);
   const performanceReleases = createPerformanceReleases(db);
   const cohorts = createCohorts(db, now);
   const ltv = createLtv(db, now);
@@ -102,6 +106,7 @@ export const createServices = (db: DB, config: Config) => {
     explore,
     symbols,
     releaseHealth,
+    moduleActivity,
     performanceReleases,
     cohorts,
     ltv,

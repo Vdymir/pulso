@@ -1,14 +1,17 @@
 // Creates an app.
 import { useEffect, useId, useRef, useState } from "react";
-import { api, type AppInfo } from "../api.ts";
+import { api, type AppInfo, type Module } from "../api.ts";
 import { CopyField } from "../charts.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { go } from "../hooks.ts";
 import { tr } from "../locale.ts";
+import { ModulePicker } from "../Modules.tsx";
+import { ALL_MODULES, modulesOf } from "../modules.ts";
 
 /** Form and result of one creation; it mounts with the dialog, so reopening starts clean. */
 const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreated: () => void; onClose: () => void }) => {
   const [name, setName] = useState("");
+  const [modules, setModules] = useState<Module[]>(ALL_MODULES);
   const [created, setCreated] = useState<AppInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -20,7 +23,7 @@ const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreate
     e.preventDefault();
     setError(null);
     try {
-      setCreated(await api<AppInfo>("/api/apps", { method: "POST", body: { name } }));
+      setCreated(await api<AppInfo>("/api/apps", { method: "POST", body: { name, modules } }));
       onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -34,12 +37,16 @@ const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreate
         {tr("” created", "» creada")}
       </h2>
       <CopyField label={tr("Public key (SDK)", "Clave pública (SDK)")} value={created.publicKey} />
-      <CopyField label={tr("RevenueCat webhook", "Webhook de RevenueCat")} value={created.revenueCat.webhookUrl} />
-      {created.revenueCat.authorizationHeader && (
-        <CopyField
-          label={tr("Webhook authorization header", "Authorization header del webhook")}
-          value={created.revenueCat.authorizationHeader}
-        />
+      {modulesOf(created).includes("revenue") && (
+        <>
+          <CopyField label={tr("RevenueCat webhook", "Webhook de RevenueCat")} value={created.revenueCat.webhookUrl} />
+          {created.revenueCat.authorizationHeader && (
+            <CopyField
+              label={tr("Webhook authorization header", "Authorization header del webhook")}
+              value={created.revenueCat.authorizationHeader}
+            />
+          )}
+        </>
       )}
       <div className="row">
         <button type="button" className="primary" onClick={() => go(`/apps/${created.id}/settings`)}>
@@ -60,13 +67,14 @@ const NewAppForm = ({ titleId, onCreated, onClose }: { titleId: string; onCreate
         placeholder={tr("App name", "Nombre de la app")}
         aria-label={tr("App name", "Nombre de la app")}
       />
+      <ModulePicker value={modules} onChange={setModules} />
       {error && (
         <div className="error-box" role="alert">
           {error}
         </div>
       )}
       <div className="row">
-        <button className="primary" disabled={!name.trim()}>
+        <button className="primary" disabled={!name.trim() || modules.length === 0}>
           {tr("Create", "Crear")}
         </button>
         <button type="button" onClick={onClose}>

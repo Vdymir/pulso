@@ -34,6 +34,7 @@ export default defineConfig({
           translations: { es: "Operación" },
           items: [
             "docs/deploy",
+            "docs/reference/modules",
             "docs/reference/alerts",
             "docs/reference/digests",
             "docs/reference/privacy",

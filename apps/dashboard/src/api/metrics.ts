@@ -1,10 +1,22 @@
 // Apps, usage, revenue, performance, feedback, flags and people (apps/server/src).
 
+/** A part of Pulso that an app can use on its own (modules.ts in apps/server/src). */
+export type Module = "errors" | "analytics" | "performance" | "flags" | "feedback" | "revenue";
+
+/** What GET /api/apps/:appId/modules returns. */
+export interface ModuleState {
+  modules: Module[];
+  /** When each module last got data. Flags send none. */
+  lastData: Partial<Record<Module, number | null>>;
+}
+
 export interface AppInfo {
   id: string;
   name: string;
   publicKey: string;
   createdAt: number;
+  /** What the app uses. Missing means everything. */
+  modules?: Module[];
   revenueCat: {
     webhookUrl: string;
     /** Null unless the signed-in principal can manage apps. */

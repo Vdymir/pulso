@@ -37,6 +37,7 @@ export const onUnauthorized = (fn: () => void) => {
 
 const messages: Record<string, string> = {
   "Name is required": tr("Name is required", "Se requiere un nombre"),
+  "Choose at least one module": tr("Choose at least one module", "Elige al menos un módulo"),
   "Invalid data": tr("Invalid data", "Datos no válidos"),
   "Invalid status": tr("Invalid status", "Estado no válido"),
   "Specify a flag and a conversion event": tr(

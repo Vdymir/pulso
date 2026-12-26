@@ -1,8 +1,9 @@
 import { tr } from "./locale.ts";
-import { useMemo } from "react";
-import type { AppInfo } from "./api.ts";
+import { useEffect, useMemo } from "react";
+import type { AppInfo, Module } from "./api.ts";
 import { CsvScope } from "./CsvButton.tsx";
 import { useApi, useDays } from "./hooks.ts";
+import { ALL_MODULES, modulesOf, rememberedModules, rememberModules, shows } from "./modules.ts";
 import { RangeFilter } from "./RangeFilter.tsx";
 import { Loading, Period } from "./section.tsx";
 import { type NavItem, Shell } from "./shell.tsx";
@@ -50,6 +51,8 @@ const legacyTabs: Record<string, string> = {
 interface AppSection extends Omit<NavItem, "href"> {
   /** Shows the date range. */
   ranged?: boolean;
+  /** The modules it needs, all of them. Without any it always shows. */
+  needs?: Module[];
   Component: (props: TabProps) => React.ReactNode;
 }
 
@@ -59,41 +62,55 @@ const groups: { label: string | null; sections: AppSection[] }[] = [
     label: null,
     sections: [
       { id: "overview", en: "Overview", es: "Resumen", ranged: true, Component: OverviewTab },
-      { id: "reports", en: "Reports", es: "Informes", Component: ReportsTab },
-      { id: "live", en: "Live", es: "En vivo", Component: LiveTab },
+      { id: "reports", en: "Reports", es: "Informes", needs: ["analytics"], Component: ReportsTab },
+      { id: "live", en: "Live", es: "En vivo", needs: ["analytics"], Component: LiveTab },
     ],
   },
   {
     label: tr("Behavior", "Comportamiento"),
     sections: [
-      { id: "events", en: "Events", es: "Eventos", ranged: true, Component: EventsTab },
-      { id: "funnels", en: "Funnels", es: "Embudos", ranged: true, Component: FunnelsTab },
-      { id: "retention", en: "Retention", es: "Retención", Component: RetentionTab },
-      { id: "attribution", en: "Attribution", es: "Atribución", ranged: true, Component: AttributionTab },
+      { id: "events", en: "Events", es: "Eventos", ranged: true, needs: ["analytics"], Component: EventsTab },
+      { id: "funnels", en: "Funnels", es: "Embudos", ranged: true, needs: ["analytics"], Component: FunnelsTab },
+      { id: "retention", en: "Retention", es: "Retención", needs: ["analytics"], Component: RetentionTab },
+      { id: "attribution", en: "Attribution", es: "Atribución", ranged: true, needs: ["analytics"], Component: AttributionTab },
     ],
   },
   {
     label: tr("People", "Personas"),
     sections: [
-      { id: "users", en: "Users", es: "Usuarios", Component: UsersTab },
-      { id: "feedback", en: "Feedback", es: "Feedback", Component: FeedbackTab },
-      { id: "surveys", en: "Surveys", es: "Encuestas", Component: SurveysTab },
+      { id: "users", en: "Users", es: "Usuarios", needs: ["analytics"], Component: UsersTab },
+      { id: "feedback", en: "Feedback", es: "Feedback", needs: ["feedback"], Component: FeedbackTab },
+      { id: "surveys", en: "Surveys", es: "Encuestas", needs: ["feedback", "analytics"], Component: SurveysTab },
     ],
   },
   {
     label: tr("Stability", "Estabilidad"),
     sections: [
-      { id: "errors", en: "Errors", es: "Errores", ranged: true, Component: ErrorsTab },
-      { id: "releases", en: "Releases", es: "Versiones", ranged: true, Component: ReleasesTab },
-      { id: "performance", en: "Performance", es: "Rendimiento", ranged: true, Component: PerformanceTab },
+      { id: "errors", en: "Errors", es: "Errores", ranged: true, needs: ["errors"], Component: ErrorsTab },
+      { id: "releases", en: "Releases", es: "Versiones", ranged: true, needs: ["errors"], Component: ReleasesTab },
+      {
+        id: "performance",
+        en: "Performance",
+        es: "Rendimiento",
+        ranged: true,
+        needs: ["performance"],
+        Component: PerformanceTab,
+      },
     ],
   },
   {
     label: tr("Business", "Negocio"),
     sections: [
-      { id: "revenue", en: "Revenue", es: "Ingresos", ranged: true, Component: RevenueTab },
-      { id: "experiments", en: "Experiments", es: "Experimentos", ranged: true, Component: ExperimentsTab },
-      { id: "flags", en: "Flags", es: "Flags", Component: FlagsTab },
+      { id: "revenue", en: "Revenue", es: "Ingresos", ranged: true, needs: ["revenue"], Component: RevenueTab },
+      {
+        id: "experiments",
+        en: "Experiments",
+        es: "Experimentos",
+        ranged: true,
+        needs: ["flags", "analytics"],
+        Component: ExperimentsTab,
+      },
+      { id: "flags", en: "Flags", es: "Flags", needs: ["flags"], Component: FlagsTab },
     ],
   },
   {
@@ -113,13 +130,22 @@ export const AppView = ({ appId, tab, sub }: { appId: string; tab: string; sub: 
   const [days, setDays] = useDays();
   const app = data?.id === appId ? data : null;
   const current = sections.find((t) => t.id === (legacyTabs[tab] ?? tab)) ?? sections[0]!;
+  const modules = useMemo(() => (app ? modulesOf(app) : (rememberedModules(appId) ?? ALL_MODULES)), [app, appId]);
+  useEffect(() => {
+    if (app) rememberModules(app.id, modulesOf(app));
+  }, [app]);
   const nav = useMemo(
     () =>
-      groups.map(({ label, sections }) => ({
-        label,
-        items: sections.map(({ id, en, es }) => ({ id, en, es, href: `#/apps/${appId}/${id}` })),
-      })),
-    [appId],
+      groups
+        .map(({ label, sections }) => ({
+          label,
+          // A link can still open a hidden section, such as a user from an error. While open, it is listed.
+          items: sections
+            .filter((s) => shows(modules, s.needs) || s.id === current.id)
+            .map(({ id, en, es }) => ({ id, en, es, href: `#/apps/${appId}/${id}` })),
+        }))
+        .filter((group) => group.items.length > 0),
+    [appId, modules, current.id],
   );
   const Component = current.Component;
   return (

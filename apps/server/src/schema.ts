@@ -512,6 +512,8 @@ WHERE json_valid(raw) AND json_type(raw, '$.event.subscriber_attributes') IS NOT
 
 /** Columns added after a table first shipped. `CREATE TABLE IF NOT EXISTS` leaves older databases without them. */
 export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
+  // JSON list of modules (modules.ts), or NULL for all of them.
+  ["apps", "modules", "TEXT"],
   ["sdk_health", "dropped_props", "INTEGER NOT NULL DEFAULT 0"],
   ["perf", "trace_id", "TEXT"],
   ["perf", "span_id", "TEXT"],

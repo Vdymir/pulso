@@ -5,6 +5,7 @@ import { eraseApp } from "../erase.ts";
 import { incidents } from "../incidents.ts";
 import { ingestLimitSchema } from "../ingest-limits.ts";
 import { rangeOf } from "../metrics.ts";
+import { modulesOf, modulesSchema, storedModules } from "../modules.ts";
 import { privacySchema } from "../privacy.ts";
 import type { AppRow, Services } from "../services.ts";
 import { shortId, token } from "../util.ts";
@@ -14,7 +15,7 @@ import type { Router } from "./router.ts";
 /** The portfolio, apps and their settings. */
 export const appRoutes = (
   { add, get, requireApp, scoped }: Router,
-  { db, config, privacy, now, limits, metrics, appById }: Services,
+  { db, config, privacy, now, limits, metrics, moduleActivity, appById }: Services,
 ) => {
   /** App settings. The RevenueCat webhook secret is only shown to principals that can manage apps. */
   const publicApp = (a: AppRow, principal: Principal | null) => ({
@@ -22,6 +23,7 @@ export const appRoutes = (
     name: a.name,
     publicKey: a.public_key,
     createdAt: a.created_at,
+    modules: modulesOf(a),
     revenueCat: {
       webhookUrl: `${config.publicUrl.replace(/\/+$/, "")}/v1/integrations/revenuecat/${a.id}`,
       authorizationHeader: principal?.permissions.has("manage") ? a.rc_webhook_auth : null,
@@ -57,8 +59,14 @@ export const appRoutes = (
       Effect.gen(function* () {
         // A principal limited to some apps cannot create more.
         if (c.principal?.appIds !== null) return json({ error: "forbidden" }, 403);
-        const body = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(yield* c.body);
-        if (!body.success) return json({ error: "Name is required" }, 400);
+        const body = z
+          .object({ name: z.string().trim().min(1).max(80), modules: modulesSchema.optional() })
+          .safeParse(yield* c.body);
+        if (!body.success)
+          return json(
+            { error: body.error.issues[0]?.path[0] === "modules" ? "Choose at least one module" : "Name is required" },
+            400,
+          );
         const row: AppRow = {
           id: shortId(),
           name: body.data.name,
@@ -66,13 +74,14 @@ export const appRoutes = (
           rc_webhook_auth: token("rcw_", 24),
           rc_signing_secret: null,
           created_at: now(),
+          modules: body.data.modules ? storedModules(body.data.modules) : null,
         };
         db.prepare(
-          "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        ).run(row.id, row.name, row.public_key, row.rc_webhook_auth, row.rc_signing_secret, row.created_at);
+          "INSERT INTO apps (id, name, public_key, rc_webhook_auth, rc_signing_secret, created_at, modules) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ).run(row.id, row.name, row.public_key, row.rc_webhook_auth, row.rc_signing_secret, row.created_at, row.modules);
         c.audit.target = row.id;
         c.audit.appId = row.id;
-        c.audit.details = { name: row.name };
+        c.audit.details = { name: row.name, ...(row.modules ? { modules: modulesOf(row) } : {}) };
         return json(publicApp(row, c.principal), 201);
       }),
     { guard: "manage", audit: "app.create" },
@@ -94,16 +103,19 @@ export const appRoutes = (
           .object({
             name: z.string().trim().min(1).max(80).optional(),
             rcSigningSecret: z.string().max(200).nullable().optional(),
+            modules: modulesSchema.optional(),
           })
           .safeParse(yield* c.body);
         if (!body.success) return json({ error: "Invalid data" }, 400);
         if (body.data.name) db.prepare("UPDATE apps SET name = ? WHERE id = ?").run(body.data.name, a.id);
         if (body.data.rcSigningSecret !== undefined)
           db.prepare("UPDATE apps SET rc_signing_secret = ? WHERE id = ?").run(body.data.rcSigningSecret || null, a.id);
+        if (body.data.modules) db.prepare("UPDATE apps SET modules = ? WHERE id = ?").run(storedModules(body.data.modules), a.id);
         // Record that the signing secret changed, never its value.
         c.audit.details = {
           ...(body.data.name ? { name: body.data.name } : {}),
           ...(body.data.rcSigningSecret !== undefined ? { signingSecret: body.data.rcSigningSecret ? "set" : "removed" } : {}),
+          ...(body.data.modules ? { modules: body.data.modules } : {}),
         };
         return json(publicApp(appById.get(a.id) as AppRow, c.principal));
       }),
@@ -136,6 +148,7 @@ export const appRoutes = (
     { guard: "manage", audit: "app.delete", finishes: true },
   );
 
+  scoped("modules", (_c, a) => json({ modules: modulesOf(a), lastData: moduleActivity(a.id) }));
   scoped("privacy", (_c, a) => json(privacy.settings(a.id)));
   add(
     "PUT",

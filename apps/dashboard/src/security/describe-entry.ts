@@ -2,6 +2,7 @@
 import type { AuditEntry } from "../api.ts";
 import { date, int } from "../format.ts";
 import { tr } from "../locale.ts";
+import { MODULES } from "../modules.ts";
 import { count, list, plural, quote } from "./text.ts";
 
 const ROLE_NOUNS: Record<string, string> = {
@@ -43,6 +44,7 @@ const RETENTION: Record<string, string> = {
   screenshotDays: tr("screenshots", "capturas"),
   revenueDays: tr("revenue", "ingresos"),
 };
+const moduleNames = (ids: unknown[]) => list(ids.map((id) => MODULES.find((m) => m.id === id)?.name ?? String(id)));
 export const word = (table: Record<string, string>, value: unknown) => {
   const key = String(value);
   return Object.hasOwn(table, key) ? table[key]! : key;
@@ -143,6 +145,8 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         str(d.name) !== null && tr(`renamed it to ${quote(str(d.name) ?? "")}`, `la renombró a ${quote(str(d.name) ?? "")}`),
         d.signingSecret === "set" && tr("set the RevenueCat signing secret", "definió el signing secret de RevenueCat"),
         d.signingSecret === "removed" && tr("removed the RevenueCat signing secret", "quitó el signing secret de RevenueCat"),
+        Array.isArray(d.modules) &&
+          tr(`set its modules to ${moduleNames(d.modules)}`, `dejó estos módulos: ${moduleNames(d.modules)}`),
       ].filter((c): c is string => !!c);
       return changes.length
         ? tr(`Changed app settings: ${list(changes)}`, `Cambió los ajustes de la app: ${list(changes)}`)

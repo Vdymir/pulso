@@ -2,7 +2,6 @@ import "../styles/setup.css";
 import { tr } from "../locale.ts";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
-import { version as SDK_VERSION } from "../../package.json";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
 import { DebugFiles } from "../DebugFiles.tsx";
@@ -10,7 +9,10 @@ import { DeleteApp } from "../DeleteApp.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { IngestLimitCard } from "../IngestLimit.tsx";
 import { JumpLinks, Section, Tabs } from "../section.tsx";
+import { modulesOf } from "../modules.ts";
+import { ModulesCard } from "../Modules.tsx";
 import { useAccess } from "../session.tsx";
+import { installs, type Sdk } from "./settings/installs.ts";
 
 // ───────── Parts shared by the screens that change settings ─────────
 
@@ -93,179 +95,8 @@ const Snippet = ({ code }: { code: string }) => {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-interface Sdk {
-  id: string;
-  label: string;
-  /** Where the package comes from. */
-  how: string;
-  code: string;
-}
-
-/** The smallest working setup of every SDK, with this app's key. The names match the samples in `examples/`. */
-const installs = (endpoint: string, publicKey: string): Sdk[] => {
-  const web = `pnpm add @vdymirlabs/pulso
-
-// pulso.ts — ${tr("create once outside React", "créalo una vez, fuera de React")}
-import { createPulso } from "@vdymirlabs/pulso";
-
-export const pulso = createPulso({
-  endpoint: "${endpoint}",
-  publicKey: "${publicKey}",
-  app: { version: "1.0.0" },
-  defaults: { "new-paywall": "control" },
-  performance: { instrumentFetch: true },
-});
-
-pulso.track("signup_completed", { method: "google" });
-pulso.markAppReady();`;
-
-  const expo = `import { AppState } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Application from "expo-application";
-import * as Updates from "expo-updates";
-import Purchases from "react-native-purchases";
-import { createPulso } from "@vdymirlabs/pulso";
-import { PulsoErrorBoundary, PulsoProvider, useScreen } from "@vdymirlabs/pulso/react";
-
-export const pulso = createPulso({
-  endpoint: "${endpoint}",
-  publicKey: "${publicKey}",
-  storage: AsyncStorage,
-  appState: AppState, // ${tr("track background sessions", "sesiones al ir a segundo plano")}
-  app: {
-    version: Application.nativeApplicationVersion,
-    buildNumber: Application.nativeBuildVersion,
-    updateId: Updates.updateId,
-    channel: Updates.channel,
-  },
-});
-
-// ${tr("Use the same ID for Pulso and RevenueCat at sign-in.", "Al iniciar sesión: el MISMO id en Pulso y en RevenueCat cruza ingresos con uso.")}
-await Purchases.logIn(user.id);
-await pulso.identify(user.id, { plan: "free" });
-
-// ${tr("Link anonymous RevenueCat users by appUserID.", "Usuarios anónimos de RevenueCat: enlaza su appUserID.")}
-pulso.linkRevenueCat(await Purchases.getAppUserID());
-
-// ${tr("At the root", "En la raíz")}
-<PulsoProvider client={pulso}>
-  <PulsoErrorBoundary fallback={<Text>${tr("Something went wrong", "Algo salió mal")}</Text>}>
-    <App />
-  </PulsoErrorBoundary>
-</PulsoProvider>;
-
-// ${tr("On each screen", "En cada pantalla")}
-useScreen("Paywall");`;
-
-  const swift = `import Pulso
-
-let pulso = try Pulso(publicKey: "${publicKey}", endpoint: URL(string: "${endpoint}")!)
-
-await pulso.identify(user.id, traits: ["plan": "free"])
-await pulso.track("signup_completed", ["method": "google"])
-await pulso.collectNativeCrashes()
-await pulso.markAppReady()
-
-// ${tr("When the scene goes to the background", "Cuando la escena pasa a segundo plano")}
-await pulso.background()`;
-
-  const kotlin = `// build.gradle.kts
-implementation("dev.pulso:pulso-kotlin:${SDK_VERSION}")
-
-// ${tr("Once, for example in your Application", "Una vez, por ejemplo en tu Application")}
-import dev.pulso.Pulso
-import dev.pulso.collectNativeCrashes
-
-val pulso = Pulso(
-    "${publicKey}",
-    "${endpoint}",
-    filesDir,
-    version = BuildConfig.VERSION_NAME,
-    buildNumber = BuildConfig.VERSION_CODE.toString(),
-)
-pulso.installCrashHandler()
-pulso.collectNativeCrashes(this)
-
-pulso.identify(user.id, mapOf("plan" to "free"))
-pulso.track("signup_completed", mapOf("method" to "google"))
-pulso.markAppReady()`;
-
-  const flutter = `import 'package:flutter/material.dart';
-import 'package:pulso_sdk/pulso_sdk.dart';
-
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final pulso = await Pulso.create(
-    publicKey: '${publicKey}',
-    endpoint: '${endpoint}',
-    appVersion: '1.0.0',
-    buildNumber: '1',
-    captureUnhandled: true,
-  );
-  await pulso.collectNativeCrashes();
-
-  runApp(MaterialApp(navigatorObservers: [pulso.navigatorObserver], home: const Home()));
-  WidgetsBinding.instance.addPostFrameCallback((_) => pulso.markAppReady());
-}`;
-
-  const multiplatform = `// commonMain
-implementation("dev.pulso:pulso-multiplatform:${SDK_VERSION}")
-
-// ${tr("On one background worker, with your own storage and HTTP client", "En un único worker, con tu almacenamiento y tu cliente HTTP")}
-val pulso = dev.pulso.shared.Pulso(
-    "${endpoint}", "${publicKey}", "ios",
-    restored = store.read(),
-    persist = { store.write(it) },
-    post = { url, body -> http.postJson(url, body) },
-)
-pulso.track("signup_completed")
-while (pulso.pending > 0 && pulso.flush()) { /* ${tr("drain the queue", "vacía la cola")} */ }`;
-
-  return [
-    {
-      id: "web",
-      label: tr("Web and Node", "Web y Node"),
-      how: tr("From npm. Create the client once, outside React.", "Desde npm. Crea el cliente una vez, fuera de React."),
-      code: web,
-    },
-    {
-      id: "expo",
-      label: "React Native, Expo",
-      how: tr("The same npm package, with your storage and app state.", "El mismo paquete de npm, con tu almacenamiento."),
-      code: expo,
-    },
-    {
-      id: "swift",
-      label: "Swift",
-      how: tr("Add sdks/swift as a local Swift package.", "Añade sdks/swift como paquete Swift local."),
-      code: swift,
-    },
-    {
-      id: "kotlin",
-      label: "Kotlin (Android)",
-      how: tr("Include sdks/kotlin as a composite Gradle build.", "Incluye sdks/kotlin como build compuesta de Gradle."),
-      code: kotlin,
-    },
-    {
-      id: "flutter",
-      label: "Flutter",
-      how: tr("Add sdks/flutter as a path dependency.", "Añade sdks/flutter como dependencia local."),
-      code: flutter,
-    },
-    {
-      id: "multiplatform",
-      label: "Kotlin Multiplatform",
-      how: tr(
-        "Publish sdks/kotlin-multiplatform to your local Maven repository.",
-        "Publica sdks/kotlin-multiplatform en tu repositorio Maven local.",
-      ),
-      code: multiplatform,
-    },
-  ];
-};
-
-const Install = ({ publicKey }: { publicKey: string }) => {
-  const sdks = installs(window.location.origin, publicKey);
+const Install = ({ app }: Pick<TabProps, "app">) => {
+  const sdks = installs(window.location.origin, app.publicKey, modulesOf(app));
   const [open, setOpen] = useState("web");
   const sdk = sdks.find((s) => s.id === open) as Sdk;
   return (
@@ -468,22 +299,29 @@ const RevenueCat = ({ app, reloadApp }: Pick<TabProps, "app" | "reloadApp">) => 
 
 export const SettingsTab = ({ app, reloadApp }: TabProps) => {
   const canManage = useAccess().can("manage");
+  const modules = modulesOf(app);
+  const errors = modules.includes("errors"),
+    revenue = modules.includes("revenue"),
+    // Purchases arrive through a webhook, so an app with only them has nothing to install.
+    sdk = modules.some((m) => m !== "revenue");
   return (
     <div className="stack">
       <JumpLinks
         items={[
           { id: "key", label: tr("Public key", "Clave pública") },
-          { id: "install", label: tr("Install", "Instalación") },
-          { id: "revenuecat", label: "RevenueCat" },
-          { id: "debug-files", label: tr("Native debug files", "Archivos de depuración nativos") },
+          { id: "modules", label: tr("Modules", "Módulos") },
+          ...(sdk ? [{ id: "install", label: tr("Install", "Instalación") }] : []),
+          ...(revenue ? [{ id: "revenuecat", label: "RevenueCat" }] : []),
+          ...(errors ? [{ id: "debug-files", label: tr("Native debug files", "Archivos de depuración nativos") }] : []),
           { id: "limit", label: tr("Ingest limit", "Límite de ingesta") },
           ...(canManage ? [{ id: "delete", label: tr("Delete app", "Eliminar app") }] : []),
         ]}
       />
       <PublicKey app={app} reloadApp={reloadApp} />
-      <Install publicKey={app.publicKey} />
-      <RevenueCat app={app} reloadApp={reloadApp} />
-      <DebugFiles appId={app.id} />
+      <ModulesCard app={app} reloadApp={reloadApp} />
+      {sdk && <Install app={app} />}
+      {revenue && <RevenueCat app={app} reloadApp={reloadApp} />}
+      {errors && <DebugFiles appId={app.id} />}
       <IngestLimitCard appId={app.id} />
       {canManage && <DeleteApp app={app} />}
     </div>
