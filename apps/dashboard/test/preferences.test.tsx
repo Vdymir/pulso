@@ -57,9 +57,8 @@ it("changes the look at once and keeps it after a reload", async () => {
   fireEvent.click(screen.getByRole("radio", { name: "Ocean" }));
   press("Density", "Compact");
   press("Chart colors", "For color blindness");
-  press("Motion", "Reduced");
   const { dataset } = document.documentElement;
-  const chosen = { mode: "dark", theme: "ocean", density: "compact", series: "distinct", motion: "reduced" };
+  const chosen = { mode: "dark", theme: "ocean", density: "compact", series: "distinct" };
   expect({ ...dataset }).toEqual(chosen);
 
   for (const name of Object.keys(dataset)) delete dataset[name];

@@ -61,9 +61,3 @@
   --s7: light-dark(#be6438, #86cdff);
   --s8: light-dark(#914a8c, #f09da3);
 }
-
-/* ───────── Motion ───────── */
-
-:root[data-motion="reduced"] * {
-  transition: none !important;
-}

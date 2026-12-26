@@ -119,7 +119,6 @@ export const PreferencesScreen = () => {
   const [mode, setMode] = usePreference("mode");
   const [density, setDensity] = usePreference("density");
   const [series, setSeries] = usePreference("series");
-  const [motion, setMotion] = usePreference("motion");
   const [hours, setHours] = usePreference("hours");
   const [period, setPeriod] = usePreference("period");
   const days = tr("days", "días");
@@ -182,22 +181,6 @@ export const PreferencesScreen = () => {
             onChange={setSeries}
           />
           <SeriesColors />
-        </Row>
-        <Row
-          name={tr("Motion", "Movimiento")}
-          hint={tr(
-            "Reduced removes the short color fades of buttons and links.",
-            "Reducido quita las breves transiciones de color de botones y enlaces.",
-          )}
-        >
-          <Options
-            value={motion}
-            options={[
-              ["system", tr("System", "Sistema")],
-              ["reduced", tr("Reduced", "Reducido")],
-            ]}
-            onChange={setMotion}
-          />
         </Row>
       </Section>
       <Section title={tr("Language and time", "Idioma y hora")}>

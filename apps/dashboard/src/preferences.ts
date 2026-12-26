@@ -9,7 +9,6 @@ const CHOICES = {
   theme: ["pulso", "ocean", "ember", "iris", "graphite"],
   density: ["comfortable", "compact"],
   series: ["standard", "distinct"],
-  motion: ["system", "reduced"],
   hours: ["auto", "12", "24"],
   period: ["last", "7", "30", "90"],
 } as const;
@@ -26,8 +25,7 @@ export const preference = <N extends Name>(name: N): Choice<N> => {
 
 /** Writes the look where the stylesheets read it. `index.html` does the same before the first paint. */
 const applyAppearance = () => {
-  for (const name of ["mode", "theme", "density", "series", "motion"] as const)
-    document.documentElement.dataset[name] = preference(name);
+  for (const name of ["mode", "theme", "density", "series"] as const) document.documentElement.dataset[name] = preference(name);
 };
 applyAppearance();
 // Another tab changed them.
