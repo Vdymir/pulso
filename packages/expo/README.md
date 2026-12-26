@@ -103,7 +103,7 @@ Storage defaults to AsyncStorage. Pass `storage: mmkvStorage(mmkv)` from `@vdymi
 
 ### Performance and tracing
 
-`app.start` comes from the provider (`startup`). `performance.instrumentFetch: true` records every `fetch` call as an `http.request` span, except Pulso's own traffic. `performance.tracePropagationTargets` lists the origins that receive a W3C `traceparent` header so your backend can join the trace; it is empty by default, so no request carries trace headers unless you opt in. To measure a screen until it shows its content, start a `screen.load` span and end it yourself:
+`app.start` comes from the provider (`startup`). It counts from the start of the process when [`@vdymirlabs/pulso-native`](https://www.npmjs.com/package/@vdymirlabs/pulso-native) is installed, and from the creation of the client otherwise (Expo Go). `performance.instrumentFetch: true` records every `fetch` call as an `http.request` span, except Pulso's own traffic. `performance.tracePropagationTargets` lists the origins that receive a W3C `traceparent` header so your backend can join the trace; it is empty by default, so no request carries trace headers unless you opt in. To measure a screen until it shows its content, start a `screen.load` span and end it yourself:
 
 ```tsx
 import { useEffect } from "react";

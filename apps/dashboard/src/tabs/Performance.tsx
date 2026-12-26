@@ -9,6 +9,7 @@ import { useApi, useReleases } from "../hooks.ts";
 import { tr } from "../locale.ts";
 import { Recorder } from "../recorder.tsx";
 import { Loading, type Reading, Readings, Section } from "../section.tsx";
+import { PerformanceReleasesSection } from "./PerformanceReleases.tsx";
 import { TracesSection } from "./Traces.tsx";
 
 const STARTUP_TYPE: Record<string, string> = {
@@ -232,6 +233,7 @@ export const PerformanceTab = ({ app, days }: TabProps) => {
           />
         </Section>
       )}
+      <PerformanceReleasesSection app={app} days={days} metrics={data.metrics} />
       {(!!data.startup?.length || !!data.screens?.length) && (
         <div className="cols">
           {!!data.startup?.length && (

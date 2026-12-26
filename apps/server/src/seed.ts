@@ -18,7 +18,7 @@ import { DEFAULT_GUARDRAILS } from "./guardrails.ts";
 import { createIngest, type IngestEvent } from "./ingest.ts";
 import { createRevenueCat } from "./revenuecat.ts";
 import { compareVersions, DAY, nowMillis, token } from "./util.ts";
-import { APPS } from "./seed-apps.ts";
+import { APPS, type AppVersion } from "./seed-apps.ts";
 import {
   autoChance,
   autoRand,
@@ -157,7 +157,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
       // Plan changes (trial converts, expires or is refunded) reach the app's traits on the next open.
       const planChanges: PlanChange[] = [];
       // Version and build the app last ran with, for lifecycle autocapture. Users never go back to an older version.
-      let installed: { v: string; build: string } | undefined;
+      let installed: AppVersion | undefined;
 
       for (let d = firstDay; d < DAYS; d++) {
         const age = d - firstDay;
@@ -165,7 +165,9 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
         const available = [...spec.versions].reverse().find((v) => v.day <= d - (chance(0.7) ? 0 : 5)) ?? spec.versions[0]!;
         const release = installed && compareVersions(installed.v, available.v) > 0 ? installed : available;
         const version = release.v;
-        const ctx = { platform, appVersion: version };
+        // A slow start that a version ships with can be fixed over the air, without a new version.
+        const update = release.updates?.findLast((x) => x.day <= d);
+        const ctx = { platform, appVersion: version, ...(update ? { updateId: update.id } : {}) };
         const sessions = chance(0.3) ? 2 : 1;
         for (let s = 0; s < sessions; s++) {
           const sessionId = uid();
@@ -205,7 +207,7 @@ export function seedDemo(db: DB, options: { scale?: number; log?: (line: string)
             ...base(),
             kind: "perf",
             name: spec.web ? "web.lcp" : "app.start",
-            value: lognormal(spec.web ? 1900 : 1300 + (version === "3.2.0" ? 500 : 0), 0.35),
+            value: lognormal(spec.web ? 1900 : 1300 + (update?.startMs ?? release.startMs ?? 0), 0.35),
             unit: "ms",
             ...(spec.web ? {} : { attrs: { type: "cold" }, traceId: hex(32), spanId: hex(16), status: "ok" }),
           });

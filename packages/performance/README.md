@@ -37,7 +37,7 @@ yarn add @vdymirlabs/pulso @vdymirlabs/pulso-performance
    });
    ```
 
-2. **Mark when the app is ready** to record the `app.start` span, once per launch.
+2. **Mark when the app is ready** to record the `app.start` span, once per launch. In React Native, install [`@vdymirlabs/pulso-native`](https://www.npmjs.com/package/@vdymirlabs/pulso-native) so it counts from the start of the process.
 
    ```ts
    pulso.markAppReady();
@@ -73,7 +73,7 @@ Delays can include pauses by the operating system. The timer stops when you call
 
 | Name                                                   | Kind   | Recorded by                                          |
 | ------------------------------------------------------ | ------ | ---------------------------------------------------- |
-| `app.start`                                            | Span   | `markAppReady()`, with `type: "cold"`                |
+| `app.start`                                            | Span   | `markAppReady()`, with `type` and `source`           |
 | `screen.load`                                          | Span   | `startScreenLoad(screen)` … `end()`                  |
 | `http.request`                                         | Span   | `startRequest(method, url)` or `instrumentFetch`     |
 | any name                                               | Span   | `beginSpan(name)`, `startSpan(name)`, `span.child()` |

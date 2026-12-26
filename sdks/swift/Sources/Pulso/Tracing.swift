@@ -13,16 +13,19 @@ extension Pulso {
   public func screenDuration(_ name: String, _ ms: Double) {
     if let name = route(name), ms > 0 { metric("screen.duration", ms, attrs: ["screen": name]) }
   }
-  /// Record `app.start` once, as the root span of its own trace. Only cold starts are measured.
+  /// Record `app.start` once, as the root span of its own trace. It counts from the start of the process,
+  /// or from the creation of the client when iOS prewarmed the app. Only cold starts are measured:
+  /// background launches are not recorded. Create the client at launch.
   public func markAppReady() {
     guard !ready && enabled && performance else { return }
     ready = true
+    let elapsed = (ProcessInfo.processInfo.systemUptime - launch) * 1000
+    guard let start = appLaunch.start(elapsed: elapsed) else { return }
     record(
       "perf",
       [
-        "name": "app.start", "value": (ProcessInfo.processInfo.systemUptime - launch) * 1000,
-        "unit": "ms", "attrs": ["type": "cold"], "traceId": Trace.id(16), "spanId": Trace.id(8),
-        "status": "ok",
+        "name": "app.start", "value": start.value, "unit": "ms", "attrs": start.attrs,
+        "traceId": Trace.id(16), "spanId": Trace.id(8), "status": "ok",
       ])
   }
   public func startSpan(_ name: String, attrs: Properties = [:]) -> () async -> Double {

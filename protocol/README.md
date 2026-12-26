@@ -18,6 +18,26 @@ Keep everything queued with the same IDs and send nothing to those three routes 
 
 Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
 
+## App start
+
+`app.start` is a root span that a client sends at most once, when the app calls `markAppReady`. Only cold starts are measured, so `type` is always `cold`. `source` says what the value counts from:
+
+| `source`     | Counts from                                                                          | Sent by                            |
+| ------------ | ------------------------------------------------------------------------------------ | ---------------------------------- |
+| `process`    | The start of the process, before any app code ran                                    | iOS, macOS, tvOS, watchOS, Android |
+| `sdk_init`   | The creation of the client, when the process start is unknown or would be misleading | Every client                       |
+| `navigation` | The start of the page navigation                                                     | JavaScript in browsers             |
+| `custom`     | The time the app passed                                                              | JavaScript                         |
+
+With `process`, `beforeSdkMs` is the part of the value before the client was created: native launch, dynamic libraries, the JavaScript bundle or the Dart VM. Never compare values from different sources.
+
+Clients must avoid false values:
+
+- **One client per process.** Only the first client created in a process may use `process`. A reload that keeps the process (an over-the-air update, a hot restart, a second client) uses `sdk_init`.
+- **iOS prewarming.** iOS may start the process long before the person opens the app (`ActivePrewarm=1` in the environment until launch finishes). Use `sdk_init`.
+- **Background launches.** When the system starts the app for a push, a job or a location change, send no `app.start`, even if the person opens the app later. On iOS the task role tells it; on Android, the process importance when the client is created. `UIApplication.applicationState` does not help: it is `background` during a normal launch with scenes.
+- **Three minutes at most.** Send nothing when a `process` or `sdk_init` value is higher or is not a finite number.
+
 ## Reserved property diagnostics
 
 The dashboard endpoint `GET /api/apps/:appId/sdk-health` includes `dropped_props` per SDK version and platform. It counts top-level properties removed by the autocapture and campaign filters on valid track events, including retries. A trimmed or shortened value still counts as retained. The counter starts at zero on upgrade and stores neither keys nor values. The client ingest response remains unchanged.

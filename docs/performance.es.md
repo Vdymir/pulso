@@ -10,12 +10,44 @@ Los datos de rendimiento necesitan consentimiento de analítica y de rendimiento
 
 | Span           | Lo registra                            | Atributos                                           |
 | -------------- | -------------------------------------- | --------------------------------------------------- |
-| `app.start`    | `markAppReady()`, una vez por arranque | `type`: `cold`                                      |
+| `app.start`    | `markAppReady()`, una vez por arranque | `type`: `cold`, `source`, `beforeSdkMs`             |
 | `screen.load`  | `startScreenLoad(screen)` … `end()`    | `screen`: la ruta, con los IDs cambiados por `[id]` |
 | `http.request` | `startRequest(method, url)` … `end(n)` | `method`, `host`, `path` (sin query), `status`      |
 | cualquiera     | `beginSpan(name)` o `span.child(name)` | los atributos que pases                             |
 
 Cada span es un evento `perf` con `traceId`, `spanId`, un `parentSpanId` opcional y un `status` `ok` o `error`. Las peticiones con estado 0 (fallo de red) o 5xx son errores. Las URL se reducen a host y ruta: se quitan la query y el fragmento, y los segmentos que parecen identificadores (números, UUID, hexadecimales largos o tokens) pasan a `:id`. El servidor vuelve a quitar las queries, así que tampoco las guardan clientes antiguos. Nunca se registran cabeceras de petición ni de respuesta.
+
+## Arranque de la app
+
+`app.start` es el tiempo que espera una persona después de abrir la app. Termina cuando llamas a `markAppReady()`, así que llámalo cuando se vea la primera pantalla útil. `source` dice desde cuándo cuenta:
+
+| `source`     | Cuenta desde                                              | Cuándo                                                                      |
+| ------------ | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `process`    | El inicio del proceso, antes de que corra tu código       | iOS, Android 7.0+ y React Native con `@vdymirlabs/pulso-native`             |
+| `sdk_init`   | La creación del cliente, así que falta el arranque nativo | Sin ese paquete (Expo Go), tras una recarga y cuando iOS precalienta la app |
+| `navigation` | El inicio de la navegación de la página                   | Navegadores                                                                 |
+| `custom`     | El `startedAt` que pasas                                  | JavaScript                                                                  |
+
+Con `process`, `beforeSdkMs` es la parte anterior al cliente: arranque nativo, bibliotecas y el bundle de JavaScript o la VM de Dart. Si es la mayor parte del tiempo, mira ahí antes de optimizar tu primera pantalla.
+
+**Crea el cliente lo antes posible**: en `Application.onCreate` en Android, en la `App` o el app delegate en iOS y en el nivel superior de un módulo en React Native. El SDK mira el arranque en ese momento, y poco después iOS deja de decir si precalentó la app.
+
+Pulso descarta los valores que nadie esperó: los arranques en segundo plano (un push, una tarea, un cambio de ubicación), aunque la persona abra la app después, y los de más de tres minutos. Solo el primer cliente de un proceso cuenta desde su inicio, porque una actualización OTA o un hot restart mantienen el proceso.
+
+`createExpoPulso` lee el arranque si `@vdymirlabs/pulso-native` está instalado. Con `createPulso`, pásalo tú:
+
+```ts
+import { createPulso } from "@vdymirlabs/pulso";
+import { nativeLaunch } from "@vdymirlabs/pulso-native";
+
+export const pulso = createPulso({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  launch: nativeLaunch(),
+});
+```
+
+Los SDK anteriores a `source` cuentan desde la creación del cliente en todas las plataformas menos la web. Al actualizar, los tiempos de arranque suben aunque la app no sea más lenta.
 
 ## Registrar spans
 
@@ -112,13 +144,33 @@ En JavaScript, `performance.sampleRate` se aplica por traza: una traza se guarda
 
 ## Panel y API
 
-La pestaña Rendimiento muestra los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
+La pestaña Rendimiento muestra [cada versión frente a la anterior](#comparar-versiones), los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
 
-| Endpoint                               | Devuelve                                                             |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/apps/:id/performance?days=`  | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
-| `GET /api/apps/:id/traces?days=&sort=` | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
-| `GET /api/apps/:id/traces/:traceId`    | Todos los spans de una traza con su desplazamiento, o 404            |
+| Endpoint                                             | Devuelve                                                             |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/apps/:id/performance?days=`                | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
+| `GET /api/apps/:id/performance/releases?days=&name=` | Una medida de tiempo por plataforma, versión y update                |
+| `GET /api/apps/:id/traces?days=&sort=`               | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
+| `GET /api/apps/:id/traces/:traceId`                  | Todos los spans de una traza con su desplazamiento, o 404            |
+
+## Comparar versiones
+
+**Por versión** responde si una versión hizo más lenta la app. Elige cualquier medida en milisegundos; empieza con `app.start`. Cada versión se compara, dentro de su plataforma, con la versión anterior más cercana que tenga 30 usuarios o más.
+
+| Veredicto           | Qué significa                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Más lenta           | El p75 subió un 5 % o más, y la proporción de usuarios lentos creció con un 95 % de confianza                       |
+| Más rápida          | Lo mismo, en el sentido contrario                                                                                   |
+| Estable             | Ninguna de las dos cosas                                                                                            |
+| Datos insuficientes | Una de las versiones tiene menos de 30 usuarios, o la medida no tiene versión                                       |
+| No comparable       | Las versiones anteriores miden `app.start` desde otro momento (su atributo `source`), así que las cifras engañarían |
+| Referencia          | No hay una versión anterior en el periodo                                                                           |
+
+Un usuario es lento cuando su mediana supera el p75 de la versión anterior. Contar usuarios y no muestras evita que unas pocas personas muy activas decidan el veredicto.
+
+Las apps que usan `expo-updates` también ven los updates OTA de cada versión, comparados en el orden en que aparecieron, porque un update puede cambiar la velocidad sin una versión nueva. Las medidas guardadas antes de que Pulso conservara el ID del update cuentan para la versión, pero no para sus updates.
+
+Una versión nueva llega primero a algunos usuarios, a menudo los que tienen teléfonos más nuevos, así que la comparación muestra qué cambió con una versión, no qué lo causó. Para demostrar una causa, usa un [experimento](experiments.es.md). El informe lee las 200.000 medidas más recientes del periodo, y `sampled` vale `true` cuando había más.
 
 ## Limitaciones
 

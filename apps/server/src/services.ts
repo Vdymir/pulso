@@ -14,6 +14,7 @@ import { createIngest } from "./ingest.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
+import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import { createReports } from "./reports.ts";
@@ -57,6 +58,7 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const releaseHealth = createReleaseHealth(db);
+  const performanceReleases = createPerformanceReleases(db);
   const cohorts = createCohorts(db, now);
   const ltv = createLtv(db, now);
   const rc = createRevenueCat(db);
@@ -100,6 +102,7 @@ export const createServices = (db: DB, config: Config) => {
     explore,
     symbols,
     releaseHealth,
+    performanceReleases,
     cohorts,
     ltv,
     rc,

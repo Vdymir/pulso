@@ -16,6 +16,7 @@ async function reference() {
     captureUnhandled: false,
     refreshIntervalMs: 0,
     debug: true,
+    launch: { processAgeMs: 1500 },
     fetch: async (url, init) => {
       if (new URL(url).pathname === "/v1/flags") return Response.json({ flags: { test: "A" }, etag: "v1" });
       const batch = JSON.parse(init.body);
@@ -92,6 +93,8 @@ function check(raw) {
   const start = one("perf", "app.start");
   assert.ok(start.value >= 0);
   assert.equal(start.attrs.type, "cold");
+  assert.equal(start.attrs.source, "process");
+  assert.ok(start.attrs.beforeSdkMs >= 1500 && start.attrs.beforeSdkMs <= start.value);
   assert.match(start.traceId, /^[0-9a-f]{32}$/);
   assert.match(start.spanId, /^[0-9a-f]{16}$/);
   assert.equal(start.parentSpanId, undefined);

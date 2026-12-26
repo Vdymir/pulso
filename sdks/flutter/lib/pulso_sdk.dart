@@ -13,6 +13,7 @@ part 'src/commerce.dart';
 part 'src/delivery.dart';
 part 'src/errors.dart';
 part 'src/feedback.dart';
+part 'src/app_start.dart';
 part 'src/launch.dart';
 part 'src/redaction.dart';
 part 'src/screens.dart';
@@ -104,6 +105,7 @@ class Pulso with WidgetsBindingObserver {
   Pulso._(this.publicKey, this.endpoint, this.appVersion, this._http,
       this._storage,
       {this.buildNumber}) {
+    _launch = _readLaunch();
     _preexisting = _storage.containsKey('$_key.anon');
     _anonymous = _storage.getString('$_key.anon') ?? _id();
     unawaited(_storage.setString('$_key.anon', _anonymous));
@@ -124,6 +126,7 @@ class Pulso with WidgetsBindingObserver {
   final _clock = Stopwatch()..start();
   int _sent = 0;
   bool _ready = false;
+  late final Future<_AppLaunch> _launch;
   String? _subscription, _customer;
   Stream<void> get changes => _changes.stream;
   Data get consent => {
@@ -311,21 +314,10 @@ class Pulso with WidgetsBindingObserver {
       metric('screen.duration', ms, attrs: {'screen': route});
   }
 
-  /// Records `app.start` once, as the root span of its own trace. Only cold starts are measured.
-  void markAppReady() {
-    if (!_ready && _enabled && _performance) {
-      _ready = true;
-      _record('perf', {
-        'name': 'app.start',
-        'value': _clock.elapsedMilliseconds,
-        'unit': 'ms',
-        'attrs': {'type': 'cold'},
-        'traceId': _Trace.id(16),
-        'spanId': _Trace.id(8),
-        'status': 'ok'
-      });
-    }
-  }
+  /// Records `app.start` once, as the root span of its own trace. It counts from the start of the
+  /// process when the platform tells it, and from the creation of the client otherwise. Only cold
+  /// starts are measured: background launches are not recorded.
+  void markAppReady() => _markAppReady();
 
   Set<String> _propagation = {};
 

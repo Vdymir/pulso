@@ -4,7 +4,8 @@ import { expect, it, vi } from "bun:test";
 import { fakeServer, options } from "./helpers.js";
 import { createExpoPulso, PulsoProvider } from "../../expo/index.js";
 
-const device = vi.hoisted(() => ({ segments: ["users", "[id]"], handlers: new Set(), unsubscribe: vi.fn() }));
+const device = vi.hoisted(() => ({ segments: ["users", "[id]"], handlers: new Set(), unsubscribe: vi.fn(), native: null }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => device.native }));
 vi.mock("@vdymirlabs/pulso/react", () => import("../src/react.js"));
 vi.mock("expo-router", () => ({ useSegments: () => device.segments }));
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "3.0", nativeBuildVersion: "9" }));
@@ -58,4 +59,21 @@ it("records route segments, excludes background time and removes listeners", asy
   c.close();
   expect(device.handlers.size).toBe(0);
   expect(device.unsubscribe).toHaveBeenCalledOnce();
+});
+
+it("reads the launch from pulso-native so app.start counts from the process", async () => {
+  const server = fakeServer();
+  const launches = [{ processAgeMs: 800, background: false }];
+  device.native = { readLaunch: () => launches.shift() ?? null };
+  const sources = [];
+  // The second client is what an over-the-air update or a reload creates in the same process.
+  for (const publicKey of ["pk_first", "pk_reload"]) {
+    const c = createExpoPulso(options({ app: {}, fetch: server.fetch, publicKey }));
+    c.markAppReady();
+    await c.flush();
+    c.close();
+    sources.push(server.events().findLast((e) => e.name === "app.start").attrs.source);
+  }
+  device.native = null;
+  expect(sources).toEqual(["process", "sdk_init"]);
 });

@@ -132,6 +132,6 @@ it("adds the span columns to databases created before tracing", () => {
   old.close();
   const migrated = openDb(path);
   const columns = (migrated.prepare("PRAGMA table_info(perf)").all() as { name: string }[]).map((c) => c.name);
-  expect(columns).toEqual(expect.arrayContaining(["trace_id", "span_id", "parent_span_id", "status"]));
+  expect(columns).toEqual(expect.arrayContaining(["trace_id", "span_id", "parent_span_id", "status", "update_id"]));
   migrated.close();
 });

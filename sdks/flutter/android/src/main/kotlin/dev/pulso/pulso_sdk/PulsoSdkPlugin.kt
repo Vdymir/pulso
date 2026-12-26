@@ -19,6 +19,7 @@ class PulsoSdkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private var context: Context? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        AppLaunch.observe()
         context = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, "dev.pulso/diagnostics").also {
             it.setMethodCallHandler(this)
@@ -32,8 +33,11 @@ class PulsoSdkPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "readCrashes") return result.notImplemented()
-        result.success(runCatching { readCrashes() }.getOrDefault(emptyList()))
+        when (call.method) {
+            "readCrashes" -> result.success(runCatching { readCrashes() }.getOrDefault(emptyList()))
+            "readLaunch" -> result.success(runCatching { AppLaunch.read() }.getOrNull())
+            else -> result.notImplemented()
+        }
     }
 
     private fun readCrashes(): List<Map<String, Any>> {
