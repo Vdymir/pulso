@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { THEMES } from "../src/preferences.ts";
