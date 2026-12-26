@@ -34,7 +34,7 @@ Open [localhost:4318](http://localhost:4318) and enter the temporary admin token
 
 The dashboard defaults to English. Select **Español** on the sign-in screen or in **Preferences** to switch languages. Language changes leave event names, app data and user feedback untouched.
 
-Open **Preferences** from the account menu to choose light or dark mode, a theme, the hour format, the default period and the page Pulso opens with. They are saved in that browser, not on the server.
+Open **Preferences** from the account menu to choose light or dark mode, a theme, a compact density, chart colors for color blindness, the hour format, the default period and the page Pulso opens with. They are saved in that browser, not on the server.
 
 For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in another terminal. Vite proxies `/api` and `/v1` to the server.
 

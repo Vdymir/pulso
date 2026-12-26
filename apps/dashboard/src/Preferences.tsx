@@ -2,6 +2,7 @@ import "./styles/preferences.css";
 import { Check } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import type { AppInfo } from "./api.ts";
+import { slot } from "./charts.tsx";
 import { useApi } from "./hooks.ts";
 import { Language } from "./Language.tsx";
 import { locale, tr } from "./locale.ts";
@@ -85,6 +86,15 @@ const Themes = () => {
   );
 };
 
+/** The colors that tell the lines of one chart apart, in order. */
+const SeriesColors = () => (
+  <span className="series-colors" aria-hidden="true">
+    {Array.from({ length: 8 }, (_, i) => (
+      <i key={i} style={{ background: slot(i) }} />
+    ))}
+  </span>
+);
+
 const StartPage = () => {
   const [start, setStart] = useState(startPage);
   const { data } = useApi<AppInfo[]>("/api/apps");
@@ -118,6 +128,9 @@ const StartPage = () => {
 /** Preferences of this browser, open to everyone who can sign in. The settings of an app are in its own Settings section. */
 export const PreferencesScreen = () => {
   const [mode, setMode] = usePreference("mode");
+  const [density, setDensity] = usePreference("density");
+  const [series, setSeries] = usePreference("series");
+  const [motion, setMotion] = usePreference("motion");
   const [hours, setHours] = usePreference("hours");
   const [period, setPeriod] = usePreference("period");
   const days = tr("days", "días");
@@ -147,6 +160,55 @@ export const PreferencesScreen = () => {
           )}
         >
           <Themes />
+        </Row>
+        <Row
+          name={tr("Density", "Densidad")}
+          hint={tr(
+            "Compact fits more rows on wide windows. Text keeps its size.",
+            "La compacta muestra más filas en ventanas anchas. El texto no cambia de tamaño.",
+          )}
+        >
+          <Options
+            value={density}
+            options={[
+              ["comfortable", tr("Comfortable", "Cómoda")],
+              ["compact", tr("Compact", "Compacta")],
+            ]}
+            onChange={setDensity}
+          />
+        </Row>
+        <Row
+          name={tr("Chart colors", "Colores de los gráficos")}
+          hint={tr(
+            "The second set stays distinct with any type of color blindness.",
+            "El segundo grupo se distingue con cualquier tipo de daltonismo.",
+          )}
+        >
+          <Options
+            value={series}
+            options={[
+              ["standard", tr("Standard", "Normales")],
+              ["distinct", tr("For color blindness", "Para daltonismo")],
+            ]}
+            onChange={setSeries}
+          />
+          <SeriesColors />
+        </Row>
+        <Row
+          name={tr("Motion", "Movimiento")}
+          hint={tr(
+            "Reduced removes the short color fades of buttons and links.",
+            "Reducido quita las breves transiciones de color de botones y enlaces.",
+          )}
+        >
+          <Options
+            value={motion}
+            options={[
+              ["system", tr("System", "Sistema")],
+              ["reduced", tr("Reduced", "Reducido")],
+            ]}
+            onChange={setMotion}
+          />
         </Row>
       </Section>
       <Section title={tr("Language and time", "Idioma y hora")}>
