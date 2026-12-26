@@ -144,13 +144,33 @@ En JavaScript, `performance.sampleRate` se aplica por traza: una traza se guarda
 
 ## Panel y API
 
-La pestaña Rendimiento muestra los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
+La pestaña Rendimiento muestra [cada versión frente a la anterior](#comparar-versiones), los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
 
-| Endpoint                               | Devuelve                                                             |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/apps/:id/performance?days=`  | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
-| `GET /api/apps/:id/traces?days=&sort=` | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
-| `GET /api/apps/:id/traces/:traceId`    | Todos los spans de una traza con su desplazamiento, o 404            |
+| Endpoint                                             | Devuelve                                                             |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/apps/:id/performance?days=`                | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
+| `GET /api/apps/:id/performance/releases?days=&name=` | Una medida de tiempo por plataforma, versión y update                |
+| `GET /api/apps/:id/traces?days=&sort=`               | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
+| `GET /api/apps/:id/traces/:traceId`                  | Todos los spans de una traza con su desplazamiento, o 404            |
+
+## Comparar versiones
+
+**Por versión** responde si una versión hizo más lenta la app. Elige cualquier medida en milisegundos; empieza con `app.start`. Cada versión se compara, dentro de su plataforma, con la versión anterior más cercana que tenga 30 usuarios o más.
+
+| Veredicto           | Qué significa                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Más lenta           | El p75 subió un 5 % o más, y la proporción de usuarios lentos creció con un 95 % de confianza                       |
+| Más rápida          | Lo mismo, en el sentido contrario                                                                                   |
+| Estable             | Ninguna de las dos cosas                                                                                            |
+| Datos insuficientes | Una de las versiones tiene menos de 30 usuarios, o la medida no tiene versión                                       |
+| No comparable       | Las versiones anteriores miden `app.start` desde otro momento (su atributo `source`), así que las cifras engañarían |
+| Referencia          | No hay una versión anterior en el periodo                                                                           |
+
+Un usuario es lento cuando su mediana supera el p75 de la versión anterior. Contar usuarios y no muestras evita que unas pocas personas muy activas decidan el veredicto.
+
+Las apps que usan `expo-updates` también ven los updates OTA de cada versión, comparados en el orden en que aparecieron, porque un update puede cambiar la velocidad sin una versión nueva. Las medidas guardadas antes de que Pulso conservara el ID del update cuentan para la versión, pero no para sus updates.
+
+Una versión nueva llega primero a algunos usuarios, a menudo los que tienen teléfonos más nuevos, así que la comparación muestra qué cambió con una versión, no qué lo causó. Para demostrar una causa, usa un [experimento](experiments.es.md). El informe lee las 200.000 medidas más recientes del periodo, y `sampled` vale `true` cuando había más.
 
 ## Limitaciones
 

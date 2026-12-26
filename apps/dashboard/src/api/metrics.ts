@@ -162,6 +162,35 @@ export interface Performance {
   screens?: ({ screen: string } & Percentiles)[];
 }
 
+export interface PerformanceComparison {
+  /** The version or update it was compared with. */
+  baseline: string | null;
+  verdict: "regressed" | "improved" | "stable" | "insufficient" | "incomparable" | "baseline";
+  /** Change of the p75: 0.1 is 10 % slower. */
+  change: number | null;
+}
+interface MeasuredRelease extends Omit<Percentiles, "count"> {
+  users: number;
+  samples: number;
+  firstSeen: number;
+  lastSeen: number;
+  /** What an app start counts from, such as `process` or `sdk_init`. Null for other measurements. */
+  source: string | null;
+  comparison: PerformanceComparison;
+}
+/** One time measurement by app version, and by over-the-air update where a version had several. */
+export interface PerformanceReleases {
+  metric: string;
+  thresholds: { minUsers: number; minChange: number };
+  sampled: boolean;
+  platforms: {
+    platform: string;
+    samples: number;
+    regressions: number;
+    releases: (MeasuredRelease & { version: string; updates: (MeasuredRelease & { updateId: string })[] })[];
+  }[];
+}
+
 export interface Percentiles {
   count: number;
   p50: number | null;

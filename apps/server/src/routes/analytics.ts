@@ -21,7 +21,7 @@ import type { Router } from "./router.ts";
 /** Reports over events, sessions, errors and purchases. */
 export const analyticsRoutes = (
   { add, requireApp, scoped, report }: Router,
-  { db, health, metrics, explore, symbols, releaseHealth, cohorts, ltv, trackingPlan }: Services,
+  { db, health, metrics, explore, symbols, releaseHealth, performanceReleases, cohorts, ltv, trackingPlan }: Services,
 ) => {
   scoped("sdk-health", (c, a) => json(health.list(a.id)));
   scoped("live", (c, a) =>
@@ -66,6 +66,11 @@ export const analyticsRoutes = (
     }),
   );
   report("performance", (c, a) => json(metrics.performance(a.id, rangeOf(days(c)))));
+  report("performance/releases", (c, a) => {
+    const name = c.query("name") || undefined;
+    if (name !== undefined && name.length > 120) return json({ error: "The metric name is too long" }, 400);
+    return json(performanceReleases(a.id, rangeOf(days(c)), name));
+  });
   report("attribution", (c, a) => {
     const model = c.query("model") ?? "first_user",
       by = c.query("by") ?? "source",

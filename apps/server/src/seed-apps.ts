@@ -3,11 +3,21 @@
 import type { AnswerValue, SurveyStatus } from "./surveys.ts";
 import { between, rand, surveyPick, surveyRand, weighted } from "./seed-random.ts";
 
+/** A version and the day (0-59) it ships. `startMs` is what it adds to the app start. */
+export interface AppVersion {
+  v: string;
+  build: string;
+  day: number;
+  startMs?: number;
+  /** Over-the-air updates of this version, oldest first. The first one is the bundle it ships with. */
+  updates?: { id: string; day: number; startMs?: number }[];
+}
+
 export interface AppSpec {
   name: string;
   users: number;
   platforms: { name: string; weight: number }[];
-  versions: { v: string; build: string; day: number }[]; // day (0-59) each version ships
+  versions: AppVersion[];
   screens: string[];
   /** Web only: elements with click autocapture, the route they live in and the chance of a click per visit. */
   clicks?: { tag: "a" | "button"; name?: string; id?: string; route: string; p: number }[];
@@ -76,7 +86,16 @@ export const APPS: AppSpec[] = [
     ],
     versions: [
       { v: "3.1.0", build: "310", day: 0 },
-      { v: "3.2.0", build: "320", day: 24 },
+      {
+        v: "3.2.0",
+        build: "320",
+        day: 24,
+        startMs: 500,
+        updates: [
+          { id: "0b6f1c52-6d0e-4c55-9a53-3f1f5c7a2e10", day: 24, startMs: 500 },
+          { id: "7d2a94e8-1f3b-4b67-8c0d-52e6b1a9f431", day: 33, startMs: 150 },
+        ],
+      },
       { v: "3.2.1", build: "321", day: 41 },
     ],
     screens: ["Home", "Workout", "Progress", "Profile", "Settings"],
