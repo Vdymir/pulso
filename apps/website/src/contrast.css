@@ -1,0 +1,48 @@
+/* For who asks for more contrast, for the colors of the system and for very low windows, as with a zoom of 400%. */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+    --grid: light-dark(#b4beb6, #4a544e);
+    --rule: var(--control);
+    --control: light-dark(#4d5a52, #a9b5ad);
+    --ghost: light-dark(#626f67, #8b988f);
+  }
+}
+/* The system drops shadows and backgrounds, which mark the current item and draw the bars. */
+@media (forced-colors: active) {
+  .reel input {
+    forced-color-adjust: none;
+    background: linear-gradient(CanvasText, CanvasText) 0 50% / 100% 1px no-repeat Canvas;
+  }
+  .reel input::-webkit-slider-thumb {
+    background: Highlight;
+  }
+  .reel input::-moz-range-thumb {
+    background: Highlight;
+  }
+  .chapter[aria-current] b,
+  .langs [aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+  .weight dd i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .phone,
+  .call,
+  .frames {
+    border: 1px solid CanvasText;
+  }
+}
+/* The header would cover a third of the window. */
+@media (max-height: 480px) {
+  html {
+    --top: 0px;
+  }
+  .top {
+    position: static;
+  }
+}

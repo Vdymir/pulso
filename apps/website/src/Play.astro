@@ -37,9 +37,9 @@ const words = {
   </div>
   <div class="sample" data-sample={JSON.stringify({ words, snippets })} data-screen="home">
     <div class="phone" role="group" aria-label={t("Sample app", "App de ejemplo")}>
-      <div class="screen home">
+      <div class="screen home" role="group" aria-labelledby="sample-home">
         <p class="app">FitTrack</p>
-        <p class="today">{t("Today", "Hoy")}</p>
+        <p class="today" id="sample-home">{t("Today", "Hoy")}</p>
         <p class="minutes"><strong data-minutes>0</strong> min</p>
         <div class="week" aria-hidden="true">
           {[18, 32, 0, 24, 40, 28].map((minutes) => <i style={`height:${minutes * 2}%`} />)}
@@ -49,20 +49,20 @@ const words = {
         <button class="button" type="button" data-do="paywall" disabled>{t("See Pro plans", "Ver planes Pro")}</button>
         <button class="button risky" type="button" data-do="crash" disabled>{t("Open Progress (it crashes)", "Abrir Progreso (falla)")}</button>
       </div>
-      <div class="screen plans">
+      <div class="screen plans" role="group" aria-labelledby="sample-plans">
         <p class="app">FitTrack Pro</p>
-        <p class="today" data-offer data-control={t("Go Pro", "Pásate a Pro")} data-v2={t("Train without limits", "Entrena sin límites")}></p>
+        <p class="today" id="sample-plans" data-offer data-control={t("Go Pro", "Pásate a Pro")} data-v2={t("Train without limits", "Entrena sin límites")}></p>
         <p class="price">{t("$7.99 a month", "7,99 US$ al mes")}</p>
         <button class="button primary" type="button" data-do="buy" disabled>{t("Subscribe", "Suscribirme")}</button>
         <button class="button" type="button" data-do="back" disabled>{t("Not now", "Ahora no")}</button>
       </div>
-      <div class="screen closed">
-        <p>{t("FitTrack closed unexpectedly", "FitTrack se cerró de forma inesperada")}</p>
+      <div class="screen closed" role="group" aria-labelledby="sample-closed">
+        <p id="sample-closed">{t("FitTrack closed unexpectedly", "FitTrack se cerró de forma inesperada")}</p>
         <button class="button" type="button" data-do="open" disabled>{t("Open it again", "Volver a abrirla")}</button>
       </div>
     </div>
     <div class="strip">
-      <ul class="lanes">
+      <ul class="lanes" role="list">
         {
           lanes.map(({ id, name, sub, value, note, mark }) => (
             <li data-lane={id}>
@@ -167,7 +167,9 @@ const words = {
       }
     }
     read("usage", String(events), events === 1 ? words.event : words.events);
-    status.textContent = words.recorded + marks.map(([, label]) => label).join(", ");
+    // The count makes each message new: a reader says nothing when the same one comes again.
+    const count = `${events} ${events === 1 ? words.event : words.events}`;
+    status.textContent = `${words.recorded}${marks.map(([, label]) => label).join(", ")}. ${count}`;
   };
   const show = () => {
     code.textContent = snippets[action][platform];

@@ -48,7 +48,7 @@ const groups = [
         groups.map((group) => (
           <div>
             <h3>{group.title}</h3>
-            <ul>
+            <ul role="list">
               {group.links.map(([label, href]) => (
                 <li>
                   <a href={href}>{label}</a>

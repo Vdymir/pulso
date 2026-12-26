@@ -1,5 +1,6 @@
 ---
 // What each tool is usually opened for, where that lives in Pulso and what Pulso does not do.
+// The roles are for phones, where the rows become blocks and Safari would forget that this is a table.
 // The requirements of the others are the minimums in their own documentation, read on 2026-12-26.
 import Band from "./Band.astro";
 const { es, docs } = Astro.props;
@@ -54,21 +55,21 @@ const memory: [string, number, string, string?][] = [
   ]}
   link={{ label: t("See everything it records", "Ver todo lo que registra"), href: docs + "reference/sdk/" }}
 >
-  <table class="versus">
-    <thead>
-      <tr>
-        <th scope="col">{t("If you use", "Si usas")}</th>
-        <th scope="col">{t("Pulso gives you", "Pulso te da")}</th>
-        <th scope="col">{t("Keep it if", "Quédate con ella si")}</th>
+  <table class="versus" role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{t("If you use", "Si usas")}</th>
+        <th scope="col" role="columnheader">{t("Pulso gives you", "Pulso te da")}</th>
+        <th scope="col" role="columnheader">{t("Keep it if", "Quédate con ella si")}</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {
         tools.map(({ name, pulso, keep }) => (
-          <tr>
-            <th scope="row">{name}</th>
-            <td>{pulso}</td>
-            <td data-label={t("Keep it if", "Quédate con ella si")}>{keep}</td>
+          <tr role="row">
+            <th scope="row" role="rowheader">{name}</th>
+            <td role="cell">{pulso}</td>
+            <td role="cell" data-label={t("Keep it if", "Quédate con ella si")}>{keep}</td>
           </tr>
         ))
       }

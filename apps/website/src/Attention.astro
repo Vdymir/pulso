@@ -60,7 +60,7 @@ const levels = {
   ]}
   link={{ label: t("Explore the demo", "Explorar la demo"), href: demoGuide }}
 >
-  <ul class="attention">
+  <ul class="attention" role="list">
     {
       attention.map(({ level, title, facts, issue }) => {
         const { label, path, fill } = levels[level as keyof typeof levels];

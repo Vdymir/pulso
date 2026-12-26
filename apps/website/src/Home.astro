@@ -6,6 +6,7 @@ import "./film.css";
 import "./play.css";
 import "./compare.css";
 import "./enter.css";
+import "./contrast.css";
 import Attention from "./Attention.astro";
 import Band from "./Band.astro";
 import Compare from "./Compare.astro";
@@ -240,7 +241,7 @@ const inside: [string, string[]][] = [
             inside.map(([question, items]) => (
               <div>
                 <h3>{question}</h3>
-                <ul>
+                <ul role="list">
                   {items.map((item) => (
                     <li>{item}</li>
                   ))}

@@ -22,7 +22,7 @@ const range = issueOf("RangeError");
   ]}
   link={{ label: t("Connect RevenueCat", "Conectar RevenueCat"), href: docs + "reference/integrations/#revenuecat" }}
 >
-  <ul class="reach">
+  <ul class="reach" role="list">
     {
       issues.map(({ type, message, subscribers, users }) => (
         <li>
@@ -54,7 +54,7 @@ const range = issueOf("RangeError");
     </div>
     <div>
       <h3>{t("Stack trace", "Traza")}</h3>
-      <ol class="frames">
+      <ol class="frames" role="list">
         {
           crash.frames.map(({ fn, at }) => (
             <li class:list={{ library: at.startsWith("node_modules/") }}>
@@ -66,7 +66,7 @@ const range = issueOf("RangeError");
         }
       </ol>
       <h3>{t("What happened before", "Qué pasó antes")}</h3>
-      <ol class="steps">
+      <ol class="steps" role="list">
         {
           [...crash.steps, { ts: crash.ts, category: "crash", message: range.type }].map(({ ts, category, message }) => (
             <li>

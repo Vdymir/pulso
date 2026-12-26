@@ -55,6 +55,29 @@
   mask-composite: intersect;
 }
 
+/* The film in words, for who cannot see it. */
+.told {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 23px;
+}
+.told summary {
+  width: fit-content;
+  padding: 11px 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.told dl {
+  display: grid;
+  gap: 12px;
+  max-width: 78ch;
+  padding: 4px 0 8px;
+}
+.told dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* The timeline: one column per chapter, as wide as it lasts. */
 .reel {
   display: grid;
@@ -229,12 +252,5 @@
   .reel .chapter span {
     font-size: 13px;
     line-height: 22px;
-  }
-}
-@media (forced-colors: active) {
-  .reel input,
-  .reel input::-webkit-slider-thumb {
-    forced-color-adjust: none;
-    background-color: Canvas;
   }
 }
