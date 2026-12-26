@@ -92,6 +92,8 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
        * database, and gets no headers, client address or audit details.
        */
       heavy?: boolean;
+      /** Runs to the end, audit entry included, when the client disconnects. Otherwise it stops at its next pause. */
+      finishes?: boolean;
     } = {},
   ) => {
     const { limit = 10_000_000, tooLarge = () => json({ error: "payload too large" }, 413) } = options;
@@ -177,7 +179,14 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       return response;
     }).pipe(Effect.catchTag("BodyTooLarge", () => Effect.succeed(tooLarge())));
     routes.push(
-      HttpRouter.route(method, path, path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run),
+      HttpRouter.route(
+        method,
+        path,
+        path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run,
+        {
+          uninterruptible: options.finishes === true,
+        },
+      ),
     );
   };
   const get = (path: HttpRouter.PathInput, handler: Handler, options?: Parameters<typeof add>[3]) =>

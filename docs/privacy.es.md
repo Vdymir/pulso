@@ -127,6 +127,12 @@ curl -fsS -X PUT "$PULSO_URL/api/apps/$APP_ID/privacy" \
   -d '{"scrub":true,"scrubKeys":["address"],"retention":{"analyticsDays":395,"errorsDays":90,"feedbackDays":365,"screenshotDays":30,"revenueDays":null}}'
 ```
 
+## Eliminar una app
+
+En los **Ajustes** de la app, **Eliminar app** borra la app y todo lo que Pulso guarda de ella, después de escribir su nombre. Requiere el rol `admin`. En la API, envía `DELETE /api/apps/APP_ID` con un token que tenga el alcance `manage`: responde 204 y no pide confirmación.
+
+Las versiones de la app que usan su clave dejan de enviar datos, y los feature flags que leen conservan su último valor o el valor por defecto. Quita también el webhook en RevenueCat. El [registro de actividad](#registro-de-actividad) conserva quién eliminó la app y su nombre, y las [copias de seguridad](#datos-borrados-y-copias-de-seguridad) anteriores siguen conteniendo sus datos.
+
 ## Registro de actividad
 
 El registro de actividad guarda quién cambió qué en Pulso, así que contiene datos personales de tu equipo más que de los usuarios de tus apps:

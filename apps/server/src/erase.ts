@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { tx, type DB } from "./db.ts";
 
 /** Every user_key a user's data can be stored under: the user ID and each linked anonymous ID. */
@@ -41,3 +42,21 @@ export function eraseUser(db: DB, app: string, user: string) {
     }
   });
 }
+
+/** The tables that grow with an app's use. Rows that point to another table come before the rows they point to. */
+const APP_TABLES = ["symbolications", ...USER_TABLES, "users", "identities"];
+
+/** Rows deleted before other requests get their turn. */
+const CHUNK = 5_000;
+
+/**
+ * Deletes an app with everything that belongs to it. SQLite could do it all from the last statement, but a large app
+ * would then stop the server for seconds. That statement still deletes the smaller tables and what arrived meanwhile.
+ */
+export const eraseApp = Effect.fn("eraseApp")(function* (db: DB, app: string) {
+  for (const table of APP_TABLES) {
+    const chunk = db.prepare(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE app_id = ? LIMIT ${CHUNK})`);
+    while (Number(chunk.run(app).changes) === CHUNK) yield* Effect.yieldNow;
+  }
+  db.prepare("DELETE FROM apps WHERE id = ?").run(app);
+});

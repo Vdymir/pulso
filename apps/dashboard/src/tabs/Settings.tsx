@@ -6,6 +6,7 @@ import { version as SDK_VERSION } from "../../package.json";
 import { api } from "../api.ts";
 import { CopyField, useCopy } from "../charts.tsx";
 import { DebugFiles } from "../DebugFiles.tsx";
+import { DeleteApp } from "../DeleteApp.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { IngestLimitCard } from "../IngestLimit.tsx";
 import { JumpLinks, Section, Tabs } from "../section.tsx";
@@ -465,21 +466,26 @@ const RevenueCat = ({ app, reloadApp }: Pick<TabProps, "app" | "reloadApp">) => 
   );
 };
 
-export const SettingsTab = ({ app, reloadApp }: TabProps) => (
-  <div className="stack">
-    <JumpLinks
-      items={[
-        { id: "key", label: tr("Public key", "Clave pública") },
-        { id: "install", label: tr("Install", "Instalación") },
-        { id: "revenuecat", label: "RevenueCat" },
-        { id: "debug-files", label: tr("Native debug files", "Archivos de depuración nativos") },
-        { id: "limit", label: tr("Ingest limit", "Límite de ingesta") },
-      ]}
-    />
-    <PublicKey app={app} reloadApp={reloadApp} />
-    <Install publicKey={app.publicKey} />
-    <RevenueCat app={app} reloadApp={reloadApp} />
-    <DebugFiles appId={app.id} />
-    <IngestLimitCard appId={app.id} />
-  </div>
-);
+export const SettingsTab = ({ app, reloadApp }: TabProps) => {
+  const canManage = useAccess().can("manage");
+  return (
+    <div className="stack">
+      <JumpLinks
+        items={[
+          { id: "key", label: tr("Public key", "Clave pública") },
+          { id: "install", label: tr("Install", "Instalación") },
+          { id: "revenuecat", label: "RevenueCat" },
+          { id: "debug-files", label: tr("Native debug files", "Archivos de depuración nativos") },
+          { id: "limit", label: tr("Ingest limit", "Límite de ingesta") },
+          ...(canManage ? [{ id: "delete", label: tr("Delete app", "Eliminar app") }] : []),
+        ]}
+      />
+      <PublicKey app={app} reloadApp={reloadApp} />
+      <Install publicKey={app.publicKey} />
+      <RevenueCat app={app} reloadApp={reloadApp} />
+      <DebugFiles appId={app.id} />
+      <IngestLimitCard appId={app.id} />
+      {canManage && <DeleteApp app={app} />}
+    </div>
+  );
+};

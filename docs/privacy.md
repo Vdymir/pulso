@@ -127,6 +127,12 @@ curl -fsS -X PUT "$PULSO_URL/api/apps/$APP_ID/privacy" \
   -d '{"scrub":true,"scrubKeys":["address"],"retention":{"analyticsDays":395,"errorsDays":90,"feedbackDays":365,"screenshotDays":30,"revenueDays":null}}'
 ```
 
+## Delete an app
+
+In the app's **Settings**, **Delete app** erases the app and everything Pulso stores about it, after you type its name. It requires the `admin` role. Through the API, send `DELETE /api/apps/APP_ID` with a token that has the `manage` scope: it returns 204 and doesn't ask for confirmation.
+
+App versions that use its key stop sending data, and the feature flags they read keep their last or default value. Remove the webhook in RevenueCat too. The [audit log](#audit-log) keeps who deleted the app and its name, and [backups](#deleted-data-and-backups) made before still contain its data.
+
 ## Audit log
 
 The audit log records who changed what in Pulso, so it holds personal data about your team rather than your app's users:

@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { canAccessApp, type Principal } from "../access.ts";
+import { eraseApp } from "../erase.ts";
 import { incidents } from "../incidents.ts";
 import { ingestLimitSchema } from "../ingest-limits.ts";
 import { rangeOf } from "../metrics.ts";
@@ -124,14 +125,15 @@ export const appRoutes = (
   add(
     "DELETE",
     "/api/apps/:appId",
-    (c) => {
-      const a = requireApp(c);
-      if (!a) return json({ error: "not found" }, 404);
-      db.prepare("DELETE FROM apps WHERE id = ?").run(a.id);
-      c.audit.details = { name: a.name };
-      return noContent();
-    },
-    { guard: "manage", audit: "app.delete" },
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        yield* eraseApp(db, a.id);
+        c.audit.details = { name: a.name };
+        return noContent();
+      }),
+    { guard: "manage", audit: "app.delete", finishes: true },
   );
 
   scoped("privacy", (_c, a) => json(privacy.settings(a.id)));
