@@ -137,16 +137,17 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
     }
   };
   network(state.online);
-  const window = (globalThis as unknown as { window?: EventTarget }).window;
+  const window = (globalThis as unknown as { window?: Partial<EventTarget> }).window;
   if (options.connectivity) cleanups.push(options.connectivity(network));
-  else if (window) {
+  // React Native has a `window` without events. There the queue retries on its own unless `connectivity` is set.
+  else if (window?.addEventListener) {
     const up = () => network(true),
       down = () => network(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
     cleanups.push(() => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
+      window.removeEventListener?.("online", up);
+      window.removeEventListener?.("offline", down);
     });
   }
   void flagStore.refresh();

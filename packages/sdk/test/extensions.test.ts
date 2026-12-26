@@ -112,3 +112,18 @@ it("persists crashes immediately with MMKV and gates inspection on debug mode", 
   await c.ready;
   c.close();
 });
+
+it("starts and sends events in React Native, where window has no addEventListener", async () => {
+  vi.stubGlobal("window", {});
+  try {
+    const server = fakeServer();
+    const c = createPulso(options({ fetch: server.fetch, captureUnhandled: true, autocapture: true }));
+    await c.ready;
+    c.track("opened");
+    await c.flush();
+    expect(server.events().map((e) => e.name)).toContain("opened");
+    c.close();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
