@@ -1,7 +1,9 @@
 ---
 // Title, canonical and alternate URLs, Open Graph and structured data of the landing page.
-import { socialImage } from "./social";
-const { es, repo } = Astro.props;
+import { duration, films, stills } from "./film";
+import { questions } from "./questions";
+import { screenshot } from "./social";
+const { es, repo, docs } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
 const title = t(
   "Pulso: open source app analytics and crash reporting for solo devs",
@@ -14,6 +16,59 @@ const description = t(
 const home = new URL("/", Astro.site);
 const spanish = new URL("/es/", Astro.site);
 const canonical = es ? spanish : home;
+const lang = es ? "es" : "en";
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const maker = { "@type": "Organization", "@id": "https://vdymirlabs.com/#organization", name: "VdymirLabs", url: "https://vdymirlabs.com/" };
+const graph = [
+  maker,
+  {
+    "@type": "WebSite",
+    "@id": home.href + "#website",
+    name: "Pulso",
+    url: home.href,
+    inLanguage: ["en", "es"],
+    publisher: { "@id": maker["@id"] },
+  },
+  {
+    "@type": "SoftwareApplication",
+    "@id": home.href + "#software",
+    name: "Pulso",
+    url: canonical.href,
+    description,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Linux, macOS, Docker",
+    offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+    isAccessibleForFree: true,
+    author: { "@id": maker["@id"] },
+    license: repo + "/blob/main/LICENSE",
+    sameAs: repo,
+    screenshot: absolute(screenshot(es).src),
+    inLanguage: ["en", "es"],
+  },
+  {
+    "@type": "VideoObject",
+    name: t("Pulso in 35 seconds", "Pulso en 35 segundos"),
+    description: t(
+      "Usage, a crash, an experiment, app speed and revenue in the Pulso dashboard, with the demo data. No sound.",
+      "Uso, un cierre, un experimento, la velocidad de la app y los ingresos en el dashboard de Pulso, con los datos de la demo. Sin sonido.",
+    ),
+    thumbnailUrl: absolute(stills[lang].wide.light),
+    contentUrl: absolute(films[lang].wide.light),
+    uploadDate: "2026-12-26T00:00:00Z",
+    duration: `PT${duration}S`,
+    inLanguage: lang,
+  },
+  {
+    "@type": "FAQPage",
+    url: canonical.href,
+    inLanguage: lang,
+    mainEntity: questions(es, docs).map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  },
+];
 ---
 
 <title>{title}</title>
@@ -30,20 +85,5 @@ const canonical = es ? spanish : home;
 <meta property="og:locale" content={t("en_US", "es_ES")} />
 <meta property="og:locale:alternate" content={t("es_ES", "en_US")} />
 <meta name="twitter:card" content="summary_large_image" />
-<script
-  type="application/ld+json"
-  set:html={JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Pulso",
-    url: canonical.href,
-    description,
-    applicationCategory: "DeveloperApplication",
-    author: { "@type": "Organization", name: "VdymirLabs", url: "https://vdymirlabs.com/" },
-    license: repo + "/blob/main/LICENSE",
-    sameAs: repo,
-    screenshot: new URL(socialImage(es).src, Astro.site).href,
-    inLanguage: ["en", "es"],
-  })}
-/>
+<script type="application/ld+json" set:html={JSON.stringify({ "@context": "https://schema.org", "@graph": graph })} />
 <meta name="description" content={description} />

@@ -1,6 +1,9 @@
 ---
 title: Explora la demo
 description: Usa los datos de FitTrack para crear un embudo, leer un experimento de paywall guardado, comparar campañas y cohortes de adquisición, e investigar errores por versión.
+head:
+  - tag: title
+    content: "Explora embudos, experimentos y errores | Pulso"
 ---
 
 Inicia la [demo local opcional](/es/docs/#demo-opcional), selecciona FitTrack y elige 30 días. Tus cifras pueden variar respecto a las capturas.

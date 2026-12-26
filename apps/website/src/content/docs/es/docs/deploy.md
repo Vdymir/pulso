@@ -1,6 +1,9 @@
 ---
 title: Despliegue con Docker
 description: Despliega la API y el panel de Pulso con Docker Compose, configura la URL pública y respalda SQLite.
+head:
+  - tag: title
+    content: "Aloja tu analítica con Docker | Pulso"
 ---
 
 La imagen `ghcr.io/vdymir/pulso` contiene la API y el panel, para `amd64` y `arm64`. Necesitas Docker con Compose 2.24.4 o posterior y un proxy HTTPS delante.

@@ -1,6 +1,9 @@
 ---
 title: SDK por plataforma
 description: Elige un SDK de Pulso para web, móvil o Node.js y comparte un plan de eventos tipados entre plataformas.
+head:
+  - tag: title
+    content: "SDK para iOS, Android, Flutter, React Native y web | Pulso"
 ---
 
 Elige una integración. Usa claves públicas distintas para pruebas y producción.

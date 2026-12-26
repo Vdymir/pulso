@@ -1,6 +1,9 @@
 ---
 title: Run Pulso locally
 description: Run an empty Pulso instance with Bun, create your first public SDK key and, optionally, explore a demo with three apps in a separate database.
+head:
+  - tag: title
+    content: "Run open source app analytics locally | Pulso"
 ---
 
 Install Bun 1.5 or newer, then start an empty instance in a fresh checkout.

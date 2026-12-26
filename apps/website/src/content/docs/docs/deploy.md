@@ -1,6 +1,9 @@
 ---
 title: Deploy with Docker
 description: Deploy the Pulso API and dashboard with Docker Compose, configure the public URL and back up SQLite.
+head:
+  - tag: title
+    content: "Self-host app analytics with Docker | Pulso"
 ---
 
 The image `ghcr.io/vdymir/pulso` holds the API and the dashboard, for `amd64` and `arm64`. You need Docker with Compose 2.24.4 or later, and an HTTPS proxy in front.

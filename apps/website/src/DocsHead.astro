@@ -1,12 +1,32 @@
 ---
 import Head from "@astrojs/starlight/components/Head.astro";
 import SharedHead from "./SharedHead.astro";
-const { lang } = Astro.locals.starlightRoute;
+const { lang, entry } = Astro.locals.starlightRoute;
+const es = lang === "es";
+const missing = Astro.response.status === 404;
+// Where the page is, for search results: Pulso, its guides and this one.
+const docs = es ? "/es/docs/" : "/docs/";
+const trail = [
+  { name: "Pulso", path: es ? "/es/" : "/" },
+  { name: es ? "Guías" : "Docs", path: docs },
+  ...(Astro.url.pathname === docs ? [] : [{ name: entry.data.title, path: Astro.url.pathname }]),
+];
+const breadcrumbs = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: trail.map(({ name, path }, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name,
+    item: new URL(path, Astro.site).href,
+  })),
+};
 ---
 
 <Head />
-<SharedHead es={lang === "es"} light="#eef2ed" dark="#0d100e" />
-{Astro.response.status === 404 && <meta name="robots" content="noindex" />}
+<SharedHead es={es} light="#eef2ed" dark="#0d100e" />
+{missing && <meta name="robots" content="noindex" />}
+{!missing && <script type="application/ld+json" set:html={JSON.stringify(breadcrumbs)} />}
 
 <script>
   // Include the platform-specific shortcut that Starlight displays alongside the label.

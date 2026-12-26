@@ -1,6 +1,9 @@
 ---
 title: Envía tu primer evento
 description: Conecta una app JavaScript, envía un evento de prueba y diagnostica problemas de entrega en Salud del SDK.
+head:
+  - tag: title
+    content: "Envía tu primer evento de analítica | Pulso"
 ---
 
 ## Conecta una app JavaScript

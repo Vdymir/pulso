@@ -10,8 +10,8 @@ const { es, light, dark } = Astro.props;
 const image = socialImage(es);
 const url = new URL(image.src, Astro.site).href;
 const alt = es
-  ? "Panel de Pulso con ingresos, usuarios activos y estabilidad de tres apps de ejemplo."
-  : "Pulso dashboard comparing revenue, active users and stability across three sample apps.";
+  ? "Pulso: cuatro herramientas en una, y open source. Un portátil con Pulso entre cuatro ventanas de su dashboard."
+  : "Pulso: one open source tool instead of four. A laptop with Pulso between four windows of its dashboard.";
 ---
 
 <link rel="preload" as="font" type="font/woff2" href="/fonts/archivo-latin.woff2" crossorigin="anonymous" />
@@ -22,6 +22,7 @@ const alt = es
 <meta name="theme-color" media="(prefers-color-scheme: light)" content={light} />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content={dark} />
 <meta property="og:image" content={url} />
+<meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content={String(image.width)} />
 <meta property="og:image:height" content={String(image.height)} />
 <meta property="og:image:alt" content={alt} />

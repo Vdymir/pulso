@@ -3,9 +3,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
+// The titles are for browser tabs and search results, where the heading of the guide says too little.
 const sources = {
   integrations: {
     files: ["docs/integrations.md", "docs/integrations.es.md"],
+    titles: ["Add analytics to an Expo or React Native app", "Añade analítica a una app de Expo o React Native"],
     descriptions: [
       "Install Pulso in your app, configure Expo Router, link RevenueCat and measure performance and experiments.",
       "Instala Pulso en tu app, configura Expo Router, conecta RevenueCat y mide el rendimiento y los experimentos.",
@@ -13,6 +15,7 @@ const sources = {
   },
   sdk: {
     files: ["docs/sdk.md", "docs/sdk.es.md"],
+    titles: ["JavaScript SDK for React, Expo and Node.js", "SDK de JavaScript para React, Expo y Node.js"],
     descriptions: [
       "Configure the Pulso JavaScript SDK for React, React Native, Expo and Node.js. Explore the API, consent and sampling options.",
       "Configura el SDK de JavaScript de Pulso para React, React Native, Expo y Node.js. Consulta la API, el consentimiento y el muestreo.",
@@ -20,6 +23,7 @@ const sources = {
   },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
+    titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],
     descriptions: [
       "Configure the Pulso MCP server for Claude Code, Codex, Cursor or VS Code and explore its tools and permissions.",
       "Configura el servidor MCP de Pulso en Claude Code, Codex, Cursor o VS Code y consulta sus herramientas y permisos.",
@@ -27,6 +31,7 @@ const sources = {
   },
   skill: {
     files: ["skills/README.md", "skills/README.es.md"],
+    titles: ["Agent Skill to add app analytics", "Agent Skill para integrar analítica en tu app"],
     descriptions: [
       "Install the Pulso integration skill and guide your coding agent through SDK setup, consent and event verification.",
       "Instala la skill de integración de Pulso y guía a tu agente para configurar el SDK, el consentimiento y la verificación de eventos.",
@@ -34,6 +39,7 @@ const sources = {
   },
   alerts: {
     files: ["docs/alerts.md", "docs/alerts.es.md"],
+    titles: ["Crash and revenue alerts in Slack or Discord", "Alertas de errores e ingresos en Slack o Discord"],
     descriptions: [
       "Get Pulso alerts and digests in Slack, Microsoft Teams, Discord, email or a webhook when an app breaks or its usage or revenue changes.",
       "Recibe alertas y resúmenes de Pulso en Slack, Microsoft Teams, Discord, email o un webhook cuando falla una app o cambian su uso o sus ingresos.",
@@ -41,6 +47,7 @@ const sources = {
   },
   digests: {
     files: ["docs/digests.md", "docs/digests.es.md"],
+    titles: ["Daily and weekly app summaries", "Resúmenes diarios y semanales de tu app"],
     descriptions: [
       "Send a daily or weekly summary of your app to Slack, Microsoft Teams, Discord, email or a webhook with Pulso digests.",
       "Envía un resumen diario o semanal de tu app a Slack, Microsoft Teams, Discord, email o un webhook con los resúmenes de Pulso.",
@@ -48,6 +55,7 @@ const sources = {
   },
   privacy: {
     files: ["docs/privacy.md", "docs/privacy.es.md"],
+    titles: ["Privacy and data protection in app analytics", "Privacidad y protección de datos en analítica"],
     descriptions: [
       "Learn what Pulso stores, how it scrubs personal data, how long it keeps each kind of data and how to export or erase a user's data.",
       "Descubre qué guarda Pulso, cómo limpia los datos personales, cuánto conserva cada tipo de dato y cómo exportar o borrar los datos de un usuario.",
@@ -55,6 +63,7 @@ const sources = {
   },
   "stored-data": {
     files: ["docs/stored-data.md", "docs/stored-data.es.md"],
+    titles: ["What app data is stored, and for how long", "Qué datos de tu app se guardan y cuánto tiempo"],
     descriptions: [
       "See every kind of data that Pulso stores about your apps and their users, and the setting that decides how long it is kept.",
       "Consulta cada tipo de dato que Pulso guarda sobre tus apps y sus usuarios, y el ajuste que decide cuánto tiempo se conserva.",
@@ -62,6 +71,7 @@ const sources = {
   },
   security: {
     files: ["SECURITY.md", "SECURITY.es.md"],
+    titles: ["Security policy and safe deployment", "Política de seguridad e instalación segura"],
     descriptions: [
       "Learn how to report Pulso vulnerabilities privately, protect your deployment, choose public keys and verify releases.",
       "Aprende a reportar vulnerabilidades de Pulso en privado, proteger tu instalación, usar las claves públicas y verificar las versiones.",
@@ -69,6 +79,7 @@ const sources = {
   },
   "audit-log": {
     files: ["docs/audit-log.md", "docs/audit-log.es.md"],
+    titles: ["Audit log: what it records and its API", "Registro de actividad: qué guarda y su API"],
     descriptions: [
       "See what the Pulso audit log records, who can read it and how to query it with the API.",
       "Consulta qué guarda el registro de actividad de Pulso, quién puede verlo y cómo leerlo con la API.",
@@ -76,6 +87,7 @@ const sources = {
   },
   "security-center": {
     files: ["docs/security-center.md", "docs/security-center.es.md"],
+    titles: ["Security Center checks and how to fix them", "Centro de seguridad: comprobaciones y soluciones"],
     descriptions: [
       "Understand each check of the Pulso Security Center, its levels and how to fix what it finds.",
       "Entiende cada comprobación del Centro de seguridad de Pulso, sus niveles y cómo corregir lo que encuentra.",
@@ -92,7 +104,7 @@ export function syncGuides() {
     const base = locale + "docs/reference/";
     const folder = join(root, "apps/website/src/content/docs", base);
     mkdirSync(folder, { recursive: true });
-    for (const [slug, { files, descriptions }] of Object.entries(sources)) {
+    for (const [slug, { files, titles, descriptions }] of Object.entries(sources)) {
       const file = files[index];
       const [heading, , , ...lines] = readFileSync(join(root, file), "utf8").split("\n");
       const body = lines.join("\n").replace(/\]\((?!https?:|#)([^)#]+)(#[^)]*)?\)/g, (_, path, hash = "") => {
@@ -107,6 +119,8 @@ export function syncGuides() {
         JSON.stringify(heading.slice(2)) +
         "\ndescription: " +
         JSON.stringify(descriptions[index]) +
+        "\nhead:\n  - tag: title\n    content: " +
+        JSON.stringify(titles[index] + " | Pulso") +
         "\n---\n" +
         body;
       writeFileSync(output, markdown);

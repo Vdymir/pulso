@@ -1,6 +1,9 @@
 ---
 title: Explore the demo
 description: Use FitTrack demo data to build a funnel, read a saved paywall experiment, compare campaigns and acquisition cohorts, and investigate crashes by release.
+head:
+  - tag: title
+    content: "Explore funnels, experiments and crashes | Pulso"
 ---
 
 Start with the [optional local demo](/docs/#optional-demo), select FitTrack and set the range to 30 days. Your totals may differ from the screenshots.

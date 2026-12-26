@@ -1,6 +1,9 @@
 ---
 title: Platform SDKs
 description: Choose a Pulso SDK for web, mobile or Node.js and share a typed tracking plan across platforms.
+head:
+  - tag: title
+    content: "SDKs for iOS, Android, Flutter, React Native and web | Pulso"
 ---
 
 Choose an integration. Use separate public keys for testing and production.

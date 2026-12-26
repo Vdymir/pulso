@@ -1,6 +1,9 @@
 ---
 title: Ejecuta Pulso en local
 description: Ejecuta una instancia vacía de Pulso con Bun, crea tu primera clave pública del SDK y, si quieres, explora una demo con tres apps en una base de datos aparte.
+head:
+  - tag: title
+    content: "Analítica open source en tu equipo | Pulso"
 ---
 
 Instala Bun 1.5 o posterior y arranca una instancia vacía en una copia nueva del repositorio.
