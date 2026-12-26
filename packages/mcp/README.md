@@ -19,7 +19,7 @@ npx -y @vdymirlabs/pulso-mcp
 bunx @vdymirlabs/pulso-mcp     # with Bun
 ```
 
-Pin a version (for example `@vdymirlabs/pulso-mcp@0.9.1`) for reproducible setups. To install it instead, run `npm install --global @vdymirlabs/pulso-mcp` (or `bun add --global @vdymirlabs/pulso-mcp`) and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
+Pin a version (for example `@vdymirlabs/pulso-mcp@0.10.0`) for reproducible setups. To install it instead, run `npm install --global @vdymirlabs/pulso-mcp` (or `bun add --global @vdymirlabs/pulso-mcp`) and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
 
 ## Step-by-step setup
 
