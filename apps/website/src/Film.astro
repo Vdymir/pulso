@@ -23,6 +23,7 @@ const columns = [
 ---
 
 <figure class="wrap film" data-film={JSON.stringify(script)}>
+  <div class="pin">
   <div class="stage">
     <picture>
       <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset={still.tall.dark} />
@@ -41,7 +42,7 @@ const columns = [
         }
       />
     </picture>
-    <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+    <video muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
   </div>
   <div class="reel" style={`--columns:${columns.map((seconds) => `${seconds}fr`).join(" ")}`}>
     <input
@@ -60,6 +61,7 @@ const columns = [
       </svg>
       <span>{t("Play", "Reproducir")}</span>
     </button>
+    <a class="past" href="#try">{t("Skip the film", "Saltar la película")}</a>
     {
       chapters.map(({ id, at }) => (
         <button class="chapter" type="button" data-at={at} disabled>
@@ -69,7 +71,18 @@ const columns = [
       ))
     }
   </div>
+  </div>
 </figure>
+
+<script is:inline>
+  // After a reload the browser goes back to the same place, which counts on the room for the scroll. This runs before that.
+  if (
+    performance.getEntriesByType("navigation")[0]?.type !== "navigate" &&
+    matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 480px)").matches &&
+    !navigator.connection?.saveData
+  )
+    document.currentScript.previousElementSibling.toggleAttribute("data-pinned", true);
+</script>
 
 <script>
   interface Data {
@@ -77,24 +90,32 @@ const columns = [
     films: Record<"wide" | "tall", Record<"light" | "dark", string>>;
     names: { at: number; name: string }[];
   }
+  /** Seconds from the start of a chapter to the frame where its answer is on screen. */
+  const ANSWER = 3.4;
   const dark = matchMedia("(prefers-color-scheme: dark)");
   const tall = matchMedia("(max-width: 700px)");
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const roomy = matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 480px)");
+  const saves = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
   for (const figure of document.querySelectorAll<HTMLElement>("[data-film]")) {
     const { duration, films, names } = JSON.parse(figure.dataset.film!) as Data;
+    const pin = figure.querySelector<HTMLElement>(".pin")!;
     const video = figure.querySelector("video")!;
     const range = figure.querySelector("input")!;
     const toggle = figure.querySelector<HTMLButtonElement>(".toggle")!;
     const chapters = [...figure.querySelectorAll<HTMLButtonElement>(".chapter")];
-    // The person decides with the button. Until then it plays by itself, except for those who asked for less motion or data.
-    const saves = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    let wanted = !still.matches && !saves;
+    // The scroll moves the film. Those who asked for less motion or data get a still and a button to play it.
+    let scrolls = false;
+    let pinned = figure.hasAttribute("data-pinned");
+    let wanted = false;
     let visible = false;
     let dragging = false;
     let source = "";
+    let shown = 0;
+    let frame = 0;
 
     const paint = (time: number) => {
+      shown = time;
       range.value = String(time);
       range.style.setProperty("--done", `${(time / duration) * 100}%`);
       const index = names.findLastIndex(({ at }) => time >= at - 0.05);
@@ -110,32 +131,73 @@ const columns = [
       const url = films[tall.matches ? "tall" : "wide"][dark.matches ? "dark" : "light"];
       if (url === source) return;
       source = url;
-      const response = await fetch(url).catch(() => null);
-      if (!response?.ok) return void (source = "");
-      const blob = await response.blob();
+      const blob = await fetch(url).then((response) => (response.ok ? response.blob() : null), () => null);
       if (url !== source) return;
-      const time = Number(range.value);
+      if (!blob) return void (source = "");
+      const loaded = new Promise((resolve) => video.addEventListener("loadeddata", resolve, { once: true }));
       URL.revokeObjectURL(video.src);
       video.src = URL.createObjectURL(blob);
-      video.currentTime = time;
+      video.currentTime = shown;
+      // Safari on iOS draws no frame until the film has played once.
+      if (scrolls) void video.play().then(() => scrolls && video.pause(), () => {});
+      await loaded;
+      figure.toggleAttribute("data-ready", true);
     };
+
+    // Scroll: the film stays on screen while the page moves along it.
+    const start = () => figure.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(pin).top);
+    const length = () => figure.offsetHeight - pin.offsetHeight;
+    const follow = () => {
+      frame = 0;
+      if (!pinned) return;
+      const from = start();
+      figure.style.setProperty("--grow", String(from > 0 ? Math.min(1, scrollY / from) : 1));
+      // The last frame is the first one again, so it stops just before.
+      const target = Math.min(1, Math.max(0, (scrollY - from) / length())) * (duration - 0.05);
+      const near = Math.abs(target - shown) < 0.02;
+      paint(near ? target : shown + (target - shown) * 0.22);
+      if (!video.seeking && video.readyState > 1) video.currentTime = shown;
+      if (!near || video.seeking) frame = requestAnimationFrame(follow);
+    };
+    const wake = () => {
+      frame ||= requestAnimationFrame(follow);
+    };
+    /** Makes room for the scroll. Only above the film, where nothing on screen moves. */
+    const settle = () => {
+      if (scrolls && !pinned && figure.hasAttribute("data-ready") && scrollY <= start()) setPinned(true);
+      if (pinned) wake();
+    };
+    const setPinned = (on: boolean) => {
+      pinned = on;
+      figure.toggleAttribute("data-pinned", on);
+    };
+
+    // Without the scroll, it is a film with a play button.
     const update = () => {
-      if (wanted && visible && !dragging) void load().then(() => (wanted && visible && !dragging ? video.play() : undefined))?.catch(() => {});
+      const plays = wanted && visible && !dragging && !scrolls;
+      if (plays) void load().then(() => (wanted && visible && !dragging && !scrolls ? video.play() : undefined))?.catch(() => {});
       else video.pause();
       toggle.querySelector("span")!.textContent = wanted ? toggle.dataset.pause! : toggle.dataset.play!;
       toggle.toggleAttribute("data-playing", wanted);
     };
-    const seek = async (time: number) => {
+    const seek = async (time: number, behavior: ScrollBehavior = "instant") => {
+      if (pinned) return scrollTo({ top: start() + (time / (duration - 0.05)) * length(), behavior });
       paint(time);
       await load();
       video.currentTime = time;
     };
+    const choose = () => {
+      scrolls = roomy.matches && !saves;
+      figure.toggleAttribute("data-scroll", scrolls);
+      if (scrolls) wanted = false;
+      else setPinned(false);
+      update();
+      if (scrolls && visible) void load().then(settle);
+    };
 
-    video.addEventListener("seeked", () => figure.toggleAttribute("data-ready", true));
     video.addEventListener("playing", () => {
-      figure.toggleAttribute("data-ready", true);
       const tick = () => {
-        if (video.paused) return;
+        if (video.paused || scrolls) return;
         if (!dragging) paint(video.currentTime);
         requestAnimationFrame(tick);
       };
@@ -157,21 +219,22 @@ const columns = [
     });
     chapters.forEach((chapter) =>
       chapter.addEventListener("click", () => {
-        // With reduced motion a chapter shows a still from the middle of it, where its answer is on screen.
-        const at = Number(chapter.dataset.at);
-        const stage = figure.querySelector(".stage")!;
-        if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ behavior: still.matches ? "auto" : "smooth" });
-        if (!still.matches) wanted = true;
-        void seek(still.matches && !wanted ? at + 3.4 : at).then(update);
+        if (!pinned && figure.getBoundingClientRect().top < 0) figure.scrollIntoView();
+        void seek(Number(chapter.dataset.at) + (wanted ? 0 : ANSWER), "smooth").then(update);
       }),
     );
-    for (const query of [dark, tall]) query.addEventListener("change", () => source && void load().then(update));
+    for (const query of [dark, tall]) query.addEventListener("change", () => source && void load().then(update).then(settle));
+    roomy.addEventListener("change", choose);
+    addEventListener("scroll", settle, { passive: true });
+    addEventListener("resize", settle);
     new IntersectionObserver(([entry]) => {
       visible = entry!.isIntersecting;
-      update();
-    }, { threshold: 0.2 }).observe(figure);
+      if (scrolls && visible) void load().then(settle);
+      else update();
+    }).observe(figure);
 
     for (const control of [range, toggle, ...chapters]) control.disabled = false;
+    choose();
     paint(0);
   }
 </script>

@@ -2,11 +2,36 @@
 .film {
   position: relative;
 }
+/* The scroll moves the film: it stays on screen for four and a half screens, about three quarters of one per chapter.
+   On its way there it grows from the size of the first screen to all the room it has. */
+.film {
+  --grow: 0;
+  --rest: clamp(min(100%, 760px), (100svh - 372px) * 1.92, 100%);
+  --room: calc(100svh - var(--top));
+  --reel: 114px;
+}
+.film[data-pinned] {
+  height: calc(var(--room) + 450svh);
+}
+.pin {
+  display: flow-root;
+  top: var(--top);
+}
+.film[data-pinned] .pin {
+  --full: max(var(--rest), min(100vw - 56px, (var(--room) - var(--reel) - 20px) * 1.92, 1440px));
+  --size: calc(var(--rest) + (var(--full) - var(--rest)) * var(--grow));
+  position: sticky;
+  height: var(--room);
+}
+.film[data-pinned] .stage {
+  width: var(--size);
+  margin: calc(max(0px, (var(--room) - var(--reel) - var(--full) / 1.92) / 2) * var(--grow)) calc((100% - var(--size)) / 2) 0;
+}
 /* On a short window the film shrinks, so that its timeline is on the first screen too. */
 .stage {
   position: relative;
   aspect-ratio: 1920 / 1000;
-  width: clamp(min(100%, 760px), (100svh - 372px) * 1.92, 100%);
+  width: var(--rest);
   margin-inline: auto;
 }
 .stage :is(img, video) {
@@ -92,6 +117,16 @@
   color: var(--ink);
   font-weight: 560;
 }
+.past {
+  align-self: start;
+  padding: 10px 14px 16px 0;
+  font-size: 14px;
+  line-height: 24px;
+}
+.film[data-scroll] .toggle,
+.film:not([data-scroll]) .past {
+  display: none;
+}
 .toggle .pause,
 .toggle[data-playing] .play {
   display: none;
@@ -129,15 +164,27 @@
   .reel {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .reel .toggle {
+  .film {
+    --reel: 158px;
+  }
+  .reel :is(.toggle, .past) {
     grid-column: 1 / -1;
   }
 }
 @media (max-width: 700px) {
-  .stage {
+  .film {
+    --reel: 84px;
+  }
+  .stage,
+  .film[data-pinned] .stage {
     aspect-ratio: 1080 / 1350;
     width: auto;
-    margin-inline: -20px;
+    margin: 0 -20px;
+  }
+  .film[data-pinned] .stage {
+    --size: min(100vw, (var(--room) - var(--reel)) * 0.8);
+    width: var(--size);
+    margin: max(0px, (var(--room) - var(--reel) - var(--size) * 1.25) / 2 * var(--grow)) calc((100% - var(--size)) / 2) 0;
   }
   .reel {
     grid-template-columns: minmax(0, 1fr);
@@ -156,6 +203,28 @@
   }
   .chapter[aria-current] {
     box-shadow: none;
+  }
+  /* There is room for the film and one line, so the chapter on screen takes it. */
+  .film[data-pinned] .reel {
+    min-height: var(--reel);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+  }
+  .film[data-pinned] .reel :is(.chapter, .past) {
+    grid-row: 2;
+    grid-column: 1;
+    padding-block: 10px;
+    border: 0;
+  }
+  .film[data-pinned] .reel .past {
+    grid-column: 2;
+    padding-right: 0;
+  }
+  .film[data-pinned] .chapter {
+    flex-flow: column;
+  }
+  .film[data-pinned] .chapter:not([aria-current]) {
+    display: none;
   }
   .reel .chapter span {
     font-size: 13px;

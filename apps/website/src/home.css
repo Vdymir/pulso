@@ -6,7 +6,8 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 76px;
+  --top: 61px;
+  scroll-padding-top: calc(var(--top) + 15px);
 }
 body {
   margin: 0;
@@ -892,6 +893,9 @@ footer {
 }
 
 @media (max-width: 900px) {
+  html {
+    --top: 57px;
+  }
   .wrap {
     width: calc(100% - 40px);
   }
