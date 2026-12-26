@@ -310,3 +310,30 @@ it("validates metric rules like the server", () => {
     input: { ...base, metric: "sessions", condition: "rises", threshold: 300, minBaseline: 20 },
   });
 });
+
+it("offers only what the app uses, and keeps what a rule already watches", async () => {
+  const options = (name: string) =>
+    within(screen.getByRole("combobox", { name }) as HTMLElement)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+  const open = async (modules: string[], button: string, rules: AlertRule[] = []) => {
+    cleanup();
+    serve({
+      "GET /api/apps/app_1": () => Response.json({ ...app, modules }),
+      "GET /api/apps/app_1/alerts": () => Response.json(state({ rules })),
+    });
+    renderTab(admin);
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+  };
+  await open(["errors"], "New rule");
+  expect(options("Notify on")).toEqual(["New issue", "Regression", "Crash-free sessions", "Number of errors"]);
+  fireEvent.change(screen.getByRole("combobox", { name: "Notify on" }), { target: { value: "metric" } });
+  expect(options("Metric")).toEqual(["Errors"]);
+
+  await open(["revenue"], "New rule");
+  expect(options("Notify on")).toEqual(["Usage or revenue metric"]);
+  expect(options("Metric")).toEqual(["Net revenue (USD)"]);
+
+  await open(["revenue"], "Edit Crash-free 99%", [crashRule]);
+  expect(options("Notify on")).toEqual(["Crash-free sessions", "Usage or revenue metric"]);
+});

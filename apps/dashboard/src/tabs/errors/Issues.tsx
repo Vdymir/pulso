@@ -10,6 +10,7 @@ import { ago, counted, int, pct } from "../../format.ts";
 import { useApi, usePrevious, useReleases } from "../../hooks.ts";
 import { LevelIcon } from "../../level.tsx";
 import { tr } from "../../locale.ts";
+import { modulesOf } from "../../modules.ts";
 import { type Channel, Recorder, RecorderTable } from "../../recorder.tsx";
 import { Change, Loading, Section, useCompared, useSectionCounts } from "../../section.tsx";
 import { crashNote, Failed, STATUS, WhoCounts } from "./who.tsx";
@@ -31,18 +32,24 @@ const WhenItBreaks = ({ app, data, loading }: { app: TabProps["app"]; data: Over
     },
     feedback: { n: kpis.newFeedback ?? 0, label: tr(`${int(kpis.newFeedback)} new`, `${int(kpis.newFeedback)} sin leer`) },
   });
+  // Without sessions, "no crashed sessions" would read as good news that nobody measured.
+  const sessions = modulesOf(app).includes("analytics") || kpis.sessions > 0;
   const channels: Channel[] = [
-    {
-      name: tr("Crashed sessions", "Sesiones con cierre"),
-      href: `#/apps/${app.id}/releases`,
-      kind: "bars",
-      tone: "critical",
-      values: daily.map((d) => d.crashed),
-      before: previous?.before.map((d) => d?.crashed ?? null),
-      format: int,
-      reading: int(daily.reduce((sum, d) => sum + d.crashed, 0)),
-      note: crashNote(daily),
-    },
+    ...(sessions
+      ? [
+          {
+            name: tr("Crashed sessions", "Sesiones con cierre"),
+            href: `#/apps/${app.id}/releases`,
+            kind: "bars" as const,
+            tone: "critical" as const,
+            values: daily.map((d) => d.crashed),
+            before: previous?.before.map((d) => d?.crashed ?? null),
+            format: int,
+            reading: int(daily.reduce((sum, d) => sum + d.crashed, 0)),
+            note: crashNote(daily),
+          },
+        ]
+      : []),
     {
       name: tr("All errors", "Todos los errores"),
       kind: "bars",
@@ -59,13 +66,17 @@ const WhenItBreaks = ({ app, data, loading }: { app: TabProps["app"]; data: Over
   const columns: Column<Day>[] = [
     { key: "d", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
     { key: "e", label: tr("Errors", "Errores"), num: true, render: (r) => int(r.errors), value: (r) => r.errors },
-    {
-      key: "c",
-      label: tr("Sessions with crashes", "Sesiones con fallos"),
-      num: true,
-      render: (r) => int(r.crashed),
-      value: (r) => r.crashed,
-    },
+    ...(sessions
+      ? [
+          {
+            key: "c",
+            label: tr("Sessions with crashes", "Sesiones con fallos"),
+            num: true,
+            render: (r: Day) => int(r.crashed),
+            value: (r: Day) => r.crashed,
+          },
+        ]
+      : []),
   ];
   return (
     <Section
@@ -87,7 +98,11 @@ const WhenItBreaks = ({ app, data, loading }: { app: TabProps["app"]; data: Over
         days={dates}
         channels={channels}
         releases={releases.flags}
-        label={tr("Crashed sessions and errors per day", "Sesiones con cierre y errores por día")}
+        label={
+          sessions
+            ? tr("Crashed sessions and errors per day", "Sesiones con cierre y errores por día")
+            : tr("Errors per day", "Errores por día")
+        }
       />
     </Section>
   );
@@ -134,7 +149,9 @@ const Issues = ({ app, days }: { app: TabProps["app"]; days: number }) => {
   const { data, error, loading, reload } = useApi<Issue[]>(
     `/api/apps/${app.id}/issues?days=${days}${status ? `&status=${status}` : ""}`,
   );
-  const alerts = useApi<PayerAlert[]>(`/api/apps/${app.id}/payer-alerts?days=${days}`);
+  const alerts = useApi<PayerAlert[]>(
+    modulesOf(app).includes("revenue") ? `/api/apps/${app.id}/payer-alerts?days=${days}` : null,
+  );
   const payers = isList<PayerAlert>(alerts.data) ? alerts.data : [];
   const reach = new Map(payers.map((p) => [p.id, p.activeSubscribers]));
   const issues = data ?? [];

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { type Alerts, cut, type DigestFacts, type DigestNumber } from "./alerts.ts";
 import { type DB, parse, tx } from "./db.ts";
 import type { createMetrics } from "./metrics.ts";
+import { modulesOf } from "./modules.ts";
 import { scrubText } from "./privacy.ts";
 import { DAY, nowMillis, shortId } from "./util.ts";
 
@@ -179,7 +180,7 @@ export const createDigests = (db: DB, { alerts, metrics, now = nowMillis }: Dige
     count: db.prepare("SELECT COUNT(*) n FROM alert_digests WHERE app_id = ?"),
     due: db.prepare("SELECT * FROM alert_digests WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at LIMIT 1"),
     reschedule: db.prepare("UPDATE alert_digests SET next_run_at = ? WHERE id = ?"),
-    createdAt: db.prepare("SELECT created_at FROM apps WHERE id = ?"),
+    app: db.prepare("SELECT created_at, modules FROM apps WHERE id = ?"),
     errorDays: db.prepare("SELECT errors_days FROM app_privacy WHERE app_id = ?"),
     firstSession: db.prepare("SELECT MIN(started_at) v FROM sessions WHERE app_id = ?"),
     firstEvent: db.prepare("SELECT MIN(ts) v FROM events WHERE app_id = ?"),
@@ -198,7 +199,12 @@ export const createDigests = (db: DB, { alerts, metrics, now = nowMillis }: Dige
     const firstEvent = first(q.firstEvent);
     const firstData = Math.min(firstSession, firstEvent, first(q.firstError));
     const firstRevenue = first(q.firstRevenue);
-    const createdAt = (q.createdAt.get(appId) as { created_at: number }).created_at;
+    const app = q.app.get(appId) as { created_at: number; modules: string | null };
+    const createdAt = app.created_at;
+    // Only what the app uses. Figures of a hidden module are left out, never sent as zero.
+    const modules = modulesOf(app);
+    const analytics = modules.includes("analytics");
+    const errors = modules.includes("errors");
     /**
      * A period can be read when there was data by its end. It can be compared with only when the app existed and
      * was sending data for the whole of it, so a new app never reads as infinite growth.
@@ -214,15 +220,15 @@ export const createDigests = (db: DB, { alerts, metrics, now = nowMillis }: Dige
 
     // Errors kept for less than both periods would make the previous one look quieter than it was.
     const errorDays = (q.errorDays.get(appId) as { errors_days: number | null } | undefined)?.errors_days ?? null;
-    const issuesNow = read(firstData, () => metrics.newIssues(appId, current.from, current.to, TOP_ISSUES));
+    const issuesNow = !errors ? null : read(firstData, () => metrics.newIssues(appId, current.from, current.to, TOP_ISSUES));
     const issuesThen =
-      errorDays !== null && errorDays <= 2 * days
+      !errors || (errorDays !== null && errorDays <= 2 * days)
         ? null
         : before(firstData, () => metrics.newIssues(appId, previous.from, previous.to, 1).total);
 
-    const events = read(firstEvent, () =>
-      metrics.topEvents(appId, { from: current.from, to: current.to, days }, "track", TOP_EVENTS, true),
-    );
+    const events = !analytics
+      ? null
+      : read(firstEvent, () => metrics.topEvents(appId, { from: current.from, to: current.to, days }, "track", TOP_EVENTS, true));
     return {
       digestId: row.id,
       frequency: row.frequency,
@@ -230,15 +236,24 @@ export const createDigests = (db: DB, { alerts, metrics, now = nowMillis }: Dige
       from: isoDate(current.first),
       to: isoDate(current.last),
       test,
-      activeUsers: compare(sessionsNow?.activeUsers ?? null, sessionsThen?.activeUsers ?? null),
-      sessions: compare(sessionsNow?.sessions ?? null, sessionsThen?.sessions ?? null),
-      crashFreeSessions: {
-        value: crashNow,
-        previous: crashThen,
-        change: crashNow === null || crashThen === null ? null : round(crashNow - crashThen, 2),
-      },
-      newIssues: compare(issuesNow?.total ?? null, issuesThen),
-      ...(firstRevenue <= current.to
+      ...(analytics
+        ? {
+            activeUsers: compare(sessionsNow?.activeUsers ?? null, sessionsThen?.activeUsers ?? null),
+            sessions: compare(sessionsNow?.sessions ?? null, sessionsThen?.sessions ?? null),
+          }
+        : {}),
+      // Errors alone send no sessions unless the app asks for them, so there may be no rate to talk about.
+      ...(errors && (analytics || crashNow !== null)
+        ? {
+            crashFreeSessions: {
+              value: crashNow,
+              previous: crashThen,
+              change: crashNow === null || crashThen === null ? null : round(crashNow - crashThen, 2),
+            },
+          }
+        : {}),
+      ...(errors ? { newIssues: compare(issuesNow?.total ?? null, issuesThen) } : {}),
+      ...(modules.includes("revenue") && firstRevenue <= current.to
         ? {
             netRevenue: compare(
               metrics.netRevenue(appId, current.from, current.to),

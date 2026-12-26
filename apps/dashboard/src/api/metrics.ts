@@ -30,6 +30,8 @@ export interface Portfolio {
   apps: {
     id: string;
     name: string;
+    /** What the app uses. Missing means everything. */
+    modules?: Module[];
     activeUsers: number;
     mau: number;
     sessions: number;

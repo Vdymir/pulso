@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
-import type { Portfolio as PortfolioData, Principal } from "../src/api.ts";
+import type { Module, Portfolio as PortfolioData, Principal } from "../src/api.ts";
 import type { PortfolioIncident } from "../src/attention.ts";
 import "../src/AppView.tsx";
 import { Portfolio, roundUp } from "../src/Portfolio.tsx";
@@ -24,10 +24,11 @@ const daily = (days: number, perDay: number) =>
     return { day: isoDay(Date.now() - (days - 1 - i) * DAY), users: net, revenue: net + 2, refunds: -2 };
   });
 
-const portfolio = (days: number, count = 2): PortfolioData => {
+const portfolio = (days: number, count = 2, modules: Module[][] = []): PortfolioData => {
   const apps = Array.from({ length: count }, (_, i) => ({
     id: `app-${i}`,
     name: `App ${i}`,
+    modules: modules[i],
     publicKey: "pk_demo",
     environment: "production",
     revenueCat: {},
@@ -85,7 +86,11 @@ const health = {
   ],
 };
 
-const serve = ({ count = 2, fail = () => false }: { count?: number; fail?: (url: string) => boolean } = {}) => {
+const serve = ({
+  count = 2,
+  modules,
+  fail = () => false,
+}: { count?: number; modules?: Module[][]; fail?: (url: string) => boolean } = {}) => {
   const asked: string[] = [];
   let busy = 0;
   const most = { value: 0 };
@@ -99,7 +104,8 @@ const serve = ({ count = 2, fail = () => false }: { count?: number; fail?: (url:
       await new Promise((done) => setTimeout(done, 1));
       if (perApp) busy--;
       if (fail(input)) return Response.json({ message: "Not available" }, { status: 500 });
-      if (url.pathname === "/api/portfolio") return Response.json(portfolio(Number(url.searchParams.get("days")), count));
+      if (url.pathname === "/api/portfolio")
+        return Response.json(portfolio(Number(url.searchParams.get("days")), count, modules));
       if (url.pathname === "/api/portfolio/incidents") {
         const filter = url.searchParams.get("filter");
         const page = Number(url.searchParams.get("page"));
@@ -154,6 +160,30 @@ it("compares every app with the days before and reads crash-free sessions on its
   // A 401 there would sign the person out.
   expect(asked).not.toContain("/api/apps");
   expect(asked).toContain("/api/portfolio?days=61");
+});
+
+it("shows of each app only what it uses", async () => {
+  const { asked } = serve({ modules: [["errors"], ["analytics", "errors"]] });
+  show();
+  const apps = within(await section("By app"));
+  const row = (name: string) => apps.getByRole("link", { name }).closest("li")?.textContent;
+  await waitFor(() => expect(row("App 1")).toMatch(/Active users200/));
+  expect(row("App 0")).toMatch(/1 open issue/);
+  expect(row("App 0")).not.toMatch(/Active users|Net revenue|feedback/);
+  expect(asked.filter((p) => p.includes("/reports/preview"))).toEqual(["/api/apps/app-1/reports/preview"]);
+  // No app uses revenue, so the page does not mention it.
+  expect(document.body.textContent).not.toMatch(/revenue|MRR|subscriptions/i);
+  expect(screen.getByText(/up to 20 users a day/)).toBeTruthy();
+});
+
+it("leaves incidents and totals out when no app has them", async () => {
+  const { asked } = serve({ count: 1, modules: [["flags"]] });
+  show();
+  await waitFor(() => expect(screen.getAllByRole("link", { name: "App 0" }).length).toBeGreaterThan(0));
+  await screen.findByRole("list");
+  expect(screen.queryByRole("heading", { name: "Incidents" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "All apps" })).toBeNull();
+  expect(asked.filter((p) => p.includes("incidents") || p.startsWith("/api/apps/"))).toEqual([]);
 });
 
 it("reads any day of a trace with the arrow keys", async () => {

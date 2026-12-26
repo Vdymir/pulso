@@ -1,6 +1,7 @@
 import { type DB, parse } from "./db.ts";
 import { createIssueMetrics } from "./issue-metrics.ts";
 import { type Range, reader, round } from "./metrics-base.ts";
+import { type Module, modulesOf } from "./modules.ts";
 import { createPerformanceMetrics } from "./performance-metrics.ts";
 import { createRevenueMetrics } from "./revenue-metrics.ts";
 import { createUsageMetrics } from "./usage-metrics.ts";
@@ -90,7 +91,7 @@ export const createMetrics = (db: DB) => {
 
   /** Totals across apps. `appIds` limits it to the apps a principal can reach (null = every app). */
   const portfolio = (r: Range, appIds: readonly string[] | null = null) => {
-    const apps = all("SELECT id, name, created_at FROM apps ORDER BY created_at").filter(
+    const apps = all("SELECT id, name, modules, created_at FROM apps ORDER BY created_at").filter(
       (a) => appIds === null || appIds.includes(a.id as string),
     );
     const rows = apps.map((a) => {
@@ -99,6 +100,7 @@ export const createMetrics = (db: DB) => {
       return {
         id: a.id,
         name: a.name,
+        modules: modulesOf({ modules: (a.modules ?? null) as string | null }),
         activeUsers: u.kpis.activeUsers,
         mau: u.kpis.mau,
         sessions: u.kpis.sessions,
@@ -119,14 +121,15 @@ export const createMetrics = (db: DB) => {
         })),
       };
     });
-    const sum = (k: "netRevenue" | "mrr" | "activeUsers" | "activeSubscriptions") =>
-      round(rows.reduce((s, x) => s + Number(x[k] ?? 0), 0));
+    // A total never adds what an app hides, or it would not match the figures shown beside it.
+    const sum = (module: Module, k: "netRevenue" | "mrr" | "activeUsers" | "activeSubscriptions") =>
+      round(rows.reduce((s, x) => s + (x.modules.includes(module) ? Number(x[k] ?? 0) : 0), 0));
     return {
       totals: {
-        netRevenue: sum("netRevenue"),
-        mrr: sum("mrr"),
-        activeUsers: sum("activeUsers"),
-        activeSubscriptions: sum("activeSubscriptions"),
+        netRevenue: sum("revenue", "netRevenue"),
+        mrr: sum("revenue", "mrr"),
+        activeUsers: sum("analytics", "activeUsers"),
+        activeSubscriptions: sum("revenue", "activeSubscriptions"),
       },
       apps: rows,
     };

@@ -7,12 +7,28 @@ import type {
   AlertRule,
   AlertRuleInput,
   DestinationType,
+  Module,
 } from "../../api.ts";
 import { counted, int } from "../../format.ts";
 import { tr } from "../../locale.ts";
 import { MAX_DESTINATIONS } from "./RuleForm.tsx";
 
 export const DEFAULT_MIN_BASELINE = 20;
+
+const METRIC_MODULE: Record<AlertMetric, Module> = {
+  events: "analytics",
+  sessions: "analytics",
+  active_users: "analytics",
+  errors: "errors",
+  revenue: "revenue",
+};
+/** What a rule can watch in an app with these modules, and what the rule being edited already watches. */
+export const metricsFor = (modules: Module[], current?: AlertMetric) =>
+  (Object.keys(METRIC_MODULE) as AlertMetric[]).filter((m) => m === current || modules.includes(METRIC_MODULE[m]));
+export const kindsFor = (modules: Module[], current?: AlertKind) =>
+  (Object.keys(KIND_LABEL) as AlertKind[]).filter(
+    (k) => k === current || (k === "metric" ? metricsFor(modules).length > 0 : modules.includes("errors")),
+  );
 
 export const KIND_LABEL: Record<AlertKind, string> = {
   new_issue: tr("New issue", "Nueva incidencia"),
@@ -39,7 +55,19 @@ export const CONDITION_LABEL: Record<AlertCondition, string> = {
 
 export const comparesWindows = (c: AlertCondition) => c === "drops" || c === "rises";
 
-export const KIND_HINT: Record<AlertKind, string> = {
+/** A metric rule in an app whose only metric is its errors must not speak of usage or revenue. */
+export const kindText = (kind: AlertKind, metrics: AlertMetric[]) =>
+  kind === "metric" && metrics.length > 0 && metrics.every((m) => m === "errors")
+    ? {
+        label: tr("Number of errors", "Número de errores"),
+        hint: tr(
+          "When errors cross a limit or change against the same window 7 days earlier, and again when they are back to normal. Checked every 5 minutes.",
+          "Cuando los errores cruzan un límite o cambian respecto a la misma ventana 7 días antes, y otra vez cuando vuelven a la normalidad. Se comprueba cada 5 minutos.",
+        ),
+      }
+    : { label: KIND_LABEL[kind], hint: KIND_HINT[kind] };
+
+const KIND_HINT: Record<AlertKind, string> = {
   new_issue: tr("When an error or crash with a new fingerprint arrives.", "Cuando llega un error o cierre con una huella nueva."),
   regression: tr(
     "When a new occurrence arrives for an issue you marked as resolved.",
@@ -118,16 +146,16 @@ export type Draft = {
   minBaseline: string;
 };
 
-export const blank = (destinations: AlertDestination[]): Draft => ({
+export const blank = (destinations: AlertDestination[], modules: Module[]): Draft => ({
   name: "",
-  kind: "new_issue",
+  kind: kindsFor(modules)[0] ?? "new_issue",
   destinations: destinations.length === 1 ? [destinations[0]?.id as string] : [],
   enabled: true,
   fatalOnly: false,
   threshold: "99",
   windowHours: "24",
   minSessions: "100",
-  metric: "events",
+  metric: metricsFor(modules)[0] ?? "events",
   eventName: "",
   condition: "drops",
   limit: "50",
@@ -136,7 +164,7 @@ export const blank = (destinations: AlertDestination[]): Draft => ({
 
 export const draftOf = (rule: AlertRule): Draft => {
   const draft: Draft = {
-    ...blank([]),
+    ...blank([], []),
     name: rule.name,
     kind: rule.kind,
     destinations: rule.destinations,

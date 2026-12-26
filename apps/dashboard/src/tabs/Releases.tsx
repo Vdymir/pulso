@@ -10,6 +10,7 @@ import { ago, counted, date, int, pct, platformName } from "../format.ts";
 import { releaseFlags, useApi, useExtra, usePrevious } from "../hooks.ts";
 import { Level, LevelIcon } from "../level.tsx";
 import { decimal, tr } from "../locale.ts";
+import { modulesOf } from "../modules.ts";
 import { crashFreeDomain, Recorder } from "../recorder.tsx";
 import { Change, Loading, Readings, Section, useCompared } from "../section.tsx";
 
@@ -167,10 +168,24 @@ const Two = ({ children, sub }: { children: ReactNode; sub: ReactNode }) => (
   </span>
 );
 
+const LAST_SEEN: Column<Release> = {
+  key: "l",
+  label: tr("Last seen", "Última vez"),
+  num: true,
+  render: (r) => <span title={date(r.lastSeen)}>{ago(r.lastSeen)}</span>,
+};
 const file = (key: string) => columns.find((c) => c.key === key) as Column<Release>;
 
+/** Without sessions there is no adoption nor stability, only the crashes and issues of each release. */
+const crashColumns = (purchases: boolean): Column<Release>[] => [
+  file("v"),
+  { ...file("f"), label: tr("Crashes", "Cierres") },
+  file("n"),
+  ...(purchases ? [file("b")] : []),
+];
+
 /** The same figures, grouped so that a release fits in one row. Unlinked reports only take a column when there are any. */
-const shownColumns = (unlinked: boolean): Column<Release>[] => [
+const shownColumns = (unlinked: boolean, purchases: boolean): Column<Release>[] => [
   file("v"),
   {
     key: "a",
@@ -226,13 +241,8 @@ const shownColumns = (unlinked: boolean): Column<Release>[] => [
   },
   file("n"),
   ...(unlinked ? [file("f")] : []),
-  file("b"),
-  {
-    key: "l",
-    label: tr("Last seen", "Última vez"),
-    num: true,
-    render: (r) => <span title={date(r.lastSeen)}>{ago(r.lastSeen)}</span>,
-  },
+  ...(purchases ? [file("b")] : []),
+  LAST_SEEN,
 ];
 
 const isOverview = (x: unknown): x is Overview => Array.isArray((x as Overview | null)?.daily);
@@ -329,7 +339,15 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
     p.releases.filter((r) => r.comparison.verdict === "regressed").map((r) => ({ platform: p.platform, release: r })),
   );
   const minDrop = decimal(data.thresholds.minDrop * 100, 1);
-  const shown = shownColumns(c.unlinkedFatal > 0);
+  const purchases = modulesOf(app).includes("revenue");
+  // Errors alone send no sessions unless the app asks for them.
+  const measured = modulesOf(app).includes("analytics") || c.sessions > 0;
+  const shown = measured ? shownColumns(c.unlinkedFatal > 0, purchases) : crashColumns(purchases);
+  const buyers = {
+    label: tr("Buyers affected", "Compradores afectados"),
+    value: int(data.buyers.affected),
+    note: tr("crashed or sent a fatal report", "con un fallo o un informe fatal"),
+  };
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       {failure}
@@ -354,12 +372,13 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
                       `Crash-free sessions are at ${pct(r.crashFreeSessions)} (${points(r.comparison.sessionsDelta)}).`,
                       `Las sesiones sin fallos están en ${pct(r.crashFreeSessions)} (${points(r.comparison.sessionsDelta)}).`,
                     )}{" "}
-                    {counted(
-                      r.buyers.affected,
-                      tr("buyer affected", "comprador afectado"),
-                      tr("buyers affected", "compradores afectados"),
-                    )}
-                    , {counted(r.newIssues, tr("new issue", "incidencia nueva"), tr("new issues", "incidencias nuevas"))}.
+                    {purchases &&
+                      `${counted(
+                        r.buyers.affected,
+                        tr("buyer affected", "comprador afectado"),
+                        tr("buyers affected", "compradores afectados"),
+                      )}, `}
+                    {counted(r.newIssues, tr("new issue", "incidencia nueva"), tr("new issues", "incidencias nuevas"))}.
                   </p>
                 </div>
                 <a className="btn" href={`#/apps/${app.id}/errors`}>
@@ -375,37 +394,51 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
 
       <section className="sec" aria-label={tr("Summary", "Resumen")}>
         <Readings
-          items={[
-            {
-              label: tr("Regressions", "Regresiones"),
-              value: int(regressions.length),
-              note: tr(
-                `across ${counted(data.platforms.length, "platform", "platforms")}`,
-                `en ${counted(data.platforms.length, "plataforma", "plataformas")}`,
-              ),
-            },
-            {
-              label: tr("Buyers affected", "Compradores afectados"),
-              value: int(data.buyers.affected),
-              note: tr("crashed or sent a fatal report", "con un fallo o un informe fatal"),
-            },
-            {
-              label: tr("Unlinked fatal reports", "Informes fatales sin sesión"),
-              value: int(c.unlinkedFatal),
-              note:
-                c.unlinkedFatal > 0
-                  ? tr(
-                      `${int(c.unlinkedFatalUsers)} users, not in crash-free rates`,
-                      `${int(c.unlinkedFatalUsers)} usuarios, fuera de las tasas sin fallos`,
-                    )
-                  : tr("every crash belongs to a session", "cada fallo pertenece a una sesión"),
-            },
-            {
-              label: tr("Sessions with a version", "Sesiones con versión"),
-              value: pct(c.versionCoverage),
-              note: tr(`${int(c.versionedSessions)} of ${int(c.sessions)}`, `${int(c.versionedSessions)} de ${int(c.sessions)}`),
-            },
-          ]}
+          items={
+            !measured
+              ? [
+                  {
+                    label: tr("Crashes", "Cierres"),
+                    value: int(c.fatalReports),
+                    note: tr("without sessions there is no crash-free rate", "sin sesiones no hay tasa sin fallos"),
+                  },
+                  {
+                    label: tr("New issues", "Incidencias nuevas"),
+                    value: int(data.platforms.flatMap((p) => p.releases).reduce((sum, r) => sum + r.newIssues, 0)),
+                  },
+                  ...(purchases ? [buyers] : []),
+                ]
+              : [
+                  {
+                    label: tr("Regressions", "Regresiones"),
+                    value: int(regressions.length),
+                    note: tr(
+                      `across ${counted(data.platforms.length, "platform", "platforms")}`,
+                      `en ${counted(data.platforms.length, "plataforma", "plataformas")}`,
+                    ),
+                  },
+                  ...(purchases ? [buyers] : []),
+                  {
+                    label: tr("Unlinked fatal reports", "Informes fatales sin sesión"),
+                    value: int(c.unlinkedFatal),
+                    note:
+                      c.unlinkedFatal > 0
+                        ? tr(
+                            `${int(c.unlinkedFatalUsers)} users, not in crash-free rates`,
+                            `${int(c.unlinkedFatalUsers)} usuarios, fuera de las tasas sin fallos`,
+                          )
+                        : tr("every crash belongs to a session", "cada fallo pertenece a una sesión"),
+                  },
+                  {
+                    label: tr("Sessions with a version", "Sesiones con versión"),
+                    value: pct(c.versionCoverage),
+                    note: tr(
+                      `${int(c.versionedSessions)} of ${int(c.sessions)}`,
+                      `${int(c.versionedSessions)} de ${int(c.sessions)}`,
+                    ),
+                  },
+                ]
+          }
         />
       </section>
 
@@ -414,19 +447,23 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
           key={p.platform}
           label={unknown(p.platform)}
           title={platformName(p.platform)}
-          note={`${counted(p.users, tr("user", "usuario"), tr("users", "usuarios"))}, ${counted(
-            p.sessions,
-            tr("session", "sesión"),
-            tr("sessions", "sesiones"),
-          )}${
-            p.unlinkedFatal > 0
-              ? `, ${counted(
-                  p.unlinkedFatal,
-                  tr("unlinked fatal report", "informe fatal sin sesión"),
-                  tr("unlinked fatal reports", "informes fatales sin sesión"),
-                )}`
-              : ""
-          }`}
+          note={
+            !measured
+              ? counted(p.unlinkedFatal, tr("crash", "cierre"), tr("crashes", "cierres"))
+              : `${counted(p.users, tr("user", "usuario"), tr("users", "usuarios"))}, ${counted(
+                  p.sessions,
+                  tr("session", "sesión"),
+                  tr("sessions", "sesiones"),
+                )}${
+                  p.unlinkedFatal > 0
+                    ? `, ${counted(
+                        p.unlinkedFatal,
+                        tr("unlinked fatal report", "informe fatal sin sesión"),
+                        tr("unlinked fatal reports", "informes fatales sin sesión"),
+                      )}`
+                    : ""
+                }`
+          }
           tools={
             <CsvButton
               report={`releases-${p.platform}`}

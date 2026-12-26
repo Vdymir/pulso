@@ -101,6 +101,30 @@ describe("content", () => {
       expect(everything).not.toContain(secret);
   });
 
+  it("says only what the app uses", async () => {
+    fake.clock = nowMillis();
+    seed(Math.floor(fake.clock / DAY) * DAY - DAY / 2);
+    const send = async (modules: string[]) => {
+      await api(`/api/apps/${appId}`, { method: "PATCH", body: { modules } });
+      const id = (await digest()).body.id;
+      await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });
+      const row = rows().find((r) => r.digest_id === id);
+      return JSON.parse(row?.payload ?? "{}") as Parameters<typeof describeNotification>[0] & { facts: any };
+    };
+    const errors = await send(["errors"]);
+    // This app does send sessions, so there is a crash-free rate to talk about.
+    expect(errors.facts).toMatchObject({ newIssues: { value: 4 }, crashFreeSessions: { value: 75 }, topEvents: [] });
+    for (const hidden of ["activeUsers", "sessions", "netRevenue"]) expect(errors.facts).not.toHaveProperty(hidden);
+    expect(describeNotification(errors).lines.join("\n")).not.toMatch(/Active users|Sessions:|revenue|no data/);
+
+    const usage = await send(["analytics", "revenue"]);
+    expect(usage.facts).toMatchObject({ activeUsers: { value: 3 }, netRevenue: { value: 7.5 }, topIssues: [] });
+    for (const hidden of ["crashFreeSessions", "newIssues"]) expect(usage.facts).not.toHaveProperty(hidden);
+
+    db.prepare("DELETE FROM sessions").run();
+    expect((await send(["errors"])).facts).not.toHaveProperty("crashFreeSessions");
+  });
+
   it("says there is no data instead of 0% or an endless change", async () => {
     const id = (await digest()).body.id;
     await api(`/api/apps/${appId}/digests/${id}/send`, { method: "POST" });

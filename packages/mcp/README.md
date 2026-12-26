@@ -125,7 +125,7 @@ Read-only data tools, registered only when a token is set. They issue `GET` requ
 
 | Tool                        | Arguments                                                                 | Result                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pulso_list_apps`           | none                                                                      | Apps the token can read: ID, name, public key, RevenueCat webhook URL.                          |
+| `pulso_list_apps`           | none                                                                      | Apps the token can read: ID, name, public key, modules, RevenueCat webhook URL.                 |
 | `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                      | Users, sessions, crash-free rates and revenue summary.                                          |
 | `pulso_live_events`         | `appId`                                                                   | The latest 50 events. Use it to verify a new integration.                                       |
 | `pulso_list_issues`         | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                                                     |

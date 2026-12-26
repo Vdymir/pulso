@@ -24,12 +24,14 @@ export interface DigestFacts {
   to: string;
   /** Sent with "Send now". */
   test: boolean;
-  activeUsers: DigestNumber;
-  sessions: DigestNumber;
-  /** Percentage of sessions without a crash. */
-  crashFreeSessions: DigestNumber;
-  newIssues: DigestNumber;
-  /** Absent when the app has no RevenueCat production data. */
+  /** Absent, like `sessions`, when the app does not use analytics. */
+  activeUsers?: DigestNumber;
+  sessions?: DigestNumber;
+  /** Percentage of sessions without a crash. Absent when the app does not use errors, or uses them without sessions. */
+  crashFreeSessions?: DigestNumber;
+  /** Absent when the app does not use errors. */
+  newIssues?: DigestNumber;
+  /** Absent when the app has no RevenueCat production data or does not use revenue. */
   netRevenue?: DigestNumber;
   topIssues: { type: string; title: string; users: number }[];
   topEvents: (DigestNumber & { name: string })[];
@@ -178,10 +180,10 @@ const describeDigest = (app: string, f: DigestFacts, locale: "en" | "es") => {
   const lines = [
     t.period(f.from, f.to, f.timeZone),
     t.compared[f.frequency],
-    `${t.activeUsers}: ${show(f.activeUsers)}`,
-    `${t.sessions}: ${show(f.sessions)}`,
-    `${t.crashFreeSessions}: ${show(f.crashFreeSessions, true)}`,
-    `${t.newIssues}: ${show(f.newIssues)}`,
+    ...(f.activeUsers ? [`${t.activeUsers}: ${show(f.activeUsers)}`] : []),
+    ...(f.sessions ? [`${t.sessions}: ${show(f.sessions)}`] : []),
+    ...(f.crashFreeSessions ? [`${t.crashFreeSessions}: ${show(f.crashFreeSessions, true)}`] : []),
+    ...(f.newIssues ? [`${t.newIssues}: ${show(f.newIssues)}`] : []),
     ...(f.netRevenue ? [`${t.netRevenue}: ${show(f.netRevenue)}`] : []),
   ];
   if (f.topIssues.length > 0)

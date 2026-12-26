@@ -55,6 +55,34 @@ it("refuses an empty list and unknown modules", async () => {
   }
 });
 
+it("adds up and lists only what each app shows in the portfolio", async () => {
+  const { body: all } = await admin("/api/apps", "POST", { name: "All" });
+  const { body: errors } = await admin("/api/apps", "POST", { name: "Errors", modules: ["errors"] });
+  const { body: usage } = await admin("/api/apps", "POST", { name: "Usage", modules: ["analytics"] });
+  for (const a of [all, errors, usage]) {
+    const record = (over: object) => ({ ts: NOW - 1000, anonymousId: "ana", sessionId: `s-${a.id}`, ...over });
+    await app.request(`/v1/ingest?key=${a.publicKey}`, {
+      method: "POST",
+      body: JSON.stringify({
+        events: [
+          record({ id: `${a.id}-start`, kind: "session_start" }),
+          record({ id: `${a.id}-error`, kind: "error", type: `Boom ${a.name}`, message: "x", fatal: false }),
+        ],
+      }),
+    });
+  }
+  const { body } = await admin("/api/portfolio?days=7");
+  expect(body.apps.map((a: any) => [a.modules.length, a.activeUsers, a.openIssues])).toEqual([
+    [MODULES.length, 1, 1],
+    [1, 1, 1],
+    [1, 1, 1],
+  ]);
+  // The app that only tracks errors keeps its figure, but the total skips what it hides.
+  expect(body.totals.activeUsers).toBe(2);
+  const { body: page } = await admin("/api/portfolio/incidents?days=7");
+  expect(page.rows.map((r: any) => r.appName).sort()).toEqual(["All", "Errors"]);
+});
+
 it("keeps storing the data of a module that is off, and says when it arrived", async () => {
   const { body } = await admin("/api/apps", "POST", { name: "Demo", modules: ["errors"] });
   const sent = await app.request(`/v1/ingest?key=${body.publicKey}`, {

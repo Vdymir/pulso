@@ -38,7 +38,8 @@ export interface AttentionItem {
 export interface AttentionSources {
   alerts?: Pick<AlertRule, "id" | "name" | "state" | "lastFiredAt">[] | null;
   issues?: Issue[] | null;
-  payers?: PayerAlert[] | null;
+  /** "unused" when the app has no revenue, so any open issue seen in the last week is worth watching. */
+  payers?: PayerAlert[] | "unused" | null;
   releases?: ReleaseHealth | null;
   revenue?: Pick<Revenue["kpis"], "atRiskMrr" | "billingIssues" | "cancelledButActive"> | null;
 }
@@ -203,7 +204,10 @@ const releaseItems = (health: ReleaseHealth, href: string): AttentionItem[] => {
 /** Everything that needs attention in one app, worst first. `days` is the period the sources cover. */
 export const attention = (sources: AttentionSources, app: { id: string }, days: number, now = Date.now()): AttentionItem[] => {
   const base = `#/apps/${app.id}`;
-  const subscribers = new Map(sources.payers?.map((p) => [p.id, p.activeSubscribers ?? 0]));
+  const countsPayers = sources.payers !== "unused";
+  const subscribers = new Map(
+    (sources.payers === "unused" ? null : sources.payers)?.map((p) => [p.id, p.activeSubscribers ?? 0]),
+  );
   const fired = (at: number | null) =>
     at
       ? tr(`It was triggered ${ago(at, now)}.`, `Se activó ${ago(at, now)}.`)
@@ -229,7 +233,7 @@ export const attention = (sources: AttentionSources, app: { id: string }, days: 
           ...issue,
           lastSeen: issue.last_seen,
           lastRelease: issue.last_release,
-          subscribers: subscribers.get(issue.id) ?? 0,
+          subscribers: countsPayers ? (subscribers.get(issue.id) ?? 0) : null,
           href: `${base}/errors/${issue.id}`,
         },
         days,

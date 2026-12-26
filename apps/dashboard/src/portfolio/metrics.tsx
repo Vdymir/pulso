@@ -1,12 +1,13 @@
 // Figures across apps and what each app adds to them.
 import { type ReactNode, useState } from "react";
-import type { Portfolio as PortfolioData } from "../api.ts";
+import type { Module, Portfolio as PortfolioData } from "../api.ts";
 import { latestReleases } from "../attention.ts";
 import { isPartialDay, keyHint, stepDay, useWidth } from "../charts.tsx";
 import { money, netOf, pct, shortDay } from "../format.ts";
 import type { Compared } from "../hooks.ts";
 import { LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
+import { modulesOf } from "../modules.ts";
 import { splitDaily } from "../period.ts";
 import type { ReleaseHealth } from "../tabs/Releases.tsx";
 
@@ -21,13 +22,16 @@ export const netChange = (daily: Day[], days: number): Compared | undefined => {
   return split?.comparable ? { now: net(split.recent), before: net(split.earlier) } : undefined;
 };
 
-/** One day after another, added up over all the apps. */
+/** Whether an app shows what a module measures. */
+export const uses = (app: Pick<App, "modules">, module: Module) => modulesOf(app).includes(module);
+
+/** One day after another, added up over the apps that show each figure. */
 export const addUp = (apps: App[]): Day[] =>
   (apps[0]?.daily ?? []).map((d, i) => ({
     day: d.day,
-    users: apps.reduce((sum, a) => sum + (a.daily[i]?.users ?? 0), 0),
-    revenue: apps.reduce((sum, a) => sum + (a.daily[i]?.revenue ?? 0), 0),
-    refunds: apps.reduce((sum, a) => sum + (a.daily[i]?.refunds ?? 0), 0),
+    users: apps.reduce((sum, a) => sum + (uses(a, "analytics") ? (a.daily[i]?.users ?? 0) : 0), 0),
+    revenue: apps.reduce((sum, a) => sum + (uses(a, "revenue") ? (a.daily[i]?.revenue ?? 0) : 0), 0),
+    refunds: apps.reduce((sum, a) => sum + (uses(a, "revenue") ? (a.daily[i]?.refunds ?? 0) : 0), 0),
   }));
 
 /** The next round number, so the shared scale can be said in words. */

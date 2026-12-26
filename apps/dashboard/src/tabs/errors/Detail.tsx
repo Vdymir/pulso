@@ -10,6 +10,7 @@ import { ago, counted, date, int, pct, platformName } from "../../format.ts";
 import { useApi, useExtra, useReleases } from "../../hooks.ts";
 import { Level, type Urgency } from "../../level.tsx";
 import { locale, tr } from "../../locale.ts";
+import { modulesOf } from "../../modules.ts";
 import { type Channel, Recorder } from "../../recorder.tsx";
 import { Facts, Loading, type Reading, Readings, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
@@ -244,9 +245,9 @@ const day = (ts: number) =>
  * The figures of the selected period. The detail only counts people since the issue was first seen, so those come from
  * the list and the subscriber alerts. When they do not say, the all-time figure is shown with that label instead.
  */
-const usePeriod = (appId: string, data: IssueDetail, days: number) => {
+const usePeriod = (appId: string, data: IssueDetail, days: number, purchases: boolean) => {
   const issues = useExtra(`/api/apps/${appId}/issues?days=${days}`, isList<Issue>).data;
-  const payers = useExtra(`/api/apps/${appId}/payer-alerts?days=${days}`, isList<PayerAlert>).data;
+  const payers = useExtra(purchases ? `/api/apps/${appId}/payer-alerts?days=${days}` : null, isList<PayerAlert>).data;
   const events = data.daily.reduce((sum, d) => sum + d.events, 0);
   if (events === 0) return { events, users: 0, crashes: 0, subscribers: 0 };
   const listed = issues?.find((i) => i.id === data.issue.id);
@@ -275,7 +276,8 @@ const Loaded = ({
   const title = useRef<HTMLHeadingElement>(null);
   const days = data.daily.length;
   const releases = useReleases(app.id, days);
-  const period = usePeriod(app.id, data, days);
+  const purchases = modulesOf(app).includes("revenue");
+  const period = usePeriod(app.id, data, days, purchases);
   const { issue, latest } = data;
   const verdict = issueVerdict(data, releases.data);
 
@@ -392,7 +394,9 @@ const Loaded = ({
           items={[
             reading(tr("Users", "Usuarios"), period.users, data.users),
             reading(tr("Crashes", "Cierres"), period.crashes, issue.fatal_count),
-            reading(tr("Active subscribers", "Suscriptores activos"), period.subscribers, data.activeSubscribers),
+            ...(purchases
+              ? [reading(tr("Active subscribers", "Suscriptores activos"), period.subscribers, data.activeSubscribers)]
+              : []),
             {
               label: tr("First seen", "Primera vez"),
               value: day(issue.first_seen),
@@ -400,12 +404,14 @@ const Loaded = ({
             },
           ]}
         />
-        <WhoCounts>
-          {tr(
-            `Since it was first seen, this issue reached ${counted(data.payingUsers, "buyer", "buyers")}, and ${pct(data.identifiedShare)} of its events carry a user ID.`,
-            `Desde la primera vez, esta incidencia ha llegado a ${counted(data.payingUsers, "comprador", "compradores")} y el ${pct(data.identifiedShare)} de sus eventos tiene ID de usuario.`,
-          )}
-        </WhoCounts>
+        {purchases && (
+          <WhoCounts>
+            {tr(
+              `Since it was first seen, this issue reached ${counted(data.payingUsers, "buyer", "buyers")}, and ${pct(data.identifiedShare)} of its events carry a user ID.`,
+              `Desde la primera vez, esta incidencia ha llegado a ${counted(data.payingUsers, "comprador", "compradores")} y el ${pct(data.identifiedShare)} de sus eventos tiene ID de usuario.`,
+            )}
+          </WhoCounts>
+        )}
       </section>
 
       <Section

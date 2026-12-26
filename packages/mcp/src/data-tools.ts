@@ -35,7 +35,7 @@ export function registerDataTools(server: McpServer, { call, get }: Api): void {
     {
       title: "List Pulso apps",
       description:
-        "Lists the apps the token can read with their ID, name, public key and RevenueCat webhook URL. Webhook secrets are omitted.",
+        "Lists the apps the token can read with their ID, name, public key, modules and RevenueCat webhook URL. `modules` is what the app uses (errors, analytics, performance, flags, feedback, revenue): ignore the figures of the others. Webhook secrets are omitted.",
       annotations: readOnly,
     },
     () =>
@@ -55,7 +55,8 @@ export function registerDataTools(server: McpServer, { call, get }: Api): void {
     "pulso_app_overview",
     {
       title: "App overview",
-      description: "Users, sessions, crash-free rates and revenue summary for an app.",
+      description:
+        "Users, sessions, crash-free rates and revenue summary for an app. Figures of modules the app does not use (see `modules` in pulso_list_apps) are zero or left over from before.",
       inputSchema: { appId, days },
       annotations: readOnly,
     },

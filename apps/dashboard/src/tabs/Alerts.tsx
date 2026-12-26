@@ -1,7 +1,7 @@
 import "../styles/setup.css";
 import { useId, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
-import { type AlertDelivery, type AlertDestination, type AlertRule, type AlertsState, api } from "../api.ts";
+import { type AlertDelivery, type AlertDestination, type AlertRule, type AlertsState, api, type Module } from "../api.ts";
 import { type Column, DataTable } from "../charts.tsx";
 import { isoDay } from "../csv.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -9,11 +9,12 @@ import { date, int, shortDay } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { Level, LevelIcon } from "../level.tsx";
 import { locale, tr } from "../locale.ts";
+import { modulesOf } from "../modules.ts";
 import { JumpLinks, Loading, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { Digests } from "./Digests.tsx";
 import { Outcome } from "./Settings.tsx";
-import { condition, errorText, KIND_LABEL, TYPE_LABEL } from "./alerts/rules.ts";
+import { condition, errorText, KIND_LABEL, kindsFor, TYPE_LABEL } from "./alerts/rules.ts";
 import { RuleForm } from "./alerts/RuleForm.tsx";
 
 export { condition, toInput } from "./alerts/rules.ts";
@@ -47,7 +48,19 @@ const DeliveryStatus = ({ delivery: { status, lastError } }: { delivery: AlertDe
   );
 };
 
-const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsState; reload: () => void }) => {
+const AlertsView = ({
+  appId,
+  modules,
+  state,
+  reload,
+}: {
+  appId: string;
+  modules: Module[];
+  state: AlertsState;
+  reload: () => void;
+}) => {
+  /** Errors, usage and revenue are what a rule can watch. */
+  const watchable = kindsFor(modules).length > 0;
   const canManage = useAccess().can("manage");
   const [editing, setEditing] = useState<AlertRule | "new" | null>(null);
   const [deleting, setDeletingRule] = useState<AlertRule | null>(null);
@@ -238,6 +251,7 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
         <RuleForm
           key={editing === "new" ? "new" : editing.id}
           appId={appId}
+          modules={modules}
           destinations={state.destinations}
           rule={editing === "new" ? null : editing}
           onCancel={() => setEditing(null)}
@@ -254,6 +268,7 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
         title={tr("Rules", "Reglas")}
         tools={
           canManage &&
+          watchable &&
           !first && (
             // Kept in place while the form is open, so focus can come back to it.
             <button type="button" className="primary" hidden={editing !== null} onClick={() => setEditing("new")}>
@@ -266,10 +281,15 @@ const AlertsView = ({ appId, state, reload }: { appId: string; state: AlertsStat
           <div className="set-empty">
             <h3>{tr("No alert rules yet", "Todavía no hay reglas de alerta")}</h3>
             <p>
-              {tr(
-                "A rule tells you when something breaks or a number moves, so you do not have to look here to find out.",
-                "Una regla te avisa cuando algo falla o cambia una cifra, sin que tengas que venir a mirarlo.",
-              )}
+              {watchable
+                ? tr(
+                    "A rule tells you when something breaks or a number moves, so you do not have to look here to find out.",
+                    "Una regla te avisa cuando algo falla o cambia una cifra, sin que tengas que venir a mirarlo.",
+                  )
+                : tr(
+                    "Rules watch errors, analytics and revenue, and this app uses none of them.",
+                    "Las reglas vigilan errores, analítica e ingresos, y esta app no usa ninguno.",
+                  )}
             </p>
           </div>
         ) : (
@@ -389,5 +409,5 @@ export const AlertsTab = ({ app }: TabProps) => {
         <Loading height={56} />
       </Section>
     );
-  return <AlertsView appId={app.id} state={data} reload={reload} />;
+  return <AlertsView appId={app.id} modules={modulesOf(app)} state={data} reload={reload} />;
 };

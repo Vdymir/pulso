@@ -1,6 +1,14 @@
 // Creates or edits an alert rule.
 import { useId, useState } from "react";
-import { type AlertCondition, type AlertDestination, type AlertKind, type AlertMetric, type AlertRule, api } from "../../api.ts";
+import {
+  type AlertCondition,
+  type AlertDestination,
+  type AlertKind,
+  type AlertMetric,
+  type AlertRule,
+  api,
+  type Module,
+} from "../../api.ts";
 import { LevelIcon } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Sentence, useFormFocus } from "../Settings.tsx";
@@ -13,9 +21,10 @@ import {
   draftOf,
   errorText,
   type Field,
-  KIND_HINT,
-  KIND_LABEL,
+  kindsFor,
+  kindText,
   METRIC_LABEL,
+  metricsFor,
   TYPE_LABEL,
 } from "./rules.ts";
 import { Preview } from "./Preview.tsx";
@@ -25,18 +34,21 @@ export const MAX_DESTINATIONS = 5;
 
 export const RuleForm = ({
   appId,
+  modules,
   destinations,
   rule,
   onDone,
   onCancel,
 }: {
   appId: string;
+  modules: Module[];
   destinations: AlertDestination[];
   rule: AlertRule | null;
   onDone: (message: string) => void;
   onCancel: () => void;
 }) => {
-  const [draft, setDraft] = useState<Draft>(() => (rule ? draftOf(rule) : blank(destinations)));
+  const [draft, setDraft] = useState<Draft>(() => (rule ? draftOf(rule) : blank(destinations, modules)));
+  const metrics = metricsFor(modules, rule?.kind === "metric" ? rule.metric : undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: Field } | null>(null);
   const form = useFormFocus();
@@ -114,15 +126,15 @@ export const RuleForm = ({
             aria-describedby={`${id}-kind`}
             onChange={(e) => update({ kind: e.target.value as AlertKind })}
           >
-            {(Object.keys(KIND_LABEL) as AlertKind[]).map((k) => (
+            {kindsFor(modules, rule?.kind).map((k) => (
               <option key={k} value={k}>
-                {KIND_LABEL[k]}
+                {kindText(k, metrics).label}
               </option>
             ))}
           </select>
         </label>
         <p id={`${id}-kind`} className="sub set-under">
-          {KIND_HINT[draft.kind]}
+          {kindText(draft.kind, metrics).hint}
         </p>
         {draft.kind === "metric" ? (
           <div>
@@ -146,7 +158,7 @@ export const RuleForm = ({
                       value={draft.metric}
                       onChange={(e) => update({ metric: e.target.value as AlertMetric })}
                     >
-                      {(Object.keys(METRIC_LABEL) as AlertMetric[]).map((m) => (
+                      {metrics.map((m) => (
                         <option key={m} value={m}>
                           {METRIC_LABEL[m]}
                         </option>

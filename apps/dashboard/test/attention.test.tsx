@@ -113,6 +113,8 @@ it("watches an issue that reaches active subscribers", () => {
     ["watch", "TypeError is reaching 27 active subscribers", "Open issue", "#/apps/demo/errors/i1"],
   ]);
   expect(rows({ issues: [issue()], payers: [payer("i1", 0)] })).toEqual([]);
+  // Without revenue nobody can count subscribers, so the issue is worth watching for its users.
+  expect(rows({ issues: [issue()], payers: "unused" }).map(([level]) => level)).toEqual(["watch"]);
 });
 
 it("watches revenue at risk and says why", () => {

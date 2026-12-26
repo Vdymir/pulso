@@ -268,6 +268,13 @@
   padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
+/* Fewer traces when no app on screen uses analytics, revenue or either. */
+.apps[data-metrics="1"] > li {
+  grid-template-columns: minmax(130px, 1.1fr) minmax(0, 5fr) 148px;
+}
+.apps[data-metrics="0"] > li {
+  grid-template-columns: minmax(130px, 1fr) 148px;
+}
 .app-name,
 .app-stability,
 .app-metric > :first-child {
@@ -330,9 +337,14 @@
   }
 }
 @media (max-width: 900px) {
-  .apps > li {
+  .apps > li,
+  .apps[data-metrics="1"] > li,
+  .apps[data-metrics="0"] > li {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 16px;
+  }
+  .app-gap {
+    display: none;
   }
   .app-name,
   .app-stability {

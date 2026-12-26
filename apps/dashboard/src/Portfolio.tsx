@@ -1,6 +1,6 @@
 import "./styles/decide.css";
-import { useMemo, useState } from "react";
-import type { Portfolio as PortfolioData, ReportRun } from "./api.ts";
+import { type ReactNode, useMemo, useState } from "react";
+import type { Module, Portfolio as PortfolioData, ReportRun } from "./api.ts";
 import { attention, portfolioAttention, rankAttention } from "./attention.ts";
 import { Attention } from "./attention.tsx";
 import { type Column, DataTable, Health } from "./charts.tsx";
@@ -16,7 +16,7 @@ import { Change, Loading, PageHead, Period, Readings, Section, useCompared } fro
 import { useAccess } from "./session.tsx";
 import { PortfolioShell } from "./shell.tsx";
 import type { ReleaseHealth } from "./tabs/Releases.tsx";
-import { active, addUp, type App, type Day, Metric, netChange, roundUp, Stability, whole } from "./portfolio/metrics.tsx";
+import { active, addUp, type App, type Day, Metric, netChange, roundUp, Stability, uses, whole } from "./portfolio/metrics.tsx";
 import { useEach } from "./portfolio/use-each.ts";
 import { NewApp } from "./portfolio/NewApp.tsx";
 
@@ -34,25 +34,32 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
   const [all, setAll] = useState(false);
   // The days on screen, which lag behind the range while a new one loads. Everything extra follows them.
   const days = apps[0]?.daily.length ?? 0;
-  const ranked = [...apps].sort((a, b) => b.netRevenue - a.netRevenue);
+  const net = (a: App) => (uses(a, "revenue") ? a.netRevenue : 0);
+  const ranked = [...apps].sort((a, b) => net(b) - net(a));
   const shown = all ? ranked : ranked.slice(0, FIRST);
-  const incidents = useExtra(incidentsPath(days), isPage);
+  /** Whether any app shows what a module measures: a column nobody fills only takes room. */
+  const any = (module: Module, among = apps) => among.some((a) => uses(a, module));
+  const errors = any("errors");
+  const rated = (a: App) => uses(a, "errors") && (uses(a, "analytics") || a.crashFreeSessions !== null);
+  const incidents = useExtra(errors ? incidentsPath(days) : null, isPage);
   const longer = useExtra(`/api/portfolio?days=${daysToCompare(days)}`, isPortfolio).data;
 
   const key = (kind: string, a: App) => `${kind}:${a.id}:${days}`;
   const answers = useEach(
     incidents.settled
       ? [
-          ...shown.map((a) => ({ key: key("health", a), path: `/api/apps/${a.id}/release-health?days=${days}` })),
-          ...shown.map((a) => ({
-            key: key("users", a),
-            path: `/api/apps/${a.id}/reports/preview`,
-            body: {
-              range: { type: "absolute", ...completeDays(days) },
-              filters: { platforms: [], appVersions: [] },
-              widgets: [{ id: "active_users", type: "kpi", metric: "active_users" }],
-            },
-          })),
+          ...shown.filter(rated).map((a) => ({ key: key("health", a), path: `/api/apps/${a.id}/release-health?days=${days}` })),
+          ...shown
+            .filter((a) => uses(a, "analytics"))
+            .map((a) => ({
+              key: key("users", a),
+              path: `/api/apps/${a.id}/reports/preview`,
+              body: {
+                range: { type: "absolute", ...completeDays(days) },
+                filters: { platforms: [], appVersions: [] },
+                widgets: [{ id: "active_users", type: "kpi", metric: "active_users" }],
+              },
+            })),
         ]
       : [],
   );
@@ -89,28 +96,27 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
       })),
     ),
   ]);
-  const open = apps.reduce((sum, a) => sum + a.openIssues, 0);
+  const open = apps.reduce((sum, a) => sum + (uses(a, "errors") ? a.openIssues : 0), 0);
   const listed = items.slice(0, 5).filter((item) => item.id.startsWith("issue-")).length;
-  const checking = !incidents.settled || shown.some((a) => !(key("health", a) in answers));
+  const checking = !incidents.settled || shown.some((a) => rated(a) && !(key("health", a) in answers));
 
   // ── Files and table: the same as always, in the order of the server
   const range = spanOf(apps[0]?.daily ?? []);
   const merged = (apps[0]?.daily ?? []).map((d, i) => ({ day: d.day, at: i }));
-  const count = (key: string, label: string, value: (a: App) => number): Column<App> => ({
-    key,
-    label,
-    num: true,
-    render: (a) => int(value(a)),
-    value,
-  });
-  const amount = (key: string, label: string, value: (a: App) => number | null): Column<App> => ({
-    key,
-    label,
-    num: true,
-    render: (a) => money(value(a)),
-    csvLabel: usdHeader(label),
-    value,
-  });
+  /** A column for the apps that use a module: empty in the others, and gone when none does. */
+  const figure = (
+    module: Module,
+    column: Omit<Column<App>, "render" | "value">,
+    value: (a: App) => number | null,
+    render: (n: number | null) => ReactNode,
+  ): Column<App>[] => {
+    const read = (a: App) => (uses(a, module) ? value(a) : null);
+    return any(module) ? [{ ...column, render: (a) => render(read(a)), value: read }] : [];
+  };
+  const count = (module: Module, key: string, label: string, value: (a: App) => number) =>
+    figure(module, { key, label, num: true }, value, int);
+  const amount = (key: string, label: string, value: (a: App) => number | null) =>
+    figure("revenue", { key, label, num: true, csvLabel: usdHeader(label) }, value, money);
   const appColumns: Column<App>[] = [
     {
       key: "name",
@@ -122,44 +128,57 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
       ),
       value: (a) => a.name,
     },
-    count("au", tr("Active users", "Usuarios activos"), (a) => a.activeUsers),
-    count("mau", "MAU", (a) => a.mau),
-    amount("rev", tr("Net revenue", "Ingresos netos"), (a) => a.netRevenue),
-    amount("mrr", "MRR", (a) => a.mrr),
-    count("subs", tr("Subscriptions", "Suscripciones"), (a) => a.activeSubscriptions),
-    amount("arpu", "ARPU", (a) => a.arpu),
-    {
-      key: "cf",
-      label: tr("Crash-free sessions", "Sesiones sin fallos"),
-      render: (a) => <Health value={a.crashFreeSessions} />,
-      csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
-      value: (a) => a.crashFreeSessions,
-    },
-    count("iss", tr("Open issues", "Incidencias abiertas"), (a) => a.openIssues),
-    count("fb", tr("New feedback", "Feedback nuevo"), (a) => a.newFeedback),
+    ...count("analytics", "au", tr("Active users", "Usuarios activos"), (a) => a.activeUsers),
+    ...count("analytics", "mau", "MAU", (a) => a.mau),
+    ...amount("rev", tr("Net revenue", "Ingresos netos"), (a) => a.netRevenue),
+    ...amount("mrr", "MRR", (a) => a.mrr),
+    ...count("revenue", "subs", tr("Subscriptions", "Suscripciones"), (a) => a.activeSubscriptions),
+    ...amount("arpu", "ARPU", (a) => a.arpu),
+    ...figure(
+      "errors",
+      {
+        key: "cf",
+        label: tr("Crash-free sessions", "Sesiones sin fallos"),
+        csvLabel: ratioHeader(tr("Crash-free sessions", "Sesiones sin fallos")),
+      },
+      (a) => a.crashFreeSessions,
+      (n) => <Health value={n} />,
+    ),
+    ...count("errors", "iss", tr("Open issues", "Incidencias abiertas"), (a) => a.openIssues),
+    ...count("feedback", "fb", tr("New feedback", "Feedback nuevo"), (a) => a.newFeedback),
   ];
   type Row = (typeof merged)[number];
-  const perApp = (value: (d: Day | undefined) => number, header: (name: string) => string): Column<Row>[] => [
+  const perApp = (module: Module, value: (d: Day | undefined) => number, header: (name: string) => string): Column<Row>[] => [
     { key: "day", label: tr("Day", "Día"), render: (r) => r.day, value: (r) => r.day },
-    ...apps.slice(0, FIRST).map((a): Column<Row> => ({
-      key: a.id,
-      label: a.name,
-      render: (r) => value(a.daily[r.at]),
-      csvLabel: header(a.name),
-      value: (r) => value(a.daily[r.at]),
-    })),
+    ...apps
+      .filter((a) => uses(a, module))
+      .slice(0, FIRST)
+      .map((a): Column<Row> => ({
+        key: a.id,
+        label: a.name,
+        render: (r) => value(a.daily[r.at]),
+        csvLabel: header(a.name),
+        value: (r) => value(a.daily[r.at]),
+      })),
   ];
   const file = { range, disabled: loading };
 
-  const most = (value: (d: Day) => number) => roundUp(Math.max(0, ...shown.flatMap((a) => a.daily.map(value))));
-  const usersMax = most((d) => d.users);
-  const netMax = most(netOf);
+  const most = (module: Module, value: (d: Day) => number) =>
+    roundUp(Math.max(0, ...shown.filter((a) => uses(a, module)).flatMap((a) => a.daily.map(value))));
+  const usersMax = most("analytics", (d) => d.users);
+  const netMax = most("revenue", netOf);
+  // An app leaves a gap where another one has a figure, so that the columns stay aligned.
+  const columns = { users: any("analytics", shown), revenue: any("revenue", shown), stability: shown.some(rated) };
+  const scale = [
+    columns.users && tr(`${int(usersMax)} users`, `${int(usersMax)} usuarios`),
+    columns.revenue && whole(netMax),
+  ].filter(Boolean);
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       <Attention
         items={items}
         pending={checking}
-        incomplete={incidents.failed || shown.some((a) => answers[key("health", a)] === null)}
+        incomplete={incidents.failed || shown.some((a) => rated(a) && answers[key("health", a)] === null)}
         note={
           listed > 0 &&
           tr(
@@ -168,53 +187,74 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
           )
         }
         tools={
-          <button
-            type="button"
-            onClick={() => {
-              const section = document.getElementById("incidents");
-              section?.scrollIntoView({ block: "start" });
-              section?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-            }}
-          >
-            {tr("See all incidents", "Ver todas las incidencias")}
-          </button>
+          errors && (
+            <button
+              type="button"
+              onClick={() => {
+                const section = document.getElementById("incidents");
+                section?.scrollIntoView({ block: "start" });
+                section?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+              }}
+            >
+              {tr("See all incidents", "Ver todas las incidencias")}
+            </button>
+          )
         }
       />
 
-      <Section
-        className="lead-fit"
-        title={tr("All apps", "Todas las apps")}
-        note={
-          apps.length > 1
-            ? tr(`${apps.length} apps, with their active users added up`, `${apps.length} apps, con sus usuarios activos sumados`)
-            : counted(apps.length, "app", "apps")
-        }
-      >
-        <Readings
-          lead
-          items={[
-            {
-              label: tr("Net revenue", "Ingresos netos"),
-              value: money(totals.netRevenue),
-              change: before.total && <Change now={before.total.now} before={before.total.before} days={days} />,
-              note: before.total ? (
-                <span aria-hidden="true">{tr(`on the ${days} days before`, `respecto a los ${days} días anteriores`)}</span>
-              ) : (
-                tr(`in ${days} days`, `en ${days} días`)
-              ),
-            },
-            { label: tr("MRR now", "MRR ahora"), value: moneyCompact(totals.mrr) },
-            {
-              label: tr(`Active users in ${days} days`, `Usuarios activos en ${days} días`),
-              value: compact(totals.activeUsers),
-            },
-            {
-              label: tr("Active subscriptions now", "Suscripciones activas ahora"),
-              value: compact(totals.activeSubscriptions),
-            },
-          ]}
-        />
-      </Section>
+      {(any("analytics") || any("revenue")) && (
+        <Section
+          className="lead-fit"
+          title={tr("All apps", "Todas las apps")}
+          note={
+            apps.length > 1 && any("analytics")
+              ? tr(
+                  `${apps.length} apps, with their active users added up`,
+                  `${apps.length} apps, con sus usuarios activos sumados`,
+                )
+              : counted(apps.length, "app", "apps")
+          }
+        >
+          <Readings
+            lead
+            items={[
+              ...(any("revenue")
+                ? [
+                    {
+                      label: tr("Net revenue", "Ingresos netos"),
+                      value: money(totals.netRevenue),
+                      change: before.total && <Change now={before.total.now} before={before.total.before} days={days} />,
+                      note: before.total ? (
+                        <span aria-hidden="true">
+                          {tr(`on the ${days} days before`, `respecto a los ${days} días anteriores`)}
+                        </span>
+                      ) : (
+                        tr(`in ${days} days`, `en ${days} días`)
+                      ),
+                    },
+                    { label: tr("MRR now", "MRR ahora"), value: moneyCompact(totals.mrr) },
+                  ]
+                : []),
+              ...(any("analytics")
+                ? [
+                    {
+                      label: tr(`Active users in ${days} days`, `Usuarios activos en ${days} días`),
+                      value: compact(totals.activeUsers),
+                    },
+                  ]
+                : []),
+              ...(any("revenue")
+                ? [
+                    {
+                      label: tr("Active subscriptions now", "Suscripciones activas ahora"),
+                      value: compact(totals.activeSubscriptions),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </Section>
+      )}
 
       <CsvScope value="portfolio">
         <Section
@@ -223,27 +263,32 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
           tools={
             <CsvMenu>
               <CsvButton report="apps" title="Apps" columns={appColumns} rows={apps} {...file} />
-              <CsvButton
-                report="revenue-by-app"
-                title={tr("Net revenue by app", "Ingresos netos por app")}
-                columns={perApp((d) => (d ? netOf(d) : 0), usdHeader)}
-                rows={merged}
-                {...file}
-              />
-              <CsvButton
-                report="users-by-app"
-                title={tr("Active users by app", "Usuarios activos por app")}
-                columns={perApp(
-                  (d) => d?.users ?? 0,
-                  (name) => name,
-                )}
-                rows={merged}
-                {...file}
-              />
+              {any("revenue") && (
+                <CsvButton
+                  report="revenue-by-app"
+                  title={tr("Net revenue by app", "Ingresos netos por app")}
+                  columns={perApp("revenue", (d) => (d ? netOf(d) : 0), usdHeader)}
+                  rows={merged}
+                  {...file}
+                />
+              )}
+              {any("analytics") && (
+                <CsvButton
+                  report="users-by-app"
+                  title={tr("Active users by app", "Usuarios activos por app")}
+                  columns={perApp(
+                    "analytics",
+                    (d) => d?.users ?? 0,
+                    (name) => name,
+                  )}
+                  rows={merged}
+                  {...file}
+                />
+              )}
             </CsvMenu>
           }
         >
-          <ul className="apps">
+          <ul className="apps" data-metrics={Number(columns.users) + Number(columns.revenue)}>
             {shown.map((a) => {
               const users = usersChange(a);
               const revenue = before.byApp.get(a.id)?.net;
@@ -253,35 +298,47 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
                     <a className="go" href={`#/apps/${a.id}/overview`}>
                       {a.name}
                     </a>
-                    <span className="sub">
-                      {counted(a.openIssues, tr("open issue", "incidencia abierta"), tr("open issues", "incidencias abiertas"))}
-                    </span>
-                    <span className="sub">
-                      {tr(`${int(a.newFeedback)} new feedback`, `${int(a.newFeedback)} de feedback nuevo`)}
-                    </span>
+                    {uses(a, "errors") && (
+                      <span className="sub">
+                        {counted(a.openIssues, tr("open issue", "incidencia abierta"), tr("open issues", "incidencias abiertas"))}
+                      </span>
+                    )}
+                    {uses(a, "feedback") && (
+                      <span className="sub">
+                        {tr(`${int(a.newFeedback)} new feedback`, `${int(a.newFeedback)} de feedback nuevo`)}
+                      </span>
+                    )}
                   </div>
-                  <Metric
-                    name={tr("Active users", "Usuarios activos")}
-                    app={a.name}
-                    reading={compact(a.activeUsers)}
-                    change={users && <Change now={users.now} before={users.before} days={days} />}
-                    daily={a.daily}
-                    value={(d) => d.users}
-                    max={usersMax}
-                    format={int}
-                  />
-                  <Metric
-                    name={tr("Net revenue", "Ingresos netos")}
-                    app={a.name}
-                    reading={moneyCompact(a.netRevenue)}
-                    change={revenue && <Change now={revenue.now} before={revenue.before} days={days} />}
-                    daily={a.daily}
-                    value={netOf}
-                    max={netMax}
-                    format={money}
-                    bars
-                  />
-                  <Stability app={a} health={healthOf(a)} days={days} />
+                  {!uses(a, "analytics") ? (
+                    columns.users && <div className="app-gap" />
+                  ) : (
+                    <Metric
+                      name={tr("Active users", "Usuarios activos")}
+                      app={a.name}
+                      reading={compact(a.activeUsers)}
+                      change={users && <Change now={users.now} before={users.before} days={days} />}
+                      daily={a.daily}
+                      value={(d) => d.users}
+                      max={usersMax}
+                      format={int}
+                    />
+                  )}
+                  {!uses(a, "revenue") ? (
+                    columns.revenue && <div className="app-gap" />
+                  ) : (
+                    <Metric
+                      name={tr("Net revenue", "Ingresos netos")}
+                      app={a.name}
+                      reading={moneyCompact(a.netRevenue)}
+                      change={revenue && <Change now={revenue.now} before={revenue.before} days={days} />}
+                      daily={a.daily}
+                      value={netOf}
+                      max={netMax}
+                      format={money}
+                      bars
+                    />
+                  )}
+                  {rated(a) && <Stability app={a} health={healthOf(a)} days={days} />}
                 </li>
               );
             })}
@@ -291,16 +348,18 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
               {tr(`Show all ${ranked.length}`, `Ver las ${ranked.length}`)}
             </button>
           )}
-          <p className="sub apps-scale">
-            {tr(
-              `Traces share one scale, so the same height means the same amount in every app: up to ${int(usersMax)} users and ${whole(netMax)} a day.`,
-              `Los trazos comparten escala: la misma altura es la misma cantidad en todas las apps, hasta ${int(usersMax)} usuarios y ${whole(netMax)} al día.`,
-            )}
-          </p>
+          {scale.length > 0 && (
+            <p className="sub apps-scale">
+              {tr(
+                `Traces share one scale, so the same height means the same amount in every app: up to ${scale.join(" and ")} a day.`,
+                `Los trazos comparten escala: la misma altura es la misma cantidad en todas las apps, hasta ${scale.join(" y ")} al día.`,
+              )}
+            </p>
+          )}
         </Section>
       </CsvScope>
 
-      <IncidentCenter key={days} id="incidents" days={days} first={incidents} />
+      {errors && <IncidentCenter key={days} id="incidents" days={days} first={incidents} />}
     </div>
   );
 };

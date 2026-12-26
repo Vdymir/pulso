@@ -59,7 +59,7 @@ Los cambios y «Enviar ahora» quedan en el registro como `digest.create`, `dige
 
 ## Webhooks de resúmenes
 
-Un resumen usa el mismo sobre y la misma firma que las alertas, con `kind` `digest`. `facts` lleva las cifras; `value`, `previous` y `change` son null cuando no se conocen, y `netRevenue` no aparece sin datos de RevenueCat:
+Un resumen usa el mismo sobre y la misma firma que las alertas, con `kind` `digest`. `facts` lleva las cifras; `value`, `previous` y `change` son null cuando no se conocen, y `netRevenue` no aparece sin datos de RevenueCat. Tampoco aparecen las cifras de un [módulo](modules.es.md) que la app no usa, y sus listas van vacías:
 
 ```json
 {

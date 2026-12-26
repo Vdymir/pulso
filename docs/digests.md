@@ -59,7 +59,7 @@ Changes and "Send now" are audited as `digest.create`, `digest.update`, `digest.
 
 ## Digest webhooks
 
-A digest uses the same envelope and signature as alerts, with `kind` `digest`. `facts` holds the numbers; `value`, `previous` and `change` are null when unknown, and `netRevenue` is absent without RevenueCat data:
+A digest uses the same envelope and signature as alerts, with `kind` `digest`. `facts` holds the numbers; `value`, `previous` and `change` are null when unknown, and `netRevenue` is absent without RevenueCat data. The figures of a [module](modules.md) that the app does not use are absent too, and its top lists are empty:
 
 ```json
 {

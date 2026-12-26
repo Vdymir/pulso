@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 
-/** Apply the access list before grouping or paging so even page counts stay scoped. */
+/** Apps that hide errors have no incidents. Apply the access list before grouping or paging so even page counts stay scoped. */
 export function incidents(
   db: DB,
   allowed: readonly string[] | null,
@@ -17,6 +17,7 @@ export function incidents(
     FROM apps a JOIN errors e ON e.app_id=a.id
     JOIN issues i ON i.id=e.issue_id AND i.app_id=a.id
     WHERE e.ts BETWEEN ? AND ? AND i.status IN ('open','regressed')
+      AND (a.modules IS NULL OR EXISTS (SELECT 1 FROM json_each(a.modules) WHERE value='errors'))
       AND (? IS NULL OR a.id IN (SELECT value FROM json_each(?)))
       AND (? != 'regressed' OR i.status='regressed')
     GROUP BY a.id, i.id
