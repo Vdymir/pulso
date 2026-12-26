@@ -1,0 +1,103 @@
+.versus {
+  margin-top: 0;
+}
+.versus :is(th, td) {
+  padding-block: 18px;
+  text-align: left;
+  vertical-align: top;
+}
+.versus thead th {
+  padding-block: 7px;
+}
+.versus tbody th {
+  width: 21%;
+  font-size: 20px;
+  line-height: 26px;
+}
+.versus td {
+  width: 42%;
+}
+.versus td:last-child {
+  width: 37%;
+  color: var(--ink-2);
+}
+.weight {
+  display: grid;
+  grid-template-columns: 21% minmax(0, 1fr);
+  margin-top: 44px;
+}
+.weight dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  padding: 7px 0;
+}
+.weight dt {
+  font-weight: 560;
+}
+.weight dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  align-items: center;
+  gap: 12px;
+}
+.weight i {
+  min-width: 4px;
+  height: 18px;
+  background: var(--ghost);
+}
+.weight .ours i {
+  background: var(--trace);
+}
+.weight dd > :last-child {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.weight .ours dd > :last-child {
+  color: var(--ink);
+  font-weight: 560;
+}
+.weight .note {
+  grid-column: 2;
+  max-width: 80ch;
+}
+
+@media (max-width: 900px) {
+  .versus thead {
+    display: none;
+  }
+  .versus :is(tr, th, td) {
+    display: block;
+    width: auto !important;
+  }
+  .versus tr {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .versus tr:first-child {
+    border-top: 1px solid var(--rule);
+  }
+  .versus tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .versus td {
+    margin-top: 4px;
+  }
+  .versus td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ink);
+    font-weight: 560;
+  }
+  .weight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 32px;
+  }
+  .weight .note {
+    grid-column: 1;
+  }
+  .weight dd {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

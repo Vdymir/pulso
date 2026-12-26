@@ -2,13 +2,19 @@
 import "./tokens.css";
 import "./fonts.css";
 import "./home.css";
+import "./film.css";
+import "./play.css";
+import "./compare.css";
 import Attention from "./Attention.astro";
 import Band from "./Band.astro";
+import Compare from "./Compare.astro";
 import Crash from "./Crash.astro";
+import Film from "./Film.astro";
 import Footer from "./Footer.astro";
 import HomeHead from "./HomeHead.astro";
 import Interval from "./Interval.astro";
 import Mark from "./Mark.astro";
+import Play from "./Play.astro";
 import Questions from "./Questions.astro";
 import Recorder from "./Recorder.astro";
 import SharedHead from "./SharedHead.astro";
@@ -46,28 +52,17 @@ const paywall = [
   },
 ];
 
-// The event name starts at the same column in every row, so each call is split around it.
-const calls = [
-  ["JavaScript", "pulso.track(", '"workout_completed"', ", { minutes: 32 });"],
-  ["Swift", "await pulso.track(", '"workout_completed"', ', ["minutes": 32])'],
-  ["Kotlin", "pulso.track(", '"workout_completed"', ', mapOf("minutes" to 32))'],
-  ["Flutter", "pulso.track(", "'workout_completed'", ", {'minutes': 32});"],
-  ["Kotlin Multiplatform", "pulso.track(", '"workout_completed"', ', buildJsonObject { put("minutes", 32) })'],
-];
 const facts = [
-  [t("Runs with", "Se ejecuta con"), t("Docker Compose, or Bun", "Docker Compose o Bun")],
-  [t("Stores data in", "Guarda los datos en"), t("One SQLite database on your disk", "Una base de datos SQLite en tu disco")],
+  [t("To run", "Para ejecutarlo"), t("One container, or Bun", "Un contenedor, o Bun")],
+  [t("To back up", "Para respaldarlo"), t("One SQLite database on your disk", "Una base de datos SQLite en tu disco")],
+  [t("For all your apps", "Para todas tus apps"), t("One server, with no seats or event plans", "Un servidor, sin asientos ni planes por eventos")],
   [
-    t("Consent", "Consentimiento"),
-    t("Separate switches for analytics, crashes and performance", "Por separado para analítica, errores y rendimiento"),
+    t("While you sleep", "Mientras duermes"),
+    t("Alerts and digests by Slack, Discord or email", "Alertas y resúmenes por Slack, Discord o correo"),
   ],
   [
-    t("Retention", "Conservación"),
-    t("From 7 days to forever, set for each kind of data", "De 7 días a siempre, según el tipo de dato"),
-  ],
-  [
-    t("One user’s data", "Datos de una persona"),
-    t("Export it or erase it from their page", "Se exportan o se borran desde su página"),
+    t("For your users", "Para tus usuarios"),
+    t("Separate consent for analytics, crashes and speed", "Consentimiento aparte para analítica, errores y rendimiento"),
   ],
   [t("License", "Licencia"), "MIT"],
 ];
@@ -117,7 +112,8 @@ const inside: [string, string[]][] = [
       <div class="wrap">
         <a class="brand" href="#top" translate="no"><Mark />Pulso</a>
         <nav aria-label={t("Main", "Principal")}>
-          <a class="wide" href="#tour">{t("Tour", "Recorrido")}</a>
+          <a class="wide" href="#try">{t("Try it", "Pruébalo")}</a>
+          <a class="wide" href="#compare">{t("Compare", "Comparar")}</a>
           <a href={docs}>{t("Docs", "Guías")}</a>
           <a class="wide" href="#agents">{t("AI agents", "Agentes de IA")}</a>
           <a href={repo}>GitHub</a>
@@ -130,13 +126,13 @@ const inside: [string, string[]][] = [
     </header>
     <main id="content" tabindex="-1">
       <section class="wrap hero">
-        <h1>{t("See what each release did to your apps", "Mira qué cambió en tus apps con cada versión")}</h1>
+        <h1>{t("One open source tool instead of four", "Cuatro herramientas en una, y open source")}</h1>
         <div>
           <p>
             {
               t(
-                "Pulso puts usage, crashes and subscription revenue on one timeline, for every app you ship. It runs on your own server.",
-                "Pulso reúne el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo. Y funciona en tu propio servidor.",
+                "The alternative to Google Analytics, Sentry, PostHog and Expo Observe, built for solo devs. Every app you ship, on one timeline, on your own server.",
+                "La alternativa a Google Analytics, Sentry, PostHog y Expo Observe, hecha para solo devs. Todas tus apps en una línea de tiempo y en tu propio servidor.",
               )
             }
           </p>
@@ -146,17 +142,25 @@ const inside: [string, string[]][] = [
           </p>
         </div>
       </section>
-      <figure class="wrap scope">
-        <Recorder es={es} />
-        <figcaption>
-          {
-            t(
-              "FitTrack is one of three simulated apps in the demo. Release 3.2.0 starts crashing on Nov 16. The crashes fade as people move to 3.2.1. Point at the chart, or use the arrow keys, to read each day.",
-              "FitTrack es una de las tres apps simuladas de la demo. La versión 3.2.0 empieza a fallar el 16 de noviembre. Los cierres desaparecen a medida que la gente pasa a la 3.2.1. Pasa el cursor por el gráfico o usa las flechas del teclado para ver cada día.",
-            )
-          }
-        </figcaption>
-      </figure>
+      <Film es={es} />
+
+      <Play es={es} docs={docs} />
+
+      <Compare es={es} docs={docs} />
+
+      <Band wide title={t("See what each release did to your apps", "Mira qué cambió en tus apps con cada versión")}>
+        <figure>
+          <Recorder es={es} />
+          <figcaption>
+              {
+                t(
+                  "FitTrack is one of three simulated apps in the demo. Release 3.2.0 starts crashing on Nov 16. The crashes fade as people move to 3.2.1. Point at the chart, or use the arrow keys, to read each day.",
+                  "FitTrack es una de las tres apps simuladas de la demo. La versión 3.2.0 empieza a fallar el 16 de noviembre. Los cierres desaparecen a medida que la gente pasa a la 3.2.1. Pasa el cursor por el gráfico o usa las flechas del teclado para ver cada día.",
+                )
+              }
+          </figcaption>
+        </figure>
+      </Band>
 
       <Attention es={es} docs={docs} />
 
@@ -208,37 +212,11 @@ const inside: [string, string[]][] = [
       </Band>
 
       <Band
-        id="platforms"
-        wide
-        title={t("Send the same event from every platform", "Envía el mismo evento desde cualquier plataforma")}
+        title={t("Small enough to run alone", "Tan pequeño que basta una persona")}
         text={[
           t(
-            "One protocol, five SDKs. They queue events offline, retry delivery and respect the same consent switches.",
-            "Un protocolo y cinco SDK. Guardan los eventos sin conexión, reintentan el envío y respetan las mismas opciones de consentimiento.",
-          ),
-        ]}
-        link={{ label: t("Choose your SDK", "Elegir SDK"), href: docs + "platforms/" }}
-      >
-        <dl class="calls" translate="no">
-          {
-            calls.map(([platform, before, name, after]) => (
-              <div>
-                <dt>{platform}</dt>
-                <dd>
-                  <code><span>{before}</span><b>{name}</b>{after}</code>
-                </dd>
-              </div>
-            ))
-          }
-        </dl>
-      </Band>
-
-      <Band
-        title={t("Your server, your data", "Tu servidor, tus datos")}
-        text={[
-          t(
-            "Pulso is one server and one SQLite file. You decide what it collects, how long it keeps it and who can see it.",
-            "Pulso es un servidor y un archivo SQLite. Tú decides qué recoge, cuánto tiempo lo guarda y quién puede verlo.",
+            "You write the app, answer the reviews and pay the bills. Pulso is one server and one file, so it does not become another job.",
+            "Tú escribes la app, respondes las reseñas y pagas las facturas. Pulso es un servidor y un archivo, para que no se convierta en otro trabajo.",
           ),
         ]}
         link={{ label: t("Deploy with Docker", "Desplegar con Docker"), href: docs + "deploy/" }}

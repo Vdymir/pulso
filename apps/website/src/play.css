@@ -1,0 +1,287 @@
+/* The sample app and the strip that records it. */
+.sample {
+  --step: 46px;
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: 56px;
+  align-items: center;
+}
+.phone {
+  position: relative;
+  height: 540px;
+  padding: 44px 20px 24px;
+  border: 9px solid light-dark(#17201b, #050706);
+  border-radius: 40px;
+  background: var(--raised);
+  box-shadow: var(--float);
+}
+.phone::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 74px;
+  height: 20px;
+  border-radius: 10px;
+  background: light-dark(#17201b, #050706);
+  transform: translateX(-50%);
+}
+.sample .screen {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+}
+.sample[data-screen="home"] .home,
+.sample[data-screen="plans"] .plans,
+.sample[data-screen="closed"] .closed {
+  display: flex;
+}
+.sample[data-screen="closed"] .phone {
+  background: light-dark(#17201b, #050706);
+}
+.app {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.today {
+  font: 620 27px/31px var(--sans);
+  font-stretch: 94%;
+  letter-spacing: -0.015em;
+}
+.minutes {
+  margin-top: 14px;
+  color: var(--ink-2);
+}
+.minutes strong {
+  color: var(--ink);
+  font: 560 52px/54px var(--sans);
+  font-stretch: 90%;
+  letter-spacing: -0.02em;
+}
+.week {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 60px;
+  margin: 12px 0 20px;
+  border-bottom: 1px solid var(--control);
+}
+.week i {
+  flex: 1;
+  background: var(--ghost);
+  opacity: 0.45;
+}
+.week .now {
+  background: var(--trace);
+  opacity: 1;
+}
+.sample .button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+.risky {
+  border-color: transparent;
+  color: var(--critical);
+}
+.price {
+  flex: 1;
+  margin-top: 10px;
+  color: var(--ink-2);
+}
+.closed {
+  justify-content: center;
+  color: #e9efea;
+  text-align: center;
+}
+.closed .button {
+  margin-top: 18px;
+  border-color: #69766e;
+  color: #e9efea;
+}
+.closed .button:hover {
+  background: #1c211e;
+}
+
+/* Every tap moves the paper one step on the five lanes at once. */
+.lanes {
+  border-top: 1px solid var(--ink);
+}
+.lanes li {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: 82px;
+  border-bottom: 1px solid var(--rule);
+}
+.lanes .val {
+  font-size: 24px;
+  line-height: 28px;
+}
+.lanes .sub {
+  padding-right: 12px;
+  font-size: 13px;
+  line-height: 17px;
+}
+.lane {
+  position: relative;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    270deg,
+    transparent 0 calc(var(--step) - 1px),
+    var(--grid) calc(var(--step) - 1px) var(--step)
+  );
+}
+.was {
+  position: absolute;
+  top: 7px;
+  left: 6px;
+  padding-inline: 4px;
+  background: var(--sheet);
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.tick {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  width: 14px;
+  height: 26px;
+  background: var(--trace);
+  font-style: normal;
+  transform: translateX(calc(var(--age) * var(--step) * -1));
+}
+[data-lane="errors"] .tick {
+  background: var(--critical);
+}
+.tick b {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  background: var(--sheet);
+  font: 500 13px/20px var(--mono);
+  white-space: nowrap;
+}
+.tick[data-old] b {
+  right: auto;
+  left: 0;
+}
+/* Only the last mark of a lane keeps its name. */
+.tick:not(:last-child) b {
+  display: none;
+}
+.call {
+  margin-top: 20px;
+  background: var(--well);
+  border-radius: var(--r-2);
+}
+.langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding: 4px 16px 0;
+}
+.langs button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 520 14px/20px var(--sans);
+  cursor: pointer;
+}
+.langs [aria-pressed="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.call pre {
+  min-height: 58px;
+  padding: 10px 16px 4px;
+  white-space: pre-wrap;
+}
+.call code {
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.before {
+  min-height: 34px;
+  padding: 0 16px 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tick {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: write 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .week .now {
+    transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes write {
+    from {
+      clip-path: inset(100% -300px 0 -300px);
+    }
+    to {
+      clip-path: inset(-60px -300px 0 -300px);
+    }
+  }
+}
+@media (max-width: 900px) {
+  /* The phone rises from the strip, so both fit on one screen. */
+  .sample {
+    --step: 32px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .phone {
+    width: 290px;
+    height: 348px;
+    margin-inline: auto;
+    padding-bottom: 14px;
+    border-bottom: 0;
+    border-radius: 40px 40px 0 0;
+  }
+  .minutes {
+    margin-top: 2px;
+  }
+  .minutes strong {
+    font-size: 36px;
+    line-height: 38px;
+  }
+  .week {
+    min-height: 0;
+    margin: 4px 0 6px;
+  }
+  .lanes li {
+    grid-template-columns: 116px minmax(0, 1fr);
+    min-height: 66px;
+  }
+  .lanes .lab {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0;
+  }
+  .was {
+    top: 2px;
+  }
+  .tick {
+    height: 20px;
+  }
+  .tick b {
+    bottom: 21px;
+  }
+}
+@media (forced-colors: active) {
+  .tick,
+  .week i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

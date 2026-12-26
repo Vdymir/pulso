@@ -4,12 +4,12 @@ import { socialImage } from "./social";
 const { es, repo } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
 const title = t(
-  "Pulso: self-hosted app analytics and crash reporting",
-  "Pulso: analítica y errores de tus apps en tu servidor",
+  "Pulso: open source app analytics and crash reporting for solo devs",
+  "Pulso: analítica y errores open source para solo devs",
 );
 const description = t(
-  "See usage, crashes and subscription revenue for all your apps on one timeline, on your own server.",
-  "Mira el uso, los errores y los ingresos por suscripciones de tus apps en una sola línea de tiempo, en tu servidor.",
+  "The open source alternative to Google Analytics, Sentry, PostHog and Expo Observe. Usage, crashes, speed and revenue on your own server.",
+  "La alternativa open source a Google Analytics, Sentry, PostHog y Expo Observe. Uso, errores, velocidad e ingresos en tu propio servidor.",
 );
 const home = new URL("/", Astro.site);
 const spanish = new URL("/es/", Astro.site);

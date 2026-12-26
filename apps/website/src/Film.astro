@@ -1,0 +1,177 @@
+---
+// The product film and its timeline. Each chapter is one question and the tool people usually open to answer it.
+// The film shows the real dashboard with the demo data; it has no text of its own, so everything to read is here.
+import { chapters, duration, films, stills } from "./film";
+const { es } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const lang = es ? "es" : "en";
+const still = stills[lang];
+const instead = (tool: string) => t(`Instead of ${tool}`, `En lugar de ${tool}`);
+const labels = {
+  usage: [t("What are people doing?", "¿Qué hace la gente?"), instead("Google Analytics")],
+  crash: [t("What is broken?", "¿Qué falla?"), instead("Sentry")],
+  product: [t("Which idea works?", "¿Qué idea funciona?"), instead("PostHog")],
+  speed: [t("Is it fast?", "¿Va rápida?"), instead("Expo Observe")],
+  revenue: [t("What earns money?", "¿Qué genera ingresos?"), t("With RevenueCat", "Con RevenueCat")],
+} as const;
+const script = { duration, films: films[lang], names: chapters.map(({ id, at }) => ({ at, name: labels[id][0] })) };
+const intro = chapters[0]!.at;
+const columns = [
+  intro,
+  ...chapters.map(({ at }, index) => +((chapters[index + 1]?.at ?? duration) - at).toFixed(1)),
+];
+---
+
+<figure class="wrap film" data-film={JSON.stringify(script)}>
+  <div class="stage">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset={still.tall.dark} />
+      <source media="(max-width: 700px)" srcset={still.tall.light} />
+      <source media="(prefers-color-scheme: dark)" srcset={still.wide.dark} />
+      <img
+        src={still.wide.light}
+        width="1920"
+        height="1000"
+        fetchpriority="high"
+        alt={
+          t(
+            "Four windows, for analytics, errors, experiments and performance, fly into one laptop that runs Pulso.",
+            "Cuatro ventanas, de analítica, errores, experimentos y rendimiento, entran en un solo portátil con Pulso.",
+          )
+        }
+      />
+    </picture>
+    <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+  </div>
+  <div class="reel" style={`--columns:${columns.map((seconds) => `${seconds}fr`).join(" ")}`}>
+    <input
+      type="range"
+      min="0"
+      max={duration}
+      step="0.05"
+      value="0"
+      aria-label={t("Position in the film", "Posición en el vídeo")}
+      disabled
+    />
+    <button class="toggle" type="button" data-play={t("Play", "Reproducir")} data-pause={t("Pause", "Pausar")} disabled>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path class="play" d="M4 2.2v11.6L13.6 8z"></path>
+        <path class="pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"></path>
+      </svg>
+      <span>{t("Play", "Reproducir")}</span>
+    </button>
+    {
+      chapters.map(({ id, at }) => (
+        <button class="chapter" type="button" data-at={at} disabled>
+          <b>{labels[id][0]}</b>
+          <span>{labels[id][1]}</span>
+        </button>
+      ))
+    }
+  </div>
+</figure>
+
+<script>
+  interface Data {
+    duration: number;
+    films: Record<"wide" | "tall", Record<"light" | "dark", string>>;
+    names: { at: number; name: string }[];
+  }
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const tall = matchMedia("(max-width: 700px)");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  for (const figure of document.querySelectorAll<HTMLElement>("[data-film]")) {
+    const { duration, films, names } = JSON.parse(figure.dataset.film!) as Data;
+    const video = figure.querySelector("video")!;
+    const range = figure.querySelector("input")!;
+    const toggle = figure.querySelector<HTMLButtonElement>(".toggle")!;
+    const chapters = [...figure.querySelectorAll<HTMLButtonElement>(".chapter")];
+    // The person decides with the button. Until then it plays by itself, except for those who asked for less motion or data.
+    const saves = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    let wanted = !still.matches && !saves;
+    let visible = false;
+    let dragging = false;
+    let source = "";
+
+    const paint = (time: number) => {
+      range.value = String(time);
+      range.style.setProperty("--done", `${(time / duration) * 100}%`);
+      const index = names.findLastIndex(({ at }) => time >= at - 0.05);
+      range.setAttribute("aria-valuetext", `${Math.floor(time)} s${index < 0 ? "" : `, ${names[index]!.name}`}`);
+      chapters.forEach((chapter, i) => {
+        if (i === index) chapter.setAttribute("aria-current", "step");
+        else chapter.removeAttribute("aria-current");
+      });
+    };
+
+    /** The host does not answer range requests, so the film arrives whole and every seek is instant. */
+    const load = async () => {
+      const url = films[tall.matches ? "tall" : "wide"][dark.matches ? "dark" : "light"];
+      if (url === source) return;
+      source = url;
+      const response = await fetch(url).catch(() => null);
+      if (!response?.ok) return void (source = "");
+      const blob = await response.blob();
+      if (url !== source) return;
+      const time = Number(range.value);
+      URL.revokeObjectURL(video.src);
+      video.src = URL.createObjectURL(blob);
+      video.currentTime = time;
+    };
+    const update = () => {
+      if (wanted && visible && !dragging) void load().then(() => (wanted && visible && !dragging ? video.play() : undefined))?.catch(() => {});
+      else video.pause();
+      toggle.querySelector("span")!.textContent = wanted ? toggle.dataset.pause! : toggle.dataset.play!;
+      toggle.toggleAttribute("data-playing", wanted);
+    };
+    const seek = async (time: number) => {
+      paint(time);
+      await load();
+      video.currentTime = time;
+    };
+
+    video.addEventListener("seeked", () => figure.toggleAttribute("data-ready", true));
+    video.addEventListener("playing", () => {
+      figure.toggleAttribute("data-ready", true);
+      const tick = () => {
+        if (video.paused) return;
+        if (!dragging) paint(video.currentTime);
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    range.addEventListener("input", () => void seek(Number(range.value)));
+    range.addEventListener("pointerdown", () => {
+      dragging = true;
+      update();
+    });
+    for (const end of ["pointerup", "pointercancel"])
+      range.addEventListener(end, () => {
+        dragging = false;
+        update();
+      });
+    toggle.addEventListener("click", () => {
+      wanted = !wanted;
+      update();
+    });
+    chapters.forEach((chapter) =>
+      chapter.addEventListener("click", () => {
+        // With reduced motion a chapter shows a still from the middle of it, where its answer is on screen.
+        const at = Number(chapter.dataset.at);
+        const stage = figure.querySelector(".stage")!;
+        if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ behavior: still.matches ? "auto" : "smooth" });
+        if (!still.matches) wanted = true;
+        void seek(still.matches && !wanted ? at + 3.4 : at).then(update);
+      }),
+    );
+    for (const query of [dark, tall]) query.addEventListener("change", () => source && void load().then(update));
+    new IntersectionObserver(([entry]) => {
+      visible = entry!.isIntersecting;
+      update();
+    }, { threshold: 0.2 }).observe(figure);
+
+    for (const control of [range, toggle, ...chapters]) control.disabled = false;
+    paint(0);
+  }
+</script>

@@ -1,0 +1,101 @@
+---
+// What each tool is usually opened for, where that lives in Pulso and what Pulso does not do.
+// The requirements of the others are the minimums in their own documentation, read on 2026-12-26.
+import Band from "./Band.astro";
+const { es, docs } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const tools = [
+  {
+    name: "Google Analytics",
+    pulso: t(
+      "Events, screens, funnels, paths, retention and campaigns",
+      "Eventos, pantallas, embudos, rutas, retención y campañas",
+    ),
+    keep: t("You run Google Ads and need its audiences", "Haces campañas en Google Ads y necesitas sus audiencias"),
+  },
+  {
+    name: "Sentry",
+    pulso: t(
+      "Crashes, errors, ANRs, release health, readable stacks and traces",
+      "Cierres, errores, ANR, salud de cada versión, trazas legibles y rendimiento",
+    ),
+    keep: t("You need session replay, profiling or a backend SDK beyond Node.js", "Necesitas grabar sesiones, perfiles de CPU o un SDK de servidor que no sea Node.js"),
+  },
+  {
+    name: "PostHog",
+    pulso: t("Feature flags, experiments with guardrails, cohorts and in-app surveys", "Feature flags, experimentos con métricas de protección, cohortes y encuestas"),
+    keep: t("You need session replay or a data warehouse", "Necesitas grabar sesiones o un almacén de datos"),
+  },
+  {
+    name: "Expo Observe",
+    pulso: t(
+      "App start, screen loads and requests, by release and over-the-air update",
+      "Arranque, carga de pantallas y peticiones, por versión y por actualización OTA",
+    ),
+    keep: t("You need frame rates, battery and thermal state, or tvOS", "Necesitas fotogramas por segundo, batería y temperatura, o tvOS"),
+  },
+];
+const memory: [string, number, string, string?][] = [
+  ["Pulso", 0.15, t("150 MB measured with the demo open", "150 MB medidos con la demo abierta")],
+  ["PostHog", 16, t("16 GB, 4 vCPU", "16 GB, 4 vCPU"), "https://posthog.com/docs/self-host"],
+  ["Sentry", 16, t("16 GB plus 16 GB of swap, 4 cores", "16 GB más 16 GB de swap, 4 núcleos"), "https://develop.sentry.dev/self-hosted/"],
+];
+---
+
+<Band
+  id="compare"
+  wide
+  title={t("What it replaces, and what it doesn’t", "Qué sustituye y qué no")}
+  text={[
+    t(
+      "Pulso covers what a solo dev opens those four tools for. It does not copy every feature, so check the last column before you switch.",
+      "Pulso cubre aquello para lo que un solo dev abre esas cuatro herramientas. No copia todas sus funciones: mira la última columna antes de cambiarte.",
+    ),
+  ]}
+  link={{ label: t("See everything it records", "Ver todo lo que registra"), href: docs + "reference/sdk/" }}
+>
+  <table class="versus">
+    <thead>
+      <tr>
+        <th scope="col">{t("If you use", "Si usas")}</th>
+        <th scope="col">{t("Pulso gives you", "Pulso te da")}</th>
+        <th scope="col">{t("Keep it if", "Quédate con ella si")}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        tools.map(({ name, pulso, keep }) => (
+          <tr>
+            <th scope="row">{name}</th>
+            <td>{pulso}</td>
+            <td data-label={t("Keep it if", "Quédate con ella si")}>{keep}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <div class="weight">
+    <h3>{t("Memory to run it yourself", "Memoria para alojarla tú")}</h3>
+    <dl>
+      {
+        memory.map(([name, size, label, href]) => (
+          <div class:list={{ ours: !href }}>
+            <dt>{name}</dt>
+            <dd>
+              <i style={`width:${((size / 16) * 100).toFixed(1)}%`} />
+              {href ? <a href={href}>{label}</a> : <span>{label}</span>}
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="note">
+      {
+        t(
+          "PostHog and Sentry: the minimums in their self-hosting guides, December 2026. Pulso: our server on a Mac with 60 days of three simulated apps. All names belong to their owners, and none of them is affiliated with Pulso.",
+          "PostHog y Sentry: los mínimos de sus guías para alojarlas, diciembre de 2026. Pulso: nuestro servidor en un Mac con 60 días de tres apps simuladas. Los nombres son de sus propietarios, sin relación con Pulso.",
+        )
+      }
+    </p>
+  </div>
+</Band>

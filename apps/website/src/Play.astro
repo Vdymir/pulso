@@ -1,0 +1,229 @@
+---
+// A small app to tap, and what Pulso records on each tap. It is a simulation in the page: nothing is sent.
+import { platforms, snippets } from "./play";
+const { es, docs } = Astro.props;
+const t = (en: string, spanish: string) => (es ? spanish : en);
+const lanes = [
+  { id: "usage", name: t("Usage", "Uso"), sub: "Google Analytics", value: "1", note: t("event", "evento"), mark: "app_opened" },
+  { id: "errors", name: t("Crashes", "Cierres"), sub: "Sentry", value: "0", note: t("in this session", "en esta sesión") },
+  { id: "tests", name: t("Experiments", "Experimentos"), sub: "PostHog", value: "—", note: t("not seen yet", "sin ver aún") },
+  { id: "speed", name: t("App start", "Arranque"), sub: "Expo Observe", value: t("1.31 s", "1,31 s"), note: t("this launch", "este arranque"), mark: "app.start" },
+  { id: "money", name: t("Revenue", "Ingresos"), sub: "RevenueCat", value: t("$0.00", "0,00 US$"), note: t("from you", "de tu parte") },
+];
+const words = {
+  event: t("event", "evento"),
+  events: t("events", "eventos"),
+  variant: t("your variant", "tu variante"),
+  before: t("Before the crash: ", "Antes del cierre: "),
+  recorded: t("Recorded: ", "Registrado: "),
+  locale: es ? "es" : "en",
+};
+---
+
+<section id="try" class="wrap band wide" tabindex="-1">
+  <div class="txt">
+    <h2>{t("Tap the app and watch what Pulso records", "Toca la app y mira qué registra Pulso")}</h2>
+    <div class="lead">
+      <p>
+        {
+          t(
+            "One SDK sends everything to one timeline, so a crash sits right next to the taps that led to it. Finish a workout, look at the plans, then break it.",
+            "Un solo SDK lo envía todo a la misma línea de tiempo, así que cada cierre queda junto a los toques que lo provocaron. Termina un entrenamiento, mira los planes y luego rómpela.",
+          )
+        }
+      </p>
+      <p><a href={docs + "platforms/"}>{t("Choose your SDK", "Elegir SDK")}</a></p>
+    </div>
+  </div>
+  <div class="sample" data-sample={JSON.stringify({ words, snippets })} data-screen="home">
+    <div class="phone" role="group" aria-label={t("Sample app", "App de ejemplo")}>
+      <div class="screen home">
+        <p class="app">FitTrack</p>
+        <p class="today">{t("Today", "Hoy")}</p>
+        <p class="minutes"><strong data-minutes>0</strong> min</p>
+        <div class="week" aria-hidden="true">
+          {[18, 32, 0, 24, 40, 28].map((minutes) => <i style={`height:${minutes * 2}%`} />)}
+          <i class="now" style="height:0%"></i>
+        </div>
+        <button class="button primary" type="button" data-do="workout" disabled>{t("Finish workout", "Terminar entrenamiento")}</button>
+        <button class="button" type="button" data-do="paywall" disabled>{t("See Pro plans", "Ver planes Pro")}</button>
+        <button class="button risky" type="button" data-do="crash" disabled>{t("Open Progress (it crashes)", "Abrir Progreso (falla)")}</button>
+      </div>
+      <div class="screen plans">
+        <p class="app">FitTrack Pro</p>
+        <p class="today" data-offer data-control={t("Go Pro", "Pásate a Pro")} data-v2={t("Train without limits", "Entrena sin límites")}></p>
+        <p class="price">{t("$7.99 a month", "7,99 US$ al mes")}</p>
+        <button class="button primary" type="button" data-do="buy" disabled>{t("Subscribe", "Suscribirme")}</button>
+        <button class="button" type="button" data-do="back" disabled>{t("Not now", "Ahora no")}</button>
+      </div>
+      <div class="screen closed">
+        <p>{t("FitTrack closed unexpectedly", "FitTrack se cerró de forma inesperada")}</p>
+        <button class="button" type="button" data-do="open" disabled>{t("Open it again", "Volver a abrirla")}</button>
+      </div>
+    </div>
+    <div class="strip">
+      <ul class="lanes">
+        {
+          lanes.map(({ id, name, sub, value, note, mark }) => (
+            <li data-lane={id}>
+              <div class="lab">
+                <span class="name">{name}</span>
+                <span class="val">{value}</span>
+                <span class="sub">{note}</span>
+              </div>
+              <div class="lane">
+                <span class="was">{sub}</span>
+                {mark && <i class="tick" style="--age:0"><b>{mark}</b></i>}
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="call">
+        <div class="langs" role="group" aria-label="SDK">
+          {
+            platforms.map(({ id, name }, index) => (
+              <button type="button" data-lang={id} aria-pressed={String(index === 0)} disabled>
+                {name}
+              </button>
+            ))
+          }
+        </div>
+        <pre translate="no"><code>{snippets.open.js}</code></pre>
+        <p class="before"></p>
+      </div>
+      <p class="hidden" role="status"></p>
+      <p class="note">
+        {
+          t(
+            "A simulation in this page: nothing is sent. Each row names the tool it stands in for. With your app, sales come from RevenueCat’s webhook.",
+            "Es una simulación en esta página: no se envía nada. Cada fila nombra la herramienta a la que sustituye. En tu app, las ventas llegan por el webhook de RevenueCat.",
+          )
+        }
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import type { Action, Platform } from "./play";
+  type Lane = "usage" | "errors" | "tests" | "speed" | "money";
+  interface Data {
+    words: Record<"event" | "events" | "variant" | "before" | "recorded" | "locale", string>;
+    snippets: Record<Action, Record<Platform, string>>;
+  }
+  const root = document.querySelector<HTMLElement>("[data-sample]")!;
+  const { words, snippets } = JSON.parse(root.dataset.sample!) as Data;
+  const usd = new Intl.NumberFormat(words.locale, { style: "currency", currency: "USD" });
+  const seconds = new Intl.NumberFormat(words.locale, { minimumFractionDigits: 2 });
+  const code = root.querySelector("code")!;
+  const before = root.querySelector(".before")!;
+  const status = root.querySelector("[role=status]")!;
+  const minutes = root.querySelector<HTMLElement>("[data-minutes]")!;
+  const offer = root.querySelector<HTMLElement>("[data-offer]")!;
+  const KEEP = 20;
+  const STEP = () => parseFloat(getComputedStyle(root).getPropertyValue("--step"));
+  const starts = [1.31, 1.24, 1.38, 1.27];
+
+  // Half of the people see each variant, and the same person always sees the same one.
+  const variant = Math.random() < 0.5 ? "control" : "v2";
+  offer.textContent = offer.dataset[variant]!;
+  let platform: Platform = "js";
+  let action: Action = "open";
+  let launches = 1;
+  let events = 1;
+  let crashes = 0;
+  let trained = 0;
+  let revenue = 0;
+  let steps = ["app_opened"];
+
+  const lane = (id: Lane) => root.querySelector<HTMLElement>(`[data-lane=${id}]`)!;
+  const read = (id: Lane, value: string, note?: string) => {
+    lane(id).querySelector(".val")!.textContent = value;
+    if (note) lane(id).querySelector(".sub")!.textContent = note;
+  };
+  /** Moves the paper one step and writes on every lane at the same place. */
+  const record = (marks: [Lane, string][]) => {
+    for (const tick of root.querySelectorAll<HTMLElement>(".tick")) {
+      const age = Number(tick.style.getPropertyValue("--age")) + 1;
+      if (age > KEEP) tick.remove();
+      else {
+        tick.style.setProperty("--age", String(age));
+        // Past the middle, the name goes to the right of its mark, where there is room.
+        tick.toggleAttribute("data-old", age * STEP() > tick.parentElement!.clientWidth / 2);
+      }
+    }
+    for (const [id, label] of marks) {
+      const tick = document.createElement("i");
+      tick.className = "tick";
+      tick.style.setProperty("--age", "0");
+      const name = document.createElement("b");
+      name.textContent = label;
+      tick.append(name);
+      lane(id).querySelector(".lane")!.append(tick);
+      if (id === "usage") {
+        events++;
+        steps = [...steps, label].slice(-3);
+      }
+    }
+    read("usage", String(events), events === 1 ? words.event : words.events);
+    status.textContent = words.recorded + marks.map(([, label]) => label).join(", ");
+  };
+  const show = () => {
+    code.textContent = snippets[action][platform];
+    before.textContent = action === "crash" ? words.before + steps.join(" → ") : "";
+  };
+  const go = (screen: string) => {
+    root.dataset.screen = screen;
+    // The button that had the focus is gone, so the next screen takes it.
+    root.querySelector<HTMLElement>(`.${screen} button`)?.focus({ preventScroll: true });
+  };
+
+  const actions: Record<string, () => void> = {
+    open() {
+      const start = starts[launches++ % starts.length]!;
+      steps = [];
+      record([["usage", "app_opened"], ["speed", "app.start"]]);
+      read("speed", `${seconds.format(start)} s`);
+      action = "open";
+      go("home");
+    },
+    workout() {
+      trained += 8;
+      minutes.textContent = String(trained);
+      root.querySelector<HTMLElement>(".week .now")!.style.height = `${Math.min(100, trained * 2)}%`;
+      record([["usage", "workout_completed"]]);
+      action = "workout";
+    },
+    paywall() {
+      record([["usage", "paywall_viewed"], ["tests", variant]]);
+      read("tests", variant, words.variant);
+      action = "paywall";
+      go("plans");
+    },
+    buy() {
+      revenue += 7.99;
+      record([["money", "INITIAL_PURCHASE"]]);
+      read("money", usd.format(revenue));
+      action = "buy";
+      go("home");
+    },
+    back: () => go("home"),
+    crash() {
+      record([["errors", "RangeError"]]);
+      read("errors", String(++crashes), "useProgressChart");
+      action = "crash";
+      go("closed");
+    },
+  };
+  for (const button of root.querySelectorAll<HTMLButtonElement>("button")) {
+    button.disabled = false;
+    button.addEventListener("click", () => {
+      if (button.dataset.lang) {
+        platform = button.dataset.lang as Platform;
+        for (const other of root.querySelectorAll("[data-lang]")) other.setAttribute("aria-pressed", String(other === button));
+      } else actions[button.dataset.do!]!();
+      show();
+    });
+  }
+</script>

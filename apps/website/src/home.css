@@ -185,7 +185,7 @@ a {
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   align-items: end;
   gap: 24px 64px;
-  padding: 72px 0 44px;
+  padding: 52px 0 12px;
 }
 h1 {
   font: 620 68px/68px var(--sans);
@@ -204,9 +204,6 @@ h1 {
   gap: 10px;
   max-width: none;
   margin-top: 20px;
-}
-.scope {
-  border-top: 1px solid var(--ink);
 }
 figcaption {
   max-width: 88ch;
@@ -653,35 +650,6 @@ figcaption {
   top: 0;
 }
 
-/* The same call in every SDK, lined up on the event name */
-.calls > div {
-  display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
-  align-items: baseline;
-  padding: 15px 0;
-  border-top: 1px solid var(--rule);
-}
-.calls > div:last-child {
-  border-bottom: 1px solid var(--rule);
-}
-.calls dt {
-  font-weight: 560;
-}
-.calls code {
-  font-size: 16px;
-  line-height: 26px;
-  overflow-wrap: anywhere;
-}
-.calls span {
-  display: inline-block;
-  min-width: 18ch;
-  text-align: right;
-}
-.calls b {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 /* Facts */
 .facts {
   display: grid;
@@ -921,12 +889,6 @@ footer {
   .index {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .calls > div {
-    grid-template-columns: 172px minmax(0, 1fr);
-  }
-  .calls code {
-    font-size: 14px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -959,7 +921,7 @@ footer {
     grid-template-columns: minmax(0, 1fr);
   }
   .hero {
-    padding: 40px 0 32px;
+    padding: 36px 0 8px;
   }
   .band {
     gap: 24px;
@@ -1044,14 +1006,6 @@ footer {
   .figure strong {
     font-size: 40px;
     line-height: 44px;
-  }
-  .calls > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 13px 0;
-  }
-  .calls span {
-    display: inline;
   }
   blockquote {
     font-size: 24px;
