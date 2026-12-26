@@ -1,4 +1,5 @@
 import { locale, tr, decimal } from "./locale.ts";
+import { clock, preference } from "./preferences.ts";
 const usd = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const usdCompact = new Intl.NumberFormat(locale, {
   style: "currency",
@@ -30,7 +31,12 @@ export const seconds = (s: number | null | undefined) => {
   return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`;
 };
 export const date = (ts: number | null | undefined) =>
-  ts ? new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "—";
+  ts ? new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", ...clock() }) : "—";
+/** An hour of the day from 0 to 23, such as "15:00", or "3:00 PM" for people who chose 12 hours. */
+export const hourOfDay = (hour: number) =>
+  preference("hours") === "12"
+    ? new Date(2000, 0, 1, hour).toLocaleTimeString(locale, { timeStyle: "short", ...clock() })
+    : `${String(hour).padStart(2, "0")}:00`;
 export const shortDay = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`);
   return d.toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });

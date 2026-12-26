@@ -392,7 +392,10 @@ a.go:hover {
   white-space: nowrap;
 }
 .cohort [style*="--heat"] {
-  --heat-fill: color-mix(in srgb, var(--trace) calc(6% + 30% * var(--heat)), var(--sheet));
+  --heat-fill: light-dark(
+    color-mix(in srgb, var(--trace) calc(6% + 30% * var(--heat)), var(--sheet)),
+    color-mix(in srgb, var(--trace) calc(8% + 38% * var(--heat)), var(--sheet))
+  );
 }
 .cohort :is(th, td):first-child {
   position: sticky;

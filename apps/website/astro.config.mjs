@@ -5,6 +5,8 @@ syncGuides();
 // The code themes keep their own token colours. Our background is set here too, so contrast is corrected against it.
 const codeBackgrounds = { "github-light": "#eef2ed", "github-dark": "#191e1b" };
 export default defineConfig({
+  // Rewrites `light-dark()` in tokens.css for browsers that do not know it yet, as the dashboard build does.
+  vite: { build: { cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"] } },
   site: process.env.SITE_URL || "https://pulso.vdymirlabs.com",
   devToolbar: { enabled: false },
   integrations: [

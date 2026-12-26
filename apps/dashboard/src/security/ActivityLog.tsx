@@ -9,6 +9,7 @@ import { Loading, Section } from "../section.tsx";
 import { describeEntry, str, word } from "./describe-entry.ts";
 import { fullDate } from "./text.ts";
 import { CATEGORIES, useAuditFeed } from "./use-audit-feed.ts";
+import { clock } from "../preferences.ts";
 
 const ACTOR_KINDS: Record<string, string> = {
   owner: tr("admin token", "token de administrador"),
@@ -50,7 +51,9 @@ const Entry = ({ entry, appName }: { entry: AuditEntry; appName: (id: string) =>
   return (
     <div className="set-entry">
       <time className="sub" dateTime={new Date(entry.at).toISOString()} title={fullDate(entry.at)}>
-        {Date.now() - entry.at < DAY ? ago(entry.at) : new Date(entry.at).toLocaleTimeString(locale, { timeStyle: "short" })}
+        {Date.now() - entry.at < DAY
+          ? ago(entry.at)
+          : new Date(entry.at).toLocaleTimeString(locale, { timeStyle: "short", ...clock() })}
         <span className="visually-hidden">, {fullDate(entry.at)}</span>
       </time>
       <p className="audit-text">

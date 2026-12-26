@@ -1,12 +1,7 @@
-/* Themes, motion, forced colors and narrow screens. Last, so that it wins. */
+/* Motion, forced colors and narrow screens. Last, so that it wins. */
 
-/* ───────── Themes, motion and forced colors ───────── */
+/* ───────── Motion and forced colors ───────── */
 
-@media (prefers-color-scheme: dark) {
-  .cohort [style*="--heat"] {
-    --heat-fill: color-mix(in srgb, var(--trace) calc(8% + 38% * var(--heat)), var(--sheet));
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   button,
   .btn,

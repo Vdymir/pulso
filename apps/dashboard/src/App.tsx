@@ -2,15 +2,48 @@ import { tr } from "./locale.ts";
 import { Activity } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AccessScreen } from "./Access.tsx";
-import { api, onUnauthorized, type Principal, restoreSession } from "./api.ts";
+import { api, type AppInfo, onUnauthorized, type Principal, restoreSession } from "./api.ts";
 import { AppView } from "./AppView.tsx";
 import { replaceHash, useHash } from "./hooks.ts";
 import { AcceptInvite } from "./Invite.tsx";
 import { Portfolio } from "./Portfolio.tsx";
+import { PreferencesScreen } from "./Preferences.tsx";
+import { rememberApp, startApp } from "./preferences.ts";
 import { SecurityScreen } from "./Security.tsx";
 import { AccessProvider } from "./session.tsx";
 import { AccountContext, PortfolioShell } from "./shell.tsx";
 import { SignIn } from "./SignIn.tsx";
+
+const Boot = () => (
+  <div className="boot" role="status">
+    <Activity size={28} aria-hidden="true" />
+    <span className="visually-hidden">{tr("Loading…", "Cargando…")}</span>
+  </div>
+);
+
+/**
+ * Opens the chosen start page once, and only when the address names no page: the portfolio itself is "#/", so its links
+ * and a reload keep working. True while it finds out whether the app is still there.
+ */
+const useStartPage = (signedIn: boolean) => {
+  const [app, setApp] = useState(() => (window.location.hash === "" ? startApp() : null));
+  useEffect(() => {
+    if (!app || !signedIn) return;
+    let live = true;
+    api<AppInfo[]>("/api/apps")
+      .then((apps) => {
+        if (live && window.location.hash === "" && apps.some(({ id }) => id === app))
+          replaceHash(`/apps/${encodeURIComponent(app)}/overview`);
+      })
+      // The portfolio opens and explains what is wrong.
+      .catch(() => {})
+      .finally(() => live && setApp(null));
+    return () => {
+      live = false;
+    };
+  }, [app, signedIn]);
+  return app !== null && signedIn;
+};
 
 export const App = () => {
   /** undefined while the session is being restored, null when signed out. */
@@ -48,12 +81,18 @@ export const App = () => {
     };
   }, []);
 
+  const starting = useStartPage(!!principal);
+
   const signedIn = (p: Principal) => {
     setNotice(null);
     setPrincipal(p);
   };
 
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const openApp = principal && parts[0] === "apps" ? parts[1] : undefined;
+  useEffect(() => {
+    if (openApp) rememberApp(openApp);
+  }, [openApp]);
   if (parts[0] === "invite" && parts[1])
     return (
       <AcceptInvite
@@ -66,13 +105,7 @@ export const App = () => {
         }}
       />
     );
-  if (principal === undefined)
-    return (
-      <div className="boot" role="status">
-        <Activity size={28} aria-hidden="true" />
-        <span className="visually-hidden">{tr("Loading…", "Cargando…")}</span>
-      </div>
-    );
+  if (principal === undefined || starting) return <Boot />;
   if (!principal) return <SignIn notice={notice} onSignedIn={signedIn} />;
 
   const signOut = async () => {
@@ -108,6 +141,10 @@ export const App = () => {
         ) : parts[0] === "security" ? (
           <PortfolioShell current={parts[1] === "activity" || parts[1] === "system" ? `security/${parts[1]}` : "security"}>
             <SecurityScreen view={parts[1]} sub={parts.slice(2)} />
+          </PortfolioShell>
+        ) : parts[0] === "preferences" ? (
+          <PortfolioShell current="preferences">
+            <PreferencesScreen />
           </PortfolioShell>
         ) : (
           <Portfolio />
