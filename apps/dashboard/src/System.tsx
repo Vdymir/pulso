@@ -7,6 +7,7 @@ import { useApi } from "./hooks.ts";
 import { LevelBadge, levelOf } from "./level.tsx";
 import { decimal, locale, tr } from "./locale.ts";
 import { Facts, Loading, Readings, Section } from "./section.tsx";
+import { clock } from "./preferences.ts";
 
 const DOCS = tr(
   "https://pulso.vdymirlabs.com/docs/deploy/#health-and-system-status",
@@ -140,7 +141,7 @@ const Figures = ({ report }: { report: SystemReport }) => {
           {
             label: tr("Running since", "En marcha desde"),
             value: started.toLocaleDateString(locale, { dateStyle: "medium" }),
-            note: started.toLocaleTimeString(locale, { timeStyle: "short" }),
+            note: started.toLocaleTimeString(locale, { timeStyle: "short", ...clock() }),
           },
           { label: tr("Database", "Base de datos"), value: size(database.sizeBytes) },
           { label: tr("Free disk", "Disco libre"), value: size(database.diskFreeBytes), note: diskHint(database) },

@@ -1,0 +1,89 @@
+/* A chosen mode wins over the system: it decides which half of every `light-dark()` pair is used. */
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+/*
+ * The themes besides the default one of tokens.css. They change the surfaces, inks and accent, and the color of a single
+ * trace. They never touch the alert colors, which must mean the same everywhere, nor --s1 to --s8, so that a platform or a
+ * version keeps its color. `test/themes.test.ts` checks the contrast of every pair.
+ */
+[data-theme="ocean"] {
+  --sheet: light-dark(#fafcfe, #12161b);
+  --rail: light-dark(#ebf2f8, #0c1013);
+  --raised: light-dark(#ffffff, #1b2025);
+  --well: light-dark(#eef5fb, #181d22);
+  --ink: light-dark(#151f27, #e7eef5);
+  --ink-2: light-dark(#4a5865, #a6b3c0);
+  --ink-3: light-dark(#5f6d7a, #8796a4);
+  --rule: light-dark(#d5dfe8, #283037);
+  --rule-soft: light-dark(#e4ebf2, #21272d);
+  --control: light-dark(#7c8a97, #667481);
+  --ghost: light-dark(#8191a0, #6a7885);
+  --grid: light-dark(#e0e8f0, #212930);
+  --accent: light-dark(#1a5fa8, #82bbf2);
+  --accent-hover: light-dark(#154d89, #9ccaf6);
+  --accent-ink: light-dark(#ffffff, #0b1723);
+  --accent-wash: light-dark(#dbe8f6, #1a2f45);
+  --trace: light-dark(#1f6db5, #4a94dc);
+}
+[data-theme="ember"] {
+  --sheet: light-dark(#fdfbf9, #191511);
+  --rail: light-dark(#f6efea, #120e0c);
+  --raised: light-dark(#ffffff, #241e1a);
+  --well: light-dark(#f9f2ed, #211b17);
+  --ink: light-dark(#251c14, #f3ece6);
+  --ink-2: light-dark(#615348, #bcafa4);
+  --ink-3: light-dark(#76685d, #a09185);
+  --rule: light-dark(#e5dcd4, #352d27);
+  --rule-soft: light-dark(#f0e9e3, #2b2520);
+  --control: light-dark(#93857a, #7d6f64);
+  --ghost: light-dark(#9b8c7f, #817368);
+  --grid: light-dark(#eee5df, #2e2620);
+  --accent: light-dark(#a34416, #f29a62);
+  --accent-hover: light-dark(#863711, #f6b083);
+  --accent-ink: light-dark(#ffffff, #20120a);
+  --accent-wash: light-dark(#f6e4d8, #3a2518);
+  --trace: light-dark(#c25a1c, #e8743a);
+}
+[data-theme="iris"] {
+  --sheet: light-dark(#fcfbfe, #16151b);
+  --rail: light-dark(#f1eff7, #0f0e13);
+  --raised: light-dark(#ffffff, #201f25);
+  --well: light-dark(#f4f2fa, #1d1c22);
+  --ink: light-dark(#1e1c27, #edecf5);
+  --ink-2: light-dark(#575365, #b2afbf);
+  --ink-3: light-dark(#6c687a, #9591a3);
+  --rule: light-dark(#dedce8, #2f2e37);
+  --rule-soft: light-dark(#ebe9f2, #27252d);
+  --control: light-dark(#898597, #736f81);
+  --ghost: light-dark(#908c9f, #777385);
+  --grid: light-dark(#e7e5f0, #282730);
+  --accent: light-dark(#5f3fb8, #b8a6f7);
+  --accent-hover: light-dark(#4d3298, #cabcfa);
+  --accent-ink: light-dark(#ffffff, #151026);
+  --accent-wash: light-dark(#e8e2f8, #2b2446);
+  --trace: light-dark(#6a48c4, #9377e6);
+}
+[data-theme="graphite"] {
+  --sheet: light-dark(#fbfcfc, #151617);
+  --rail: light-dark(#f0f1f2, #0f0f10);
+  --raised: light-dark(#ffffff, #1f2021);
+  --well: light-dark(#f3f4f5, #1c1d1e);
+  --ink: light-dark(#1c1e1f, #ecedef);
+  --ink-2: light-dark(#545659, #b0b2b4);
+  --ink-3: light-dark(#696b6e, #929497);
+  --rule: light-dark(#dcdee0, #2e2f31);
+  --rule-soft: light-dark(#e9eaec, #252628);
+  --control: light-dark(#86888b, #707275);
+  --ghost: light-dark(#8d8f92, #747679);
+  --grid: light-dark(#e6e7e9, #27282a);
+  --accent: light-dark(#343b43, #d3d8dd);
+  --accent-hover: light-dark(#20262c, #e6e9ec);
+  --accent-ink: light-dark(#ffffff, #15181b);
+  --accent-wash: light-dark(#e4e7ea, #2a2f34);
+  --trace: light-dark(#4b545e, #a9b2bb);
+}

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pulso_sdk/pulso_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'launch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,9 @@ void main() {
           return http.Response(
               jsonEncode({'accepted': events.length, 'rejected': 0}), 200);
         }));
+    nativeLaunch({'processAgeMs': 5000.0, 'background': false});
     final sdk = await create(true);
+    nativeLaunch(null);
     sdk.identify('tester');
     sdk.setSuperProperties({'plan': 'pro'});
     sdk.screen('Home?token=private', {'password': 'hidden'});

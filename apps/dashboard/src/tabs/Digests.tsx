@@ -7,6 +7,8 @@ import { LevelIcon } from "../level.tsx";
 import { locale, tr } from "../locale.ts";
 import { Section } from "../section.tsx";
 import { Sentence, useFormFocus } from "./Settings.tsx";
+import { hourOfDay } from "../format.ts";
+import { clock } from "../preferences.ts";
 
 /** Same limits as `digestSchema` in apps/server/src/digests.ts. */
 const MAX_DESTINATIONS = 5;
@@ -24,11 +26,10 @@ const WEEKDAYS = [
 ];
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const time = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
 /** A short sentence describing when a digest is sent. */
 export const schedule = (d: Pick<Digest, "frequency" | "weekday" | "hour" | "timeZone">) => {
-  const when = `${time(d.hour)} (${d.timeZone})`;
+  const when = `${hourOfDay(d.hour)} (${d.timeZone})`;
   if (d.frequency === "daily") return tr(`Every day at ${when}`, `Cada día a las ${when}`);
   const day = WEEKDAYS[(d.weekday ?? 1) - 1] as string;
   return tr(`Every ${day} at ${when}`, `Cada ${day.toLowerCase()} a las ${when}`);
@@ -36,7 +37,7 @@ export const schedule = (d: Pick<Digest, "frequency" | "weekday" | "hour" | "tim
 
 /** The next send time on the clock of the digest's own time zone. */
 export const nextSend = (at: number, timeZone: string) =>
-  `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone })} (${timeZone})`;
+  `${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone, ...clock() })} (${timeZone})`;
 
 type Draft = {
   name: string;
@@ -211,7 +212,7 @@ const DigestForm = ({
                 >
                   {Array.from({ length: 24 }, (_, h) => (
                     <option key={h} value={h}>
-                      {time(h)}
+                      {hourOfDay(h)}
                     </option>
                   ))}
                 </select>

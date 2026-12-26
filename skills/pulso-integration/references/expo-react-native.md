@@ -64,7 +64,8 @@ export default function Layout() {
 
 `createExpoPulso` wires AsyncStorage, `AppState` (sessions + flush on background), app version/build,
 `expo-updates` IDs and NetInfo. `PulsoProvider` from `@vdymirlabs/pulso-expo` tracks screens from route
-templates (`/users/[id]`), `screen.duration`, and `app.start` on mount. Automatic events:
+templates (`/users/[id]`), `screen.duration`, and `app.start` on mount (from the start of the process when
+`@vdymirlabs/pulso-native` is installed, from the creation of the client otherwise). Automatic events:
 `first_open`, `app_open`, `connectivity_changed`. Do not also call `pulso.screen()` for the same
 routes (double counting). For the reserved lifecycle events of the other SDKs (`app_installed`,
 `app_updated`, `app_opened`, `app_backgrounded`), pass `autocapture: { lifecycle: true }` and set

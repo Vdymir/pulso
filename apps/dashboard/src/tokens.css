@@ -1,79 +1,48 @@
 :root {
   color-scheme: light dark;
-  --sheet: #fbfcfa;
-  --rail: #eef2ed;
-  --raised: #ffffff;
-  --well: #f1f5f0;
-  --ink: #17201b;
-  --ink-2: #4d5a52;
-  --ink-3: #626f67;
-  --rule: #d9e0d9;
-  --rule-soft: #e7ece7;
-  --control: #7f8c84;
-  --accent: #0b6b4a;
-  --accent-hover: #08573c;
-  --accent-ink: #ffffff;
-  --accent-wash: #dcebe2;
-  --critical: #b3271e;
-  --critical-wash: #fbe9e6;
-  --warning: #855400;
-  --warning-mark: #b87900;
-  --warning-wash: #fbf0d6;
-  --good: #1b6e45;
-  --trace: #0b7350;
-  --ghost: #869389;
-  --grid: #e3e9e3;
-  --release: #17201b;
+}
+/* Each color is a light and a dark one. `color-scheme` picks: the one of the system, unless a page sets another. */
+:root,
+[data-theme="pulso"] {
+  --sheet: light-dark(#fbfcfa, #131714);
+  --rail: light-dark(#eef2ed, #0d100e);
+  --raised: light-dark(#ffffff, #1c211e);
+  --well: light-dark(#f1f5f0, #191e1b);
+  --ink: light-dark(#17201b, #e9efea);
+  --ink-2: light-dark(#4d5a52, #a9b5ad);
+  --ink-3: light-dark(#626f67, #8b988f);
+  --rule: light-dark(#d9e0d9, #2a312d);
+  --rule-soft: light-dark(#e7ece7, #222825);
+  --control: light-dark(#7f8c84, #69766e);
+  --accent: light-dark(#0b6b4a, #6fcfa4);
+  --accent-hover: light-dark(#08573c, #8adcb6);
+  --accent-ink: light-dark(#ffffff, #0d1a14);
+  --accent-wash: light-dark(#dcebe2, #1d3329);
+  --critical: light-dark(#b3271e, #ff9a8d);
+  --critical-wash: light-dark(#fbe9e6, #3a1c18);
+  --warning: light-dark(#855400, #e8b45a);
+  --warning-mark: light-dark(#b87900, #d99a2b);
+  --warning-wash: light-dark(#fbf0d6, #33270f);
+  --good: light-dark(#1b6e45, #7fcf9f);
+  --trace: light-dark(#0b7350, #35a97d);
+  --ghost: light-dark(#869389, #6d7a72);
+  --grid: light-dark(#e3e9e3, #232a26);
+  --release: var(--ink);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b786f' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
-  --s1: #0b7350;
-  --s2: #e0742c;
-  --s3: #3f6fd6;
-  --s4: #d05a9c;
-  --s5: #a97f00;
-  --s6: #7450c8;
-  --s7: #1a93ad;
-  --s8: #b5442f;
-  --float: 0 1px 2px rgb(23 32 27 / 0.08), 0 12px 32px -8px rgb(23 32 27 / 0.22);
+  --s1: light-dark(#0b7350, #35a97d);
+  --s2: light-dark(#e0742c, #dd7033);
+  --s3: light-dark(#3f6fd6, #5b8def);
+  --s4: light-dark(#d05a9c, #d3609f);
+  --s5: light-dark(#a97f00, #b98d1e);
+  --s6: light-dark(#7450c8, #9377e6);
+  --s7: light-dark(#1a93ad, #2a9fb5);
+  --s8: light-dark(#b5442f, #dc6258);
+  --float:
+    0 0 0 1px light-dark(transparent, var(--rule)), 0 1px 2px light-dark(rgb(23 32 27 / 0.08), transparent),
+    0 12px 36px -8px light-dark(rgb(23 32 27 / 0.22), rgb(0 0 0 / 0.7));
   --r-1: 3px;
   --r-2: 5px;
   --r-3: 8px;
   --sans: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --sheet: #131714;
-    --rail: #0d100e;
-    --raised: #1c211e;
-    --well: #191e1b;
-    --ink: #e9efea;
-    --ink-2: #a9b5ad;
-    --ink-3: #8b988f;
-    --rule: #2a312d;
-    --rule-soft: #222825;
-    --control: #69766e;
-    --accent: #6fcfa4;
-    --accent-hover: #8adcb6;
-    --accent-ink: #0d1a14;
-    --accent-wash: #1d3329;
-    --critical: #ff9a8d;
-    --critical-wash: #3a1c18;
-    --warning: #e8b45a;
-    --warning-mark: #d99a2b;
-    --warning-wash: #33270f;
-    --good: #7fcf9f;
-    --trace: #35a97d;
-    --ghost: #6d7a72;
-    --grid: #232a26;
-    --release: #e9efea;
-    --s1: #35a97d;
-    --s2: #dd7033;
-    --s3: #5b8def;
-    --s4: #d3609f;
-    --s5: #b98d1e;
-    --s6: #9377e6;
-    --s7: #2a9fb5;
-    --s8: #dc6258;
-    --float: 0 0 0 1px #2a312d, 0 16px 40px -8px rgb(0 0 0 / 0.7);
-  }
 }

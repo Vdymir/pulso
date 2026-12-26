@@ -52,6 +52,7 @@ class Pulso(
 
     internal val empty = buildJsonObject {}
     internal val launch = TimeSource.Monotonic.markNow()
+    internal var appLaunch = AppLaunch.current()
     // The pause a `Retry-After` asked for, in memory only. Tests replace the clock.
     internal var clock: TimeSource.WithComparableMarks = TimeSource.Monotonic
     internal var pausedUntil: ComparableTimeMark? = null
@@ -272,6 +273,7 @@ class Pulso(
         if (ms > 0) metric("screen.duration", ms, attrs = buildJsonObject { put("screen", safe) })
     }
 
+    /** Record `app.start` once. Create the client at launch: background starts are not recorded. */
     fun markAppReady() {
         if (!ready && enabled && performance) {
             ready = true

@@ -154,7 +154,7 @@ Después guarda el valor actual. Sin `app.version` no hay detección de instalac
 | `captureException(err, { fatal, tags, extra, fingerprint })` / `captureMessage`     | Errores                                                                                           |
 | `addBreadcrumb({ category, message, data })`                                        | Contexto para el próximo error                                                                    |
 | `startSpan(name).end()` / `measure(name, fn)` / `recordMetric(name, value, unit)`   | Rendimiento                                                                                       |
-| `markAppReady({ startedAt? })`                                                      | Tiempo de arranque (`app.start`)                                                                  |
+| `markAppReady({ startedAt? })`                                                      | Tiempo de arranque ([`app.start`](performance.es.md#arranque-de-la-app))                          |
 | `beginSpan(name, attrs?, parent?)` / `span.child(name)` / `startScreenLoad(screen)` | Spans en una traza W3C. Ver [rendimiento](performance.es.md)                                      |
 | `startRequest(method, url, parent?)`                                                | Mide una petición; añade `headers` y llama a `end(status)`                                        |
 | `sendFeedback` / `requestFeature` / `reportBug`                                     | Feedback; sin red queda en cola y devuelve `{ queued: true }`                                     |

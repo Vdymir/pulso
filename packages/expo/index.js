@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo";
 import { useSegments } from "expo-router";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
@@ -8,11 +9,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { createPulso, PulsoProvider as Provider } from "@vdymirlabs/pulso/react";
 
+/** What pulso-native knows about this launch. Null without it (Expo Go, web), or after a JavaScript reload. */
+function readLaunch() {
+  try {
+    return requireOptionalNativeModule("PulsoNative")?.readLaunch?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function createExpoPulso(options) {
   const { autoTrack = true, storage = AsyncStorage, ...config } = options;
   const enabled = (key) => autoTrack !== false && autoTrack[key] !== false;
   let current;
   const client = createPulso({
+    launch: readLaunch(),
     ...config,
     storage,
     appState: AppState,

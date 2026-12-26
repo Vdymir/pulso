@@ -1,6 +1,7 @@
 // Wording shared by the recommendations and the activity log.
 import { int } from "../format.ts";
 import { locale, tr } from "../locale.ts";
+import { clock } from "../preferences.ts";
 
 export const DEPLOY_DOCS = tr("https://pulso.vdymirlabs.com/docs/deploy/", "https://pulso.vdymirlabs.com/es/docs/deploy/");
 
@@ -18,4 +19,5 @@ export const list = (items: string[]) => {
 
 export const quote = (s: string) => tr(`“${s}”`, `«${s}»`);
 
-export const fullDate = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium" });
+export const fullDate = (ts: number) =>
+  new Date(ts).toLocaleString(locale, { dateStyle: "medium", timeStyle: "medium", ...clock() });

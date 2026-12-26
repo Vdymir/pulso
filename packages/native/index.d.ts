@@ -1,2 +1,3 @@
-import type { Integration } from "@vdymirlabs/pulso";
+import type { AppLaunch, Integration } from "@vdymirlabs/pulso";
 export function nativeCrashes(): Integration;
+export function nativeLaunch(): AppLaunch | null;

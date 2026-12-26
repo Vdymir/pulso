@@ -65,14 +65,14 @@ export const pulso = createExpoPulso({
 });
 ```
 
-| Signal                 | Interpretation                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `screen.duration`      | Foreground time until navigation or unmount. Expo Router preserves templates such as `/users/[id]`.                         |
-| `app.start`            | Time from SDK creation to provider mount. Disable automatic startup tracking and call `markAppReady` for a later milestone. |
-| `first_open`           | First observed launch for this key and storage. Clearing app data can reset the count.                                      |
-| `app_open`             | Initial launch or return from the background                                                                                |
-| `connectivity_changed` | NetInfo connectivity changes. Uploads pause offline.                                                                        |
-| `js.stall`             | Delayed JS timer execution, which can include OS pauses                                                                     |
+| Signal                 | Interpretation                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screen.duration`      | Foreground time until navigation or unmount. Expo Router preserves templates such as `/users/[id]`.                                                                                         |
+| `app.start`            | Time until the provider mounts, [from the start of the process](performance.md#app-start) with `@vdymirlabs/pulso-native`. Disable `startup` and call `markAppReady` for a later milestone. |
+| `first_open`           | First observed launch for this key and storage. Clearing app data can reset the count.                                                                                                      |
+| `app_open`             | Initial launch or return from the background                                                                                                                                                |
+| `connectivity_changed` | NetInfo connectivity changes. Uploads pause offline.                                                                                                                                        |
+| `js.stall`             | Delayed JS timer execution, which can include OS pauses                                                                                                                                     |
 
 ## Privacy and environments
 

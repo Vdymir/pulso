@@ -28,6 +28,7 @@ final class ClientTests: XCTestCase {
     await client.captureMessage("oops")
     await client.captureNativeCrash("Crash", ts: 1_700_000_000_000)
     await client.screenDuration("Home", 42)
+    await client.pretendLaunch(.process(beforeSDK: 1500))
     await client.markAppReady()
     await client.markAppReady()
     await client.setTracePropagationTargets(["https://api.example.invalid"])

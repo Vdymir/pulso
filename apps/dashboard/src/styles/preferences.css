@@ -1,0 +1,87 @@
+.pref {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 12px 40px;
+  align-items: start;
+  padding-block: 16px;
+}
+.pref + .pref {
+  border-top: 1px solid var(--rule);
+}
+.pref h3 {
+  font-size: 14px;
+  line-height: 20px;
+}
+.pref p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.pref select {
+  max-width: 100%;
+}
+.pref .seg {
+  flex-wrap: wrap;
+}
+
+.series-colors {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.series-colors i {
+  width: 24px;
+  height: 12px;
+  border-radius: var(--r-1);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 16px;
+  max-width: 560px;
+}
+.themes label {
+  position: relative;
+  cursor: pointer;
+}
+.themes svg[data-theme] {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-2);
+  outline: 1px solid var(--control);
+}
+.themes :checked + svg {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.themes :focus-visible + svg {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+.themes label > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.themes :checked ~ span {
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .pref {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.password-form {
+  max-width: 400px;
+}
+.account-done:empty {
+  display: none;
+}

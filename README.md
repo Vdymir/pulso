@@ -32,7 +32,9 @@ bun run dev
 
 Open [localhost:4318](http://localhost:4318) and enter the temporary admin token printed by the server. Select **New app** to get a public SDK key and a RevenueCat webhook URL.
 
-The dashboard defaults to English. Select **Español** on the sign-in screen or in the account menu to switch languages. Pulso remembers the preference in that browser. Language changes leave event names, app data and user feedback untouched.
+The dashboard defaults to English. Select **Español** on the sign-in screen or in **Preferences** to switch languages. Language changes leave event names, app data and user feedback untouched.
+
+Open **Preferences** from the account menu to choose light or dark mode, a theme, a compact density, chart colors for color blindness, the hour format, the default period and the page Pulso opens with. They are saved in that browser, not on the server.
 
 For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in another terminal. Vite proxies `/api` and `/v1` to the server.
 

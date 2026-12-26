@@ -12,6 +12,7 @@ import { Facts, Loading, Readings, Section, Tabs } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { CohortLinks, CohortList, CohortPage } from "./Cohorts.tsx";
 import { Feed, RecentSessions, Sent, sessionPath, SessionTimeline, userPath } from "./Sessions.tsx";
+import { clock } from "../preferences.ts";
 
 /** Downloads everything Pulso stores about one user, for access and portability requests. */
 const ExportButton = ({ appId, userKey, disabled }: { appId: string; userKey: string; disabled: boolean }) => {
@@ -240,7 +241,7 @@ const FIRST_ROWS = 40;
 const Timeline = ({ appId, userKey, rows }: { appId: string; userKey: string; rows: UserTimeline["timeline"] }) => {
   const [shown, setShown] = useState(FIRST_ROWS);
   const left = rows.length - shown;
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", ...clock() });
   const heading = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
   return (
     <Section

@@ -1,1 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+        android:name="com.pulso.nativecrash.LaunchProvider"
+        android:authorities="${applicationId}.pulso.native.launch"
+        android:exported="false" />
+  </application>
+</manifest>
