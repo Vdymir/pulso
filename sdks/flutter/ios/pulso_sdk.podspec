@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'pulso_sdk'
-  s.version          = '0.10.0'
+  s.version          = '0.11.0'
   s.summary          = 'Native crash diagnostics for the Pulso Flutter SDK.'
   s.description      = 'Reads MetricKit crash diagnostics for the Pulso Flutter SDK.'
   s.homepage         = 'https://github.com/Vdymir/pulso'

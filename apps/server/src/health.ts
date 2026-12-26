@@ -3,7 +3,7 @@ import type { DB } from "./db.ts";
 import { sdkSchema } from "./protocol.ts";
 
 const versions: Record<string, string> = Object.fromEntries(
-  ["js", "swift", "kotlin", "flutter", "kmp"].map((id) => ["pulso-" + id, "0.10.0"]),
+  ["js", "swift", "kotlin", "flutter", "kmp"].map((id) => ["pulso-" + id, "0.11.0"]),
 );
 export function sdkHealth(db: DB) {
   const save = db.prepare(`INSERT INTO sdk_health

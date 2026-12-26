@@ -40,7 +40,7 @@ class Pulso(
             put("protocol", 1)
             put("language", "kotlin")
             put("name", "pulso-kmp")
-            put("version", "0.10.0")
+            put("version", "0.11.0")
         }
 
     internal val base = endpoint.trimEnd('/') + "/v1/"
