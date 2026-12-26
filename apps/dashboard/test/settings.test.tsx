@@ -86,3 +86,35 @@ it("removes the signing secret and reports a failure", async () => {
   const form = screen.getByLabelText(/Signing secret/).closest("form") as HTMLElement;
   expect(within(form).getByRole("alert")).toBeTruthy();
 });
+
+it("deletes the app only after its name is typed", async () => {
+  history.replaceState(null, "", "#/apps/app_1/settings");
+  let reply = Response.json({ error: "Try again" }, { status: 500 });
+  const calls = await setup(["read", "manage"], () => reply);
+  await click(screen.getByRole("button", { name: "Delete this app" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete “Demo”?" });
+  const field = within(dialog).getByLabelText("Type Demo to confirm");
+  const confirm = within(dialog).getByRole("button", { name: "Delete app" }) as HTMLButtonElement;
+  expect(document.activeElement).toBe(field);
+  expect(confirm.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "demo" } });
+  expect(confirm.disabled).toBe(true);
+  await act(async () => void fireEvent.submit(field.closest("form") as HTMLFormElement));
+  expect(calls).toEqual([]);
+
+  fireEvent.change(field, { target: { value: "Demo" } });
+  await click(confirm);
+  expect(within(dialog).getByRole("alert").textContent).toBe("Try again");
+  expect(location.hash).toBe("#/apps/app_1/settings");
+
+  reply = new Response(null, { status: 204 });
+  await click(confirm);
+  expect(calls).toEqual(["DELETE /api/apps/app_1", "DELETE /api/apps/app_1"]);
+  expect(location.hash).toBe("#/");
+});
+
+it("offers to delete the app only to people who can manage it", async () => {
+  await setup(["read", "write"]);
+  expect(screen.queryByRole("button", { name: "Delete this app" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete app" })).toBeNull();
+});
