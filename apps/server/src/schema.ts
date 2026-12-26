@@ -153,7 +153,8 @@ CREATE TABLE IF NOT EXISTS perf (
   trace_id TEXT,
   span_id TEXT,
   parent_span_id TEXT,
-  status TEXT
+  status TEXT,
+  update_id TEXT
 );
 CREATE INDEX IF NOT EXISTS perf_app_name_ts ON perf(app_id, name, ts);
 
@@ -516,6 +517,7 @@ export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["perf", "span_id", "TEXT"],
   ["perf", "parent_span_id", "TEXT"],
   ["perf", "status", "TEXT"],
+  ["perf", "update_id", "TEXT"],
   ["alert_rules", "metric", "TEXT"],
   ["alert_rules", "event_name", "TEXT"],
   ["alert_rules", "condition", "TEXT"],

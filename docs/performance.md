@@ -112,13 +112,33 @@ In JavaScript, `performance.sampleRate` applies per trace: a trace is kept or dr
 
 ## Dashboard and API
 
-The Performance tab shows startup percentiles by type, `screen.load` percentiles by screen, the slowest HTTP routes and the 50 most recent or slowest traces. Select a trace to see its spans as a waterfall; children are indented under their parent and failed spans are highlighted.
+The Performance tab shows [each version against the one before it](#compare-versions), startup percentiles by type, `screen.load` percentiles by screen, the slowest HTTP routes and the 50 most recent or slowest traces. Select a trace to see its spans as a waterfall; children are indented under their parent and failed spans are highlighted.
 
-| Endpoint                               | Returns                                                   |
-| -------------------------------------- | --------------------------------------------------------- |
-| `GET /api/apps/:id/performance?days=`  | Metrics, HTTP routes, trends, `startup` and `screens`     |
-| `GET /api/apps/:id/traces?days=&sort=` | Recent traces (`sort=slow` for slowest), optional `name=` |
-| `GET /api/apps/:id/traces/:traceId`    | Every span of one trace with offsets, or 404              |
+| Endpoint                                             | Returns                                                   |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `GET /api/apps/:id/performance?days=`                | Metrics, HTTP routes, trends, `startup` and `screens`     |
+| `GET /api/apps/:id/performance/releases?days=&name=` | One time measurement by platform, version and update      |
+| `GET /api/apps/:id/traces?days=&sort=`               | Recent traces (`sort=slow` for slowest), optional `name=` |
+| `GET /api/apps/:id/traces/:traceId`                  | Every span of one trace with offsets, or 404              |
+
+## Compare versions
+
+**By version** answers whether a release made the app slower. Pick any measurement in milliseconds; it starts with `app.start`. Each version is compared, on its own platform, with the closest older version that has 30 or more users.
+
+| Verdict         | Meaning                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Slower          | The p75 grew 5 % or more, and the share of slow users grew with 95 % confidence                               |
+| Faster          | The same, in the other direction                                                                              |
+| Stable          | Neither of the two                                                                                            |
+| Not enough data | One of the versions has fewer than 30 users, or the measurement has no version                                |
+| Not comparable  | The older versions measure `app.start` from another moment (its `source` attribute), so the figures would lie |
+| Baseline        | There is no older version in the period                                                                       |
+
+A user is slow when their median is above the p75 of the older version. Counting users instead of samples keeps a few very active people from deciding the verdict.
+
+Apps that use `expo-updates` also see the over-the-air updates of each version, compared in the order they first appeared, because an update can change the speed without a new version. Measurements stored before Pulso kept the update ID count for the version but not for its updates.
+
+A new version reaches some users first, often the ones with newer phones, so the comparison shows what changed with a release, not what caused it. Use an [experiment](experiments.md) to prove a cause. The report reads the newest 200,000 measurements of the period, and `sampled` is `true` when there were more.
 
 ## Limitations
 
