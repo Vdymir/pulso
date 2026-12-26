@@ -1,0 +1,13 @@
+/* What waits below the screen to come in: enter.ts marks it and takes the mark away. Paper has no scroll. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-enter="rise"] {
+    opacity: 0;
+  }
+  [data-enter="write"] {
+    clip-path: inset(0 100% 0 0);
+  }
+  [data-enter="grow"] {
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+}

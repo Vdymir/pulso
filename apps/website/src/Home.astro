@@ -5,6 +5,7 @@ import "./home.css";
 import "./film.css";
 import "./play.css";
 import "./compare.css";
+import "./enter.css";
 import Attention from "./Attention.astro";
 import Band from "./Band.astro";
 import Compare from "./Compare.astro";
@@ -307,5 +308,8 @@ const inside: [string, string[]][] = [
       <Questions es={es} docs={docs} />
     </main>
     <Footer es={es} docs={docs} repo={repo} />
+    <script>
+      import "./enter";
+    </script>
   </body>
 </html>
