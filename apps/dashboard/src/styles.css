@@ -1,5 +1,6 @@
 /* The order matters: a later file wins over an earlier one. */
 @import "./tokens.css";
+@import "./styles/themes.css";
 @import "./styles/base.css";
 @import "./styles/shell.css";
 @import "./styles/figures.css";

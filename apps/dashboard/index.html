@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Pulso</title>
+    <script>
+      // Before the first paint, so that a saved mode or theme never flashes. `src/preferences.ts` owns both.
+      for (const name of ["mode", "theme"]) {
+        const saved = localStorage.getItem("pulso:" + name);
+        if (saved) document.documentElement.dataset[name] = saved;
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

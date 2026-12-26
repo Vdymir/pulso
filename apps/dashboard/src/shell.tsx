@@ -2,7 +2,6 @@ import { ChevronsUpDown, LogOut, Search, UserRound, X } from "lucide-react";
 import { createContext, Fragment, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AppInfo, Principal } from "./api.ts";
 import { go, useApi } from "./hooks.ts";
-import { Language } from "./Language.tsx";
 import { locale, tr } from "./locale.ts";
 import { Menu, PageContext, PageHead, type SectionCount } from "./section.tsx";
 import { roleLabel } from "./session.tsx";
@@ -431,7 +430,7 @@ const AccountMenu = ({ inApp }: { inApp: boolean }) => {
           <hr />
         </>
       )}
-      <Language />
+      <a href="#/preferences">{tr("Preferences", "Preferencias")}</a>
       <hr />
       <button type="button" onClick={signOut}>
         <LogOut size={16} aria-hidden="true" />
@@ -444,7 +443,7 @@ const AccountMenu = ({ inApp }: { inApp: boolean }) => {
 // ───────── Portfolio level ─────────
 
 /**
- * The shell of the pages above a single app: Portfolio, Access and Security. `apps` lists the apps in the navigation;
+ * The shell of the pages above a single app: Portfolio, Access, Security and Preferences. `apps` lists the apps in the navigation;
  * without it the shell asks the server. Pass null while they load.
  */
 export const PortfolioShell = ({
@@ -452,7 +451,7 @@ export const PortfolioShell = ({
   apps: given,
   children,
 }: {
-  /** "portfolio", or the ID of a server page, such as "security/activity". */
+  /** "portfolio", "preferences" or the ID of a server page, such as "security/activity". */
   current: string;
   apps?: { id: string; name: string }[] | null;
   children: ReactNode;

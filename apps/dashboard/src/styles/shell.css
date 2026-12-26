@@ -327,9 +327,6 @@ main {
 .account-who:empty {
   display: none;
 }
-.account .language {
-  margin: 4px 8px;
-}
 
 /* ───────── Section: a rule and a title, never a box ───────── */
 

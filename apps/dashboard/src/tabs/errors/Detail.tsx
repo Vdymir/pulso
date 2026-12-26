@@ -17,6 +17,7 @@ import type { ReleaseHealth } from "../Releases.tsx";
 import { DAY, Failed, STATUS, WhoCounts } from "./who.tsx";
 import { isList, place } from "./Issues.tsx";
 import { StackTrace } from "./StackTrace.tsx";
+import { clock } from "../../preferences.ts";
 
 export interface IssueVerdict {
   level: Urgency;
@@ -174,7 +175,7 @@ const LatestEvent = ({ appId, latest }: { appId: string; latest: NonNullable<Iss
 };
 
 const Before = ({ latest, type }: { latest: NonNullable<IssueDetail["latest"]>; type: string }) => {
-  const time = (ts: number) => new Date(ts).toLocaleTimeString(locale);
+  const time = (ts: number) => new Date(ts).toLocaleTimeString(locale, clock());
   return (
     <Section
       title={tr("What happened before", "Qué pasó antes")}

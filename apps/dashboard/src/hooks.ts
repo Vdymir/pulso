@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Overview, type ReportMetric, type ReportRun, UnauthorizedError } from "./api.ts";
 import { isoDay } from "./csv.ts";
 import { netOf } from "./format.ts";
+import { preference, visit } from "./preferences.ts";
 import { completeDays, daysToCompare, type Split, splitDaily } from "./period.ts";
 import type { ReleaseHealth } from "./tabs/Releases.tsx";
 
@@ -182,5 +183,18 @@ export const useStored = <T>(key: string, initial: T) => {
   return [value, setValue] as const;
 };
 
-/** The date range people last chose, shared by the portfolio and every app section. */
-export const useDays = () => useStored("pulso:days", 30);
+/**
+ * The date range, shared by the portfolio and every app section: the last one people chose, or their fixed default period
+ * until they pick another during this visit.
+ */
+export const useDays = () => {
+  const [last, setLast] = useStored("pulso:days", 30);
+  const [picked, setPicked] = useState(visit.days);
+  const period = preference("period");
+  const setDays = (days: number) => {
+    visit.days = days;
+    setPicked(days);
+    setLast(days);
+  };
+  return [period === "last" ? last : (picked ?? Number(period)), setDays] as const;
+};

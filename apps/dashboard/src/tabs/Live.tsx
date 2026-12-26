@@ -6,6 +6,7 @@ import { platformName } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { locale, tr } from "../locale.ts";
 import { Loading, PageAction, Section } from "../section.tsx";
+import { clock } from "../preferences.ts";
 
 type Row = { id: string; received_at: number; kind: string; name: string; platform: string; app_version: string; props: string };
 
@@ -21,7 +22,7 @@ export const arrived = (shown: readonly { id: string }[], latest: readonly { id:
 /** Only the time for today, and the day too for older rows. */
 const when = (at: number, now = Date.now()) => {
   const date = new Date(at);
-  const time = date.toLocaleTimeString(locale);
+  const time = date.toLocaleTimeString(locale, clock());
   if (date.toDateString() === new Date(now).toDateString()) return time;
   return `${date.toLocaleDateString(locale, { day: "numeric", month: "short" })}, ${time}`;
 };
