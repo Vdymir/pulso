@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-revenuecat",
   "description": "Connect RevenueCat customer identities and purchase flows to Pulso.",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "license": "MIT",
   "repository": {
     "type": "git",

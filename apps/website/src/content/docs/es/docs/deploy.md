@@ -52,23 +52,23 @@ Pulso actualiza la base de datos al arrancar. Para volver a la versión anterior
 
 ### Elige una versión
 
-Define `PULSO_IMAGE` en `.env` para quedarte en una versión hasta que la cambies. Cada versión publica estas etiquetas, aquí con `0.10.0`:
+Define `PULSO_IMAGE` en `.env` para quedarte en una versión hasta que la cambies. Cada versión publica estas etiquetas, aquí con `0.11.0`:
 
 | Etiqueta   | Contenido                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `latest`   | La versión más reciente. Es la que se usa por defecto                                                                                                   |
-| `0.10`     | La corrección más reciente de 0.10                                                                                                                      |
-| `0.10.0`   | Esa versión                                                                                                                                             |
+| `0.11`     | La corrección más reciente de 0.11                                                                                                                      |
+| `0.11.0`   | Esa versión                                                                                                                                             |
 | `…-native` | Cualquiera de las anteriores con las herramientas para [crashes nativos](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.es.md). Ocupa más |
 
 ```sh
-echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.10.0' >> .env
+echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.11.0' >> .env
 ```
 
 GitHub firma la procedencia de cada imagen. Compruébala con la [CLI de GitHub](https://cli.github.com):
 
 ```sh
-gh attestation verify oci://ghcr.io/vdymir/pulso:0.10.0 --repo Vdymir/pulso
+gh attestation verify oci://ghcr.io/vdymir/pulso:0.11.0 --repo Vdymir/pulso
 ```
 
 ### Compila desde el código

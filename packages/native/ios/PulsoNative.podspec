@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = "PulsoNative"
-  s.version = "0.10.0"
+  s.version = "0.11.0"
   s.summary = "Previous native crash diagnostics for Pulso"
   s.author = "Vladimir Castañeda"
   s.license = "MIT"
