@@ -105,6 +105,8 @@ Un administrador invita a otras personas en **Acceso** con un email, un nombre, 
 
 La sesión del panel es una cookie `HttpOnly` y `SameSite=Strict`. Termina tras 12 horas sin actividad, a los 7 días del inicio de sesión como máximo y en cuanto un administrador cambia el rol o las apps del miembro, restablece su contraseña o lo elimina. Tras 5 intentos fallidos para una cuenta, o 30 desde un mismo cliente, en 15 minutos, Pulso rechaza nuevos intentos durante un tiempo. Al rotar `ADMIN_TOKEN` se cierran todas las sesiones abiertas con él.
 
+Cada miembro cambia su contraseña y cierra sus demás sesiones en **Preferencias**, en el menú de la cuenta. Para cambiar la contraseña hace falta la actual, y al hacerlo terminan las demás sesiones de ese miembro. Quien entró con `ADMIN_TOKEN` puede cerrar las demás sesiones abiertas con él.
+
 Las cookies de sesión solo se marcan como `Secure` cuando Pulso sabe que la conexión usa HTTPS. Define `PUBLIC_URL=https://…` o haz que tu proxy envíe `X-Forwarded-Proto: https`. Si el proxy también añade `X-Forwarded-For`, pon `TRUST_PROXY=1` para que los límites de inicio de sesión y el registro de actividad vean la dirección de cada cliente en lugar de la del proxy.
 
 Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `ADMIN_TOKEN`: el alcance `read` para el [servidor MCP](/es/docs/reference/mcp/) y el alcance `sourcemaps` para subir source maps, cada uno limitado a las apps que necesita. El secreto se muestra una sola vez y los tokens caducan a los 90 días por defecto. Nunca pongas un token en una app.

@@ -3,7 +3,7 @@ import { api, type Principal } from "./api.ts";
 import { tr } from "./locale.ts";
 import { AuthCard, authError } from "./SignIn.tsx";
 
-const MIN_PASSWORD = 12;
+export const MIN_PASSWORD = 12;
 
 /** Builds the link an admin sends with an invitation. The secret stays in the hash, so it never reaches server logs. */
 export const inviteLink = (secret: string) => `${location.origin}${location.pathname}#/invite/${encodeURIComponent(secret)}`;

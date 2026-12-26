@@ -44,7 +44,7 @@ export const dayOf = (ts: number, now = Date.now()) => {
 };
 
 const Entry = ({ entry, appName }: { entry: AuditEntry; appName: (id: string) => string | null }) => {
-  const alert = entry.action === "auth.login_failed" || entry.action === "access.denied";
+  const alert = ["auth.login_failed", "auth.password_failed", "access.denied"].includes(entry.action);
   const app = entry.appId
     ? (appName(entry.appId) ?? (entry.action === "app.delete" ? str(entry.details?.name) : null) ?? entry.appId)
     : null;

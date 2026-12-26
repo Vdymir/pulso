@@ -78,3 +78,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.password-form {
+  max-width: 400px;
+}
+.account-done:empty {
+  display: none;
+}

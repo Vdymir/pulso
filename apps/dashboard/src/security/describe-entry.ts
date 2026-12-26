@@ -88,6 +88,20 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       return tr("Signed out", "Salió");
     case "auth.invite_accepted":
       return tr("Accepted the invitation and chose a password", "Aceptó la invitación y eligió una contraseña");
+    case "auth.password_changed":
+      return tr("Changed their password", "Cambió su contraseña");
+    case "auth.password_failed":
+      return tr(
+        "Failed to change their password: the current one was wrong",
+        "Intentó cambiar su contraseña sin acertar la actual",
+      );
+    case "auth.sessions_closed": {
+      const closed = Number(d.closed) || 0;
+      return tr(
+        `Signed out of ${plural(closed, "other session", "other sessions")}`,
+        `Cerró ${plural(closed, "sesión", "sesiones")} en otros navegadores`,
+      );
+    }
     case "member.invite": {
       const where = d.role === "admin" ? "" : ` ${tr("for", "para")} ${appsText(d.appIds ?? null)}`;
       return tr(

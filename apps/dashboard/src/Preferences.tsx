@@ -1,11 +1,14 @@
+import "./styles/setup.css";
 import "./styles/preferences.css";
 import { Check } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
+import { Account } from "./Account.tsx";
 import type { AppInfo } from "./api.ts";
 import { slot } from "./charts.tsx";
 import { useApi } from "./hooks.ts";
 import { Language } from "./Language.tsx";
 import { locale, tr } from "./locale.ts";
+import { Row } from "./PreferenceRow.tsx";
 import { type Choice, clock, setStartPage, startPage, THEMES, usePreference } from "./preferences.ts";
 import { PageHead, Section } from "./section.tsx";
 
@@ -15,20 +18,6 @@ const THEME_NAMES: Record<Choice<"theme">, string> = {
   ember: tr("Ember", "Brasa"),
   iris: "Iris",
   graphite: tr("Graphite", "Grafito"),
-};
-
-/** One preference: its name and a hint on the left, its control on the right. */
-const Row = ({ name, hint, children }: { name: string; hint?: ReactNode; children: ReactNode }) => {
-  const id = useId();
-  return (
-    <div className="pref" role="group" aria-labelledby={id} aria-describedby={hint ? `${id}-hint` : undefined}>
-      <div>
-        <h3 id={id}>{name}</h3>
-        {hint && <p id={`${id}-hint`}>{hint}</p>}
-      </div>
-      <div>{children}</div>
-    </div>
-  );
 };
 
 const Options = <T extends string>({
@@ -259,6 +248,7 @@ export const PreferencesScreen = () => {
           />
         </Row>
       </Section>
+      <Account />
     </div>
   );
 };
