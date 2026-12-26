@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-native
 
-Operating system crash, ANR and hang reports for [Pulso](https://github.com/Vdymir/pulso) in Expo and React Native apps. The JavaScript SDK already captures unhandled JavaScript errors; this Expo module adds what it cannot see by reading what iOS and Android recorded about earlier runs. On iOS it reads MetricKit crash and hang diagnostics. On Android 11 and later it reads `ApplicationExitInfo` for Java crashes, native crashes and ANRs (Application Not Responding) of the main process. Each report is forwarded once, on a later launch, tagged `source: native` and with the version and build that produced it, so uploaded dSYMs and R8 mappings can symbolicate it. Use it when your crash-free and responsiveness metrics must include native failures.
+Operating system crash, ANR and hang reports for [Pulso](https://github.com/Vdymir/pulso) in Expo and React Native apps. The JavaScript SDK already captures unhandled JavaScript errors; this Expo module adds what it cannot see by reading what iOS and Android recorded about earlier runs. On iOS it reads MetricKit crash and hang diagnostics. On Android 11 and later it reads `ApplicationExitInfo` for Java crashes, native crashes and ANRs (Application Not Responding) of the main process. Each report is forwarded once, on a later launch, tagged `source: native` and with the version and build that produced it, so uploaded dSYMs and R8 mappings can symbolicate it. It also tells the SDK when the process started, so [`app.start`](#app-start) covers the whole launch. Use it when your crash-free and responsiveness metrics must include native failures.
 
 ## Prerequisites
 
@@ -95,6 +95,23 @@ export const pulso = createPulso({
   integrations: [nativeCrashes()],
 });
 ```
+
+### App start
+
+With this package installed, `app.start` counts from the start of the process, so it includes native launch and loading the JavaScript bundle. `createExpoPulso` needs nothing else. With `createPulso`, pass `nativeLaunch()`:
+
+```ts
+import { createPulso } from "@vdymirlabs/pulso";
+import { nativeLaunch } from "@vdymirlabs/pulso-native";
+
+export const pulso = createPulso({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  launch: nativeLaunch(),
+});
+```
+
+Call it once, right before you create the client. It returns `null` after a JavaScript reload, which is not a new start, and without the native module (Expo Go, web). Background launches are not recorded, and a launch that iOS prewarmed counts from the creation of the client. See [App start](https://github.com/Vdymir/pulso/blob/main/docs/performance.md#app-start).
 
 ### Limitations
 

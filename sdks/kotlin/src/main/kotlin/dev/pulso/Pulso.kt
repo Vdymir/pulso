@@ -85,11 +85,12 @@ class Pulso(
     @Volatile private var propagationTargets = emptySet<String>()
     internal val exposures = mutableMapOf<String, String>()
 
-    private var ready = false
+    internal var ready = false
     internal var sent = 0
     internal var customer: String? = null
     internal var subscription: Pair<Boolean, List<String>>? = null
     internal val launch = System.nanoTime()
+    @Volatile internal var appLaunch = AppLaunch.current()
     internal val history = mutableListOf<JSONObject>()
     internal val crumbs = mutableListOf<JSONObject>()
     internal val outbox = mutableListOf<JSONObject>()
@@ -187,12 +188,8 @@ class Pulso(
             metric("screen.duration", ms, attrs = mapOf("screen" to (route(name) ?: return)))
     }
 
-    fun markAppReady() = enqueue {
-        if (!ready && enabled && performance) {
-            ready = true
-            recordAppStart()
-        }
-    }
+    /** Record `app.start` once. Create the client in `Application.onCreate`: background starts are not recorded. */
+    fun markAppReady() = recordAppStart((System.nanoTime() - launch) / 1e6)
 
     fun startSpan(name: String, attrs: Map<String, Any> = emptyMap()): () -> Double {
         val start = System.nanoTime()

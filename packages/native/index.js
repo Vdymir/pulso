@@ -1,5 +1,18 @@
 import { requireOptionalNativeModule } from "expo";
 
+/**
+ * What the system knows about this launch, for the `launch` option of `createPulso`: call it right before. Only the
+ * first call in a process gets an answer, because a JavaScript reload is not a new start. Returns null after that,
+ * without the native module (Expo Go) and in browsers. `createExpoPulso` reads it for you.
+ */
+export function nativeLaunch() {
+  try {
+    return requireOptionalNativeModule("PulsoNative")?.readLaunch?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Emitted by the iOS module when MetricKit delivers crash or hang reports while the app runs. */
 const DELIVERED = "onCrashesDelivered";
 

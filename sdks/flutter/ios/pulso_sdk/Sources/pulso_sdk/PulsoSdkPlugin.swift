@@ -10,6 +10,7 @@ public class PulsoSdkPlugin: NSObject, FlutterPlugin, MXMetricManagerSubscriber 
   init(channel: FlutterMethodChannel) { self.channel = channel }
 
   public static func register(with registrar: FlutterPluginRegistrar) {
+    AppLaunch.shared.observe()
     let channel = FlutterMethodChannel(
       name: "dev.pulso/diagnostics", binaryMessenger: registrar.messenger())
     let instance = PulsoSdkPlugin(channel: channel)
@@ -18,8 +19,11 @@ public class PulsoSdkPlugin: NSObject, FlutterPlugin, MXMetricManagerSubscriber 
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "readCrashes" else { return result(FlutterMethodNotImplemented) }
-    result(Self.reports(MXMetricManager.shared.pastDiagnosticPayloads))
+    switch call.method {
+    case "readCrashes": result(Self.reports(MXMetricManager.shared.pastDiagnosticPayloads))
+    case "readLaunch": result(AppLaunch.shared.read())
+    default: result(FlutterMethodNotImplemented)
+    }
   }
 
   /// MetricKit delivers the previous launch's diagnostics a few seconds after launch, on a

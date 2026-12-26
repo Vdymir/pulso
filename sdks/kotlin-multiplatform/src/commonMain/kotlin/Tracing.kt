@@ -99,16 +99,19 @@ internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String,
     )
 }
 
-internal fun Pulso.recordAppStart() =
+/** Record `app.start` from the start of the process when the system tells it, else from the client. */
+internal fun Pulso.recordAppStart() {
+    val (value, attrs) = appLaunch.start(launch.elapsedNow().inWholeNanoseconds / 1e6) ?: return
     record(
         "perf",
         buildJsonObject {
             put("name", "app.start")
             put("unit", "ms")
-            put("value", launch.elapsedNow().inWholeNanoseconds / 1e6)
-            put("attrs", buildJsonObject { put("type", "cold") })
+            put("value", value)
+            put("attrs", attrs)
             put("traceId", Trace.id(16))
             put("spanId", Trace.id(8))
             put("status", "ok")
         },
     )
+}

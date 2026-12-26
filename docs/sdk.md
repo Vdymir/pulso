@@ -142,7 +142,7 @@ It then stores the current value. Without `app.version` there is no install or u
 | `captureException(error, options?)`, `captureMessage(message)`                    | Report errors with optional tags, extra context or grouping fingerprints                      |
 | `addBreadcrumb({ category, message, data })`                                      | Attach context to subsequent errors                                                           |
 | `startSpan(name).end()`, `measure(name, fn)`, `recordMetric(name, value, unit)`   | Record performance measurements                                                               |
-| `markAppReady({ startedAt })`                                                     | Record `app.start` once. The argument is optional.                                            |
+| `markAppReady({ startedAt })`                                                     | Record [`app.start`](performance.md#app-start) once.                                          |
 | `beginSpan(name, attrs?, parent?)`, `span.child(name)`, `startScreenLoad(screen)` | Record spans in a W3C trace. See [performance](performance.md).                               |
 | `startRequest(method, url, parent?)`                                              | Measure a request; add `headers` and call `end(status)`                                       |
 | `sendFeedback`, `requestFeature`, `reportBug`                                     | Submit feedback. Offline submissions return `{ queued: true }`.                               |

@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.5.0
+
+`app.start` now counts from the start of the process when the client can tell it apart from a prewarm or a background launch ([README](README.md#app-start)). Two attributes explain the value: `source` (`process`, `sdk_init`, `navigation` or `custom`) and `beforeSdkMs`, the part before the client existed, sent only with `process`. Clients no longer send `app.start` for background launches or for automatic values over three minutes. No schema change: `attrs` already accepts them, and older servers store them as sent. Values from different sources are not comparable, and events without `source` count from the SDK start.
+
 ## 1.4.0
 
 Documented ingest limits ([README](README.md#throttling)): `/v1/ingest`, `/v1/feedback` and `/v1/surveys/responses` may answer 429 with `Retry-After` in whole seconds, and clients pause those queues until then. No body or schema change. Clients already keep their queue on 429, so older versions lose nothing sooner than before.

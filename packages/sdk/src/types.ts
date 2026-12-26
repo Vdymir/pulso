@@ -62,6 +62,14 @@ export interface AppInfo {
   channel?: string | null;
 }
 
+/** A launch as the native module saw it. Without `processAgeMs`, `app.start` counts from the creation of the client. */
+export interface AppLaunch {
+  /** Milliseconds since the process started. Left out when unknown or when iOS prewarmed the process. */
+  processAgeMs?: number;
+  /** The system started the app in the background, so there is no `app.start` to record. */
+  background?: boolean;
+}
+
 // ───────────────────────── Events (wire format) ─────────────────────────
 
 export type Props = Record<string, unknown>;
@@ -210,6 +218,11 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   user?: { id?: string | null };
   /** Device model and OS. Avoid personal data. */
   device?: Props;
+  /**
+   * `nativeLaunch()` from `@vdymirlabs/pulso-native`, read right before creating the client, so `app.start` counts from
+   * the start of the process. `createExpoPulso` does it for you when that package is installed. Ignored in browsers.
+   */
+  launch?: AppLaunch | null;
   storage?: StorageAdapter;
   fetch?: FetchLike;
   debug?: boolean;
@@ -453,7 +466,7 @@ export interface PulsoClient<F extends Flags = RegisteredFlags> {
    */
   startRequest: (method: string, url: string, parent?: SpanParent) => RequestSpan;
   measure: <T>(name: string, fn: () => T | Promise<T>, attrs?: Attrs) => Promise<T>;
-  /** Record app.start in milliseconds when the app is ready. */
+  /** Record `app.start` in milliseconds once, when the app is ready. See `launch` for what it counts from. */
   markAppReady: (opts?: { startedAt?: number }) => void;
   recordMetric: (name: string, value: number, unit?: PerfEvent["unit"], attrs?: Attrs) => void;
 

@@ -96,7 +96,7 @@ export const Root = () => (
         code: `import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
 import { createPulso } from "@vdymirlabs/pulso";
-import { nativeCrashes } from "@vdymirlabs/pulso-native";
+import { nativeCrashes, nativeLaunch } from "@vdymirlabs/pulso-native";
 
 export const pulso = createPulso({
   endpoint: "https://example.invalid",
@@ -104,6 +104,7 @@ export const pulso = createPulso({
   storage: AsyncStorage, // mmkvStorage(mmkv) is safer for fatal errors
   appState: AppState,
   app: { version: "1.4.0", buildNumber: "42", platform: Platform.OS },
+  launch: nativeLaunch(), // optional: app.start counts from the start of the process
   integrations: [nativeCrashes()], // optional, requires Expo Modules in the native build
 });`,
         lang: "ts",

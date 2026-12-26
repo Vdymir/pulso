@@ -14,9 +14,11 @@ public class PulsoNativeModule: Module {
     // exists, before JavaScript asks for reports.
     OnCreate { [weak self, subscriber] in
       subscriber.module = self
+      AppLaunch.shared.observe()
       MXMetricManager.shared.add(subscriber)
     }
     OnDestroy { [subscriber] in MXMetricManager.shared.remove(subscriber) }
+    Function("readLaunch") { () -> [String: Any]? in AppLaunch.shared.read() }
     AsyncFunction("readCrashes") { () -> [[String: Any]] in
       DiagnosticStore.read(past: MXMetricManager.shared.pastDiagnosticPayloads)
     }
