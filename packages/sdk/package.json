@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso",
   "description": "Dependency-free analytics, performance and error tracking SDK for web, React Native, Expo and Node.js.",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "license": "MIT",
   "repository": {
     "type": "git",

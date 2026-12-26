@@ -12,7 +12,7 @@ import { createTracking } from "./tracking.js";
 import type { AutocaptureOptions, Flags, FlagValue, PulsoClient, PulsoOptions, RegisteredFlags } from "./types.js";
 import { randomId, runtimeGlobals, unref, within } from "./util.js";
 
-const SDK = { name: "pulso-js", version: "0.9.1", language: "typescript", protocol: 1 };
+const SDK = { name: "pulso-js", version: "0.10.0", language: "typescript", protocol: 1 };
 
 /**
  * Create a Pulso client without blocking startup.
