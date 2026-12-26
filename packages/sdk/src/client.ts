@@ -32,7 +32,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
   }
   const core = createCore(options, SDK);
   const { state, storage, writer, transport, keys, log, read, ctx, useAnonymousId } = core;
-  const { cleanups, breadcrumbs, queue, sessions, allowedKind, emit, base } = core;
+  const { cleanups, breadcrumbs, queue, sessions, allowedKind, dropAnalytics, emit, base } = core;
 
   // ───────── Flags ─────────
   const flagContext = (): FlagContext => {
@@ -335,7 +335,7 @@ export function createPulso<F extends Flags = RegisteredFlags>(options: PulsoOpt
       if (enabled === state.analytics) return;
       state.analytics = enabled;
       if (!enabled) {
-        queue.clear((e) => e.kind !== "error");
+        dropAnalytics();
         breadcrumbs.clear();
         state.history = [];
         surveys.drop();

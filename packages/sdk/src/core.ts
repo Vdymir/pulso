@@ -126,7 +126,11 @@ export const createCore = (options: PulsoOptions<Flags>, sdk: Record<string, str
     retryMaxMs: RETRY_MAX_MS,
     keepaliveMaxBytes: KEEPALIVE_MAX_BYTES,
     priority,
-    restore: (e) => (allowedKind(e) ? e : null),
+    restore: (e) => {
+      if (allowedKind(e)) return detach(e);
+      noteDropped(e);
+      return null;
+    },
     send: async (events, keepalive) => {
       const result = classify(await transport.post("/v1/ingest", { device, events, sdk }, { keepalive }));
       if (result === "sent") state.sent += events.length;
@@ -138,6 +142,27 @@ export const createCore = (options: PulsoOptions<Flags>, sdk: Record<string, str
 
   const allowedKind = (e: PulsoEvent) =>
     e.kind === "error" ? state.reporting : state.analytics && (e.kind !== "perf" || state.performanceAllowed);
+
+  /** Sessions whose start was dropped from the queue, so the server does not know them. */
+  const unstarted = new Set<string>();
+  const noteDropped = (e: PulsoEvent) => {
+    if (e.kind === "session_start" && e.sessionId) unstarted.add(e.sessionId);
+  };
+  /** An error alone would create its session on the server, and crash-free rates would only count launches with errors. */
+  const detach = (e: PulsoEvent): PulsoEvent => {
+    if (!e.sessionId || !unstarted.has(e.sessionId)) return e;
+    const { sessionId: _, ...rest } = e;
+    return rest;
+  };
+  /** Drops the queued analytics when consent is revoked. Errors stay. */
+  const dropAnalytics = () => {
+    queue.clear((e) => {
+      noteDropped(e);
+      return e.kind !== "error";
+    });
+    queue.patch(detach);
+    queue.clear(() => false); // Deletes nothing: saves the patched errors.
+  };
 
   const emit = (event: PulsoEvent, opts: { urgent?: boolean } = {}) => {
     if (state.closed || !allowedKind(event)) return;
@@ -164,7 +189,8 @@ export const createCore = (options: PulsoOptions<Flags>, sdk: Record<string, str
   const base = () => ({
     id: randomId(),
     ts: Date.now(),
-    sessionId: sessions.id,
+    // Without analytics no session is reported, so errors do not name one either.
+    ...(state.analytics ? { sessionId: sessions.id } : {}),
     ...(state.userId ? { userId: state.userId } : {}),
     ...(state.anonymousId ? { anonymousId: state.anonymousId } : {}),
     ctx,
@@ -204,6 +230,7 @@ export const createCore = (options: PulsoOptions<Flags>, sdk: Record<string, str
     queue,
     sessions,
     allowedKind,
+    dropAnalytics,
     emit,
     base,
   };

@@ -265,6 +265,7 @@ export const pulso = createPulso({
 ## Privacy and consent
 
 - Analytics, crashes and performance are **separate consent switches**: `consent: { analytics, crashes, performance }` at creation, then `setConsent()`, `getConsent()` and `onConsentChange()`. The JavaScript SDK grants all three by default. Performance also requires analytics: without both, no span is recorded and no `traceparent` header is added.
+- Without analytics consent, errors are sent without a session, so they never count in crash-free rates.
 - Revoking a category drops its queued events on the device. To send nothing at all before consent, create the client only after the user agrees.
 - Redaction is on by default: sensitive keys (passwords, tokens, emails, phone numbers) and email addresses or bearer credentials in text are masked. Use `beforeSend` for product-specific rules, returning `null` to drop an event, and `anonymousId: false` to avoid a persistent anonymous ID.
 

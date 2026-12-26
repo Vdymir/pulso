@@ -68,6 +68,19 @@ it("attributes conversions after exposure, deduplicates variants and scopes dele
   expect((await api("/api/apps/" + other.id + "/live")).body).toHaveLength(14);
 });
 
+it("has no crash-free rate when analytics is off, instead of one from the launches with errors", async () => {
+  for (let i = 0; i < 5; i++) {
+    const c = sdk(created.publicKey, { consent: { analytics: false } });
+    if (i < 2) c.captureException(new Error("boom"), { fatal: true });
+    await c.flush();
+    c.close();
+  }
+  const { kpis } = (await api(`/api/apps/${created.id}/overview?days=7`)).body;
+  expect(kpis).toMatchObject({ fatalErrors: 2, sessions: 0, crashFreeSessions: null, crashFreeUsers: null });
+  const release = (await api(`/api/apps/${created.id}/release-health?days=7`)).body;
+  expect(release.coverage).toMatchObject({ sessions: 0, linkedFatal: 0, unlinkedFatal: 2 });
+});
+
 it("rejects invalid gzip", async () => {
   const r = await app.request("/v1/ingest?gzip=1&key=" + created.publicKey, { method: "POST", body: "bad" });
   expect(r.status).toBe(400);
