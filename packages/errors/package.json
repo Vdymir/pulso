@@ -1,7 +1,7 @@
 {
   "name": "@vdymirlabs/pulso-errors",
   "description": "Error tracking on its own for web, React Native, Expo and Node.js. Part of Pulso.",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "license": "MIT",
   "repository": {
     "type": "git",
