@@ -14,7 +14,7 @@ import { JumpLinks, Loading, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { Digests } from "./Digests.tsx";
 import { Outcome } from "./Settings.tsx";
-import { condition, errorText, KIND_LABEL, kindsFor, TYPE_LABEL } from "./alerts/rules.ts";
+import { condition, errorText, isTracker, KIND_LABEL, kindsFor, TYPE_LABEL } from "./alerts/rules.ts";
 import { RuleForm } from "./alerts/RuleForm.tsx";
 
 export { condition, toInput } from "./alerts/rules.ts";
@@ -198,7 +198,11 @@ const AlertsView = ({
                           type="button"
                           className="quiet"
                           disabled={busy}
-                          aria-label={tr(`Send test to ${d.name}`, `Enviar prueba a ${d.name}`)}
+                          aria-label={
+                            isTracker(d)
+                              ? tr(`Open test ticket in ${d.name}`, `Abrir ticket de prueba en ${d.name}`)
+                              : tr(`Send test to ${d.name}`, `Enviar prueba a ${d.name}`)
+                          }
                           onClick={() =>
                             void run(
                               () => api(`${base}/test`, { method: "POST", body: { destination: d.id } }),
@@ -206,7 +210,7 @@ const AlertsView = ({
                             )
                           }
                         >
-                          {tr("Send test", "Enviar prueba")}
+                          {isTracker(d) ? tr("Open test ticket", "Abrir ticket de prueba") : tr("Send test", "Enviar prueba")}
                         </button>
                       </span>
                     ),
@@ -299,7 +303,7 @@ const AlertsView = ({
 
       <Digests
         appId={appId}
-        destinations={state.destinations}
+        destinations={state.destinations.filter((d) => !isTracker(d))}
         digests={state.digests ?? []}
         canManage={canManage}
         busy={busy}

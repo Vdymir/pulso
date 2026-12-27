@@ -2,7 +2,7 @@
 
 [English](alert-destinations.md) · Español · [Alertas](alerts.es.md) · [Resúmenes](digests.es.md)
 
-Las [alertas](alerts.es.md) y los [resúmenes](digests.es.md) llegan a los destinos que define quien administra el servidor: Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o cualquier webhook.
+Las [alertas](alerts.es.md) y los [resúmenes](digests.es.md) llegan a los destinos que define quien administra el servidor: Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o cualquier webhook. Los errores nuevos también pueden abrir un ticket en GitHub Issues o Jira.
 
 ## Configurar destinos
 
@@ -55,7 +55,7 @@ Define `PULSO_ALERT_DESTINATIONS` con un array JSON, o guarda el mismo JSON en u
 | ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`       | Todos   | De 1 a 40 minúsculas, números, `_` o `-`. Las reglas lo usan, así que no lo cambies                                                                             |
 | `name`     | Todos   | Se muestra en el panel                                                                                                                                          |
-| `type`     | Todos   | `webhook`, `slack`, `teams`, `discord`, `email`, [`telegram`](#telegram) o [`whatsapp`](#whatsapp)                                                              |
+| `type`     | Todos   | `webhook`, `slack`, `teams`, `discord`, `email`, [`telegram`](#telegram), [`whatsapp`](#whatsapp), [`github`](#github-issues) o [`jira`](#jira)                 |
 | `locale`   | Todos   | `en` (por defecto) o `es`: idioma del texto de la notificación                                                                                                  |
 | `url`      | Webhook | Cualquier URL `https://`                                                                                                                                        |
 | `secret`   | Webhook | Opcional, 16 caracteres o más. Firma cada petición (consulta [Verificar webhooks](#verificar-webhooks))                                                         |
@@ -160,6 +160,73 @@ Enviado por tu servidor de Pulso.
 - Meta cobra por estos mensajes, según el país de quien los recibe.
 - Meta acepta un mensaje antes de entregarlo, así que **Entregada** en Pulso significa que Meta lo recibió.
 - Cuando Meta rechaza un mensaje, la notificación muestra su código, como `HTTP 400 (132001)` si la plantilla no existe en ese idioma o no está aprobada. Búscalo en la [lista de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes).
+
+### GitHub Issues
+
+Pulso abre una incidencia en un repositorio por cada error nuevo. Cuando el error reaparece, comenta en esa misma incidencia y la reabre si estaba cerrada.
+
+1. En GitHub, crea un [token de acceso personal específico](https://github.com/settings/personal-access-tokens/new) solo para ese repositorio, con **Issues: Read and write**. Con una cuenta hecha para esto, las incidencias no aparecen como tuyas.
+2. Añade el destino, y una regla de **Nueva incidencia** y otra de **Regresión** que lo usen.
+
+```json
+{
+  "id": "github",
+  "name": "GitHub tienda",
+  "type": "github",
+  "repo": "tu-org/tienda",
+  "token": "github_pat_XXXX",
+  "labels": ["crash"],
+  "locale": "es"
+}
+```
+
+| Campo    | Notas                                                             |
+| -------- | ----------------------------------------------------------------- |
+| `repo`   | `propietario/nombre`, en github.com                               |
+| `token`  | El token. Cuando caduca, las notificaciones fallan con `HTTP 401` |
+| `labels` | Opcional, hasta 10 etiquetas                                      |
+
+**En un repositorio público cualquiera puede leer las incidencias.** Pulso quita emails, tokens y números de tarjeta de los mensajes de error, pero usa uno privado si los tuyos pueden contener algo más.
+
+### Jira
+
+Pulso crea una incidencia en un proyecto de Jira Cloud por cada error nuevo, y comenta en esa misma cuando el error reaparece. No la reabre, porque cada proyecto tiene sus propios estados.
+
+1. Con la cuenta que creará las incidencias, genera un [token de API](https://id.atlassian.com/manage-profile/security/api-tokens). La cuenta necesita permiso para crear incidencias y añadir comentarios en el proyecto.
+2. Añade el destino, y una regla de **Nueva incidencia** y otra de **Regresión** que lo usen.
+
+```json
+{
+  "id": "jira",
+  "name": "Jira SHOP",
+  "type": "jira",
+  "url": "https://tu-sitio.atlassian.net",
+  "email": "pulso-bot@example.invalid",
+  "apiToken": "ATATTXXXX",
+  "project": "SHOP",
+  "issueType": "Error",
+  "locale": "es"
+}
+```
+
+| Campo       | Notas                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url`       | Tu sitio. Para un token con ámbitos, `https://api.atlassian.com/ex/jira/` y el ID de la nube, que muestra `https://tu-sitio.atlassian.net/_edge/tenant_info` |
+| `email`     | La cuenta del token                                                                                                                                          |
+| `apiToken`  | El token. Un token con ámbitos necesita `write:jira-work`                                                                                                    |
+| `project`   | La clave del proyecto: `SHOP` en `SHOP-123`                                                                                                                  |
+| `issueType` | Opcional, `Bug` por defecto. Debe existir en el proyecto, con el nombre que tiene allí                                                                       |
+| `labels`    | Opcional, hasta 10 etiquetas, sin espacios                                                                                                                   |
+
+`HTTP 400` significa que Jira rechazó los campos: el tipo de incidencia no existe en el proyecto, o el proyecto exige un campo que Pulso no rellena.
+
+### Cómo funcionan los gestores de incidencias
+
+- Solo aceptan reglas de **Nueva incidencia** y **Regresión**. Las métricas, las sesiones sin crashes y los resúmenes van a los demás destinos.
+- Cada error tiene un ticket por repositorio o proyecto, aunque lo envíen dos reglas. Si alguien borra el ticket, la siguiente regresión abre otro.
+- **Abrir ticket de prueba** crea uno de verdad. Ciérralo cuando lo hayas visto.
+- Cerrar un ticket no resuelve la incidencia en Pulso. Resuélvela también allí, para que Pulso avise si reaparece.
+- Si el gestor recibe la petición pero su respuesta se pierde, el reintento puede abrir un segundo ticket.
 
 ## Verificar webhooks
 

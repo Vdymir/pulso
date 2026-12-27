@@ -422,6 +422,16 @@ CREATE INDEX IF NOT EXISTS alert_deliveries_due ON alert_deliveries(status, next
 CREATE INDEX IF NOT EXISTS alert_deliveries_app ON alert_deliveries(app_id, created_at);
 CREATE INDEX IF NOT EXISTS alert_deliveries_rule ON alert_deliveries(rule_id, created_at);
 
+-- Ticket that an issue tracker opened for an issue, so that a regression comments on it (see alert-tickets.ts).
+-- place is the repository or project, not the destination, which can be pointed somewhere else.
+CREATE TABLE IF NOT EXISTS issue_tickets (
+  place TEXT NOT NULL,
+  issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  ticket TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (issue_id, place)
+);
+
 -- Saved dynamic cohorts. Only the definition is stored: members are computed on read (see cohorts.ts).
 CREATE TABLE IF NOT EXISTS cohorts (
   id TEXT PRIMARY KEY,

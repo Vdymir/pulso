@@ -3,22 +3,14 @@
 import { DateTime } from "effect";
 import { cut, describe, type Notification, type NotificationKind } from "./alert-text.ts";
 import type { Destination } from "./alert-destinations.ts";
-
-/** JSON for a channel. Half an emoji sent by an app is not valid Unicode, and a strict parser refuses the whole body. */
-const jsonBody = (value: unknown) =>
-  JSON.stringify(value, (_, v: unknown) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "\ufffd") : v));
+import { jsonBody, type OutboundRequest } from "./alert-request.ts";
+import { createRequest } from "./alert-tickets.ts";
 
 const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const discordEscape = (s: string) => s.replace(/([\\*_~`|[\]()<>#@])/g, "\\$1");
 
 /** Version of Meta's Graph API. Meta keeps each one for at least two years, and then serves the oldest it still has. */
 const GRAPH_VERSION = "v26.0";
-
-export interface OutboundRequest {
-  url: string;
-  headers: Record<string, string>;
-  body: string;
-}
 
 /** Whether a notification is no cause for alarm, which channels show in green instead of red. */
 const isCalm = (kind: NotificationKind) => kind.endsWith("_recovered") || kind === "test" || kind === "digest";
@@ -164,6 +156,9 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
         }),
       };
     }
+    case "github":
+    case "jira":
+      return createRequest(d, n);
     case "whatsapp":
       return {
         url: `https://graph.facebook.com/${GRAPH_VERSION}/${d.phoneNumberId}/messages`,

@@ -7,6 +7,8 @@ import type { Services } from "../services.ts";
 import { type Ctx, json, noContent } from "./http.ts";
 import type { Router } from "./router.ts";
 
+const onlyIssues = { error: "GitHub Issues and Jira only take new issues and regressions" };
+
 /**
  * Outbound alert rules and scheduled digests. Both are per app; destinations come from the server configuration
  * and are only referenced by ID.
@@ -28,6 +30,8 @@ export const alertRoutes = ({ add, get, requireApp, scoped }: Router, { alerts, 
       if (!parsed.success) return json({ error: "Invalid alert rule" }, 400);
       const unknown = alerts.unknownDestination(parsed.data.destinations);
       if (unknown !== null) return json({ error: "Unknown destination" }, 400);
+      const { kind, destinations } = parsed.data;
+      if (kind !== "new_issue" && kind !== "regression" && alerts.hasTracker(destinations)) return json(onlyIssues, 400);
       return parsed.data;
     });
   const ruleAudit = (rule: { kind: string; name: string; destinations: readonly string[]; enabled: boolean }) => ({
@@ -110,6 +114,7 @@ export const alertRoutes = ({ add, get, requireApp, scoped }: Router, { alerts, 
       if (!parsed.success) return json({ error: "Invalid digest" }, 400);
       const unknown = alerts.unknownDestination(parsed.data.destinations);
       if (unknown !== null) return json({ error: "Unknown destination" }, 400);
+      if (alerts.hasTracker(parsed.data.destinations)) return json(onlyIssues, 400);
       return parsed.data;
     });
   const digestAudit = (d: { name: string; frequency: string; destinations: readonly string[]; enabled: boolean }) => ({

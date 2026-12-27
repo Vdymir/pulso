@@ -8,6 +8,8 @@ import { type DB, parse } from "./db.ts";
 import type { Notification, NotificationKind } from "./alert-text.ts";
 import type { Destination } from "./alert-destinations.ts";
 import { render } from "./alert-render.ts";
+import type { OutboundRequest } from "./alert-request.ts";
+import { createTickets, isTracker, type SendResult } from "./alert-tickets.ts";
 
 /** Wait before each retry; after the last one the delivery is marked failed. */
 export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000];
@@ -81,7 +83,67 @@ export const createDispatcher = (db: DB, opts: AlertsOptions, now: () => number)
     ),
   };
 
-  /** Sends one delivery and records the outcome. Errors keep only a status or a short reason, never a URL. */
+  const deliverTicket = createTickets(db, now);
+
+  /** Makes one request. Errors keep only a status, a code or a short reason, never a URL. */
+  const send = Effect.fn("alerts.send")(function* (destination: Destination, request: OutboundRequest) {
+    const response = yield* HttpClient.execute(
+      HttpClientRequest.make(request.method ?? "POST")(request.url).pipe(
+        HttpClientRequest.setHeaders(request.headers),
+        HttpClientRequest.bodyText(request.body, "application/json"),
+      ),
+    ).pipe(
+      Effect.timeoutOption(REQUEST_TIMEOUT),
+      Effect.result,
+      // Never follow redirects: a destination must not bounce Pulso to another host.
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      // Nor send it the server's trace IDs, which the client adds by default.
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+      Effect.provide(FetchHttpClient.layer),
+      opts.fetch ? Effect.provideService(FetchHttpClient.Fetch, opts.fetch as typeof globalThis.fetch) : (self) => self,
+    );
+    const refused = (error: string, retry: boolean, pause: boolean, wait = 0, status?: number): SendResult => ({
+      ok: false,
+      error,
+      retry,
+      wait,
+      pause,
+      ...(status === undefined ? {} : { status }),
+    });
+    if (response._tag === "Failure" || Option.isNone(response.success))
+      return refused(response._tag === "Failure" ? "network error" : "timeout", true, true);
+    const { status, headers, json } = response.success.value;
+    const ok = status >= 200 && status < 300;
+    const tracker = isTracker(destination);
+    const chat = destination.type === "telegram" || destination.type === "whatsapp";
+    // The rest answer with nothing worth reading.
+    const answer: unknown =
+      (ok && tracker) || (!ok && chat)
+        ? yield* json.pipe(
+            Effect.timeout(REQUEST_TIMEOUT),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
+    if (ok) return { ok, answer } satisfies SendResult;
+    const said = answerSchema.safeParse(answer).data;
+    const seconds = said?.parameters?.retry_after;
+    const code = said?.error?.code;
+    // GitHub's limits can come as a 403, and the hourly one only says when it ends.
+    const spent = destination.type === "github" && status === 403 && headers["x-ratelimit-remaining"] === "0";
+    const reset = spent ? Math.max(Number(headers["x-ratelimit-reset"]) - now() / 1000, 0) || undefined : undefined;
+    const wait = retryAfterMs(headers["retry-after"] ?? (seconds ?? reset)?.toString(), now());
+    const limited =
+      status === 429 ||
+      spent ||
+      (destination.type === "github" && status === 403 && wait > 0) ||
+      (code !== undefined && WHATSAPP_PASSING.has(code));
+    // Limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not. An email API
+    // answers 409 while it still works on an earlier attempt with the same idempotency key.
+    const passing = limited || status === 408 || status >= 500 || (status === 409 && destination.type === "email");
+    return refused(code === undefined ? `HTTP ${status}` : `HTTP ${status} (${code})`, passing, limited, wait, status);
+  });
+
+  /** Sends one delivery and records the outcome. */
   const deliver = Effect.fn("alerts.deliver")(function* (row: DeliveryRow) {
     const destination = byId.get(row.destination);
     const attempts = row.attempts + 1;
@@ -111,58 +173,22 @@ export const createDispatcher = (db: DB, opts: AlertsOptions, now: () => number)
     if (!destination) return fail("destination not configured", false);
     const n = parse<Notification>(row.payload);
     if (!n) return fail("invalid payload", false);
-    const request = render(destination, n, row.id, now());
-    const response = yield* HttpClient.execute(
-      HttpClientRequest.post(request.url).pipe(
-        HttpClientRequest.setHeaders(request.headers),
-        HttpClientRequest.bodyText(request.body, "application/json"),
-      ),
-    ).pipe(
-      Effect.timeoutOption(REQUEST_TIMEOUT),
-      Effect.result,
-      // Never follow redirects: a destination must not bounce Pulso to another host.
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-      // Nor send it the server's trace IDs, which the client adds by default.
-      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-      Effect.provide(FetchHttpClient.layer),
-      opts.fetch ? Effect.provideService(FetchHttpClient.Fetch, opts.fetch as typeof globalThis.fetch) : (self) => self,
-    );
-    // The rest of this destination's queue waits too, without using up attempts: insisting on a channel that is over
-    // its limit can get Pulso blocked, and one that does not answer would hold up the others for each timeout.
-    const pause = (wait: number) => {
-      const until = now() + Math.max(wait, DESTINATION_PAUSE_MS);
-      q.defer.run(until, row.destination, until);
-    };
-    if (response._tag === "Failure" || Option.isNone(response.success)) {
-      pause(0);
-      return fail(response._tag === "Failure" ? "network error" : "timeout", true);
+    const result = isTracker(destination)
+      ? yield* deliverTicket(destination, n, (request) => send(destination, request))
+      : yield* send(destination, render(destination, n, row.id, now()));
+    if (!result.ok) {
+      // The rest of this destination's queue waits too, without using up attempts: insisting on a channel that is over
+      // its limit can get Pulso blocked, and one that does not answer would hold up the others for each timeout.
+      if (result.pause) {
+        const until = now() + Math.max(result.wait, DESTINATION_PAUSE_MS);
+        q.defer.run(until, row.destination, until);
+      }
+      return fail(result.error, result.retry, result.wait);
     }
-    const { status, headers } = response.success.value;
-    if (status >= 200 && status < 300) {
-      db.prepare(
-        "UPDATE alert_deliveries SET status = 'sent', attempts = ?, sent_at = ?, next_attempt_at = NULL, last_error = NULL WHERE id = ?",
-      ).run(attempts, now(), row.id);
-      return "sent" as const;
-    }
-    const chat = destination.type === "telegram" || destination.type === "whatsapp";
-    const answer = chat
-      ? answerSchema.safeParse(
-          yield* response.success.value.json.pipe(
-            Effect.timeout(REQUEST_TIMEOUT),
-            Effect.orElseSucceed(() => null),
-          ),
-        )
-      : null;
-    const seconds = answer?.data?.parameters?.retry_after;
-    const code = answer?.data?.error?.code;
-    const wait = retryAfterMs(seconds === undefined ? headers["retry-after"] : String(seconds), now());
-    const limited = code !== undefined && WHATSAPP_PASSING.has(code);
-    if (status === 429 || limited) pause(wait);
-    // Rate limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not. An email
-    // API answers 409 while it still works on an earlier attempt with the same idempotency key.
-    const passing =
-      status === 408 || status === 429 || status >= 500 || limited || (status === 409 && destination.type === "email");
-    return fail(code === undefined ? `HTTP ${status}` : `HTTP ${status} (${code})`, passing, wait);
+    db.prepare(
+      "UPDATE alert_deliveries SET status = 'sent', attempts = ?, sent_at = ?, next_attempt_at = NULL, last_error = NULL WHERE id = ?",
+    ).run(attempts, now(), row.id);
+    return "sent" as const;
   });
 
   /** Sends every delivery that is due, one at a time. */

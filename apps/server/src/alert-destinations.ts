@@ -98,9 +98,51 @@ export const destinationSchema = z.discriminatedUnion("type", [
       .regex(/^[a-z]{2,3}(_[A-Z]{2,3})?$/, "must be a template language, such as en_US")
       .optional(),
   }),
+  // Issue trackers (alert-tickets.ts). They only take new issues, regressions and tests.
+  z.object({
+    ...destinationBase,
+    type: z.literal("github"),
+    /** It is part of the request's URL. */
+    repo: z.string().regex(/^[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[\w.-]{1,100}$/, "must be owner/name"),
+    /** Fine-grained token with write access to the issues of that repository. */
+    token: z.string().min(1).max(512),
+    labels: z.array(z.string().trim().min(1).max(50)).max(10).default([]),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("jira"),
+    /** The site, or Atlassian's gateway with the ID of the site, which is what tokens with scopes need. */
+    url: z
+      .string()
+      .regex(
+        /^https:\/\/([a-z0-9][a-z0-9-]*\.atlassian\.net|api\.atlassian\.com\/ex\/jira\/[0-9a-f-]{36})\/?$/i,
+        "must be https://your-site.atlassian.net or https://api.atlassian.com/ex/jira/ and the cloud ID",
+      )
+      .transform((u) => u.replace(/\/$/, "").toLowerCase()),
+    /** Account that the token belongs to. */
+    email: z.email(),
+    apiToken: z.string().min(1).max(1_024),
+    project: z.string().regex(/^[A-Z][A-Z0-9_]{1,99}$/, "must be a project key, such as SHOP"),
+    /** Name of an issue type of the project. */
+    issueType: z.string().trim().min(1).max(60).default("Bug"),
+    labels: z
+      .array(z.string().regex(/^\S{1,255}$/, "must not have spaces"))
+      .max(10)
+      .default([]),
+  }),
 ]);
 export type Destination = z.infer<typeof destinationSchema>;
-export const DESTINATION_TYPES = ["webhook", "slack", "teams", "discord", "email", "telegram", "whatsapp"] as const;
+export const DESTINATION_TYPES = [
+  "webhook",
+  "slack",
+  "teams",
+  "discord",
+  "email",
+  "telegram",
+  "whatsapp",
+  "github",
+  "jira",
+] as const;
 
 /**
  * Parses the destinations JSON. Errors name the entry and field, never a value, because the JSON

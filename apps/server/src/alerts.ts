@@ -24,6 +24,7 @@ import {
   type RuleRow,
 } from "./alert-rules.ts";
 import { publicDestination } from "./alert-destinations.ts";
+import { isTracker } from "./alert-tickets.ts";
 
 export { type Destination, parseDestinations } from "./alert-destinations.ts";
 export { ruleSchema } from "./alert-rules.ts";
@@ -256,6 +257,9 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
   /** The first destination ID that the server does not know, if any. */
   const unknownDestination = (ids: readonly string[]) => ids.find((id) => !byId.has(id)) ?? null;
 
+  /** Whether one of the destinations is an issue tracker, which does not take metrics, recoveries or digests. */
+  const hasTracker = (ids: readonly string[]) => opts.destinations.some((d) => ids.includes(d.id) && isTracker(d));
+
   const saveRule = (appId: string, input: RuleInput, id: string = shortId()) => {
     const at = now();
     const existing = q.rule.get(appId, id) as RuleRow | undefined;
@@ -387,6 +391,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     saveRule,
     deleteRule,
     unknownDestination,
+    hasTracker,
     test,
     testLimited,
     enqueueDigest,

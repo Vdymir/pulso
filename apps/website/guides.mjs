@@ -47,10 +47,10 @@ const sources = {
   },
   "alert-destinations": {
     files: ["docs/alert-destinations.md", "docs/alert-destinations.es.md"],
-    titles: ["Send alerts to Slack, Telegram or WhatsApp", "Envía alertas a Slack, Telegram o WhatsApp"],
+    titles: ["Send alerts to Slack, WhatsApp, GitHub or Jira", "Envía alertas a Slack, WhatsApp, GitHub o Jira"],
     descriptions: [
-      "Connect Pulso alerts and digests to Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or your own signed webhook.",
-      "Conecta las alertas y los resúmenes de Pulso con Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o tu webhook firmado.",
+      "Connect Pulso alerts to Slack, Teams, Discord, Telegram, WhatsApp, email or a webhook, and open GitHub or Jira issues.",
+      "Conecta las alertas de Pulso con Slack, Teams, Discord, Telegram, WhatsApp, email o un webhook, y abre incidencias en GitHub o Jira.",
     ],
   },
   digests: {

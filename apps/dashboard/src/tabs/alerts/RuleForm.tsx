@@ -25,6 +25,7 @@ import {
   kindText,
   METRIC_LABEL,
   metricsFor,
+  takesKind,
   TYPE_LABEL,
 } from "./rules.ts";
 import { Preview } from "./Preview.tsx";
@@ -88,6 +89,7 @@ export const RuleForm = ({
   };
 
   const relative = comparesWindows(draft.condition);
+  const offered = destinations.filter((d) => takesKind(d, draft.kind));
   const windowInput = (
     <input
       className="set-number"
@@ -124,7 +126,11 @@ export const RuleForm = ({
           <select
             value={draft.kind}
             aria-describedby={`${id}-kind`}
-            onChange={(e) => update({ kind: e.target.value as AlertKind })}
+            onChange={(e) => {
+              const kind = e.target.value as AlertKind;
+              const refused = new Set(destinations.filter((d) => !takesKind(d, kind)).map((d) => d.id));
+              update({ kind, destinations: draft.destinations.filter((d) => !refused.has(d)) });
+            }}
           >
             {kindsFor(modules, rule?.kind).map((k) => (
               <option key={k} value={k}>
@@ -310,7 +316,7 @@ export const RuleForm = ({
         )}
         <fieldset className="choices" aria-describedby={error?.field === "destinations" ? `${id}-problem` : undefined}>
           <legend>{tr("Send to", "Enviar a")}</legend>
-          {destinations.map((d, i) => (
+          {offered.map((d, i) => (
             <label key={d.id} className="choice">
               <input
                 type="checkbox"
@@ -330,6 +336,14 @@ export const RuleForm = ({
             </label>
           ))}
           {problem("destinations")}
+          {offered.length < destinations.length && (
+            <p className="sub">
+              {tr(
+                "GitHub Issues and Jira only take new issues and regressions.",
+                "GitHub Issues y Jira solo aceptan incidencias nuevas y regresiones.",
+              )}
+            </p>
+          )}
         </fieldset>
         <label className="field set-name">
           <span>{tr("Name", "Nombre")}</span>

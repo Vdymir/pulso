@@ -91,7 +91,13 @@ export const TYPE_LABEL: Record<DestinationType, string> = {
   email: "Email",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  github: "GitHub Issues",
+  jira: "Jira",
 };
+
+/** Issue trackers open a ticket for each issue, so they take no metrics, recoveries or digests. */
+export const isTracker = (d: AlertDestination) => d.type === "github" || d.type === "jira";
+export const takesKind = (d: AlertDestination, kind: AlertKind) => !isTracker(d) || kind === "new_issue" || kind === "regression";
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -148,10 +154,14 @@ export type Draft = {
   minBaseline: string;
 };
 
+/** What a new rule starts with. The only destination there is comes chosen, if it takes the first kind of rule. */
+const firstChoice = (destinations: AlertDestination[], kind: AlertKind) =>
+  destinations.length === 1 ? destinations.filter((d) => takesKind(d, kind)).map((d) => d.id) : [];
+
 export const blank = (destinations: AlertDestination[], modules: Module[]): Draft => ({
   name: "",
   kind: kindsFor(modules)[0] ?? "new_issue",
-  destinations: destinations.length === 1 ? [destinations[0]?.id as string] : [],
+  destinations: firstChoice(destinations, kindsFor(modules)[0] ?? "new_issue"),
   enabled: true,
   fatalOnly: false,
   threshold: "99",

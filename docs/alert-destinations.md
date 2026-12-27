@@ -2,7 +2,7 @@
 
 English · [Español](alert-destinations.es.md) · [Alerts](alerts.md) · [Digests](digests.md)
 
-[Alerts](alerts.md) and [digests](digests.md) reach the destinations set by whoever runs the server: Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or any webhook.
+[Alerts](alerts.md) and [digests](digests.md) reach the destinations set by whoever runs the server: Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or any webhook. New errors can also open a ticket in GitHub Issues or Jira.
 
 ## Configure destinations
 
@@ -47,7 +47,7 @@ Set `PULSO_ALERT_DESTINATIONS` to a JSON array, or put the same JSON in a file a
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`       | All     | 1-40 lowercase letters, digits, `_` or `-`. Rules reference it, so keep it stable                                                                            |
 | `name`     | All     | Shown in the dashboard                                                                                                                                       |
-| `type`     | All     | `webhook`, `slack`, `teams`, `discord`, `email`, [`telegram`](#telegram) or [`whatsapp`](#whatsapp)                                                          |
+| `type`     | All     | `webhook`, `slack`, `teams`, `discord`, `email`, [`telegram`](#telegram), [`whatsapp`](#whatsapp), [`github`](#github-issues) or [`jira`](#jira)             |
 | `locale`   | All     | `en` (default) or `es`: language of the notification text                                                                                                    |
 | `url`      | Webhook | Any `https://` URL                                                                                                                                           |
 | `secret`   | Webhook | Optional, 16 characters or more. Signs every request (see [Verify webhooks](#verify-webhooks))                                                               |
@@ -150,6 +150,70 @@ Sent by your Pulso server.
 - Meta charges for these messages, by the recipient's country.
 - Meta accepts a message before it delivers it, so **Delivered** in Pulso means that Meta took it.
 - When Meta refuses a message, the notification shows its code, such as `HTTP 400 (132001)` for a template that doesn't exist in that language or isn't approved. Look it up in [Meta's list](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes).
+
+### GitHub Issues
+
+Pulso opens an issue in a repository for each new error, and comments on that same issue, reopening it if it was closed, when the error comes back.
+
+1. In GitHub, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) for that repository only, with **Issues: Read and write**. An account made for this keeps the issues from appearing as yours.
+2. Add the destination, and a rule for **New issue** and another for **Regression** that use it.
+
+```json
+{
+  "id": "github",
+  "name": "GitHub shop",
+  "type": "github",
+  "repo": "your-org/shop",
+  "token": "github_pat_XXXX",
+  "labels": ["crash"]
+}
+```
+
+| Field    | Notes                                                          |
+| -------- | -------------------------------------------------------------- |
+| `repo`   | `owner/name`, on github.com                                    |
+| `token`  | The token. When it expires, notifications fail with `HTTP 401` |
+| `labels` | Optional, up to 10                                             |
+
+**In a public repository anyone can read the issues.** Pulso removes emails, tokens and card numbers from error messages, but use a private one if yours can hold anything else.
+
+### Jira
+
+Pulso creates an issue in a Jira Cloud project for each new error, and comments on that same issue when the error comes back. It doesn't reopen it, because each project has its own states.
+
+1. With the account that will create the issues, make an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). The account needs permission to create issues and add comments in the project.
+2. Add the destination, and a rule for **New issue** and another for **Regression** that use it.
+
+```json
+{
+  "id": "jira",
+  "name": "Jira SHOP",
+  "type": "jira",
+  "url": "https://your-site.atlassian.net",
+  "email": "pulso-bot@example.invalid",
+  "apiToken": "ATATTXXXX",
+  "project": "SHOP"
+}
+```
+
+| Field       | Notes                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`       | Your site. For a token with scopes, `https://api.atlassian.com/ex/jira/` and the cloud ID, which `https://your-site.atlassian.net/_edge/tenant_info` shows |
+| `email`     | The account of the token                                                                                                                                   |
+| `apiToken`  | The token. A token with scopes needs `write:jira-work`                                                                                                     |
+| `project`   | The project's key: `SHOP` in `SHOP-123`                                                                                                                    |
+| `issueType` | Optional, `Bug` by default. It must exist in the project, with the name it has there                                                                       |
+| `labels`    | Optional, up to 10, without spaces                                                                                                                         |
+
+`HTTP 400` means that Jira refused the fields: the issue type doesn't exist in the project, or the project requires a field that Pulso doesn't fill in.
+
+### How issue trackers work
+
+- They only take **New issue** and **Regression** rules. Metrics, crash-free sessions and digests go to the other destinations.
+- Each error has one ticket per repository or project, even if two rules send it. If somebody deletes the ticket, the next regression opens another.
+- **Open test ticket** creates a real one. Close it when you've seen it.
+- Closing a ticket doesn't resolve the issue in Pulso. Resolve it there too, so that Pulso notices if it comes back.
+- If the tracker takes the request but its answer is lost, the retry can open a second ticket.
 
 ## Verify webhooks
 

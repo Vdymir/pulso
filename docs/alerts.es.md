@@ -2,7 +2,7 @@
 
 [English](alerts.md) · Español · [Privacidad](privacy.es.md) · [Política de seguridad](../SECURITY.es.md)
 
-Pulso puede avisar por Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o un webhook cuando algo va mal en una app, o cuando cambian su uso o sus ingresos. También puede enviar [resúmenes programados](digests.es.md).
+Pulso puede avisar por Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o un webhook cuando algo va mal en una app, o cuando cambian su uso o sus ingresos, y abrir un ticket en GitHub Issues o Jira por cada error nuevo. También puede enviar [resúmenes programados](digests.es.md).
 
 | Regla                | Se dispara cuando                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,7 +88,7 @@ Pulso guarda cada notificación en una bandeja de salida dentro de la misma tran
 
 - **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes o de métrica avisa al empezar a dispararse, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el valor vuelve a la normalidad.
 - **Límite de avalancha.** Una regla de nuevas incidencias o regresiones envía como mucho 20 notificaciones por hora. El resto se guarda como `suppressed`, visible en el panel, y no se envía.
-- **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h, o más tarde si la respuesta lo pide con una cabecera `Retry-After`, hasta 6 h. Tras un `429`, un tiempo agotado o un error de red, las demás notificaciones de ese destino también esperan, al menos 1 min, sin gastar sus intentos. Las API de email también se reintentan tras un `409`, su respuesta mientras un intento anterior sigue en curso, y WhatsApp tras los códigos que usa para sus límites y caídas, sea cual sea el estado. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
+- **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h, o más tarde si la respuesta lo pide con una cabecera `Retry-After`, hasta 6 h. Tras un `429`, un tiempo agotado o un error de red, las demás notificaciones de ese destino también esperan, al menos 1 min, sin gastar sus intentos. Las API de email también se reintentan tras un `409`, su respuesta mientras un intento anterior sigue en curso, y WhatsApp tras los códigos que usa para sus límites y caídas, sea cual sea el estado. Los límites de GitHub se reintentan aunque lleguen como un `403`. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
 - **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](audit-log.es.md), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
 - **Historial.** Las notificaciones enviadas, fallidas u omitidas se borran a los 30 días.
 
@@ -103,4 +103,4 @@ Las notificaciones describen la app, no a sus usuarios:
 - en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana;
 - en reglas de métrica: la métrica, el nombre del evento, la condición, el umbral, la ventana, el valor y, en `drops` y `rises`, el valor anterior y el cambio.
 
-Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, Slack no convierte en enlace ninguna dirección que contenga, Teams lo muestra sin formato, Telegram lo muestra como código, sin enlaces ni menciones, y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.
+Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, Slack no convierte en enlace ninguna dirección que contenga, Teams lo muestra sin formato, Telegram, GitHub y Jira lo muestran como código, sin enlaces ni menciones, y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.

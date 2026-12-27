@@ -1,6 +1,6 @@
 // Outbound alerts and scheduled digests (alerts.ts and digests.ts in apps/server/src).
 
-export type DestinationType = "webhook" | "slack" | "teams" | "discord" | "email" | "telegram" | "whatsapp";
+export type DestinationType = "webhook" | "slack" | "teams" | "discord" | "email" | "telegram" | "whatsapp" | "github" | "jira";
 /** A destination configured on the server. Its URL and secrets never reach the dashboard. */
 export interface AlertDestination {
   id: string;

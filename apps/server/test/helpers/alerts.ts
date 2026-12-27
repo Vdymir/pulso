@@ -34,12 +34,14 @@ export type Sent = { url: string; method: string; headers: Headers; body: string
 export const fake: {
   /** Status the mock destination answers, or "throw" for a network error. */
   reply: number | "throw";
+  /** Statuses for the next requests, before `reply`. */
+  first: number[];
   /** Retry-After header of the answer, if any. */
   retryAfter: string | null;
   /** JSON of the answer, if any. */
   json: unknown;
   clock: number;
-} = { reply: 200, retryAfter: null, json: null, clock: 0 };
+} = { reply: 200, first: [], retryAfter: null, json: null, clock: 0 };
 export let sent: Sent[];
 export let app: ReturnType<typeof createApp>;
 export let db: ReturnType<typeof openDb>;
@@ -56,7 +58,7 @@ const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
   });
   if (fake.reply === "throw") throw new TypeError("connection refused");
   return new Response(fake.json === null ? null : JSON.stringify(fake.json), {
-    status: fake.reply,
+    status: fake.first.shift() ?? fake.reply,
     headers: fake.retryAfter === null ? {} : { "retry-after": fake.retryAfter },
   });
 };
@@ -114,6 +116,7 @@ export const restartWithoutDestinations = () => {
 export const reset = async (alertDestinations = destinations) => {
   sent = [];
   fake.reply = 200;
+  fake.first = [];
   fake.retryAfter = null;
   fake.json = null;
   fake.clock = nowMillis();

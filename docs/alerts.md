@@ -2,7 +2,7 @@
 
 English · [Español](alerts.es.md) · [Privacy](privacy.md) · [Security policy](../SECURITY.md)
 
-Pulso can notify you on Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or a webhook when something goes wrong in an app, or when its usage or revenue changes. It can also send [scheduled digests](digests.md).
+Pulso can notify you on Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or a webhook when something goes wrong in an app, or when its usage or revenue changes, and open a ticket in GitHub Issues or Jira for each new error. It can also send [scheduled digests](digests.md).
 
 | Rule                | Fires when                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -88,7 +88,7 @@ Pulso writes each notification to an outbox in the same database transaction as 
 
 - **One notification per event.** Each new issue notifies once per rule and destination. A regression notifies once each time the issue goes from resolved back to regressed. A crash-free or metric rule notifies when it starts firing, not on every check, and at most once an hour; it notifies again when the value is back to normal.
 - **Flood limit.** A new-issue or regression rule sends at most 20 notifications an hour. The rest are kept as `suppressed`, visible in the dashboard, and not sent.
-- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h, or later when the answer has a `Retry-After` header that asks for it, up to 6 h. After a `429`, a timeout or a network error, the other notifications for that destination wait too, at least 1 min, without using up their attempts. Email APIs also get a retry after a `409`, their answer while an earlier attempt is still in progress, and WhatsApp after the codes it uses for limits and outages, whatever their status. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
+- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h, or later when the answer has a `Retry-After` header that asks for it, up to 6 h. After a `429`, a timeout or a network error, the other notifications for that destination wait too, at least 1 min, without using up their attempts. Email APIs also get a retry after a `409`, their answer while an earlier attempt is still in progress, and WhatsApp after the codes it uses for limits and outages, whatever their status. GitHub's limits are retried even when they come as a `403`. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
 - **Failures are audited.** A notification that gives up adds an `alert.failed` entry to the [audit log](audit-log.md), with the destination ID and the reason (`HTTP 404`, `timeout`, `network error`), never its URL.
 - **History.** Sent, failed and suppressed notifications are deleted after 30 days.
 
@@ -103,4 +103,4 @@ Notifications carry facts about the app, not about its users:
 - for crash-free rules: the rate, threshold, number of sessions and window;
 - for metric rules: the metric, event name, condition, threshold, window, value and, for `drops` and `rises`, the earlier value and the change.
 
-They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Slack turns no address in it into a link, Teams shows it without formatting, Telegram shows it as code, without links or mentions, and Discord messages cannot mention `@everyone`, roles or users.
+They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Slack turns no address in it into a link, Teams shows it without formatting, Telegram, GitHub and Jira show it as code, without links or mentions, and Discord messages cannot mention `@everyone`, roles or users.
