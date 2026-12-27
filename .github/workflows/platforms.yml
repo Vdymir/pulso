@@ -153,10 +153,7 @@ jobs:
       - *install
       - run: |
           bun run --filter @vdymirlabs/pulso-mcp test
-          # MCP clients launch the published bin with `npx`, so the bundle must start under plain Node.
-          bun run --filter @vdymirlabs/pulso-mcp prepack
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' |
-            node packages/mcp/dist/index.js | grep '"serverInfo":{"name":"pulso"'
+          bash .github/ci/mcp-bundle.sh
 
   protocol:
     needs: changes
@@ -410,11 +407,7 @@ jobs:
       - *bun
       - *install
       - run: bun .github/ci/release.mjs check --tag "$GITHUB_REF_NAME"
-      - run: |
-          bun run --filter @vdymirlabs/pulso build
-          bun .github/ci/release.mjs pack release
-          git archive -o release/platform-sources.zip HEAD sdks protocol examples
-          cp docker-compose.yml compose.secrets.yml release/
+      - run: bash .github/ci/release-files.sh
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
@@ -557,8 +550,20 @@ jobs:
           # Trusted publishing needs npm 11.5.1 or newer.
           node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a * 1e6 + b * 1e3 + c >= 11005001 ? 0 : 1)' "$(npm --version)" ||
             { echo "::error::npm $(npm --version) cannot use trusted publishing"; exit 1; }
-          npm publish ./release/vdymirlabs-pulso-[0-9]*.tgz --provenance --access public
+          # npm refuses a version twice, so skip what it has: a new package starts by hand.
+          publish() {
+            spec=$(tar -xOzf "$1" package/package.json | jq -r '"\(.name)@\(.version)"')
+            published=$(npm view "$spec" dist.integrity 2>/dev/null || true)
+            if [ -z "$published" ]; then
+              npm publish "$1" --provenance --access public
+            elif [ "$published" = "sha512-$(openssl dgst -sha512 -binary "$1" | openssl base64 -A)" ]; then
+              echo "$spec is already on npm"
+            else
+              echo "::error::npm has a different $spec" && return 1
+            fi
+          }
+          publish ./release/vdymirlabs-pulso-[0-9]*.tgz
           for tarball in ./release/vdymirlabs-pulso*.tgz; do
             case "$tarball" in ./release/vdymirlabs-pulso-[0-9]*) continue ;; esac
-            npm publish "$tarball" --provenance --access public
+            publish "$tarball"
           done

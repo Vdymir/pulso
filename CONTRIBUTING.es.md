@@ -110,7 +110,7 @@ Los mantenedores publican Pulso etiquetando un commit de `main`. El job `release
    ```
 
 4. **Aprueba el entorno `release`** cuando pasen todas las comprobaciones de las plataformas. El job `github-release` crea un borrador de versión con notas generadas y todos los archivos.
-5. **Revisa el borrador y publícalo.** Comprueba que tiene diez archivos `.tgz`, `platform-sources.zip`, los dos archivos Compose, `source.spdx.json` y `SHA256SUMS`, verifícalos como lo haría un usuario, edita las notas y publica la versión en GitHub o con `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
+5. **Revisa el borrador y publícalo.** Comprueba que tiene once archivos `.tgz`, `platform-sources.zip`, los dos archivos Compose, `source.spdx.json` y `SHA256SUMS`, verifícalos como lo haría un usuario, edita las notas y publica la versión en GitHub o con `gh release edit v1.2.3 --repo Vdymir/pulso --draft=false`.
 6. **Aprueba el entorno `npm`**, solo si la publicación en npm está activada. Este job empieza a la vez que el borrador, así que apruébalo después de revisar el borrador: una versión publicada en npm no se puede reemplazar.
 7. **Aprueba el entorno `image`**, solo si la publicación de imágenes está activada y también después de revisar el borrador. El job `publish-image` empieza cuando las dos arquitecturas están compiladas y probadas. Publica `1.2.3`, `1.2` y `latest`, cada una también con `-native`, y mueve `latest` de inmediato, así que publica antes la versión. El resumen del job muestra los digests.
 
@@ -120,7 +120,7 @@ Si el workflow falla antes de publicar nada, borra la etiqueta (`git push origin
 
 - **Limita quién puede crear etiquetas de versión.** En **Settings → Rules → Rulesets**, añade un ruleset de etiquetas para `v*` que active **Restrict creations**, **Restrict updates** y **Restrict deletions**, con solo los mantenedores en la lista de excepciones (bypass list).
 - **Protege los entornos `release`, `npm` e `image`.** En **Settings → Environments**, configura **Required reviewers** en cada uno y limita sus ramas y etiquetas de despliegue al patrón de etiqueta `v*`.
-- **Publicación de confianza de npm.** Cada uno de los diez paquetes `@vdymirlabs/pulso*` confía en GitHub Actions para ejecutar `npm publish` desde el repositorio `Vdymir/pulso`, el workflow `platforms.yml` y el entorno `npm`. Además, cada uno exige la verificación en dos pasos y no admite tokens. npm solo añade un trusted publisher a un paquete que ya existe, así que la primera versión de un paquete nuevo se publica a mano, desde una cuenta de npm con verificación en dos pasos:
+- **Publicación de confianza de npm.** Cada uno de los once paquetes `@vdymirlabs/pulso*` confía en GitHub Actions para ejecutar `npm publish` desde el repositorio `Vdymir/pulso`, el workflow `platforms.yml` y el entorno `npm`. Además, cada uno exige la verificación en dos pasos y no admite tokens. npm solo añade un trusted publisher a un paquete que ya existe, así que la primera versión de un paquete nuevo se publica a mano, antes de aprobar el entorno `npm`, que se salta las versiones que npm ya tiene. Hazlo desde una cuenta de npm con verificación en dos pasos:
 
   ```sh
   # el .tgz del borrador de versión verificado; npm solo genera la procedencia en la CI

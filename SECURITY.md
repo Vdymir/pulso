@@ -71,7 +71,7 @@ Each release is published on the [GitHub releases page](https://github.com/Vdymi
 
 | File                                        | Contents                                                                                               |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `vdymirlabs-pulso*.tgz`                     | The ten npm packages, such as `vdymirlabs-pulso-1.2.3.tgz`                                             |
+| `vdymirlabs-pulso*.tgz`                     | The eleven npm packages, such as `vdymirlabs-pulso-1.2.3.tgz`                                          |
 | `platform-sources.zip`                      | The sources of the Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs, the protocol and the examples |
 | `docker-compose.yml`, `compose.secrets.yml` | The files to [install with Docker](apps/website/src/content/docs/docs/deploy.md)                       |
 | `source.spdx.json`                          | The software bill of materials (SBOM)                                                                  |
@@ -129,7 +129,7 @@ These protections tie what Pulso distributes to the code on `main`:
 
 - **Releases come from `main`.** Every change reaches `main` through a pull request with green CI. The release workflow runs only for `v*` tags, refuses tags whose commit isn't on `main` and waits until every platform check passes.
 - **Versions match.** CI checks on every run that all packages and SDKs declare the same version. A release also checks that this version matches the tag.
-- **Every package is audited before release.** The release workflow packs all ten npm packages and fails if a package contains files outside its `files` list, tests, local configuration, credentials or private keys, install scripts, unreviewed runtime dependencies, unresolved `workspace:` ranges, or is larger than 2 MB. Each package must declare the MIT license, ship a `LICENSE` file, point to this repository and publish with provenance.
+- **Every package is audited before release.** The release workflow packs all eleven npm packages and fails if a package contains files outside its `files` list, tests, local configuration, credentials or private keys, install scripts, unreviewed runtime dependencies, unresolved `workspace:` ranges, or is larger than 2 MB. Each package must declare the MIT license, ship a `LICENSE` file, point to this repository and publish with provenance.
 - **Least privilege.** The job that builds the release can read the repository and sign attestations, but can't write anything. A separate job that runs no repository code creates a draft GitHub release in the protected `release` environment, and a maintainer reviews it before publishing it. npm publishing runs in the protected `npm` environment through npm trusted publishing, so no npm token is stored.
 - **No shared caches** where release files are built, so a release can't reuse files from another run.
 - **Pinned and delayed dependencies.** GitHub Actions are pinned to full commit SHAs. CI installs with `bun install --frozen-lockfile`. Dependabot watches Bun, Gradle, Swift, pub, GitHub Actions and Docker dependencies and waits 7 days before proposing a new version. `bun add` and `bun update` only pick versions published at least 3 days ago. These delays give time for a hijacked release to be reported and pulled before it reaches Pulso.
