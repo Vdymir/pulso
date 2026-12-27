@@ -9,7 +9,7 @@ import { registerWriteTools } from "./write-tools.ts";
 
 export { credentialsFromEnv, resolveBaseUrl, type ServerOptions } from "./config.ts";
 
-export const VERSION = "0.12.0";
+export const VERSION = "0.13.0";
 
 export function createServer(options: ServerOptions = {}): McpServer {
   const base = resolveBaseUrl(options.url || DEFAULT_URL);

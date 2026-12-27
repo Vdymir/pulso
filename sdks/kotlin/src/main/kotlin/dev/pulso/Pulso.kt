@@ -49,7 +49,7 @@ class Pulso(
             JSONObject()
                 .put("name", "pulso-kotlin")
                 .put("language", "kotlin")
-                .put("version", "0.12.0")
+                .put("version", "0.13.0")
                 .put("protocol", 1)
 
     internal val base = endpoint.trimEnd('/')
