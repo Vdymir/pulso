@@ -28,7 +28,11 @@ export default defineConfig({
           translations: { es: "Desarrollo" },
           items: ["docs/reference/integrations", "docs/reference/sdk", "docs/platforms"],
         },
-        { label: "AI agents", translations: { es: "Agentes de IA" }, items: ["docs/reference/skill", "docs/reference/mcp"] },
+        {
+          label: "AI agents",
+          translations: { es: "Agentes de IA" },
+          items: ["docs/reference/skill", "docs/reference/mcp", "docs/reference/mcp-tools"],
+        },
         {
           label: "Operations",
           translations: { es: "Operación" },

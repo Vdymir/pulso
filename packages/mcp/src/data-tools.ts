@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { type Api, app, appId, id, surveyId } from "./api.ts";
+import { type Api, app, appId, days, id, readOnly, surveyId } from "./api.ts";
 import { validatePlan } from "./plan.ts";
 import { planSchema } from "./public-tools.ts";
 import { json } from "./result.ts";
@@ -13,8 +13,6 @@ const MAX_CHECK_BYTES = 256_000;
 
 /** Read-only tools over the dashboard API. They need a token with the read scope. */
 export function registerDataTools(server: McpServer, { call, get }: Api): void {
-  const readOnly = { readOnlyHint: true, openWorldHint: true } as const;
-  const days = z.number().int().min(1).max(365).optional().describe("UTC days to include, default 30");
   const goal = z.string().trim().min(1).max(120).optional().describe("Conversion event name (a track event)");
   const model = z
     .enum(["first_user", "session"])
@@ -39,16 +37,21 @@ export function registerDataTools(server: McpServer, { call, get }: Api): void {
       annotations: readOnly,
     },
     () =>
-      get("/apps", {}, (apps) =>
-        (apps as Array<{ revenueCat?: { webhookUrl?: string; signingSecretConfigured?: boolean } }>).map(
-          ({ revenueCat, ...rest }) => ({
-            ...rest,
-            revenueCat: revenueCat && {
-              webhookUrl: revenueCat.webhookUrl,
-              signingSecretConfigured: revenueCat.signingSecretConfigured,
-            },
-          }),
-        ),
+      get(
+        "/apps",
+        {},
+        {
+          map: (apps) =>
+            (apps as Array<{ revenueCat?: { webhookUrl?: string; signingSecretConfigured?: boolean } }>).map(
+              ({ revenueCat, ...rest }) => ({
+                ...rest,
+                revenueCat: revenueCat && {
+                  webhookUrl: revenueCat.webhookUrl,
+                  signingSecretConfigured: revenueCat.signingSecretConfigured,
+                },
+              }),
+            ),
+        },
       ),
   );
   server.registerTool(
@@ -76,7 +79,8 @@ export function registerDataTools(server: McpServer, { call, get }: Api): void {
     "pulso_list_issues",
     {
       title: "List error issues",
-      description: "Grouped errors and crashes for an app, optionally filtered by status.",
+      description:
+        "Grouped errors and crashes for an app, optionally filtered by status, worst first (at most 100). Read one with pulso_issue_details.",
       inputSchema: { appId, days, status: z.enum(["open", "regressed", "resolved", "ignored"]).optional() },
       annotations: readOnly,
     },

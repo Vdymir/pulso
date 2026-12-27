@@ -5,10 +5,18 @@ export const app = (appId: string) => `/apps/${encodeURIComponent(appId)}`;
 export const appId = z.string().min(1).max(100).describe("App ID from pulso_list_apps");
 export const id = (what: string) => z.string().min(1).max(100).describe(what);
 export const surveyId = id("Survey ID from pulso_list_surveys");
+export const days = z.number().int().min(1).max(365).optional().describe("UTC days to include, default 30");
+export const readOnly = { readOnlyHint: true, openWorldHint: true } as const;
+
+/** The `max` items with the highest value in their original order, and how many were left out. */
+export const largest = <T>(items: T[], max: number, value: (item: T) => number) => {
+  const kept = new Set([...items].sort((a, b) => value(b) - value(a)).slice(0, max));
+  return { kept: items.filter((item) => kept.has(item)), omitted: items.length - kept.size };
+};
 
 /**
- * Client of the dashboard API. Read tools issue GET to a fixed allowlist of routes, plus one read-only POST: the
- * tracking plan check, whose plan travels in the body. Write tools exist only with an explicit opt-in (allowWrites +
+ * Client of the dashboard API. Read tools issue GET to a fixed allowlist of routes, plus the POSTs that only read
+ * because their definition travels in the body: the tracking plan check, funnels and paths. Write tools exist only with an explicit opt-in (allowWrites +
  * an API token) and reach exactly two routes: create a draft survey and stop a survey.
  */
 export const createApi = ({
@@ -29,16 +37,17 @@ export const createApi = ({
     404: " (unknown app or ID, or the token is limited to other apps)",
     413: " (the request body is too large)",
   };
-  /** The scope a route needs, which is not the method: the plan check is a POST that only reads. */
+  /** The scope a route needs, which is not the method: a funnel is a POST that only reads. */
   type Scope = "read" | "write";
   type Query = Record<string, string | number | undefined>;
+  type Options = { map?: (data: unknown) => unknown; timeoutMs?: number };
   const call = async (
     scope: Scope,
     method: "GET" | "POST",
     path: string,
     query: Query = {},
     body?: unknown,
-    map = (data: unknown) => data,
+    { map = (data) => data, timeoutMs = 15_000 }: Options = {},
   ) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
@@ -53,7 +62,7 @@ export const createApi = ({
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         redirect: "error", // a redirect could forward the Authorization header to another host
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         // Validation and conflict messages (400, 409, 422) say what to fix; they never contain the token.
@@ -65,13 +74,13 @@ export const createApi = ({
           true,
         );
       }
-      return text(redact(JSON.stringify(map(await res.json()), null, 2)));
+      // Compact: indentation nearly doubles the tokens of a daily series and tells the agent nothing.
+      return text(redact(JSON.stringify(map(await res.json()))));
     } catch (error) {
       return text(redact(`Could not ${scope === "read" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`), true);
     }
   };
-  const get = (path: string, query: Query = {}, map?: (data: unknown) => unknown) =>
-    call("read", "GET", path, query, undefined, map);
+  const get = (path: string, query: Query = {}, options?: Options) => call("read", "GET", path, query, undefined, options);
   return { call, get };
 };
 

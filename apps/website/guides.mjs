@@ -25,8 +25,16 @@ const sources = {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],
     descriptions: [
-      "Configure the Pulso MCP server for Claude Code, Codex, Cursor or VS Code and explore its tools and permissions.",
-      "Configura el servidor MCP de Pulso en Claude Code, Codex, Cursor o VS Code y consulta sus herramientas y permisos.",
+      "Configure the Pulso MCP server for Claude Code, Codex, Cursor or VS Code, with its permissions and security model.",
+      "Configura el servidor MCP de Pulso en Claude Code, Codex, Cursor o VS Code, con sus permisos y su modelo de seguridad.",
+    ],
+  },
+  "mcp-tools": {
+    files: ["docs/mcp-tools.md", "docs/mcp-tools.es.md"],
+    titles: ["MCP server tools and what to ask", "Herramientas del servidor MCP y qué preguntar"],
+    descriptions: [
+      "Every tool of the Pulso MCP server: ask an AI agent about errors, releases, performance, usage, revenue and feedback.",
+      "Todas las herramientas del servidor MCP de Pulso: pregunta a un agente por errores, versiones, rendimiento, uso, ingresos y comentarios.",
     ],
   },
   skill: {

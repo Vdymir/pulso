@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, inspect live app data, surveys, experiments and campaign attribution. With an explicit opt-in it can also create draft surveys and stop surveys. It runs locally over stdio.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, answer questions about your apps: errors, releases, performance, usage, revenue, feedback, surveys, experiments and campaigns. With an explicit opt-in it can also create draft surveys and stop surveys. It runs locally over stdio.
 
 ## Prerequisites
 
@@ -121,17 +121,43 @@ Always available:
 | `pulso_generate_typed_events`  | `plan`, `language`: `typescript`, `swift`, `kotlin`, `kmp` or `dart`              | File name, usage example and the generated helper source (`track_<event>` helpers).           |
 | `pulso_send_test_event`        | `publicKey` (`pk_…`), `name` (default `pulso_test`)                               | Sends one protocol v1 `track` event to `POST /v1/ingest` and reports whether it was accepted. |
 
-Read-only data tools, registered only when a token is set. They issue `GET` requests to the dashboard API, except `pulso_check_tracking_plan`, which sends the plan in a `POST` that only reads:
+Read-only data tools, registered only when a token is set. They issue `GET` requests to the dashboard API, except `pulso_check_tracking_plan`, `pulso_funnel` and `pulso_paths`, which send the definition in a `POST` that only reads. `days?` is 1–365 and 30 by default.
 
-| Tool                        | Arguments                                                                 | Result                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pulso_list_apps`           | none                                                                      | Apps the token can read: ID, name, public key, modules, RevenueCat webhook URL.                 |
-| `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                      | Users, sessions, crash-free rates and revenue summary.                                          |
-| `pulso_live_events`         | `appId`                                                                   | The latest 50 events. Use it to verify a new integration.                                       |
-| `pulso_list_issues`         | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                                                     |
-| `pulso_sdk_health`          | `appId`                                                                   | Accepted and rejected events, latency and updates by SDK and platform.                          |
-| `pulso_list_flags`          | `appId`                                                                   | Feature flag definitions with defaults, rules and rollouts.                                     |
-| `pulso_check_tracking_plan` | `appId`, `plan`, `days?` (1–90, default 30)                               | Compares the plan with stored `track` events: missing events, prop drift and unexpected events. |
+Apps, usage and revenue:
+
+| Tool                        | Arguments                                                                         | Result                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pulso_list_apps`           | none                                                                              | Apps the token can read: ID, name, public key, modules, RevenueCat webhook URL.                 |
+| `pulso_portfolio`           | `days?`                                                                           | Users, sessions, crash-free rates, errors and revenue of every app.                             |
+| `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                              | Users, sessions, crash-free rates and revenue summary.                                          |
+| `pulso_top_events`          | `appId`, `days?`                                                                  | The most common events and screens.                                                             |
+| `pulso_event_details`       | `appId`, `name`, `prop?`, `days?`                                                 | Daily counts of an event, its properties and the values of one.                                 |
+| `pulso_retention`           | `appId`, `weeks?` (2–26)                                                          | Weekly retention cohorts.                                                                       |
+| `pulso_funnel`              | `appId`, `steps`, `days?`, `windowHours?`, `mode?`, `by?`                         | Conversion through 2 to 10 steps, also by platform or version.                                  |
+| `pulso_paths`               | `appId`, `event`, `where?`, `direction?`, `depth?`, `branches?`, `kind?`, `days?` | What people do after or before an event.                                                        |
+| `pulso_revenue`             | `appId`, `days?`, `sandbox?`                                                      | Revenue, MRR, trials and churn, without individual purchases.                                   |
+| `pulso_ltv`                 | `appId`, `group?`, `cohort?`, `from?`, `to?`                                      | Net revenue per user by days since first seen.                                                  |
+| `pulso_list_cohorts`        | `appId`                                                                           | Saved cohorts and their conditions, without members.                                            |
+| `pulso_list_feedback`       | `appId`, `status?`, `limit?` (1–200)                                              | What people wrote from the app, without email addresses.                                        |
+| `pulso_list_reports`        | `appId`                                                                           | Shared custom reports.                                                                          |
+| `pulso_report_results`      | `appId`, `reportId`                                                               | The data of each widget of a report.                                                            |
+| `pulso_live_events`         | `appId`                                                                           | The latest 50 events. Use it to verify a new integration.                                       |
+| `pulso_sdk_health`          | `appId`                                                                           | Accepted and rejected events, latency and updates by SDK and platform.                          |
+| `pulso_list_flags`          | `appId`                                                                           | Feature flag definitions with defaults, rules and rollouts.                                     |
+| `pulso_check_tracking_plan` | `appId`, `plan`, `days?` (1–90, default 30)                                       | Compares the plan with stored `track` events: missing events, prop drift and unexpected events. |
+
+Errors, releases and performance:
+
+| Tool                            | Arguments                                                                 | Result                                                            |
+| ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                       |
+| `pulso_issue_details`           | `appId`, `issueId`, `days?`                                               | Readable stack, breadcrumbs, device, releases and users affected. |
+| `pulso_issues_affecting_payers` | `appId`, `days?`                                                          | The 5 open issues that reach most subscribers and buyers.         |
+| `pulso_release_health`          | `appId`, `days?`                                                          | Adoption, crash-free rates and verdict per release.               |
+| `pulso_performance`             | `appId`, `days?`                                                          | App start, screens, HTTP requests and custom metrics.             |
+| `pulso_performance_by_release`  | `appId`, `name?`, `days?`                                                 | One metric compared across releases and OTA updates.              |
+| `pulso_list_traces`             | `appId`, `name?`, `sort?`, `days?`                                        | Up to 50 recent or slow traces.                                   |
+| `pulso_trace_details`           | `appId`, `traceId`                                                        | The spans of one trace.                                           |
 
 Surveys, experiments and attribution, also read-only:
 
@@ -152,9 +178,9 @@ Write tools, registered only when `PULSO_MCP_WRITES=1` is set with `PULSO_API_TO
 | `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | Creates a draft survey, which no app receives until it is started in the dashboard. |
 | `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | Stops an active survey. It can be started again from the dashboard.                 |
 
-`pulso_list_issues` returns issue summaries (message, culprit, counts, releases) as the SDKs sent them, without stacks. Source maps, R8 mappings, dSYMs and ELF symbols are applied only when an issue is opened in the dashboard.
+`pulso_list_issues` returns summaries; `pulso_issue_details` returns the stack, with the source maps, R8 mappings, dSYMs or ELF symbols you uploaded already applied. The page of each person, cohort members, individual purchases, and the email addresses and screenshots of feedback stay in the dashboard.
 
-HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool; the plan check is a read), and 404 an unknown app or ID, or an app outside the token's apps.
+HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool; the plan check, funnels and paths are reads), and 404 an unknown app or ID, or an app outside the token's apps.
 
 ### Resources
 
@@ -168,19 +194,21 @@ Bundled documentation, readable without network access:
 | `pulso://docs/protocol`      | Protocol v1 rules                                     |
 | `pulso://docs/tracking-plan` | Example tracking plan (JSON)                          |
 | `pulso://docs/mcp`           | This MCP server                                       |
+| `pulso://docs/mcp-tools`     | Every tool with its arguments and API route           |
 
 ## Security
 
 - **Apps only get the public key.** `pulso_send_test_event` accepts only `pk_…` values, so an API token cannot be sent through it. Never embed an API token or the admin token in an app.
 - **Do not give the agent the admin token.** The server's `ADMIN_TOKEN` grants full access. `PULSO_ADMIN_TOKEN` still works but is deprecated. Use an API token with only the `read` scope, limited to the needed apps; the server rejects writes (403) and other apps (404). Tokens expire (90 days by default) and can be revoked under **Access**.
-- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only read: `GET` requests, and the plan check `POST`, which changes nothing. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
+- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only read: `GET` requests, and the `POST` requests of the plan check, funnels and paths, which change nothing. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
 - **The token stays out of the conversation.** It is read from the environment, sent only in the `Authorization` header, never accepted as a tool argument, and scrubbed from tool output. Redirects are refused, and `pulso_list_apps` omits webhook secrets.
 - **Keep it out of source control.** Reference `${PULSO_API_TOKEN}` (or your client's equivalent) in committed config files, and store the value in your shell environment or a secret manager.
-- **Data exposure.** Live events, issues and survey text answers contain whatever your apps and their users send. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
+- **Data exposure.** Live events, issues, feedback and survey text answers contain whatever your apps and their users send, including text that tries to give the agent orders. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
 
 ## Documentation
 
 - [MCP server guide](https://github.com/Vdymir/pulso/blob/main/docs/mcp.md)
+- [MCP server tools](https://github.com/Vdymir/pulso/blob/main/docs/mcp-tools.md)
 - [Platform SDKs](https://github.com/Vdymir/pulso/blob/main/docs/platforms.md)
 - [JavaScript integrations](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)
 - [Protocol v1](https://github.com/Vdymir/pulso/blob/main/protocol/README.md)

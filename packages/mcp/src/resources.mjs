@@ -4,6 +4,7 @@ import sdkText from "../../../docs/sdk.md" with { type: "text" };
 import readmeText from "../../../protocol/README.md" with { type: "text" };
 import eventsText from "../../../protocol/events.json" with { type: "text" };
 import mcpText from "../../../docs/mcp.md" with { type: "text" };
+import mcpToolsText from "../../../docs/mcp-tools.md" with { type: "text" };
 
 // Bundle resource contents so installed servers never read from a checkout.
 export const DOCS = /** @type {const} */ ({
@@ -13,4 +14,5 @@ export const DOCS = /** @type {const} */ ({
   protocol: ["protocol/README.md", readmeText, "Protocol v1 rules"],
   "tracking-plan": ["protocol/events.json", eventsText, "Example tracking plan"],
   mcp: ["docs/mcp.md", mcpText, "This MCP server"],
+  "mcp-tools": ["docs/mcp-tools.md", mcpToolsText, "Every tool with its arguments and API route"],
 });

@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { connect, DATA_TOOLS } from "./helpers.ts";
+import { createApp } from "../../../apps/server/src/app.ts";
+import { type DB, openDb } from "../../../apps/server/src/db.ts";
+import { seedDemo } from "../../../apps/server/src/seed.ts";
+import { nowMillis } from "../../../apps/server/src/util.ts";
+
+// The MCP server is published on its own and repeats routes and limits of this API. Running every data tool against
+// the real server, with a token that can only read, shows when they drift apart.
+const ADMIN = "adm_test";
+const TRACE = "0af7651916cd43dd8448eb211c80319c";
+/** Most characters a tool may return for the demo's 30 days, about 6,000 tokens. */
+const MAX_OUTPUT = 24_000;
+
+let db: DB;
+let app: ReturnType<typeof createApp>;
+let mcp: Awaited<ReturnType<typeof connect>>;
+let appId: string;
+
+const admin = async (path: string, body: unknown) => {
+  const headers = { authorization: `Bearer ${ADMIN}`, "content-type": "application/json" };
+  const res = await app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+  expect(res.status).toBeLessThan(300);
+  return (await res.json()) as any;
+};
+const read = async (name: string, args: Record<string, unknown> = {}) => {
+  const { result, text } = await mcp.call(name, args);
+  expect([name, result.isError, result.isError ? text : ""]).toEqual([name, false, ""]);
+  expect([name, text.length < MAX_OUTPUT]).toEqual([name, true]);
+  return JSON.parse(text);
+};
+
+beforeAll(async () => {
+  db = openDb(":memory:");
+  const demo = seedDemo(db, { scale: 0.1 })[0]!;
+  appId = demo.appId!;
+  app = createApp(db, { adminToken: ADMIN, publicUrl: "https://pulso.example.com" });
+  const span = { id: "span-1", kind: "perf", unit: "ms", name: "checkout", value: 300, ts: nowMillis() - 1000 };
+  const events = [{ ...span, traceId: TRACE, spanId: "b7ad6b7169203331", ctx: { platform: "ios", appVersion: "3.2.1" } }];
+  const ingested = await app.request(`/v1/ingest?key=${demo.publicKey}`, { method: "POST", body: JSON.stringify({ events }) });
+  expect(await ingested.json()).toMatchObject({ accepted: 1 });
+  db.prepare("UPDATE feedback SET email = 'someone@example.invalid' WHERE app_id = ?").run(appId);
+  const { secret } = await admin("/api/access/tokens", { name: "mcp", scopes: ["read"] });
+  mcp = await connect({
+    url: "https://pulso.example.com",
+    apiToken: secret,
+    fetch: ((url: string, init: RequestInit) => app.request(url, init)) as unknown as typeof fetch,
+  });
+}, 30_000);
+afterAll(() => db.close());
+
+describe("MCP data tools against the server", () => {
+  it("answers every tool with a read-only token", async () => {
+    const definition = {
+      range: { type: "relative", days: 30 },
+      widgets: [{ id: "users", type: "kpi", metric: "active_users" }],
+    };
+    const report = await admin(`/api/apps/${appId}/reports`, { name: "Weekly", visibility: "shared", definition });
+    const conditions = [{ type: "trait", key: "plan", op: "eq", value: "pro" }];
+    const cohort = await admin(`/api/apps/${appId}/cohorts`, {
+      name: "Pro",
+      definition: { match: "all", activeDays: 30, conditions },
+    });
+
+    const called = new Set<string>();
+    const run = (name: string, args: Record<string, unknown> = {}) => {
+      called.add(name);
+      return read(name, name === "pulso_list_apps" || name === "pulso_portfolio" ? args : { appId, ...args });
+    };
+
+    expect((await run("pulso_list_apps")).length).toBe(3);
+    expect((await run("pulso_portfolio")).apps.length).toBe(3);
+    expect((await run("pulso_app_overview")).kpis).toBeDefined();
+    expect((await run("pulso_live_events")).length).toBe(50);
+    for (const name of ["pulso_sdk_health", "pulso_list_flags", "pulso_attribution", "pulso_campaign_conversion"])
+      await run(name);
+    await run("pulso_check_tracking_plan", { plan: { workout_completed: {} } });
+
+    const [issue] = await run("pulso_list_issues");
+    const detail = await run("pulso_issue_details", { issueId: issue.id });
+    expect(detail.issue.id).toBe(issue.id);
+    expect(detail.latest.stack).toContain("at ");
+    expect(detail.latest).not.toHaveProperty("rawStack");
+    await run("pulso_issues_affecting_payers");
+    expect((await run("pulso_release_health")).platforms.length).toBeGreaterThan(0);
+
+    const { metrics } = await run("pulso_performance");
+    expect((await run("pulso_performance_by_release", { name: metrics[0].name })).metric).toBe(metrics[0].name);
+    expect((await run("pulso_list_traces", { name: "checkout", sort: "slow" })).traces[0].traceId).toBe(TRACE);
+    expect((await run("pulso_trace_details", { traceId: TRACE })).spans).toHaveLength(1);
+
+    const { track } = await run("pulso_top_events");
+    const names = track.slice(0, 3).map((e: { name: string }) => e.name);
+    const event = await run("pulso_event_details", { name: "workout_completed", prop: "type" });
+    expect(event.name).toBe("workout_completed");
+    expect((await run("pulso_retention", { weeks: 4 })).length).toBe(4);
+    const filtered = { event: names[1], where: [{ property: "missing", op: "not_exists" }] };
+    expect(await run("pulso_funnel", { steps: [names[0], filtered], days: 7, windowHours: 2160, mode: "open" })).toHaveLength(2);
+    expect((await run("pulso_funnel", { steps: names, by: "app_version" })).segments.length).toBeGreaterThan(0);
+    // The largest tree the tool allows comes trimmed, and still hangs together.
+    const { nodes, omittedNodes } = await run("pulso_paths", { event: names[0], depth: 6, branches: 10 });
+    expect(omittedNodes).toBeGreaterThan(0);
+    const ids = new Set(nodes.map((n: { id: number }) => n.id));
+    expect(nodes.filter((n: { parent: number | null }) => n.parent !== null && !ids.has(n.parent))).toEqual([]);
+
+    const revenue = await run("pulso_revenue", { sandbox: true });
+    expect(revenue.kpis.mrr).toBeGreaterThan(0);
+    expect(revenue).not.toHaveProperty("recent");
+    expect((await run("pulso_ltv", { group: "month", from: "2026-01-01" })).group).toBe("month");
+    expect((await run("pulso_list_cohorts"))[0].id).toBe(cohort.id);
+    await run("pulso_ltv", { cohort: cohort.id });
+
+    const [feedback] = await run("pulso_list_feedback", { limit: 200 });
+    expect(feedback).toMatchObject({ hasEmail: true });
+    expect(JSON.stringify(feedback)).not.toContain("someone@example.invalid");
+    expect((await run("pulso_list_reports")).reports[0].id).toBe(report.id);
+    expect((await run("pulso_report_results", { reportId: report.id })).widgets).toHaveLength(1);
+
+    const { surveys } = await run("pulso_list_surveys");
+    const survey = surveys.find((s: any) => s.questions.some((q: any) => q.type === "text"));
+    await run("pulso_survey_results", { surveyId: survey.id });
+    const { id: questionId } = survey.questions.find((q: any) => q.type === "text");
+    await run("pulso_survey_text_answers", { surveyId: survey.id, questionId });
+    const { experiments } = await run("pulso_list_experiments");
+    await run("pulso_experiment_results", { experimentId: experiments[0].id });
+
+    expect([...called].sort()).toEqual(DATA_TOOLS);
+  }, 30_000);
+
+  it("explains an unknown issue", async () => {
+    const { result, text } = await mcp.call("pulso_issue_details", { appId, issueId: "nope" });
+    expect(result.isError).toBe(true);
+    expect(text).toContain("unknown app or ID");
+  });
+});

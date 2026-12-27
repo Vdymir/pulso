@@ -36,7 +36,7 @@ export function select(paths, full = false) {
     // Another one checks that the activity log has a sentence for every action the server records.
     if (/^apps\/server\/src\/[^/]+\.ts$/.test(path)) jobs.add("dashboard");
     if (
-      /^(docs\/(sdk|integrations|mcp|alerts|digests|privacy|stored-data|audit-log|security-center)|skills\/README|SECURITY)(\.es)?\.md$/.test(
+      /^(docs\/(sdk|integrations|mcp|mcp-tools|alerts|digests|privacy|stored-data|audit-log|security-center)|skills\/README|SECURITY)(\.es)?\.md$/.test(
         path,
       )
     )
@@ -58,6 +58,8 @@ export function select(paths, full = false) {
       if (path.startsWith("apps/server/src/routes/")) jobs.add("dashboard");
       jobs.add("server");
       jobs.add("protocol");
+      // The MCP server's tests run every data tool against this API.
+      jobs.add("mcp");
     } else if (/^(packages\/|examples\/(expo|react-web)\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");
     else return new Set(all);
   }
