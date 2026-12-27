@@ -51,7 +51,7 @@ internal fun Pulso.sendQueues(): Boolean {
         events.subList(0, batch.size).clear()
         save()
     }
-    while (enabled && surveyOutbox.isNotEmpty()) {
+    while (access.surveys && surveyOutbox.isNotEmpty()) {
         val item = surveyOutbox.first()
         val result = runCatching { request("surveys/responses", item)["accepted"] }
         val error = result.exceptionOrNull()
@@ -68,7 +68,7 @@ internal fun Pulso.sendQueues(): Boolean {
         surveyOutbox.removeAt(0)
         save()
     }
-    while (enabled && outbox.isNotEmpty()) {
+    while (access.feedback && outbox.isNotEmpty()) {
         val item = outbox.first()
         if (runCatching { request("feedback", item)["id"] }.getOrNull() != item["id"])
             return false
@@ -79,7 +79,7 @@ internal fun Pulso.sendQueues(): Boolean {
 }
 
 internal fun Pulso.fetchFlags(): Boolean {
-    if (!enabled || closed) return false
+    if (!access.flags || closed) return false
     val result =
         runCatching {
                 request(

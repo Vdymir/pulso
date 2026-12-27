@@ -15,6 +15,7 @@ part 'src/errors.dart';
 part 'src/feedback.dart';
 part 'src/app_start.dart';
 part 'src/launch.dart';
+part 'src/modules.dart';
 part 'src/redaction.dart';
 part 'src/screens.dart';
 part 'src/storage.dart';
@@ -48,7 +49,11 @@ class Pulso with WidgetsBindingObserver {
   String _session = _id();
   int? _started;
   Data _flags = {};
-  bool _enabled = true, _closed = false;
+  bool _closed = false;
+  final _Access _access;
+  bool get _enabled => _access.analytics;
+  bool get _crashes => _access.crashes;
+  bool get _performance => _access.performance;
   Timer? _timer;
   Future<bool>? _sending;
   String get _key => 'pulso.$publicKey';
@@ -73,6 +78,9 @@ class Pulso with WidgetsBindingObserver {
       Map<String, double> eventSampleRates = const {},
       bool Function(Data)? beforeSend,
       bool captureUnhandled = false,
+
+      /// The parts of Pulso the app uses. All of them by default.
+      Set<PulsoModule>? modules,
       bool observe = true}) async {
     final uri = Uri.parse(endpoint);
     if (!publicKey.startsWith('pk_') ||
@@ -84,7 +92,8 @@ class Pulso with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final p = Pulso._(publicKey, endpoint.replaceFirst(RegExp(r'/+$'), ''),
         appVersion, client ?? http.Client(), prefs,
-        buildNumber: buildNumber);
+        buildNumber: buildNumber,
+        modules: modules ?? PulsoModule.values.toSet());
     p._debug = debug;
     p._excluded = excludeScreens;
     p._rates = eventSampleRates;
@@ -104,7 +113,8 @@ class Pulso with WidgetsBindingObserver {
 
   Pulso._(this.publicKey, this.endpoint, this.appVersion, this._http,
       this._storage,
-      {this.buildNumber}) {
+      {this.buildNumber, required Set<PulsoModule> modules})
+      : _access = _Access(modules) {
     _launch = _readLaunch();
     _preexisting = _storage.containsKey('$_key.anon');
     _anonymous = _storage.getString('$_key.anon') ?? _id();
@@ -114,7 +124,6 @@ class Pulso with WidgetsBindingObserver {
           (jsonDecode(_storage.getString(_key) ?? '[]') as List).cast<Data>());
     } catch (_) {}
   }
-  bool _crashes = true, _performance = true;
 
   /// Whether this key had stored state (an anonymous ID) before this client was created.
   late final bool _preexisting;
@@ -134,23 +143,19 @@ class Pulso with WidgetsBindingObserver {
         'crashes': _crashes,
         'performance': _enabled && _performance
       };
-  String? get anonymousId => _enabled ? _anonymous : null;
+  String? get anonymousId => _access.identity ? _anonymous : null;
   String get sessionId => _session;
   int get pendingFeedback => _feedback.length;
-  bool _allowed(String kind) =>
-      kind == 'error' ? _crashes : _enabled && (kind != 'perf' || _performance);
 
   void configureConsent({bool? analytics, bool? crashes, bool? performance}) {
     if (_closed) return;
-    _enabled = analytics ?? _enabled;
-    _crashes = crashes ?? _crashes;
-    _performance = performance ?? _performance;
-    unawaited(_storage.setInt('$_key.consent',
-        (_enabled ? 1 : 0) | (_crashes ? 2 : 0) | (_performance ? 4 : 0)));
-    _queue.removeWhere((e) => !_allowed(e['kind']));
+    _access.grant(
+        analytics: analytics, crashes: crashes, performance: performance);
+    unawaited(_storage.setInt('$_key.consent', _access.granted));
+    _queue.removeWhere((e) => !_access.allows(e['kind']));
     _history.clear();
     _crumbs.clear();
-    if (!_enabled) {
+    if (!_access.identity) {
       _queue.removeWhere((e) => e.containsKey('sessionId'));
       _feedback.clear();
       _surveyOutbox.clear();
@@ -165,7 +170,7 @@ class Pulso with WidgetsBindingObserver {
   }
 
   void addBreadcrumb(String category, String message, [Data data = const {}]) {
-    if (!_enabled || !_crashes) return;
+    if (!_access.identity || !_crashes) return;
     _crumbs.add({
       'ts': _now(),
       'category': category.substring(0, min(category.length, 40)),
@@ -212,12 +217,13 @@ class Pulso with WidgetsBindingObserver {
   void elapsePause(Duration time) => _pausedUntil -= time;
 
   void _record(String kind, [Data fields = const {}, bool native = false, bool sample = true]) {
-    if (!_allowed(kind) || _closed) return;
+    if (!_access.allows(kind) || _closed) return;
     if (sample && kind == 'track' && _rng.nextDouble() >= (_rates[fields['name']] ?? 1))
       return;
     // Reports of an earlier process never belong to the current session.
-    final detached = native || !_enabled || fields['fatal'] == true;
-    if (!detached && _started == null) {
+    final detached = native || fields['fatal'] == true;
+    final named = !detached && _access.identity;
+    if (!detached && _enabled && _started == null) {
       _started = _now();
       _record('session_start');
     }
@@ -225,12 +231,12 @@ class Pulso with WidgetsBindingObserver {
       'kind': kind,
       'id': _id(),
       'ts': _now(),
-      if (!detached) ...{
+      if (named) ...{
         'anonymousId': _anonymous,
-        'sessionId': _session,
+        if (_enabled) 'sessionId': _session,
         if (_user != null) 'userId': _user
       },
-      if (kind == 'error' && !detached) 'breadcrumbs': _crumbs,
+      if (kind == 'error' && named) 'breadcrumbs': _crumbs,
       'ctx': _context,
       ...fields
     };
@@ -270,7 +276,7 @@ class Pulso with WidgetsBindingObserver {
   }
 
   void identify(String id, [Data traits = const {}]) {
-    if (!_enabled || _closed) return;
+    if (!_access.identity || _closed) return;
     if (_user != null && id != _user) reset();
     _user = id;
     _flags = {};
@@ -424,7 +430,7 @@ class Pulso with WidgetsBindingObserver {
         if (user != null) 'userId': user
       }
     });
-    if (id == _anonymous && user == _user && _enabled && !_closed) {
+    if (id == _anonymous && user == _user && _access.flags && !_closed) {
       _flags = data['flags'] as Data;
       _changes.add(null);
     }
@@ -495,7 +501,7 @@ class Pulso with WidgetsBindingObserver {
   /// Surveys this person may see now, without those completed or dismissed on this device. Uses a
   /// cache of up to 5 minutes. Empty without analytics consent or after [close].
   Future<List<PulsoSurvey>> surveys() async {
-    if (!_enabled || _closed) return const [];
+    if (!_access.surveys || _closed) return const [];
     if (!_surveysFresh) await _loadSurveys();
     return _eligibleSurveys;
   }

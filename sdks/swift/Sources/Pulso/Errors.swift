@@ -4,7 +4,7 @@ import Foundation
 extension Pulso {
   public var recentErrors: [Properties] { history.filter { $0["kind"] as? String == "error" } }
   public func addBreadcrumb(_ category: String, _ message: String, data: Properties = [:]) {
-    guard enabled && crashes && JSONSerialization.isValidJSONObject(data) else { return }
+    guard access.identity && crashes && JSONSerialization.isValidJSONObject(data) else { return }
     crumbs.append([
       "ts": Int64(Date().timeIntervalSince1970 * 1000), "category": String(category.prefix(40)),
       "message": String(message.prefix(300)), "data": data,

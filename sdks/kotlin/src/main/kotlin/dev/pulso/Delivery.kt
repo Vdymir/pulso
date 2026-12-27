@@ -70,7 +70,7 @@ internal fun Pulso.drain(): Boolean =
                 queue.subList(0, batch.size).clear()
                 persist()
             }
-            while (enabled && surveyOutbox.isNotEmpty()) {
+            while (access.surveys && surveyOutbox.isNotEmpty()) {
                 val item = surveyOutbox.first()
                 try {
                     check(request("surveys/responses", item).optBoolean("accepted"))
@@ -81,7 +81,7 @@ internal fun Pulso.drain(): Boolean =
                 surveyOutbox.removeAt(0)
                 persist()
             }
-            while (enabled && outbox.isNotEmpty()) {
+            while (access.feedback && outbox.isNotEmpty()) {
                 val item = outbox.first()
                 check(request("feedback", item).getString("id") == item.getString("id"))
                 outbox.removeAt(0)

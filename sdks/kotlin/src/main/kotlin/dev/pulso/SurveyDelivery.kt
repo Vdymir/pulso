@@ -10,7 +10,7 @@ internal fun Pulso.expireSurveyCache() = enqueue { surveysAt = 0 }
 
 internal fun Pulso.fresh() = surveysAt != 0L && System.currentTimeMillis() - surveysAt < 300_000
 
-internal fun Pulso.eligible() = if (enabled) surveyCache.filter { it.id !in surveysDone } else emptyList()
+internal fun Pulso.eligible() = if (access.surveys) surveyCache.filter { it.id !in surveysDone } else emptyList()
 
 internal fun Pulso.dropSurveys() {
     surveyCache = emptyList()
@@ -36,7 +36,7 @@ internal fun Pulso.loadSurveys() {
 }
 
 internal fun Pulso.fireSurvey(name: String) {
-    if (!enabled || worker.isShutdown || surveyListeners.isEmpty()) return
+    if (!access.surveys || worker.isShutdown || surveyListeners.isEmpty()) return
     // After a failed fetch, events wait a minute before fetching again, so offline apps don't
     // retry on every event. The previous cache still answers.
     if (!fresh() && System.currentTimeMillis() - surveysFailedAt >= 60_000) loadSurveys()
@@ -47,7 +47,7 @@ internal fun Pulso.fireSurvey(name: String) {
 
 internal fun Pulso.surveyOutcome(id: String, kind: String, answers: Map<String, Any>?): Future<Boolean> =
     submit(false) {
-        if (!enabled || id.isEmpty() || id.length > 100) return@submit false
+        if (!access.surveys || id.isEmpty() || id.length > 100) return@submit false
         val item =
             JSONObject()
                 .put("id", id())

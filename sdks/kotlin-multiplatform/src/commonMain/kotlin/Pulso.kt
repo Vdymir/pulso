@@ -24,6 +24,8 @@ class Pulso(
     /** App version and build number sent with every event. R8 mappings are matched by both. */
     internal val appVersion: String? = null,
     internal val buildNumber: String? = null,
+    /** The parts of Pulso the app uses. All of them by default. */
+    modules: Set<PulsoModule> = PulsoModule.entries.toSet(),
     internal val post: (String, String) -> String,
 ) {
     constructor(
@@ -63,9 +65,16 @@ class Pulso(
     internal var session = id()
     internal var started: Long? = null
     internal var user: String? = null
-    internal var enabled = true
-    internal var crashes = true
-    internal var performance = true
+    internal val access = Access(modules)
+    internal val enabled
+        get() = access.analytics
+
+    internal val crashes
+        get() = access.crashes
+
+    internal val performance
+        get() = access.performance
+
     internal var closed = false
     private var propagationTargets = emptySet<String>()
     internal val events = mutableListOf<JsonObject>()
@@ -108,7 +117,7 @@ class Pulso(
         get() = surveyOutbox.size
 
     val anonymousId
-        get() = anonymous.takeIf { enabled }
+        get() = anonymous.takeIf { access.identity }
 
     val sessionId
         get() = session
@@ -133,9 +142,6 @@ class Pulso(
         restored?.let { restore(it) }
     }
 
-    internal fun allowed(kind: String) =
-        if (kind == "error") crashes else enabled && (kind != "perf" || performance)
-
     fun subscribe(listener: () -> Unit): () -> Unit {
         observers.add(listener)
         return { observers.remove(listener) }
@@ -144,7 +150,7 @@ class Pulso(
     internal fun notifyChanges() = observers.toList().forEach { runCatching(it) }
 
     fun identify(value: String, traits: JsonObject = empty) {
-        if (!enabled || closed) return
+        if (!access.identity || closed) return
         require(value.length in 1..200)
         if (user != null && user != value) reset()
         user = value
@@ -161,26 +167,10 @@ class Pulso(
     fun setConsent(value: Boolean) = configureConsent(value, value, value)
 
     fun configureConsent(
-        analytics: Boolean = enabled,
-        crashes: Boolean = this.crashes,
-        performance: Boolean = this.performance,
-    ) {
-        enabled = analytics
-        this.crashes = crashes
-        this.performance = performance
-        events.removeAll { !allowed(it.getValue("kind").jsonPrimitive.content) }
-        history.clear()
-        crumbs.clear()
-        if (!enabled) {
-            events.removeAll { "sessionId" in it }
-            outbox.clear()
-            surveyOutbox.clear()
-            reset()
-        } else {
-            save()
-            notifyChanges()
-        }
-    }
+        analytics: Boolean? = null,
+        crashes: Boolean? = null,
+        performance: Boolean? = null,
+    ) = applyConsent(analytics, crashes, performance)
 
     fun setSuperProperties(props: JsonObject) {
         if (enabled) extras = JsonObject(extras + props)
@@ -206,10 +196,10 @@ class Pulso(
     }
 
     internal fun record(kind: String, fields: JsonObject = empty, native: Boolean = false) {
-        if (closed || !allowed(kind)) return
+        if (closed || !access.allows(kind)) return
         // Reports of an earlier process never belong to the current session.
-        val detached = native || !enabled || fields["fatal"] == JsonPrimitive(true)
-        if (!detached && started == null) {
+        val detached = native || fields["fatal"] == JsonPrimitive(true)
+        if (!detached && enabled && started == null) {
             started = now()
             record("session_start")
         }
@@ -217,9 +207,9 @@ class Pulso(
             put("kind", kind)
             put("ts", now())
             put("id", id())
-            if (!detached) {
+            if (!detached && access.identity) {
                 put("anonymousId", anonymous)
-                put("sessionId", session)
+                if (enabled) put("sessionId", session)
                 user?.let { put("userId", it) }
                 if (kind == "error") put("breadcrumbs", JsonArray(crumbs.toList()))
             }
@@ -509,7 +499,7 @@ class Pulso(
      * [close].
      */
     fun surveys(): List<PulsoSurvey> {
-        if (!enabled || closed) return emptyList()
+        if (!access.surveys || closed) return emptyList()
         if (!fresh()) loadSurveys()
         resolveTriggers()
         return eligible()

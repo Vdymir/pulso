@@ -37,7 +37,11 @@ curl -X PATCH -H "Authorization: Bearer $PULSO_TOKEN" -H "Content-Type: applicat
 
 ## Install only what you use
 
-In JavaScript you can also install only the modules an app needs. What you leave out is not in the bundle, does not exist in the client's types and sends nothing.
+Every SDK takes the modules of the app, so an app that only tracks errors sends only errors. Clients without the option use all of them, as before.
+
+### JavaScript
+
+What you leave out is not in the bundle, does not exist in the client's types and sends nothing.
 
 For errors alone there is a package:
 
@@ -85,7 +89,34 @@ The CLI does either for you: `npx @vdymirlabs/pulso-cli init --only errors` or `
 - **React.** `PulsoErrorBoundary` comes from `@vdymirlabs/pulso-errors/react` and takes the client in `client`. With `createClient`, use `PulsoProvider` and the hooks of `@vdymirlabs/pulso/react`, but only those of the modules you installed.
 - **React Native and Expo.** Pass `storage`, `appState` and `app` yourself, as in **Settings → Install**. `@vdymirlabs/pulso-expo` brings the whole SDK. `nativeCrashes()` from `@vdymirlabs/pulso-native` works in the `integrations` of any client with errors.
 
-The Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs are one package each. Their install code turns off the consent of what the app does not use.
+### Swift, Kotlin, Flutter and Kotlin Multiplatform
+
+These SDKs are one package each, with a `modules` option:
+
+```swift
+let pulso = try Pulso(
+  publicKey: "pk_demo", endpoint: URL(string: "https://pulso.example.invalid")!, modules: [.errors])
+```
+
+```kotlin
+// Android. In Kotlin Multiplatform it is dev.pulso.shared.PulsoModule.
+val pulso = Pulso("pk_demo", "https://pulso.example.invalid", filesDir, modules = setOf(PulsoModule.ERRORS))
+```
+
+```dart
+final pulso = await Pulso.create(
+  publicKey: 'pk_demo',
+  endpoint: 'https://pulso.example.invalid',
+  captureUnhandled: true,
+  modules: {PulsoModule.errors},
+);
+```
+
+The modules are `errors`, `analytics`, `performance`, `flags`, `feedback` and `sessions`. The methods of a module you leave out still exist, and do nothing.
+
+- **Sessions.** Add `sessions` to `errors` for crash-free rates. `analytics` and `performance` have them already.
+- **Consent.** The option never replaces it: a module also needs what the person granted. Flags and feedback need analytics consent only in an app with `analytics`, `performance` or `sessions`.
+- **Who had an error.** Without anything that asks for analytics consent, handled errors carry the user ID, the anonymous ID and the breadcrumbs under crash consent alone. Fatal errors and native crashes never name a person in these SDKs.
 
 ## What turning a module off does
 

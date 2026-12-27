@@ -206,7 +206,7 @@ export default function Layout() {
       },
       {
         title: "Initialize",
-        text: "The initializer throws for keys without the pk_ prefix or insecure endpoints. Create one instance for the app.",
+        text: "The initializer throws for keys without the pk_ prefix or insecure endpoints. Create one instance for the app. If it only needs some modules, pass them, for example modules: [.errors].",
         code: `import Pulso
 
 let client = try Pulso(publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!)`,
@@ -259,7 +259,7 @@ dependencies { implementation("dev.pulso:pulso-kotlin:0.11.0") }
       },
       {
         title: "Initialize",
-        text: "Create one client. Work runs on a single background thread. Pass version and buildNumber (enable buildConfig) so crash reports match the exact build.",
+        text: "Create one client. Work runs on a single background thread. Pass version and buildNumber (enable buildConfig) so crash reports match the exact build. If the app only needs some modules, pass them, for example modules = setOf(PulsoModule.ERRORS).",
         code: `import dev.pulso.Pulso
 import dev.pulso.collectNativeCrashes
 import dev.pulso.monitorHangs
@@ -316,7 +316,7 @@ override fun onDestroy() { uninstall(); client.close(); super.onDestroy() }`,
       },
       {
         title: "Initialize",
-        text: "Initialize the binding before Pulso.create and register navigatorObserver for screen tracking.",
+        text: "Initialize the binding before Pulso.create and register navigatorObserver for screen tracking. If the app only needs some modules, pass them, for example modules: {PulsoModule.errors}.",
         code: `import 'package:pulso_sdk/pulso_sdk.dart';
 
 Future<void> main() async {
@@ -371,7 +371,7 @@ implementation("dev.pulso:pulso-multiplatform:0.11.0")`,
       },
       {
         title: "Initialize",
-        text: "Note the argument order: endpoint, then public key, then platform. post must be a synchronous JSON POST that returns the response text and throws on network or HTTP errors, without following redirects. persist must write synchronously.",
+        text: "Note the argument order: endpoint, then public key, then platform. post must be a synchronous JSON POST that returns the response text and throws on network or HTTP errors, without following redirects. persist must write synchronously. If the app only needs some modules, pass them, for example modules = setOf(PulsoModule.ERRORS).",
         code: `val pulso = dev.pulso.shared.Pulso("https://example.invalid", "pk_demo", "ios",
     restored = store.read(), persist = { store.write(it) },
     post = { url, body -> http.postJson(url, body) })`,

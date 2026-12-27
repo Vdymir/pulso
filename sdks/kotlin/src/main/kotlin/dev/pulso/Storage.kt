@@ -12,22 +12,24 @@ internal fun Pulso.restore() {
         runCatching {
             val state = JSONObject(savedFile.readText())
             anon = state.getString("anon")
-            enabled = state.optBoolean("enabled", true)
-            crashes = state.optBoolean("crashes", true)
-            performance = state.optBoolean("performance", true)
+            access.grant(
+                state.optBoolean("enabled", true),
+                state.optBoolean("crashes", true),
+                state.optBoolean("performance", true),
+            )
             nativeCursor = state.optLong("nativeCursor", 0)
             releaseVersion = state.optString("appVersion").ifEmpty { null }
             releaseBuild = state.optString("appBuild").ifEmpty { null }
             val messages = state.optJSONArray("feedback") ?: JSONArray()
-            if (enabled) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
+            if (access.feedback) repeat(messages.length()) { outbox.add(messages.getJSONObject(it)) }
             val outcomes = state.optJSONArray("surveyOutbox") ?: JSONArray()
-            if (enabled) repeat(outcomes.length()) { surveyOutbox.add(outcomes.getJSONObject(it)) }
+            if (access.surveys) repeat(outcomes.length()) { surveyOutbox.add(outcomes.getJSONObject(it)) }
             val done = state.optJSONArray("surveysDone") ?: JSONArray()
             repeat(done.length()) { surveysDone.add(done.getString(it)) }
             val saved = state.getJSONArray("events")
             repeat(saved.length()) {
                 saved.getJSONObject(it).let { e ->
-                    if (allowed(e.getString("kind"))) queue.add(e)
+                    if (access.allows(e.getString("kind"))) queue.add(e)
                 }
             }
         }
@@ -41,9 +43,9 @@ internal fun Pulso.persist() {
         tmp.writeText(
             JSONObject()
                 .put("anon", anon)
-                .put("enabled", enabled)
-                .put("crashes", crashes)
-                .put("performance", performance)
+                .put("enabled", access.grantedAnalytics)
+                .put("crashes", access.grantedCrashes)
+                .put("performance", access.grantedPerformance)
                 .put("nativeCursor", nativeCursor)
                 .put("appVersion", releaseVersion)
                 .put("appBuild", releaseBuild)

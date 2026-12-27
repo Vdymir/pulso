@@ -110,6 +110,9 @@ singleton, `Application.onCreate`, SwiftUI `App`, Flutter `main()`), and wire co
 - Swift / Kotlin / KMP: `configureConsent(analytics:crashes:performance:)` / `setConsent(Bool)`.
 - Flutter: `Pulso.create(consent: false)` then `configureConsent(...)` / `setConsent(true)`.
 
+If the app only wants part of Pulso, such as errors, install or pass only those modules (see the reference
+file) and choose the same ones in the dashboard, under **Settings → Modules**.
+
 Native SDKs persist consent and default to **all granted**; if the app requires opt-in, set it off
 before tracking anything. To send nothing at all before consent, delay creating the client.
 

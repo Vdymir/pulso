@@ -47,10 +47,14 @@ Future<void> main() async {
 `Pulso.create({required String publicKey, required String endpoint, String? appVersion,
 http.Client? client, bool? consent, bool debug = false, Set<String> excludeScreens = const {},
 Map<String, double> eventSampleRates = const {}, bool Function(Data)? beforeSend,
-bool captureUnhandled = false, bool observe = true})` returns `Future<Pulso>` and throws
+bool captureUnhandled = false, Set<PulsoModule>? modules, bool observe = true})` returns `Future<Pulso>` and throws
 `ArgumentError` unless the key starts with `pk_` and the endpoint is https (http only for
 `localhost`, `127.0.0.1`, `10.0.2.2`). `appVersion` is not detected automatically — pass it
 (e.g. from `package_info_plus`) so releases and crash-free rates work.
+
+For an app that only wants part of Pulso, pass `modules`, for example `modules: {PulsoModule.errors}`: the
+rest records and requests nothing. Values: `errors`, `analytics`, `performance`, `flags`, `feedback` and
+`sessions` (crash-free rates without analytics).
 
 ## Screens
 

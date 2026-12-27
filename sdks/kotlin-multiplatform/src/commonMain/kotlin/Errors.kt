@@ -26,7 +26,7 @@ internal fun Pulso.recordNativeCrash(crash: NativeCrash) =
     )
 
 internal fun Pulso.recordBreadcrumb(category: String, message: String, data: JsonObject) {
-    if (!enabled || !crashes) return
+    if (!access.identity || !crashes) return
     crumbs.add(
         buildJsonObject {
             put("ts", now())

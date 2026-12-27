@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "bun:test";
 import type { Module, Principal } from "../src/api.ts";
 import { AppView } from "../src/AppView.tsx";
 import { AccessProvider } from "../src/session.tsx";
+import { installs } from "../src/tabs/settings/installs.ts";
 
 afterEach(() => {
   cleanup();
@@ -91,6 +92,18 @@ it("shows only the setup that the modules need", async () => {
   cleanup();
   await setup(["revenue"]);
   expect(screen.queryByRole("tablist", { name: "Platform" })).toBeNull();
+});
+
+it("passes the modules to each SDK, and nothing when the app uses them all", () => {
+  const code = (modules: Module[]) => installs("https://example.invalid", "pk_demo", modules).map((sdk) => sdk.code);
+  const [web, expo, swift, kotlin, flutter, multiplatform] = code(["errors", "flags", "revenue"]);
+  for (const js of [web, expo]) expect(js).toContain("modules: [errors(), flags(");
+  expect(swift).toContain("modules: [.errors, .flags])");
+  expect(kotlin).toContain("import dev.pulso.PulsoModule");
+  expect(kotlin).toContain("modules = setOf(PulsoModule.ERRORS, PulsoModule.FLAGS),");
+  expect(flutter).toContain("modules: {PulsoModule.errors, PulsoModule.flags},");
+  expect(multiplatform).toContain("modules = setOf(dev.pulso.shared.PulsoModule.ERRORS, dev.pulso.shared.PulsoModule.FLAGS),");
+  for (const whole of code(["errors", "analytics", "performance", "flags", "feedback"])) expect(whole).not.toMatch(/modules/i);
 });
 
 it("saves the modules, updates the navigation and warns about data that still arrives", async () => {

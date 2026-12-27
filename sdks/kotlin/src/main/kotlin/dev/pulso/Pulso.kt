@@ -31,6 +31,8 @@ class Pulso(
     private val beforeSend: (JSONObject) -> Boolean = { true },
     /** The build number (Android versionCode). R8 mappings are matched by version and build. */
     internal val buildNumber: String? = null,
+    /** The parts of Pulso the app uses. All of them by default. */
+    modules: Set<PulsoModule> = PulsoModule.entries.toSet(),
     internal val send: Sender = ::postJson,
 ) : AutoCloseable {
     constructor(
@@ -74,14 +76,21 @@ class Pulso(
     internal var user: String? = null
     internal var session = id()
     internal var started = 0L
-    @Volatile internal var enabled = true
+    internal val access = Access(modules)
+    internal val enabled
+        get() = access.analytics
+
+    internal val crashes
+        get() = access.crashes
+
+    internal val performance
+        get() = access.performance
+
     internal var flags = JSONObject()
 
-    @Volatile internal var crashes = true
     internal var nativeCursor = 0L
     @Volatile internal var handlesJvmCrashes = false
     internal val crashFile = directory?.let { File(it, "pulso-$key.crash") }
-    @Volatile internal var performance = true
     @Volatile private var propagationTargets = emptySet<String>()
     internal val exposures = mutableMapOf<String, String>()
 
@@ -114,9 +123,6 @@ class Pulso(
         return { enqueue { listeners.remove(listener) } }
     }
 
-    internal fun allowed(kind: String) =
-        if (kind == "error") crashes else enabled && (kind != "perf" || performance)
-
     init {
         val url = URL(base)
         require(
@@ -134,18 +140,19 @@ class Pulso(
         JSONObject().put("platform", platform).put("appVersion", version).put("buildNumber", buildNumber)
 
     internal fun record(kind: String, fields: JSONObject, native: Boolean = false) {
-        if (!allowed(kind)) return
+        if (!access.allows(kind)) return
         // Reports of an earlier process never belong to the current session.
-        val detached = native || !enabled || fields.optBoolean("fatal", false)
-        if (!detached && started == 0L) {
+        val detached = native || fields.optBoolean("fatal", false)
+        if (!detached && enabled && started == 0L) {
             started = System.currentTimeMillis()
             record("session_start", JSONObject())
         }
         val event = fields.put("kind", kind).put("id", id())
         if (!event.has("ts")) event.put("ts", System.currentTimeMillis())
         if (!event.has("ctx")) event.put("ctx", context())
-        if (!detached) {
-            event.put("sessionId", session).put("anonymousId", anon).put("userId", user)
+        if (!detached && access.identity) {
+            event.put("anonymousId", anon).put("userId", user)
+            if (enabled) event.put("sessionId", session)
             if (kind == "error") event.put("breadcrumbs", JSONArray(crumbs))
         }
         if (!runCatching { beforeSend(event) }.getOrDefault(false)) return
@@ -324,7 +331,7 @@ class Pulso(
     }
 
     fun identify(userId: String, traits: Map<String, Any?> = emptyMap()) = enqueue {
-        if (!enabled) return@enqueue
+        if (!access.identity) return@enqueue
         if (user != null && user != userId) rotate()
         user = userId
         flags = JSONObject()
@@ -351,18 +358,7 @@ class Pulso(
         crashes: Boolean? = null,
         performance: Boolean? = null,
     ) = enqueue {
-        enabled = analytics ?: enabled
-        this.crashes = crashes ?: this.crashes
-        this.performance = performance ?: this.performance
-        queue.removeAll { !allowed(it.getString("kind")) }
-        history.clear()
-        crumbs.clear()
-        if (!enabled) {
-            queue.removeAll { it.has("sessionId") }
-            outbox.clear()
-            surveyOutbox.clear()
-            rotate()
-        } else persist()
+        applyConsent(analytics, crashes, performance)
         changed()
     }
 
@@ -375,7 +371,7 @@ class Pulso(
             )
         }
 
-    fun anonymousId() = worker.submit<String?> { if (enabled) anon else null }
+    fun anonymousId() = worker.submit<String?> { if (access.identity) anon else null }
 
     fun sessionId() = worker.submit<String> { session }
 
@@ -410,7 +406,7 @@ class Pulso(
 
     fun refreshFlags(): Future<Boolean> =
         worker.submit<Boolean> {
-            enabled &&
+            access.flags &&
                 runCatching {
                         val ctx = context().put("anonymousId", anon).put("userId", user)
                         flags =
@@ -471,7 +467,7 @@ class Pulso(
      */
     fun surveys(): Future<List<PulsoSurvey>> =
         submit(emptyList()) {
-            if (enabled && !fresh()) loadSurveys()
+            if (access.surveys && !fresh()) loadSurveys()
             eligible()
         }
 

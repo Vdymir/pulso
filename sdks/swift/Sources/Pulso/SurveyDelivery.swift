@@ -7,7 +7,7 @@ extension Pulso {
   /// Surveys this person may see now, without those completed or dismissed on this device. Uses a cache
   /// of up to 5 minutes. Empty without analytics consent or after `close()`.
   public func surveys() async -> [PulsoSurvey] {
-    guard enabled && !closed else { return [] }
+    guard access.surveys && !closed else { return [] }
     if !surveysFresh { await loadSurveys() }
     return eligibleSurveys
   }
@@ -33,7 +33,7 @@ extension Pulso {
     surveysAt.map { Date().timeIntervalSince($0) < Self.surveyTTL } ?? false
   }
   private var eligibleSurveys: [PulsoSurvey] {
-    enabled && !closed ? surveyCache.filter { !surveysDone.contains($0.id) } : []
+    access.surveys && !closed ? surveyCache.filter { !surveysDone.contains($0.id) } : []
   }
   func dropSurveys() {
     surveyEpoch += 1
@@ -58,7 +58,7 @@ extension Pulso {
       guard let list = try await post("surveys", body)["surveys"] as? [Any] else {
         throw URLError(.cannotParseResponse)
       }
-      guard epoch == surveyEpoch && enabled && !closed else { return }
+      guard epoch == surveyEpoch && access.surveys && !closed else { return }
       surveyCache = list.compactMap { ($0 as? Properties).flatMap(PulsoSurvey.init(json:)) }
       surveysAt = Date()
       surveysFailedAt = nil
@@ -68,16 +68,16 @@ extension Pulso {
     }
   }
   func surveyTrigger(_ name: String) {
-    guard enabled && !closed && !surveyListeners.isEmpty else { return }
+    guard access.surveys && !closed && !surveyListeners.isEmpty else { return }
     Task { await self.fireSurvey(name) }
   }
   private func fireSurvey(_ name: String) async {
-    guard enabled && !closed && !surveyListeners.isEmpty else { return }
+    guard access.surveys && !closed && !surveyListeners.isEmpty else { return }
     // After a failed fetch, events wait a minute before fetching again, so offline apps don't retry
     // on every event. The previous cache still answers.
     let backoff = surveysFailedAt.map { Date().timeIntervalSince($0) < 60 } ?? false
     if !surveysFresh && (!backoff || surveyFetch != nil) { await loadSurveys() }
-    guard enabled && !closed,
+    guard access.surveys && !closed,
       let survey = eligibleSurveys.first(where: {
         $0.trigger == name && !surveysTriggered.contains($0.id)
       })
@@ -88,7 +88,7 @@ extension Pulso {
   private func surveyOutcome(
     _ id: String, _ kind: String, answers: [String: PulsoSurveyAnswer]? = nil
   ) async {
-    guard enabled && !closed && !id.isEmpty && id.utf16.count <= 100 else { return }
+    guard access.surveys && !closed && !id.isEmpty && id.utf16.count <= 100 else { return }
     var item: Properties = [
       "id": UUID().uuidString, "surveyId": id, "kind": kind,
       "ts": Int64(Date().timeIntervalSince1970 * 1000), "platform": platform,

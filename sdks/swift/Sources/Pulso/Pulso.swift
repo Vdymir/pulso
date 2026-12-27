@@ -19,10 +19,14 @@ public actor Pulso {
   var diagnostics: AnyObject?
   var events: [Properties] = [], flags: Properties = [:], user: String?, anonymous: String,
     session = UUID().uuidString
-  var started = Date(), enabled = true, flushing = false, timer: Task<Void, Never>?
+  var started = Date(), flushing = false, timer: Task<Void, Never>?
   // The pause a `Retry-After` asked for, in memory only and measured in uptime.
   private var pausedUntil: TimeInterval = 0
-  var crashes = true, performance = true, closed = false, ready = false
+  var access: Access
+  var enabled: Bool { access.analytics }
+  var crashes: Bool { access.crashes }
+  var performance: Bool { access.performance }
+  var closed = false, ready = false
   var outbox: [Properties] = [], history: [Properties] = [], crumbs: [Properties] = []
   private var extras: Properties = [:], overrides: Properties = [:], sent = 0
   var customer: String?, subscription: [String]?
@@ -49,6 +53,7 @@ public actor Pulso {
   public init(
     publicKey: String, endpoint: URL, platform: String = Pulso.system, suite: String? = nil,
     debug: Bool = false, excludeScreens: Set<String> = [], eventSampleRates: [String: Double] = [:],
+    modules: Set<PulsoModule> = Set(PulsoModule.allCases),
     beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
     transport: Transport? = nil
   ) throws {
@@ -76,28 +81,21 @@ public actor Pulso {
     {
       events = saved
     }
-    let mask = defaults.object(forKey: ns + ".consent") as? Int ?? 7
-    enabled = mask & 1 != 0
-    crashes = mask & 2 != 0
-    performance = mask & 4 != 0
-    if enabled, let data = defaults.data(forKey: ns + ".feedback"),
+    let access = Access(
+      modules: modules, granted: defaults.object(forKey: ns + ".consent") as? Int ?? 7)
+    self.access = access
+    if access.feedback, let data = defaults.data(forKey: ns + ".feedback"),
       let saved = try? JSONSerialization.jsonObject(with: data) as? [Properties]
     {
       outbox = saved
     }
-    if enabled, let data = defaults.data(forKey: ns + ".surveyOutbox"),
+    if access.surveys, let data = defaults.data(forKey: ns + ".surveyOutbox"),
       let saved = try? JSONSerialization.jsonObject(with: data) as? [Properties]
     {
       surveyOutbox = saved
     }
     surveysDone = Set(defaults.stringArray(forKey: ns + ".surveysDone") ?? [])
-    let analytics = enabled
-    let errors = crashes
-    let perf = performance
-    events.removeAll {
-      $0["kind"] as? String == "error"
-        ? !errors : !analytics || ($0["kind"] as? String == "perf" && !perf)
-    }
+    events.removeAll { !access.allows(kind: $0["kind"] as? String) }
     send =
       transport ?? { request in
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -187,12 +185,10 @@ public actor Pulso {
   }
   private var began = false
   func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
-    guard !closed, kind == "error" ? crashes : enabled && (kind != "perf" || performance) else {
-      return
-    }
+    guard !closed, access.allows(kind: kind) else { return }
     // Reports of an earlier process never belong to the current session.
-    let detached = native || !enabled || fields["fatal"] as? Bool == true
-    if !began && !detached {
+    let detached = native || fields["fatal"] as? Bool == true
+    if !began && !detached && enabled {
       began = true
       started = Date()
       record("session_start")
@@ -202,10 +198,10 @@ public actor Pulso {
     e["ts"] = fields["ts"] ?? Int64(Date().timeIntervalSince1970 * 1000)
     e["kind"] = kind
     e["ctx"] = fields["ctx"] ?? context
-    if !detached {
+    if !detached && access.identity {
       if kind == "error" { e["breadcrumbs"] = crumbs }
       e["userId"] = user
-      e["sessionId"] = session
+      e["sessionId"] = enabled ? session : nil
       e["anonymousId"] = anonymous
     }
     guard (try? beforeSend(e)) == true, JSONSerialization.isValidJSONObject(e),
@@ -224,7 +220,7 @@ public actor Pulso {
     if kind == "track", let name = fields["name"] as? String { surveyTrigger(name) }
   }
   func post(_ route: String, _ body: Properties) async throws -> Properties {
-    guard !closed, enabled || (crashes && route == "ingest"),
+    guard !closed, access.allows(route: route),
       var url = URLComponents(
         url: endpoint.appendingPathComponent("v1/" + route), resolvingAgainstBaseURL: false)
     else { throw URLError(.cancelled) }
@@ -273,7 +269,7 @@ public actor Pulso {
       events.removeAll { ids.contains($0["id"] as? String ?? "") }
       persist()
     }
-    while enabled && !closed, let item = surveyOutbox.first, let id = item["id"] as? String {
+    while access.surveys && !closed, let item = surveyOutbox.first, let id = item["id"] as? String {
       do {
         guard try await post("surveys/responses", item)["accepted"] as? Bool == true else { return }
       } catch {
@@ -285,7 +281,7 @@ public actor Pulso {
       surveyOutbox.removeAll { $0["id"] as? String == id }
       persistSurveys()
     }
-    while enabled && !closed, let item = outbox.first, let id = item["id"] as? String {
+    while access.feedback && !closed, let item = outbox.first, let id = item["id"] as? String {
       guard let result = try? await post("feedback", item), result["id"] as? String == id else {
         return
       }
@@ -302,7 +298,7 @@ public actor Pulso {
     record("screen", ["name": name, "props": extras.merging(props) { _, v in v }])
   }
   public func identify(_ id: String, traits: Properties = [:]) {
-    guard enabled && !closed else { return }
+    guard access.identity && !closed else { return }
     if user != nil && user != id { reset() }
     user = id
     flags = [:]
@@ -339,22 +335,13 @@ public actor Pulso {
     analytics: Bool? = nil, crashes: Bool? = nil, performance: Bool? = nil
   ) {
     guard !closed else { return }
-    enabled = analytics ?? enabled
-    self.crashes = crashes ?? self.crashes
-    self.performance = performance ?? self.performance
-    store.set(
-      (enabled ? 1 : 0) | (self.crashes ? 2 : 0) | (self.performance ? 4 : 0),
-      forKey: namespace + ".consent")
-    let allow = enabled
-    let errors = self.crashes
-    let perf = self.performance
-    events.removeAll {
-      $0["kind"] as? String == "error"
-        ? !errors : !allow || ($0["kind"] as? String == "perf" && !perf)
-    }
+    access.grant(analytics: analytics, crashes: crashes, performance: performance)
+    store.set(access.granted, forKey: namespace + ".consent")
+    let allowed = access
+    events.removeAll { !allowed.allows(kind: $0["kind"] as? String) }
     history = []
     crumbs = []
-    if !enabled {
+    if !access.identity {
       events.removeAll { $0["sessionId"] != nil }
       outbox = []
       surveyOutbox = []
@@ -366,7 +353,7 @@ public actor Pulso {
   public var consent: [String: Bool] {
     ["analytics": enabled, "crashes": crashes, "performance": enabled && performance]
   }
-  public var anonymousId: String? { enabled ? anonymous : nil }
+  public var anonymousId: String? { access.identity ? anonymous : nil }
   public var sessionId: String { session }
   public func setSuperProperties(_ props: Properties) {
     if enabled { extras.merge(props) { _, v in v } }
@@ -409,7 +396,7 @@ public actor Pulso {
     let identity = anonymous
     let account = user
     let data = try await post("flags", ["context": c])
-    if enabled && account == user && identity == anonymous {
+    if access.flags && account == user && identity == anonymous {
       flags = data["flags"] as? Properties ?? [:]
       notify()
     }

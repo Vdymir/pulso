@@ -14,6 +14,8 @@ All clients use [Protocol v1](../protocol/README.md). Start with a test app and 
 
 The Kotlin, Flutter and Kotlin Multiplatform clients are source integrations. See [samples](../examples/README.md) for initialization and lifecycle calls. Swift, Android, Flutter and Kotlin Multiplatform share the JavaScript feature set: sessions, identity, granular consent, redaction, route normalization, sampling, flags and experiments with debug overrides, an event inspector, breadcrumbs and errors, performance spans, offline feedback, headless surveys, RevenueCat identity, subscription changes and purchase wrappers. Send revenue through the server webhook. The visual JavaScript debugger panel is web and React Native only; the other clients expose the same data through inspect. Obtain required consent before initializing tracking. Use reset on logout. Avoid sensitive properties.
 
+An app that only needs part of Pulso, such as errors, passes [`modules`](modules.md#install-only-what-you-use) when it creates the client.
+
 ## Retries and rate limits
 
 Every client keeps events, feedback and survey outcomes on the device until the server takes them. When it answers 429 or 503 with a `Retry-After` in whole seconds, the client sends nothing from those queues until that time passes, one hour at most. This includes `flush()`, size-triggered and background flushes; `flush()` reports that not everything was sent where it returns a boolean. Sending resumes by itself, except in Kotlin Multiplatform, where your next scheduled `flush()` sends again. Flags and survey fetches are not affected. The pause lives in memory, so a restart clears it, and a missing or invalid value, such as a date, keeps the usual retry schedule.

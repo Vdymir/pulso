@@ -7,7 +7,7 @@ extension Pulso {
     _ message: String, kind: String = "idea", email: String? = nil, screenshot: String? = nil,
     metadata: Properties = [:]
   ) async throws {
-    guard enabled && !closed else { throw URLError(.cancelled) }
+    guard access.feedback && !closed else { throw URLError(.cancelled) }
     guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
       message.utf16.count <= 10000,
       ["bug", "idea", "other"].contains(kind), (email?.utf16.count ?? 0) <= 200,
@@ -16,9 +16,10 @@ extension Pulso {
     else { throw URLError(.badURL) }
     var item: Properties = [
       "kind": kind, "message": message, "id": UUID().uuidString, "anonymousId": anonymous,
-      "platform": platform, "sessionId": session, "metadata": redact(metadata),
+      "platform": platform, "metadata": redact(metadata),
     ]
     item["userId"] = user
+    item["sessionId"] = enabled ? session : nil
     item["email"] = email
     item["screenshot"] = screenshot
     outbox.append(item)

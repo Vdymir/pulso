@@ -50,10 +50,15 @@ class App : Application() {
 Register `android:name=".App"` on `<application>`. Constructor:
 `Pulso(publicKey: String, endpoint: String, directory: File? = null, platform: String = "android",
 version: String? = null, debug: Boolean = false, excludeScreens: Set<String> = emptySet(),
-eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JSONObject) -> Boolean = { true }, send: Sender = ::post)`.
+eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JSONObject) -> Boolean = { true }, buildNumber: String? = null,
+modules: Set<PulsoModule> = all, send: Sender = ::postJson)`.
 It throws `IllegalArgumentException` unless the key starts with `pk_` and the endpoint is https
 (http only for `localhost`, `127.0.0.1`, `10.0.2.2`). Without `directory` nothing is persisted.
 `BuildConfig` requires `buildFeatures { buildConfig = true }`; otherwise pass the version string.
+
+For an app that only wants part of Pulso, pass `modules`, for example `modules = setOf(PulsoModule.ERRORS)`:
+the rest records and requests nothing. Values: `ERRORS`, `ANALYTICS`, `PERFORMANCE`, `FLAGS`, `FEEDBACK` and
+`SESSIONS` (crash-free rates without analytics).
 
 Single-activity minimal form (from the sample app):
 

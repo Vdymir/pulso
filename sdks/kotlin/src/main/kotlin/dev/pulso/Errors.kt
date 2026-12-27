@@ -88,7 +88,7 @@ internal fun Pulso.recordSavedCrash() {
 }
 
 internal fun Pulso.recordBreadcrumb(category: String, message: String, data: Map<String, Any?>) {
-    if (enabled && crashes) {
+    if (access.identity && crashes) {
         crumbs.add(
             JSONObject()
                 .put("category", category.take(40))

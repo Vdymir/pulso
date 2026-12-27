@@ -118,7 +118,7 @@ String _uuid() {
 extension _SurveyDelivery on Pulso {
   bool get _surveysFresh => _surveysAt != 0 && _now() - _surveysAt < 300000;
 
-  List<PulsoSurvey> get _eligibleSurveys => _enabled && !_closed
+  List<PulsoSurvey> get _eligibleSurveys => _access.surveys && !_closed
       ? _surveyCache.where((s) => !_surveysDone.contains(s.id)).toList()
       : const [];
 
@@ -153,7 +153,7 @@ extension _SurveyDelivery on Pulso {
       });
       final list = data['surveys'];
       if (list is! List) throw StateError('Invalid surveys');
-      if (epoch != _surveyEpoch || !_enabled || _closed) return;
+      if (epoch != _surveyEpoch || !_access.surveys || _closed) return;
       _surveyCache =
           list.map(PulsoSurvey._parse).whereType<PulsoSurvey>().toList();
       _surveysAt = _now();
@@ -165,13 +165,13 @@ extension _SurveyDelivery on Pulso {
   }
 
   Future<void> _fireSurvey(String name) async {
-    if (!_enabled || _closed || _surveyListeners.isEmpty) return;
+    if (!_access.surveys || _closed || _surveyListeners.isEmpty) return;
     // After a failed fetch, events wait a minute before fetching again, so offline apps don't retry
     // on every event. The previous cache still answers.
     final backoff = _surveysFailedAt != 0 && _now() - _surveysFailedAt < 60000;
     if (!_surveysFresh && (!backoff || _surveyFetch != null))
       await _loadSurveys();
-    if (!_enabled || _closed) return;
+    if (!_access.surveys || _closed) return;
     for (final survey in _eligibleSurveys) {
       if (survey.trigger != name || _surveysTriggered.contains(survey.id))
         continue;
@@ -187,7 +187,7 @@ extension _SurveyDelivery on Pulso {
 
   Future<void> _surveyOutcome(String id, String kind,
       [Map<String, Object>? answers]) async {
-    if (!_enabled || _closed || id.isEmpty || id.length > 100) return;
+    if (!_access.surveys || _closed || id.isEmpty || id.length > 100) return;
     final Data item;
     try {
       item = jsonDecode(jsonEncode({

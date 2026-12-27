@@ -35,9 +35,13 @@ let pulso = try Pulso(
 
 Full signature: `init(publicKey: String, endpoint: URL, platform: String = Pulso.system,
 suite: String? = nil, debug: Bool = false, excludeScreens: Set<String> = [],
-eventSampleRates: [String: Double] = [:], beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
+eventSampleRates: [String: Double] = [:], modules: Set<PulsoModule> = all, beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
 transport: Transport? = nil) throws`. State (anonymous ID, queue, consent) persists in
 `UserDefaults` (`suite` selects an app-group suite). App version comes from `CFBundleShortVersionString`.
+
+For an app that only wants part of Pulso, pass `modules`, for example `modules: [.errors]`: the rest
+records and requests nothing. Cases: `.errors`, `.analytics`, `.performance`, `.flags`, `.feedback` and
+`.sessions` (crash-free rates without analytics).
 
 Create it once and share it (a `static let`, an app-level property, or the SwiftUI `App` struct).
 Avoid `try!` in production; fall back to not tracking if init throws.

@@ -35,7 +35,7 @@ extension _Delivery on Pulso {
   }
 
   Future<Data> _post(String route, Data data) async {
-    if ((!_enabled && (route != 'ingest' || !_crashes)) || _closed)
+    if (!_access.allowsRoute(route) || _closed)
       throw StateError('Pulso disabled');
     final response = await _http
         .post(
@@ -62,7 +62,7 @@ extension _Delivery on Pulso {
       return false;
     }
     try {
-      while (_enabled && !_closed && _feedback.isNotEmpty) {
+      while (_access.feedback && !_closed && _feedback.isNotEmpty) {
         final item = _feedback.first;
         final response = await _post('feedback', item);
         if (response['id'] != item['id'])
@@ -70,7 +70,7 @@ extension _Delivery on Pulso {
         _feedback.remove(item);
         _save();
       }
-      while (_enabled && !_closed && _surveyOutbox.isNotEmpty) {
+      while (_access.surveys && !_closed && _surveyOutbox.isNotEmpty) {
         final item = _surveyOutbox.first;
         try {
           final response = await _post('surveys/responses', item);
@@ -99,7 +99,8 @@ extension _Delivery on Pulso {
       }
       return _queue.isEmpty;
     } catch (_) {
-      if (!_closed && (_enabled || _crashes)) _schedule();
+      if (!_closed && pending + pendingFeedback + pendingSurveyResponses > 0)
+        _schedule();
       return false;
     }
   }

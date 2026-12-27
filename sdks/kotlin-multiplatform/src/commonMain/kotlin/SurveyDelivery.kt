@@ -11,7 +11,7 @@ internal fun Pulso.expireSurveyCache() {
 
 internal fun Pulso.fresh() = surveysAt != 0L && now() - surveysAt < 300_000
 
-internal fun Pulso.eligible() = if (enabled && !closed) surveyCache.filter { it.id !in surveysDone } else emptyList()
+internal fun Pulso.eligible() = if (access.surveys && !closed) surveyCache.filter { it.id !in surveysDone } else emptyList()
 
 internal fun Pulso.dropSurveys() {
     surveyCache = emptyList()
@@ -33,27 +33,27 @@ internal fun Pulso.loadSurveys() {
 }
 
 internal fun Pulso.surveyTrigger(name: String) {
-    if (!enabled || closed) return
+    if (!access.surveys || closed) return
     if (fresh()) fireSurvey(name) else if (waitingTriggers.size < 20) waitingTriggers.add(name)
 }
 
 internal fun Pulso.resolveTriggers() {
     if (waitingTriggers.isEmpty()) return
-    if (enabled && !closed && surveyListeners.isNotEmpty() && !fresh()) loadSurveys()
+    if (access.surveys && !closed && surveyListeners.isNotEmpty() && !fresh()) loadSurveys()
     val names = waitingTriggers.toList()
     waitingTriggers.clear()
     names.forEach { fireSurvey(it) }
 }
 
 internal fun Pulso.fireSurvey(name: String) {
-    if (!enabled || closed) return
+    if (!access.surveys || closed) return
     val survey = eligible().firstOrNull { it.trigger == name && it.id !in surveysTriggered } ?: return
     surveysTriggered.add(survey.id)
     surveyListeners.toList().forEach { runCatching { it(survey) } }
 }
 
 internal fun Pulso.surveyOutcome(id: String, kind: String, answers: Map<String, Any>?): Boolean {
-    if (!enabled || closed || id.length !in 1..100) return false
+    if (!access.surveys || closed || id.length !in 1..100) return false
     val item = buildJsonObject {
         put("id", id())
         put("surveyId", id)

@@ -2,7 +2,7 @@
 import { version as SDK_VERSION } from "../../../package.json";
 import type { Module } from "../../api.ts";
 import { tr } from "../../locale.ts";
-import { expoInstall, webInstall } from "./installs-js.ts";
+import { expoInstall, sdkSubset, webInstall } from "./installs-js.ts";
 
 export interface Sdk {
   id: string;
@@ -17,25 +17,18 @@ export const installs = (endpoint: string, publicKey: string, modules: Module[])
   const uses = (...any: Module[]) => any.some((m) => modules.includes(m));
   /** A piece of code for apps with any of these modules. */
   const when = (needs: Module | Module[], code: string) => (uses(...[needs].flat()) ? code : "");
-  /** Performance needs analytics consent. Without an entry here, a module sends nothing until the app calls it. */
-  const analytics = uses("analytics", "performance"),
-    performance = uses("performance"),
-    crashes = uses("errors");
-  /** Swift, Kotlin and Multiplatform read flags and send feedback only with analytics consent. */
-  const native = { analytics: analytics || uses("flags", "feedback"), performance, crashes };
-  const nativeConsent = (separator: string) =>
-    native.analytics && performance && crashes
-      ? ""
-      : `pulso.configureConsent(${Object.entries(native)
-          .map(([name, on]) => `${name}${separator}${on}`)
-          .join(", ")})`;
+  const screens = uses("analytics", "performance");
+  /** The `modules` option, in the syntax of each SDK. Nothing for an app that uses them all. */
+  const subset = sdkSubset(modules);
+  const option = (code: (names: string[]) => string) => (subset ? code(subset) : "");
+  const enumNames = (names: string[]) => names.map((name) => `PulsoModule.${name.toUpperCase()}`).join(", ");
   const swift = `import Pulso
 
-let pulso = try Pulso(publicKey: "${publicKey}", endpoint: URL(string: "${endpoint}")!)${
-    nativeConsent(": ") &&
-    `
-await ${nativeConsent(": ")}`
-  }
+let pulso = try Pulso(
+  publicKey: "${publicKey}", endpoint: URL(string: "${endpoint}")!${option(
+    (names) => `,
+  modules: [${names.map((name) => `.${name}`).join(", ")}]`,
+  )})
 ${when(
   "analytics",
   `
@@ -50,19 +43,18 @@ await pulso.background()`;
 implementation("dev.pulso:pulso-kotlin:${SDK_VERSION}")
 
 // ${tr("Once, for example in your Application", "Una vez, por ejemplo en tu Application")}
-import dev.pulso.Pulso${when("errors", "\nimport dev.pulso.collectNativeCrashes")}
+import dev.pulso.Pulso${option(() => "\nimport dev.pulso.PulsoModule")}${when("errors", "\nimport dev.pulso.collectNativeCrashes")}
 
 val pulso = Pulso(
     "${publicKey}",
     "${endpoint}",
     filesDir,
     version = BuildConfig.VERSION_NAME,
-    buildNumber = BuildConfig.VERSION_CODE.toString(),
-)${
-    nativeConsent(" = ") &&
-    `
-${nativeConsent(" = ")}`
-  }${when("errors", "\npulso.installCrashHandler()\npulso.collectNativeCrashes(this)")}
+    buildNumber = BuildConfig.VERSION_CODE.toString(),${option(
+      (names) => `
+    modules = setOf(${enumNames(names)}),`,
+    )}
+)${when("errors", "\npulso.installCrashHandler()\npulso.collectNativeCrashes(this)")}
 ${when(
   "analytics",
   `
@@ -80,14 +72,13 @@ Future<void> main() async {
     endpoint: '${endpoint}',
     appVersion: '1.0.0',
     buildNumber: '1',
-    captureUnhandled: ${crashes},
-  );${
-    nativeConsent(": ") &&
-    `
-  ${nativeConsent(": ")};`
-  }${when("errors", "\n  await pulso.collectNativeCrashes();")}
+    captureUnhandled: ${uses("errors")},${option(
+      (names) => `
+    modules: {${names.map((name) => `PulsoModule.${name}`).join(", ")}},`,
+    )}
+  );${when("errors", "\n  await pulso.collectNativeCrashes();")}
 
-  runApp(${analytics ? "MaterialApp(navigatorObservers: [pulso.navigatorObserver], home: const Home())" : "const MaterialApp(home: Home())"});${when(
+  runApp(${screens ? "MaterialApp(navigatorObservers: [pulso.navigatorObserver], home: const Home())" : "const MaterialApp(home: Home())"});${when(
     "performance",
     `
   WidgetsBinding.instance.addPostFrameCallback((_) => pulso.markAppReady());`,
@@ -101,13 +92,12 @@ implementation("dev.pulso:pulso-multiplatform:${SDK_VERSION}")
 val pulso = dev.pulso.shared.Pulso(
     "${endpoint}", "${publicKey}", "ios",
     restored = store.read(),
-    persist = { store.write(it) },
+    persist = { store.write(it) },${option(
+      (names) => `
+    modules = setOf(${enumNames(names).replaceAll("PulsoModule", "dev.pulso.shared.PulsoModule")}),`,
+    )}
     post = { url, body -> http.postJson(url, body) },
-)${
-    nativeConsent(" = ") &&
-    `
-${nativeConsent(" = ")}`
-  }${when(
+)${when(
     "analytics",
     `
 pulso.track("signup_completed")`,

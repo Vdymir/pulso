@@ -11,7 +11,7 @@ internal fun Pulso.queueFeedback(
     metadata: JsonObject,
 ): Boolean {
     if (
-        !enabled ||
+        !access.feedback ||
             closed ||
             message.isBlank() ||
             message.length > 10000 ||
@@ -26,7 +26,7 @@ internal fun Pulso.queueFeedback(
         put("kind", kind)
         put("platform", platform)
         put("anonymousId", anonymous)
-        put("sessionId", session)
+        if (enabled) put("sessionId", session)
         user?.let { put("userId", it) }
         email?.let { put("email", it) }
         screenshot?.let { put("screenshot", it) }

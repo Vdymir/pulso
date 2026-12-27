@@ -48,7 +48,12 @@ val pulso = Pulso(
 Full signature: `Pulso(endpoint: String, publicKey: String, platform: String, restored: String? = null,
 persist: (String?) -> Unit = {}, debug: Boolean = false, excludeScreens: Set<String> = emptySet(),
 eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JsonObject) -> Boolean = { true },
+appVersion: String? = null, buildNumber: String? = null, modules: Set<PulsoModule> = all,
 post: (String, String) -> String)`.
+
+For an app that only wants part of Pulso, pass `modules`, for example `modules = setOf(PulsoModule.ERRORS)`:
+the rest records and requests nothing. Values: `ERRORS`, `ANALYTICS`, `PERFORMANCE`, `FLAGS`, `FEEDBACK` and
+`SESSIONS` (crash-free rates without analytics).
 
 `post(url, body)` must be a **synchronous** JSON POST that returns the response body on HTTP 200 and
 throws on network or HTTP errors, with redirects disabled. Keep one snapshot per endpoint + key in

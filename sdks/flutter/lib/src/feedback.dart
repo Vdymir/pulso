@@ -4,7 +4,7 @@ part of '../pulso_sdk.dart';
 extension _Feedback on Pulso {
   Future<void> _queueFeedback(String message, String kind, String? email,
       String? screenshot, Data metadata) async {
-    if (!_enabled || _closed) return;
+    if (!_access.feedback || _closed) return;
     if (message.trim().isEmpty ||
         message.length > 10000 ||
         !['idea', 'bug', 'other'].contains(kind) ||
@@ -16,7 +16,7 @@ extension _Feedback on Pulso {
       'id': _id(),
       'kind': kind,
       'anonymousId': _anonymous,
-      'sessionId': _session,
+      if (_enabled) 'sessionId': _session,
       ..._context,
       if (_user != null) 'userId': _user,
       if (email != null) 'email': email,

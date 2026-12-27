@@ -11,7 +11,7 @@ internal fun Pulso.queueFeedback(
     metadata: Map<String, Any?>,
 ): Boolean {
     if (
-        !enabled ||
+        !access.feedback ||
             message.isBlank() ||
             message.length > 10000 ||
             kind !in listOf("bug", "idea", "other") ||
@@ -26,7 +26,7 @@ internal fun Pulso.queueFeedback(
             .put("message", message)
             .put("anonymousId", anon)
             .put("userId", user)
-            .put("sessionId", session)
+            .put("sessionId", if (enabled) session else null)
             .put("email", email)
             .put("screenshot", screenshot)
             .put("metadata", redact(JSONObject(metadata)))

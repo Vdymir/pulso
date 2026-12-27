@@ -6,14 +6,18 @@ import kotlinx.serialization.json.*
 
 internal fun Pulso.restore(saved: String) {
     val state = Json.parseToJsonElement(saved).jsonObject
-    enabled = state.getValue("enabled").jsonPrimitive.boolean
-    crashes = state["crashes"]?.jsonPrimitive?.boolean ?: enabled
-    performance = state["performance"]?.jsonPrimitive?.boolean ?: enabled
+    val analytics = state.getValue("enabled").jsonPrimitive.boolean
+    access.grant(
+        analytics,
+        state["crashes"]?.jsonPrimitive?.boolean ?: analytics,
+        state["performance"]?.jsonPrimitive?.boolean ?: analytics,
+    )
     nativeCursor = state["nativeCursor"]?.jsonPrimitive?.long ?: 0L
     releaseVersion = state["appVersion"]?.jsonPrimitive?.contentOrNull
     releaseBuild = state["appBuild"]?.jsonPrimitive?.contentOrNull
-    if (enabled) {
-        anonymous = state.getValue("anonymous").jsonPrimitive.content
+    if (access.identity) {
+        // Missing when the person had declined analytics and the app has none anymore.
+        state["anonymous"]?.let { anonymous = it.jsonPrimitive.content }
         user = state["user"]?.jsonPrimitive?.content
         state["feedback"]?.jsonArray?.takeLast(10)?.forEach { item ->
             outbox.add(item.jsonObject)
@@ -26,7 +30,7 @@ internal fun Pulso.restore(saved: String) {
         }
     }
     state["events"]?.jsonArray?.takeLast(1000)?.forEach { item ->
-        if (allowed(item.jsonObject.getValue("kind").jsonPrimitive.content))
+        if (access.allows(item.jsonObject.getValue("kind").jsonPrimitive.content))
             events.add(item.jsonObject)
     }
 }
@@ -34,13 +38,13 @@ internal fun Pulso.restore(saved: String) {
 internal fun Pulso.save() =
     persist(
         buildJsonObject {
-                put("enabled", enabled)
-                put("crashes", crashes)
-                put("performance", performance)
+                put("enabled", access.grantedAnalytics)
+                put("crashes", access.grantedCrashes)
+                put("performance", access.grantedPerformance)
                 put("nativeCursor", nativeCursor)
                 releaseVersion?.let { put("appVersion", it) }
                 releaseBuild?.let { put("appBuild", it) }
-                if (enabled) {
+                if (access.identity) {
                     put("anonymous", anonymous)
                     user?.let { put("user", it) }
                     put("feedback", JsonArray(outbox))
