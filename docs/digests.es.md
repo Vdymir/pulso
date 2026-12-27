@@ -2,7 +2,7 @@
 
 [English](digests.md) · Español · [Alertas](alerts.es.md)
 
-Un resumen es un informe diario o semanal de las cifras principales de una app, enviado a los mismos [destinos](alerts.es.md#configurar-destinos) que las alertas, para que el equipo vea cómo va sin abrir el panel. Quien tiene el permiso **manage** los crea en **Configuración › Alertas › Resúmenes**; una app puede tener hasta 10. Todo el que puede leer la app los ve.
+Un resumen es un informe diario o semanal de las cifras principales de una app, enviado a los mismos [destinos](alert-destinations.es.md#configurar-destinos) que las alertas, para que el equipo vea cómo va sin abrir el panel. Quien tiene el permiso **manage** los crea en **Configuración › Alertas › Resúmenes**; una app puede tener hasta 10. Todo el que puede leer la app los ve.
 
 | Ajuste       | Notas                                                                                                     |
 | ------------ | --------------------------------------------------------------------------------------------------------- |

@@ -36,8 +36,10 @@ export const fake: {
   reply: number | "throw";
   /** Retry-After header of the answer, if any. */
   retryAfter: string | null;
+  /** JSON of the answer, if any. */
+  json: unknown;
   clock: number;
-} = { reply: 200, retryAfter: null, clock: 0 };
+} = { reply: 200, retryAfter: null, json: null, clock: 0 };
 export let sent: Sent[];
 export let app: ReturnType<typeof createApp>;
 export let db: ReturnType<typeof openDb>;
@@ -53,7 +55,10 @@ const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
     redirect: init?.redirect ?? request.redirect,
   });
   if (fake.reply === "throw") throw new TypeError("connection refused");
-  return new Response(null, { status: fake.reply, headers: fake.retryAfter === null ? {} : { "retry-after": fake.retryAfter } });
+  return new Response(fake.json === null ? null : JSON.stringify(fake.json), {
+    status: fake.reply,
+    headers: fake.retryAfter === null ? {} : { "retry-after": fake.retryAfter },
+  });
 };
 
 export const api = async (path: string, init: { method?: string; body?: unknown; bearer?: string } = {}) => {
@@ -106,17 +111,18 @@ export const restartWithoutDestinations = () => {
 };
 
 /** Starts every test from an empty server. */
-export const reset = async () => {
+export const reset = async (alertDestinations = destinations) => {
   sent = [];
   fake.reply = 200;
   fake.retryAfter = null;
+  fake.json = null;
   fake.clock = nowMillis();
   db = openDb(":memory:");
   app = createApp(db, {
     adminToken: ADMIN,
     publicUrl: "https://pulso.example.invalid/",
     now: () => fake.clock,
-    alertDestinations: destinations,
+    alertDestinations,
     alertFetch: mockFetch,
   });
   created = (await api("/api/apps", { method: "POST", body: { name: "Shop" } })).body;

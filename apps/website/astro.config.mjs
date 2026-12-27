@@ -36,6 +36,7 @@ export default defineConfig({
             "docs/deploy",
             "docs/reference/modules",
             "docs/reference/alerts",
+            "docs/reference/alert-destinations",
             "docs/reference/digests",
             "docs/reference/privacy",
             "docs/reference/stored-data",

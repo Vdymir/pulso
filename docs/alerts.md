@@ -2,7 +2,7 @@
 
 English · [Español](alerts.es.md) · [Privacy](privacy.md) · [Security policy](../SECURITY.md)
 
-Pulso can notify a webhook, a Slack, Microsoft Teams or Discord channel or an email address when something goes wrong in an app, or when its usage or revenue changes. It can also send [scheduled digests](digests.md).
+Pulso can notify you on Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or a webhook when something goes wrong in an app, or when its usage or revenue changes. It can also send [scheduled digests](digests.md).
 
 | Rule                | Fires when                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -11,86 +11,7 @@ Pulso can notify a webhook, a Slack, Microsoft Teams or Discord channel or an em
 | Crash-free sessions | The share of sessions without a crash, over a time window, falls below a threshold, and again when it recovers              |
 | Metric              | Events, sessions, active users, errors or net revenue cross a limit or change week over week, and again when back to normal |
 
-Destinations are set by whoever runs the server. People who manage an app choose which destinations each rule notifies in the app's **Alerts** section. The dashboard and the API only show a destination's ID, name and type, never its URL, API key or recipients.
-
-## Configure destinations
-
-Set `PULSO_ALERT_DESTINATIONS` to a JSON array, or put the same JSON in a file and set `PULSO_ALERT_DESTINATIONS_FILE` to its path. Set one of them, never both. The JSON holds webhook URLs and API keys, so treat it like `ADMIN_TOKEN`: keep it in a secret store or a file only the server can read.
-
-```json
-[
-  {
-    "id": "ops",
-    "name": "Ops webhook",
-    "type": "webhook",
-    "url": "https://hooks.example.invalid/pulso",
-    "secret": "a-random-string-of-at-least-16-characters"
-  },
-  { "id": "slack-alerts", "name": "Slack #alerts", "type": "slack", "url": "https://hooks.slack.com/services/T000/B000/XXXX" },
-  {
-    "id": "teams",
-    "name": "Teams alerts",
-    "type": "teams",
-    "url": "https://defaultXXXX.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/XXXX/triggers/manual/paths/invoke?api-version=1&sp=XXXX&sv=1.0&sig=XXXX"
-  },
-  {
-    "id": "discord",
-    "name": "Discord #incidencias",
-    "type": "discord",
-    "url": "https://discord.com/api/webhooks/123/XXXX",
-    "locale": "es"
-  },
-  {
-    "id": "oncall",
-    "name": "On-call email",
-    "type": "email",
-    "endpoint": "https://api.resend.com/emails",
-    "apiKey": "re_XXXX",
-    "from": "Pulso <alerts@example.invalid>",
-    "to": ["oncall@example.invalid"]
-  }
-]
-```
-
-| Field      | Types   | Notes                                                                                                                                                        |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`       | All     | 1-40 lowercase letters, digits, `_` or `-`. Rules reference it, so keep it stable                                                                            |
-| `name`     | All     | Shown in the dashboard                                                                                                                                       |
-| `type`     | All     | `webhook`, `slack`, `teams`, `discord` or `email`                                                                                                            |
-| `locale`   | All     | `en` (default) or `es`: language of the notification text                                                                                                    |
-| `url`      | Webhook | Any `https://` URL                                                                                                                                           |
-| `secret`   | Webhook | Optional, 16 characters or more. Signs every request (see [Verify webhooks](#verify-webhooks))                                                               |
-| `url`      | Slack   | An [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) on `hooks.slack.com`, or `hooks.slack-gov.com` for GovSlack |
-| `url`      | Teams   | The URL of a Workflows webhook on `api.powerplatform.com` (see [Microsoft Teams](#microsoft-teams))                                                          |
-| `url`      | Discord | A channel webhook on `discord.com/api/webhooks/…`                                                                                                            |
-| `endpoint` | Email   | `https://` URL of an HTTP email API that accepts `{ from, to, subject, text }` with a bearer key, such as Resend's `/emails`                                 |
-| `apiKey`   | Email   | Sent as `Authorization: Bearer …`                                                                                                                            |
-| `from`     | Email   | Sender address the email API accepts                                                                                                                         |
-| `to`       | Email   | 1 to 20 recipients                                                                                                                                           |
-
-Pulso checks the configuration at start and refuses to run when it is invalid. The error names the entry and field, never its value. Every URL must use HTTPS; Slack, Teams and Discord URLs must be on their official hosts.
-
-With Docker Compose, pass the variable through in `docker-compose.yml` (it is already listed) or mount a file:
-
-```sh
-PULSO_ALERT_DESTINATIONS="$(cat alert-destinations.json)" docker compose up -d
-```
-
-Restart the server after changing destinations. Removing a destination makes its pending notifications fail with `destination not configured`; rules keep the ID until someone edits them.
-
-### Microsoft Teams
-
-Pulso posts to a channel through a webhook of the Workflows app:
-
-1. In Teams, open **More options (…)** next to the channel and choose **Workflows**.
-2. Pick a webhook template, such as **Send webhook alerts to a channel**, and save it. If it asks who can trigger the workflow, choose **Anyone**: Pulso has no Microsoft account to sign in with.
-3. Copy the webhook's URL whole, with everything after the `?`. Its `sig` lets anyone who has it post to the channel, so keep it secret.
-
-Then send a test notification from the dashboard and look for it in the channel. Teams accepts a request before it posts the message, so **Delivered** in Pulso means that the workflow received it. If nothing appears, check the workflow's run history in Power Automate.
-
-- Teams shows the messages as sent by Workflows, not by Pulso.
-- The workflow belongs to the person who created it. Add a second owner, so alerts don't stop when that person leaves.
-- Webhooks on `webhook.office.com` don't work: Microsoft retired them [in May 2026](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook). Pulso doesn't accept the older workflow URLs on `logic.azure.com` either. Copy the current URL from the workflow.
+[Destinations](alert-destinations.md) are set by whoever runs the server. People who manage an app choose which destinations each rule notifies in the app's **Alerts** section. The dashboard and the API only show a destination's ID, name and type, never its URL, API key or recipients.
 
 ## Create rules
 
@@ -167,7 +88,7 @@ Pulso writes each notification to an outbox in the same database transaction as 
 
 - **One notification per event.** Each new issue notifies once per rule and destination. A regression notifies once each time the issue goes from resolved back to regressed. A crash-free or metric rule notifies when it starts firing, not on every check, and at most once an hour; it notifies again when the value is back to normal.
 - **Flood limit.** A new-issue or regression rule sends at most 20 notifications an hour. The rest are kept as `suppressed`, visible in the dashboard, and not sent.
-- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h, or later when the answer has a `Retry-After` header that asks for it, up to 6 h. After a `429`, a timeout or a network error, the other notifications for that destination wait too, at least 1 min, without using up their attempts. Email APIs also get a retry after a `409`, their answer while an earlier attempt is still in progress. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
+- **Retries.** Network errors, timeouts (10 s), `408`, `429` and `5xx` answers are retried after 1 min, 5 min, 30 min, 2 h and 6 h, or later when the answer has a `Retry-After` header that asks for it, up to 6 h. After a `429`, a timeout or a network error, the other notifications for that destination wait too, at least 1 min, without using up their attempts. Email APIs also get a retry after a `409`, their answer while an earlier attempt is still in progress, and WhatsApp after the codes it uses for limits and outages, whatever their status. Other answers, such as `404` from a deleted webhook, fail at once. Pulso never follows redirects.
 - **Failures are audited.** A notification that gives up adds an `alert.failed` entry to the [audit log](audit-log.md), with the destination ID and the reason (`HTTP 404`, `timeout`, `network error`), never its URL.
 - **History.** Sent, failed and suppressed notifications are deleted after 30 days.
 
@@ -182,37 +103,4 @@ Notifications carry facts about the app, not about its users:
 - for crash-free rules: the rate, threshold, number of sessions and window;
 - for metric rules: the metric, event name, condition, threshold, window, value and, for `drops` and `rises`, the earlier value and the change.
 
-They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Slack turns no address in it into a link, Teams shows it without formatting, and Discord messages cannot mention `@everyone`, roles or users.
-
-## Verify webhooks
-
-A generic webhook receives a JSON `POST`:
-
-```json
-{
-  "type": "pulso.alert",
-  "version": 1,
-  "id": "delivery id",
-  "kind": "new_issue",
-  "app": { "id": "app id", "name": "Shop" },
-  "title": "[Shop] New issue",
-  "text": "TypeError: Cannot read properties of undefined\nRelease: 2.3.0",
-  "facts": { "issueId": "…", "type": "TypeError", "message": "…", "culprit": "…", "release": "2.3.0", "fatal": 1 },
-  "url": "https://pulso.example.invalid/#/apps/…/errors/…",
-  "at": 1767225600000
-}
-```
-
-`kind` is `new_issue`, `regression`, `crash_free`, `crash_free_recovered`, `metric`, `metric_recovered`, `test` or `digest` (see [Digest webhooks](digests.md#digest-webhooks)). Use the `x-pulso-delivery` header to ignore a retry you already processed. When the destination has a `secret`, `x-pulso-signature` is `sha256=` followed by the hex HMAC-SHA256 of `${x-pulso-timestamp}.${raw body}`:
-
-```ts
-import { createHmac, timingSafeEqual } from "node:crypto";
-
-const verify = (secret: string, timestamp: string, body: string, header: string) => {
-  const expected = `sha256=${createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex")}`;
-  const fresh = Math.abs(Date.now() - Number(timestamp)) < 5 * 60_000;
-  return fresh && expected.length === header.length && timingSafeEqual(Buffer.from(expected), Buffer.from(header));
-};
-```
-
-Email destinations get an `idempotency-key` header with the delivery ID, so APIs that support it don't send the same email twice.
+They never include user IDs, session IDs, stack traces, breadcrumbs, device info or event properties. Slack and Discord text is escaped, Slack turns no address in it into a link, Teams shows it without formatting, Telegram shows it as code, without links or mentions, and Discord messages cannot mention `@everyone`, roles or users.

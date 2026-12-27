@@ -89,6 +89,8 @@ export const TYPE_LABEL: Record<DestinationType, string> = {
   teams: "Microsoft Teams",
   discord: "Discord",
   email: "Email",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
 };
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));

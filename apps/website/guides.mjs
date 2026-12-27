@@ -41,16 +41,24 @@ const sources = {
     files: ["docs/alerts.md", "docs/alerts.es.md"],
     titles: ["Crash and revenue alerts in Slack or Discord", "Alertas de errores e ingresos en Slack o Discord"],
     descriptions: [
-      "Get Pulso alerts and digests in Slack, Microsoft Teams, Discord, email or a webhook when an app breaks or its usage or revenue changes.",
-      "Recibe alertas y resúmenes de Pulso en Slack, Microsoft Teams, Discord, email o un webhook cuando falla una app o cambian su uso o sus ingresos.",
+      "Get Pulso alerts in Slack, Teams, Discord, Telegram, WhatsApp, email or a webhook when an app breaks or its usage or revenue changes.",
+      "Recibe alertas de Pulso en Slack, Teams, Discord, Telegram, WhatsApp, email o un webhook cuando falla una app o cambian su uso o sus ingresos.",
+    ],
+  },
+  "alert-destinations": {
+    files: ["docs/alert-destinations.md", "docs/alert-destinations.es.md"],
+    titles: ["Send alerts to Slack, Telegram or WhatsApp", "Envía alertas a Slack, Telegram o WhatsApp"],
+    descriptions: [
+      "Connect Pulso alerts and digests to Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email or your own signed webhook.",
+      "Conecta las alertas y los resúmenes de Pulso con Slack, Microsoft Teams, Discord, Telegram, WhatsApp, email o tu webhook firmado.",
     ],
   },
   digests: {
     files: ["docs/digests.md", "docs/digests.es.md"],
     titles: ["Daily and weekly app summaries", "Resúmenes diarios y semanales de tu app"],
     descriptions: [
-      "Send a daily or weekly summary of your app to Slack, Microsoft Teams, Discord, email or a webhook with Pulso digests.",
-      "Envía un resumen diario o semanal de tu app a Slack, Microsoft Teams, Discord, email o un webhook con los resúmenes de Pulso.",
+      "Send a daily or weekly summary of your app to Slack, Teams, Discord, Telegram, email or a webhook with Pulso digests.",
+      "Envía un resumen diario o semanal de tu app a Slack, Teams, Discord, Telegram, email o un webhook con los resúmenes de Pulso.",
     ],
   },
   modules: {

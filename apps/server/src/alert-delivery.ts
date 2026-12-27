@@ -2,6 +2,7 @@
 
 import { Effect, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { z } from "zod";
 import type { Audit } from "./audit.ts";
 import { type DB, parse } from "./db.ts";
 import type { Notification, NotificationKind } from "./alert-text.ts";
@@ -40,6 +41,17 @@ export const retryAfterMs = (header: string | undefined, at: number) => {
   const wait = /^\d+(\.\d+)?$/.test(value) ? Number(value) * 1000 : Date.parse(value) - at;
   return Number.isFinite(wait) ? Math.min(Math.max(Math.ceil(wait), 0), MAX_RETRY_AFTER_MS) : 0;
 };
+
+/** Codes of WhatsApp errors that pass by themselves: limits, and Meta's own failures. Some come with an HTTP 400. */
+const WHATSAPP_PASSING = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131056]);
+
+/** What the body of an error says that its status does not. Only numbers, because the rest may quote the request. */
+const answerSchema = z.object({
+  /** Telegram: seconds to wait. */
+  parameters: z.object({ retry_after: z.number().positive() }).optional().catch(undefined),
+  /** WhatsApp. */
+  error: z.object({ code: z.int() }).optional().catch(undefined),
+});
 
 /** Fetch-compatible function. Tests inject one so no notification leaves the process. */
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -132,12 +144,25 @@ export const createDispatcher = (db: DB, opts: AlertsOptions, now: () => number)
       ).run(attempts, now(), row.id);
       return "sent" as const;
     }
-    const wait = retryAfterMs(headers["retry-after"], now());
-    if (status === 429) pause(wait);
+    const chat = destination.type === "telegram" || destination.type === "whatsapp";
+    const answer = chat
+      ? answerSchema.safeParse(
+          yield* response.success.value.json.pipe(
+            Effect.timeout(REQUEST_TIMEOUT),
+            Effect.orElseSucceed(() => null),
+          ),
+        )
+      : null;
+    const seconds = answer?.data?.parameters?.retry_after;
+    const code = answer?.data?.error?.code;
+    const wait = retryAfterMs(seconds === undefined ? headers["retry-after"] : String(seconds), now());
+    const limited = code !== undefined && WHATSAPP_PASSING.has(code);
+    if (status === 429 || limited) pause(wait);
     // Rate limits, timeouts and server errors may pass; other answers (bad URL, revoked webhook) will not. An email
     // API answers 409 while it still works on an earlier attempt with the same idempotency key.
-    const passing = status === 408 || status === 429 || status >= 500 || (status === 409 && destination.type === "email");
-    return fail(`HTTP ${status}`, passing, wait);
+    const passing =
+      status === 408 || status === 429 || status >= 500 || limited || (status === 409 && destination.type === "email");
+    return fail(code === undefined ? `HTTP ${status}` : `HTTP ${status} (${code})`, passing, wait);
   });
 
   /** Sends every delivery that is due, one at a time. */

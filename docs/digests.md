@@ -2,7 +2,7 @@
 
 English · [Español](digests.es.md) · [Alerts](alerts.md)
 
-A digest is a daily or weekly summary of an app's main numbers, sent to the same [destinations](alerts.md#configure-destinations) as alerts, so a team sees how the app is doing without opening the dashboard. People with the **manage** permission create them in **Setup › Alerts › Digests**; an app can have up to 10. Everyone who can read the app sees them.
+A digest is a daily or weekly summary of an app's main numbers, sent to the same [destinations](alert-destinations.md#configure-destinations) as alerts, so a team sees how the app is doing without opening the dashboard. People with the **manage** permission create them in **Setup › Alerts › Digests**; an app can have up to 10. Everyone who can read the app sees them.
 
 | Setting      | Notes                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------- |

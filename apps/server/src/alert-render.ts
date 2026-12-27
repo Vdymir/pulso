@@ -11,6 +11,9 @@ const jsonBody = (value: unknown) =>
 const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const discordEscape = (s: string) => s.replace(/([\\*_~`|[\]()<>#@])/g, "\\$1");
 
+/** Version of Meta's Graph API. Meta keeps each one for at least two years, and then serves the oldest it still has. */
+const GRAPH_VERSION = "v26.0";
+
 export interface OutboundRequest {
   url: string;
   headers: Record<string, string>;
@@ -26,6 +29,9 @@ const paragraph = (text: string, style: Record<string, string> = {}, spacing = "
   spacing,
   inlines: [{ type: "TextRun", text, ...style }],
 });
+
+/** Text for a variable of a WhatsApp template, which takes no line breaks, tabs or runs of spaces, and is never empty. */
+const variable = (text: string, max: number) => cut(text.replace(/\s+/g, " ").trim(), max) || "-";
 
 /** Formats a notification as the HTTP request a destination expects. */
 export const render = (d: Destination, n: Notification, deliveryId: string, sentAt: number): OutboundRequest => {
@@ -136,6 +142,51 @@ export const render = (d: Destination, n: Notification, deliveryId: string, sent
           to: d.to,
           subject: cut(`[Pulso] ${title}`, 200),
           text: [...lines, "", `${open}: ${n.url}`].join("\n"),
+        }),
+      };
+    case "telegram": {
+      const heading = cut(title, 256);
+      const details = cut(lines.join("\n"), 3_000);
+      return {
+        url: `https://api.telegram.org/bot${d.botToken}/sendMessage`,
+        headers: json,
+        body: jsonBody({
+          chat_id: d.chatId,
+          ...(d.threadId ? { message_thread_id: d.threadId } : {}),
+          text: `${heading}\n${details}\n\n${open}: ${n.url}`,
+          // Offsets count UTF-16 units, like JavaScript. Telegram finds mentions, commands and links by itself, except
+          // in a block of code: text from an app must not ping anyone.
+          entities: [
+            { type: "bold", offset: 0, length: heading.length },
+            { type: "pre", offset: heading.length + 1, length: details.length },
+          ],
+          link_preview_options: { is_disabled: true },
+        }),
+      };
+    }
+    case "whatsapp":
+      return {
+        url: `https://graph.facebook.com/${GRAPH_VERSION}/${d.phoneNumberId}/messages`,
+        headers: { ...json, authorization: `Bearer ${d.accessToken}` },
+        body: jsonBody({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: d.to,
+          type: "template",
+          template: {
+            name: d.template,
+            language: { code: d.language ?? d.locale },
+            components: [
+              {
+                type: "body",
+                // The message takes 1,024 characters, with the words of the template.
+                parameters: [variable(title, 150), variable(lines.join(" · "), 500), variable(n.url, 250)].map((text) => ({
+                  type: "text",
+                  text,
+                })),
+              },
+            ],
+          },
         }),
       };
   }

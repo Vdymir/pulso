@@ -176,8 +176,8 @@ const AlertsView = ({
         <div className="set-empty">
           <p>
             {tr(
-              "No destinations are configured yet. See docs/alerts.md to add a webhook, Slack, Teams, Discord or email destination.",
-              "Todavía no hay destinos configurados. Consulta docs/alerts.es.md para añadir un webhook, Slack, Teams, Discord o email.",
+              "No destinations are configured yet. See docs/alert-destinations.md to add Slack, Telegram, email or another one.",
+              "Todavía no hay destinos configurados. Consulta docs/alert-destinations.es.md para añadir Slack, Telegram, email u otro.",
             )}
           </p>
         </div>

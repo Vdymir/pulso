@@ -1,6 +1,6 @@
-// Destinations (webhook, Slack, Teams, Discord, email) are configured only by whoever runs the server, through
-// PULSO_ALERT_DESTINATIONS or PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID,
-// name and type, so a dashboard user can neither point Pulso at an arbitrary URL nor read a secret.
+// Destinations are configured only by whoever runs the server, through PULSO_ALERT_DESTINATIONS or
+// PULSO_ALERT_DESTINATIONS_FILE. The dashboard and the API only see their ID, name and type, so a dashboard user
+// can neither point Pulso at an arbitrary URL nor read a secret.
 
 import { z } from "zod";
 
@@ -69,9 +69,38 @@ export const destinationSchema = z.discriminatedUnion("type", [
     from: z.string().min(3).max(200),
     to: z.array(z.email()).min(1).max(20),
   }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("telegram"),
+    /** From @BotFather. It is part of the request's URL, so its characters are checked. */
+    botToken: z.string().regex(/^\d+:[A-Za-z0-9_-]{20,}$/, "must be a bot token from @BotFather"),
+    /** ID of a person, group or channel (negative for the last two), or @name of a public group or channel. */
+    chatId: z.union([z.int(), z.string().regex(/^(-?\d+|@[A-Za-z]\w{3,})$/)], "must be a chat ID or a public @name"),
+    /** Topic of a group with topics. */
+    threadId: z.int().positive().optional(),
+  }),
+  z.object({
+    ...destinationBase,
+    type: z.literal("whatsapp"),
+    /** ID that Meta gives to the number that sends, not the number itself. It is part of the request's URL. */
+    phoneNumberId: z.string().regex(/^\d{5,30}$/, "must be the phone number ID from Meta, only digits"),
+    accessToken: z.string().min(1).max(1_024),
+    /** Who gets it: one number for each destination, because each message is a request. */
+    to: z.string().regex(/^\+[1-9]\d{6,14}$/, "must be a phone number with + and country code"),
+    /** Approved template with three variables: title, details and link. Meta only delivers alerts through one. */
+    template: z
+      .string()
+      .regex(/^[a-z0-9_]{1,512}$/, "must be a template name")
+      .default("pulso_alert"),
+    /** Language code of the template, when it is not the one of `locale`. */
+    language: z
+      .string()
+      .regex(/^[a-z]{2,3}(_[A-Z]{2,3})?$/, "must be a template language, such as en_US")
+      .optional(),
+  }),
 ]);
 export type Destination = z.infer<typeof destinationSchema>;
-export const DESTINATION_TYPES = ["webhook", "slack", "teams", "discord", "email"] as const;
+export const DESTINATION_TYPES = ["webhook", "slack", "teams", "discord", "email", "telegram", "whatsapp"] as const;
 
 /**
  * Parses the destinations JSON. Errors name the entry and field, never a value, because the JSON
