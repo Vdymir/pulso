@@ -1,5 +1,5 @@
 // What every feature of the client shares: the configuration, the app context, identity and consent, the event queue and
-// the sessions. `client.ts` creates one core and passes it to each feature.
+// the sessions. `compose.ts` creates one core and passes it to each module.
 import { createBreadcrumbs } from "./errors.js";
 import { redact } from "./privacy.js";
 import { PersistentQueue } from "./queue.js";

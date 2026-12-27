@@ -2,6 +2,7 @@
 import { version as SDK_VERSION } from "../../../package.json";
 import type { Module } from "../../api.ts";
 import { tr } from "../../locale.ts";
+import { expoInstall, webInstall } from "./installs-js.ts";
 
 export interface Sdk {
   id: string;
@@ -20,11 +21,6 @@ export const installs = (endpoint: string, publicKey: string, modules: Module[])
   const analytics = uses("analytics", "performance"),
     performance = uses("performance"),
     crashes = uses("errors");
-  const consent =
-    analytics && performance && crashes
-      ? ""
-      : `
-  consent: { analytics: ${analytics}, performance: ${performance}, crashes: ${crashes} },`;
   /** Swift, Kotlin and Multiplatform read flags and send feedback only with analytics consent. */
   const native = { analytics: analytics || uses("flags", "feedback"), performance, crashes };
   const nativeConsent = (separator: string) =>
@@ -33,85 +29,6 @@ export const installs = (endpoint: string, publicKey: string, modules: Module[])
       : `pulso.configureConsent(${Object.entries(native)
           .map(([name, on]) => `${name}${separator}${on}`)
           .join(", ")})`;
-  const web = `pnpm add @vdymirlabs/pulso
-
-// pulso.ts — ${tr("create once outside React", "créalo una vez, fuera de React")}
-import { createPulso } from "@vdymirlabs/pulso";
-
-export const pulso = createPulso({
-  endpoint: "${endpoint}",
-  publicKey: "${publicKey}",
-  app: { version: "1.0.0" },${consent}${when(
-    "flags",
-    `
-  defaults: { "new-paywall": "control" },`,
-  )}${when(
-    "performance",
-    `
-  performance: { instrumentFetch: true },`,
-  )}
-});
-${when(
-  "analytics",
-  `
-pulso.track("signup_completed", { method: "google" });`,
-)}${when(
-    "performance",
-    `
-pulso.markAppReady();`,
-  )}`.trimEnd();
-
-  const expo = `import { AppState } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Application from "expo-application";
-import * as Updates from "expo-updates";${when(
-    "revenue",
-    `
-import Purchases from "react-native-purchases";`,
-  )}
-import { createPulso } from "@vdymirlabs/pulso";
-import { ${when("errors", "PulsoErrorBoundary, ")}PulsoProvider${when("analytics", ", useScreen")} } from "@vdymirlabs/pulso/react";
-
-export const pulso = createPulso({
-  endpoint: "${endpoint}",
-  publicKey: "${publicKey}",
-  storage: AsyncStorage,
-  appState: AppState, // ${tr("track background sessions", "sesiones al ir a segundo plano")}
-  app: {
-    version: Application.nativeApplicationVersion,
-    buildNumber: Application.nativeBuildVersion,
-    updateId: Updates.updateId,
-    channel: Updates.channel,
-  },${consent}
-});
-${when(
-  "revenue",
-  `
-// ${tr("Use the same ID for Pulso and RevenueCat at sign-in.", "Al iniciar sesión: el MISMO id en Pulso y en RevenueCat cruza ingresos con uso.")}
-await Purchases.logIn(user.id);
-await pulso.identify(user.id, { plan: "free" });
-
-// ${tr("Link anonymous RevenueCat users by appUserID.", "Usuarios anónimos de RevenueCat: enlaza su appUserID.")}
-pulso.linkRevenueCat(await Purchases.getAppUserID());
-`,
-)}
-// ${tr("At the root", "En la raíz")}
-<PulsoProvider client={pulso}>
-${
-  crashes
-    ? `  <PulsoErrorBoundary fallback={<Text>${tr("Something went wrong", "Algo salió mal")}</Text>}>
-    <App />
-  </PulsoErrorBoundary>`
-    : "  <App />"
-}
-</PulsoProvider>;${when(
-    "analytics",
-    `
-
-// ${tr("On each screen", "En cada pantalla")}
-useScreen("Paywall");`,
-  )}`;
-
   const swift = `import Pulso
 
 let pulso = try Pulso(publicKey: "${publicKey}", endpoint: URL(string: "${endpoint}")!)${
@@ -202,13 +119,13 @@ while (pulso.pending > 0 && pulso.flush()) { /* ${tr("drain the queue", "vacía 
       id: "web",
       label: tr("Web and Node", "Web y Node"),
       how: tr("From npm. Create the client once, outside React.", "Desde npm. Crea el cliente una vez, fuera de React."),
-      code: web,
+      code: webInstall(endpoint, publicKey, modules),
     },
     {
       id: "expo",
       label: "React Native, Expo",
-      how: tr("The same npm package, with your storage and app state.", "El mismo paquete de npm, con tu almacenamiento."),
-      code: expo,
+      how: tr("From npm, with your storage and app state.", "Desde npm, con tu almacenamiento y el estado de la app."),
+      code: expoInstall(endpoint, publicKey, modules),
     },
     {
       id: "swift",

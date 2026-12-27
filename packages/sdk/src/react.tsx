@@ -1,18 +1,8 @@
 "use client";
-import {
-  Component,
-  createContext,
-  type ErrorInfo,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { BaseClient } from "./compose.js";
+import { PulsoContext } from "./context.js";
 import type {
-  CaptureOptions,
   FeedbackPayload,
   FeedbackResult,
   Flags,
@@ -27,15 +17,15 @@ import type {
 } from "./types.js";
 
 export * from "./index.js";
-
-const PulsoContext = createContext<AnyPulsoClient | null>(null);
+export { PulsoErrorBoundary } from "./error-boundary.js";
 
 /**
  * Create a client outside React to capture errors outside the component tree.
  * Works on the web and in React Native without DOM access.
+ * A client from `createClient` works too, with the hooks of its modules: `useFlag` needs `flags()`, for example.
  */
-export const PulsoProvider = ({ client, children }: { client: AnyPulsoClient; children?: ReactNode }) => (
-  <PulsoContext.Provider value={client}>{children}</PulsoContext.Provider>
+export const PulsoProvider = ({ client, children }: { client: AnyPulsoClient | BaseClient; children?: ReactNode }) => (
+  <PulsoContext.Provider value={client as AnyPulsoClient}>{children}</PulsoContext.Provider>
 );
 
 export const usePulso = <F extends Flags = RegisteredFlags>(): PulsoClient<F> => {
@@ -175,40 +165,3 @@ export const useSurvey = (): {
   );
   return { survey, shown, dismiss, complete };
 };
-
-interface BoundaryProps {
-  children?: ReactNode;
-  fallback?: ReactNode | ((args: { error: unknown; reset: () => void }) => ReactNode);
-  captureOptions?: CaptureOptions;
-}
-
-/** Report render errors with the React component stack. */
-export class PulsoErrorBoundary extends Component<BoundaryProps, { failed: boolean; error: unknown }> {
-  static override contextType = PulsoContext;
-  declare context: AnyPulsoClient | null;
-  override state = { failed: false, error: undefined as unknown };
-
-  static getDerivedStateFromError(error: unknown) {
-    return { failed: true, error };
-  }
-
-  override componentDidCatch(error: unknown, info: ErrorInfo) {
-    this.context?.captureException(error, {
-      ...this.props.captureOptions,
-      handled: false,
-      extra: { ...this.props.captureOptions?.extra, componentStack: info.componentStack },
-      tags: { mechanism: "ErrorBoundary", ...this.props.captureOptions?.tags },
-    });
-  }
-
-  reset = () => this.setState({ failed: false, error: undefined });
-
-  override render() {
-    if (this.state.failed) {
-      const { fallback } = this.props;
-      if (typeof fallback === "function") return fallback({ error: this.state.error, reset: this.reset });
-      return fallback ?? null;
-    }
-    return this.props.children;
-  }
-}

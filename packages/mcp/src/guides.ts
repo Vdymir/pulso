@@ -28,7 +28,7 @@ const guides: Record<Platform, Guide> = {
     steps: [
       {
         title: "Install",
-        text: "Run the CLI from your app. It installs @vdymirlabs/pulso from npm and creates pulso.ts.",
+        text: "Run the CLI from your app. It installs @vdymirlabs/pulso from npm and creates pulso.ts. If the app only needs some modules, add --only, for example --only errors (@vdymirlabs/pulso-errors) or --only errors,flags.",
         code: cliInit,
         lang: "sh",
       },

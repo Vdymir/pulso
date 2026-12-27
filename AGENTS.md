@@ -4,20 +4,20 @@ Guidance for AI coding agents (and humans) working on Pulso: a self-hosted app a
 
 ## Repository map
 
-| Path                                                                           | What lives there                                                                          |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `apps/server`                                                                  | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite           |
-| `apps/dashboard`                                                               | React + Vite dashboard (English default, Spanish via `locale.ts`)                         |
-| `apps/website`                                                                 | Astro site: landing page and guides, built from `docs/` by `guides.mjs`                   |
-| `packages/sdk`                                                                 | Core JavaScript SDK (web, React Native, Node)                                             |
-| `packages/{react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations                                                          |
-| `packages/mcp`                                                                 | MCP server for AI agents ([docs/mcp.md](docs/mcp.md))                                     |
-| `sdks/{swift,kotlin,flutter,kotlin-multiplatform}`                             | Native SDKs that implement the same protocol                                              |
-| `sdks/kotlin-compose`                                                          | Optional Jetpack Compose survey UI on top of `sdks/kotlin` (Android library)              |
-| `protocol/`                                                                    | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
-| `examples/`                                                                    | Runnable samples per platform and generated typed event helpers                           |
-| `skills/pulso-integration`                                                     | Agent Skill that guides SDK integration in user apps                                      |
-| `docs/`                                                                        | Guides. English is primary, Spanish files end in `.es.md`                                 |
+| Path                                                                                  | What lives there                                                                          |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/server`                                                                         | Effect 4 HTTP API (`effect/http` + `@effect/platform-bun`) over embedded SQLite           |
+| `apps/dashboard`                                                                      | React + Vite dashboard (English default, Spanish via `locale.ts`)                         |
+| `apps/website`                                                                        | Astro site: landing page and guides, built from `docs/` by `guides.mjs`                   |
+| `packages/sdk`                                                                        | Core JavaScript SDK (web, React Native, Node)                                             |
+| `packages/{errors,react,expo,native,revenuecat,performance,devtools,experiments,cli}` | Optional JavaScript integrations                                                          |
+| `packages/mcp`                                                                        | MCP server for AI agents ([docs/mcp.md](docs/mcp.md))                                     |
+| `sdks/{swift,kotlin,flutter,kotlin-multiplatform}`                                    | Native SDKs that implement the same protocol                                              |
+| `sdks/kotlin-compose`                                                                 | Optional Jetpack Compose survey UI on top of `sdks/kotlin` (Android library)              |
+| `protocol/`                                                                           | Protocol v1: JSON Schemas, OpenAPI, fixtures, conformance checks, tracking plan generator |
+| `examples/`                                                                           | Runnable samples per platform and generated typed event helpers                           |
+| `skills/pulso-integration`                                                            | Agent Skill that guides SDK integration in user apps                                      |
+| `docs/`                                                                               | Guides. English is primary, Spanish files end in `.es.md`                                 |
 
 ## Ground rules
 

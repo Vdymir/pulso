@@ -1,0 +1,53 @@
+{
+  "name": "@vdymirlabs/pulso-errors",
+  "description": "Error tracking on its own for web, React Native, Expo and Node.js. Part of Pulso.",
+  "version": "0.11.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vdymir/pulso.git",
+    "directory": "packages/errors"
+  },
+  "homepage": "https://pulso.vdymirlabs.com",
+  "bugs": {
+    "url": "https://github.com/Vdymir/pulso/issues"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./react": {
+      "types": "./react.d.ts",
+      "default": "./react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "react.js",
+    "react.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@vdymirlabs/pulso": "workspace:^"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "sideEffects": false,
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

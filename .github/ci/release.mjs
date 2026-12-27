@@ -16,7 +16,7 @@ export const REPOSITORY = "https://github.com/Vdymir/pulso";
 
 /** Every place outside package.json files that states the version a client reports or installs. */
 export const VERSION_SOURCES = [
-  ["packages/sdk/src/client.ts", /name: "pulso-js", version: "([^"]+)"/],
+  ["packages/sdk/src/compose.ts", /name: "pulso-js", version: "([^"]+)"/],
   ["packages/mcp/src/server.ts", /export const VERSION = "([^"]+)"/],
   ["packages/native/ios/PulsoNative.podspec", /s\.version = "([^"]+)"/],
   ["packages/mcp/src/guides.ts", /dev\.pulso:pulso-kotlin:([^"]+)"/],

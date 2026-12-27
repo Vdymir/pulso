@@ -16,7 +16,7 @@ Pulso tiene seis módulos. Cada app usa los que necesita, y el dashboard solo mu
 **Resumen**, **Alertas**, **Salud del SDK**, **Privacidad** y **Ajustes** aparecen siempre, solo con lo que usa la app:
 
 - **Resumen** tiene las cifras de sus módulos. Con `errors` a solas son las incidencias abiertas, los errores por día y las incidencias más frecuentes.
-- **Las tasas sin fallos** necesitan sesiones. Llegan con `analytics`, así que una app con solo `errors` no las tiene salvo que también envíe sesiones.
+- **Las tasas sin fallos** necesitan sesiones. Llegan con `analytics`, así que una app con solo `errors` no las tiene salvo que también [envíe sesiones](#instala-solo-lo-que-usas).
 - **Alertas** ofrece reglas sobre sus módulos, y los [resúmenes](digests.es.md) llevan solo sus números. Una regla que ya existe sigue funcionando si ocultas su módulo.
 - **El portafolio** deja fuera de sus totales e incidencias lo que oculta cada app.
 
@@ -34,6 +34,58 @@ curl -X PATCH -H "Authorization: Bearer $PULSO_TOKEN" -H "Content-Type: applicat
 ```
 
 `GET /api/apps/:appId` devuelve `modules`, y `GET /api/apps/:appId/modules` añade `lastData`, cuándo recibió datos cada módulo por última vez. Los flags se leen, no se envían, así que no aparecen ahí.
+
+## Instala solo lo que usas
+
+En JavaScript también puedes instalar solo los módulos que necesita una app. Lo que dejas fuera no está en el bundle, no existe en los tipos del cliente y no envía nada.
+
+Para errores a solas hay un paquete:
+
+```sh
+npm install @vdymirlabs/pulso-errors
+```
+
+```ts
+import { createErrors } from "@vdymirlabs/pulso-errors";
+
+export const pulso = createErrors({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  app: { version: "1.4.0" },
+});
+
+pulso.captureException(new Error("Hola desde Pulso")); // los errores no controlados se informan solos
+```
+
+Para cualquier otra combinación, elige los módulos de `@vdymirlabs/pulso`:
+
+```ts
+import { createClient, errors, flags } from "@vdymirlabs/pulso/modules";
+
+export const pulso = createClient({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  app: { version: "1.4.0" },
+  modules: [errors(), flags({ defaults: { "new-paywall": "control" } })],
+});
+```
+
+Los módulos son `errors()`, `analytics()`, `performance()`, `flags()` y `feedback()`, y cada uno recibe sus propias opciones. Comparten una cola, una identidad y un consentimiento. `createPulso` es el mismo cliente con todos, así que las apps existentes no cambian nada.
+
+La CLI hace cualquiera de las dos cosas: `npx @vdymirlabs/pulso-cli init --only errors` o `--only errors,flags`.
+
+| Cliente                                   | Tamaño, minificado y con gzip |
+| ----------------------------------------- | ----------------------------- |
+| `createErrors`                            | unos 10 KB                    |
+| `createClient` con `errors()` y `flags()` | unos 11 KB                    |
+| `createPulso`, todo en un archivo         | unos 19 KB                    |
+
+- **Sesiones.** El módulo de errores no envía sesiones, así que el dashboard no muestra tasas sin fallos. Actívalas con `createErrors({ sessions: true })` o `errors({ sessions: true })`; siguen el consentimiento de analítica.
+- **El rendimiento y las encuestas necesitan el consentimiento de analítica**, igual que con `createPulso`. Las encuestas también necesitan el módulo `analytics()`.
+- **React.** `PulsoErrorBoundary` viene de `@vdymirlabs/pulso-errors/react` y recibe el cliente en `client`. Con `createClient`, usa `PulsoProvider` y los hooks de `@vdymirlabs/pulso/react`, pero solo los de los módulos que instalaste.
+- **React Native y Expo.** Pasa tú `storage`, `appState` y `app`, como en **Ajustes → Instalación**. `@vdymirlabs/pulso-expo` trae el SDK completo. `nativeCrashes()` de `@vdymirlabs/pulso-native` funciona en las `integrations` de cualquier cliente con errores.
+
+Los SDK de Swift, Kotlin, Flutter y Kotlin Multiplatform son un paquete cada uno. Su código de instalación desactiva el consentimiento de lo que la app no usa.
 
 ## Qué hace desactivar un módulo
 

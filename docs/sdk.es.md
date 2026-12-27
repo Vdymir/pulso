@@ -10,6 +10,9 @@ de `defaults`). Usa solo la clave pública de la app (`pk_…`): el SDK rechaza 
 empiezan por `sk_`, `pat_`, `rcw_` o `Bearer `, registra `[pulso] disabled:` solo con el prefijo y
 sigue desactivado. Consulta [Claves en las apps](../SECURITY.es.md#claves-en-las-apps).
 
+`createPulso` trae todos los módulos. Para incluir solo algunos, como errores, consulta
+[Instala solo lo que usas](modules.es.md#instala-solo-lo-que-usas).
+
 ## Web / React
 
 ```tsx

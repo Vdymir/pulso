@@ -12,6 +12,8 @@ npx @vdymirlabs/pulso-cli init --test
 
 The CLI detects the package manager and creates `pulso.ts` or `pulso.mjs` without overwriting existing files. Use `--dry-run` to preview the selection, `--skip-install` for existing dependencies or `--lang es` for Spanish prompts. `--help` lists every command and its flags. Import the generated client when your app starts. For physical devices, use an HTTPS endpoint reachable from the device.
 
+To install only some modules, name them: `init --only errors` installs `@vdymirlabs/pulso-errors`, and `init --only errors,flags` creates a client with those two. See [Install only what you use](modules.md#install-only-what-you-use).
+
 To install packages yourself, add `@vdymirlabs/pulso` and the integrations you need, such as `@vdymirlabs/pulso-expo`. Keep every `@vdymirlabs/pulso*` package on the same version. [SECURITY.md](../SECURITY.md#verify-pulso-releases) explains how to verify them.
 
 ### Install from source

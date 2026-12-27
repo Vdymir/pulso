@@ -16,7 +16,7 @@ Pulso has six modules. Each app uses the ones it needs, and the dashboard only s
 **Overview**, **Alerts**, **SDK health**, **Privacy** and **Settings** always show, with only what the app uses:
 
 - **Overview** has the figures of its modules. With `errors` alone those are the open issues, the errors per day and the most common issues.
-- **Crash-free rates** need sessions. They come with `analytics`, so an app with only `errors` has none unless it sends sessions too.
+- **Crash-free rates** need sessions. They come with `analytics`, so an app with only `errors` has none unless it [sends sessions too](#install-only-what-you-use).
 - **Alerts** offers rules about its modules, and [digests](digests.md) carry only their numbers. A rule you already have keeps working if you hide its module.
 - **The portfolio** leaves out of its totals and incidents what each app hides.
 
@@ -34,6 +34,58 @@ curl -X PATCH -H "Authorization: Bearer $PULSO_TOKEN" -H "Content-Type: applicat
 ```
 
 `GET /api/apps/:appId` returns `modules`, and `GET /api/apps/:appId/modules` adds `lastData`, when each module last got data. Flags are read, not sent, so they are not in it.
+
+## Install only what you use
+
+In JavaScript you can also install only the modules an app needs. What you leave out is not in the bundle, does not exist in the client's types and sends nothing.
+
+For errors alone there is a package:
+
+```sh
+npm install @vdymirlabs/pulso-errors
+```
+
+```ts
+import { createErrors } from "@vdymirlabs/pulso-errors";
+
+export const pulso = createErrors({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  app: { version: "1.4.0" },
+});
+
+pulso.captureException(new Error("Hello from Pulso")); // unhandled errors are reported on their own
+```
+
+For any other combination, choose the modules of `@vdymirlabs/pulso`:
+
+```ts
+import { createClient, errors, flags } from "@vdymirlabs/pulso/modules";
+
+export const pulso = createClient({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  app: { version: "1.4.0" },
+  modules: [errors(), flags({ defaults: { "new-paywall": "control" } })],
+});
+```
+
+The modules are `errors()`, `analytics()`, `performance()`, `flags()` and `feedback()`, and each one takes its own options. They share one queue, one identity and one consent. `createPulso` is the same client with all of them, so existing apps change nothing.
+
+The CLI does either for you: `npx @vdymirlabs/pulso-cli init --only errors` or `--only errors,flags`.
+
+| Client                                       | Size, minified and gzipped |
+| -------------------------------------------- | -------------------------- |
+| `createErrors`                               | about 10 KB                |
+| `createClient` with `errors()` and `flags()` | about 11 KB                |
+| `createPulso`, everything in one file        | about 19 KB                |
+
+- **Sessions.** The errors module sends no sessions, so the dashboard shows no crash-free rate. Turn them on with `createErrors({ sessions: true })` or `errors({ sessions: true })`; they follow analytics consent.
+- **Performance and surveys need analytics consent**, as with `createPulso`. Surveys also need the `analytics()` module.
+- **React.** `PulsoErrorBoundary` comes from `@vdymirlabs/pulso-errors/react` and takes the client in `client`. With `createClient`, use `PulsoProvider` and the hooks of `@vdymirlabs/pulso/react`, but only those of the modules you installed.
+- **React Native and Expo.** Pass `storage`, `appState` and `app` yourself, as in **Settings → Install**. `@vdymirlabs/pulso-expo` brings the whole SDK. `nativeCrashes()` from `@vdymirlabs/pulso-native` works in the `integrations` of any client with errors.
+
+The Swift, Kotlin, Flutter and Kotlin Multiplatform SDKs are one package each. Their install code turns off the consent of what the app does not use.
 
 ## What turning a module off does
 

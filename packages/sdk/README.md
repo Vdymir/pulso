@@ -252,10 +252,28 @@ export const pulso = createPulso({
 });
 ```
 
+### Only some modules
+
+`createPulso` has everything. `createClient` takes the modules the app uses, and the rest is neither in the bundle nor in the client:
+
+```ts
+import { createClient, errors, flags } from "@vdymirlabs/pulso/modules";
+
+export const pulso = createClient({
+  endpoint: "https://pulso.example.invalid",
+  publicKey: "pk_demo",
+  modules: [errors(), flags({ defaults: { "new-paywall": "control" } })],
+});
+```
+
+The modules are `errors()`, `analytics()`, `performance()`, `flags()` and `feedback()`. Each takes its options from the ones of `createPulso`, for example `performance({ instrumentFetch: true })`. `errors()` sends no sessions, so there is no crash-free rate, unless you pass `errors({ sessions: true })`. For errors alone, use [`@vdymirlabs/pulso-errors`](https://www.npmjs.com/package/@vdymirlabs/pulso-errors). See [Modules](https://github.com/Vdymir/pulso/blob/main/docs/modules.md).
+
 ### Subpath exports
 
 | Import                          | Standalone package              | Contents                                         |
 | ------------------------------- | ------------------------------- | ------------------------------------------------ |
+| `@vdymirlabs/pulso/modules`     | None                            | `createClient` and the modules                   |
+| `@vdymirlabs/pulso/errors`      | `@vdymirlabs/pulso-errors`      | `createErrors()`, error tracking on its own      |
 | `@vdymirlabs/pulso/react`       | `@vdymirlabs/pulso-react`       | Provider, hooks and error boundary               |
 | `@vdymirlabs/pulso/performance` | `@vdymirlabs/pulso-performance` | `stalls()` and low-level Web Vitals/fetch timing |
 | `@vdymirlabs/pulso/experiments` | `@vdymirlabs/pulso-experiments` | `useExperiment()` exposure tracking              |

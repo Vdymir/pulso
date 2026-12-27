@@ -40,7 +40,7 @@ For hot reload, keep `bun run dev` running and run `bun run dev:dashboard` in an
 
 ## Instrument an app
 
-Install the packages from npm with `npx @vdymirlabs/pulso-cli init`, as described in the [integration guide](docs/integrations.md#install). Create one client per app.
+Install the packages from npm with `npx @vdymirlabs/pulso-cli init`, as described in the [integration guide](docs/integrations.md#install). Create one client per app. If an app only needs error tracking, `init --only errors` installs [just that](docs/modules.md#install-only-what-you-use).
 
 ```ts
 import { createPulso } from "@vdymirlabs/pulso";

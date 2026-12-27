@@ -1,11 +1,17 @@
 import { describe, expect, it } from "bun:test";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the CLI reads and writes real files.
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- the CLI reads and writes real files.
+import { join } from "node:path";
 import { nowMillis } from "../src/util.ts";
 
 // Runs the published CLI script. None of these cases reach a server.
-const cli = (args: string[]) => {
+const cli = (args: string[], cwd?: string) => {
   const proc = Bun.spawnSync(["bun", new URL("../../../packages/cli/index.js", import.meta.url).pathname, ...args], {
     env: { ...process.env, PULSO_API_TOKEN: "pat_test" },
     stdin: "ignore",
+    ...(cwd ? { cwd } : {}),
   });
   return { code: proc.exitCode, out: proc.stdout.toString(), err: proc.stderr.toString() };
 };
@@ -103,6 +109,65 @@ describe("pulso CLI usage", () => {
     const missing = cli(["upload-map", "--app", "--release", "1.4.0"]);
     expect(missing.code).toBe(1);
     expect(missing.err.split("\n")[0]).toBe("--app needs a value");
+  });
+});
+
+describe("pulso init --only", () => {
+  /** Writes the client file in a project with these dependencies. Nothing is installed. */
+  const init = (only: string | null, dependencies: Record<string, string> = {}, ...flags: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), "pulso-init-"));
+    try {
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ dependencies }));
+      const args = ["init", "--endpoint", "https://example.invalid", "--key", "pk_demo", "--skip-install", ...flags];
+      const { code, out, err } = cli([...args, ...(only === null ? [] : ["--only", only])], dir);
+      const file = join(dir, "pulso.mjs");
+      return { code, out, err, file: existsSync(file) ? readFileSync(file, "utf8") : null };
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  it("installs only the errors package for an app with only errors", () => {
+    const { code, out, file } = init("errors");
+    expect(code).toBe(0);
+    expect(out).toContain("@vdymirlabs/pulso-errors\n");
+    expect(file).toBe(`import { createErrors } from "@vdymirlabs/pulso-errors";
+
+export const pulso = createErrors({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+});
+`);
+  });
+
+  it("creates a client with the chosen modules, in any order", () => {
+    const { out, file } = init("flags, errors");
+    expect(out).toContain("@vdymirlabs/pulso\n");
+    expect(file).toContain('import { createClient, errors, flags } from "@vdymirlabs/pulso/modules";');
+    expect(file).toContain("  modules: [errors(), flags()],\n");
+  });
+
+  it("gives React Native its own parts without the Expo package, which brings the whole SDK", () => {
+    const deps = { expo: "1", "expo-router": "1", "react-native": "1", "expo-application": "1" };
+    const { out, file } = init("errors", { ...deps, "@react-native-async-storage/async-storage": "1" });
+    expect(out).toContain("@vdymirlabs/pulso-errors\n");
+    for (const part of ["storage: AsyncStorage,", "appState: AppState,", "version: Application.nativeApplicationVersion"])
+      expect(file).toContain(part);
+    expect(init("errors", { "react-native": "1" }).out).toContain("Pass a storage");
+  });
+
+  it("keeps the whole SDK for every module or none named", () => {
+    const whole = init(null).file;
+    expect(whole).toContain("createPulso");
+    expect(init("errors,analytics,performance,flags,feedback").file).toBe(whole);
+  });
+
+  it("rejects a module that does not exist and writes nothing", () => {
+    for (const only of ["errors,crashes", ","]) {
+      const { code, err, file } = init(only);
+      expect([code, file]).toEqual([1, null]);
+      expect(err).toContain("errors,analytics,performance,flags,feedback");
+    }
   });
 });
 

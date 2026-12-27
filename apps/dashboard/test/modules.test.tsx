@@ -85,7 +85,8 @@ it("shows only the setup that the modules need", async () => {
   expect(jumps.queryByRole("button", { name: "RevenueCat" })).toBeNull();
   expect(jumps.getByRole("button", { name: "Native debug files" })).toBeTruthy();
   const code = screen.getByRole("tabpanel", { name: "Web and Node" }).textContent;
-  expect(code).toContain("consent: { analytics: false, performance: false, crashes: true }");
+  expect(code).toContain("pnpm add @vdymirlabs/pulso-errors");
+  expect(code).toContain("createErrors({");
   expect(code).not.toContain("track(");
   cleanup();
   await setup(["revenue"]);

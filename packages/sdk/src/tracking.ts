@@ -1,6 +1,7 @@
 // Product analytics: events, campaigns and screens, both the ones the app sends and the automatic ones.
 import { CAMPAIGN_EVENT, cleanCampaign } from "./campaign.js";
 import type { ClientCore } from "./core.js";
+import { screenRoute } from "./routes.js";
 import { clip, LIMITS, safeRecord } from "./sanitize.js";
 import type { Flags, Props, PulsoClient } from "./types.js";
 
@@ -17,17 +18,7 @@ export const createTracking = (core: ClientCore, triggerSurveys: (name: string) 
     triggerSurveys(name);
   };
 
-  const routeOf = (name: string) => {
-    if (options.excludeScreens?.includes(name)) return null;
-    try {
-      const route = options.normalizeScreen
-        ? options.normalizeScreen(name)
-        : name.split(/[?#]/)[0]!.replace(/(^|\/)(?:\d+|[a-f\d-]{32,36})(?=\/|$)/gi, "$1[id]");
-      return route && !options.excludeScreens?.includes(route) ? route : null;
-    } catch {
-      return null;
-    }
-  };
+  const routeOf = (name: string) => screenRoute(options, name);
   let lastScreen: string | null = null;
   const sendScreen = (route: string, props?: Props) => {
     const name = clip(route, LIMITS.name);

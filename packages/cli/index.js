@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
+import { init } from "./init.js";
 
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
@@ -12,6 +11,7 @@ const OPTIONS = {
   local: { type: "string" },
   endpoint: { type: "string" },
   key: { type: "string" },
+  only: { type: "string" },
   "skip-install": { type: "boolean" },
   test: { type: "boolean" },
   "dry-run": { type: "boolean" },
@@ -60,7 +60,7 @@ const USAGE = {
   plan:
     "pulso plan check --endpoint URL --app ID --file events.json [--days 1..90] [--strict] [--lang en|es]\n  " +
     tr("Requires PULSO_API_TOKEN with read access.", "Requiere PULSO_API_TOKEN con acceso de lectura."),
-  init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --test --skip-install --dry-run]",
+  init: "pulso init [--lang en|es --local DIR --endpoint URL --key pk_… --only errors,flags --test --skip-install --dry-run]",
   "upload-map": tr(
     "pulso upload-map --endpoint URL --app ID --release VERSION_OR_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map",
     "pulso upload-map --endpoint URL --app ID --release VERSION_O_UPDATE_ID --platform ios --file main.jsbundle --map ./main.jsbundle.map",
@@ -330,75 +330,7 @@ try {
       }
     }
   } else {
-    const publicKey = values.key ?? (await rl.question(tr("Public key (pk_): ", "Clave pública pk_: ")));
-    if (!/^pk_[\w-]+$/.test(publicKey)) throw Error(tr("Invalid public key", "Clave pública inválida"));
-    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-    const deps = { ...pkg.devDependencies, ...pkg.dependencies };
-    const expo = Boolean(deps.expo && deps["expo-router"]);
-    const modules = ["@vdymirlabs/pulso", ...(expo ? ["@vdymirlabs/pulso-expo"] : [])].map((name) => {
-      if (!values.local) return name;
-      const archive = resolve(values.local, name.replace("@vdymirlabs/", "vdymirlabs-") + "-" + VERSION + ".tgz");
-      if (!existsSync(archive)) throw Error(tr("Missing ", "Falta ") + archive);
-      return archive;
-    });
-    const pm =
-      ["pnpm", "yarn", "bun", "npm"].find((p) => pkg.packageManager?.startsWith(p + "@")) ??
-      (existsSync("pnpm-lock.yaml") ? "pnpm" : existsSync("yarn.lock") ? "yarn" : existsSync("bun.lock") ? "bun" : "npm");
-    const file = existsSync("tsconfig.json") ? "pulso.ts" : "pulso.mjs";
-    const factory = expo ? "createExpoPulso" : "createPulso";
-    const code =
-      "import { " +
-      factory +
-      " } from " +
-      JSON.stringify(expo ? "@vdymirlabs/pulso-expo" : "@vdymirlabs/pulso") +
-      ";\nexport const pulso = " +
-      factory +
-      "(" +
-      JSON.stringify({ endpoint, publicKey }, null, 2) +
-      ");\n";
-    console.log(
-      expo ? "Expo Router" : deps["react-native"] ? "React Native" : deps.react ? "React" : "JavaScript",
-      file,
-      modules.join(" "),
-    );
-    if (existsSync(file)) throw Error(file + tr(" already exists", " ya existe"));
-    if (!values["dry-run"]) {
-      if (!values["skip-install"]) {
-        const run = (bin, args) => {
-          const result = spawnSync(bin, args, { stdio: "inherit" });
-          if (result.status !== 0) throw Error(tr("Failed to install ", "Falló la instalación de ") + args.join(" "));
-        };
-        run(pm, [pm === "npm" ? "install" : "add", ...modules]);
-        if (expo)
-          run("npx", [
-            "expo",
-            "install",
-            "expo-application",
-            "expo-device",
-            "expo-updates",
-            "@react-native-async-storage/async-storage",
-            "@react-native-community/netinfo",
-          ]);
-      }
-      writeFileSync(file, code, { flag: "wx" });
-      console.log(
-        expo
-          ? tr(
-              "Mount PulsoProvider from @vdymirlabs/pulso-expo with client={pulso} in your root layout.",
-              "Monta PulsoProvider de @vdymirlabs/pulso-expo con client={pulso} en el layout raíz.",
-            )
-          : tr("Import pulso when your app starts.", "Importa pulso en el arranque de tu app."),
-      );
-      if (values.test) {
-        const res = await fetch(endpoint + "/v1/ingest?key=" + encodeURIComponent(publicKey), {
-          method: "POST",
-          redirect: "error",
-          body: JSON.stringify({ events: [{ kind: "track", name: "pulso_test", id: randomUUID(), ts: Date.now() }] }),
-        });
-        if (!res.ok || (await res.json()).accepted !== 1) throw Error(tr("Test event rejected", "Evento de prueba rechazado"));
-        console.log(tr("Test event accepted", "Evento de prueba aceptado"));
-      }
-    }
+    await init({ values, endpoint, tr, ask: (question) => rl.question(question), version: VERSION });
   }
 } catch (error) {
   console.error(error.message);

@@ -43,6 +43,33 @@ returns a disabled client (no requests, flags return local defaults) — useful 
 errors are captured by default (`captureUnhandled` defaults to on). For separate environments register one Pulso app per
 environment and use `forEnvironment(env, { dev: "pk_demo", staging: "pk_demo", prod: "pk_demo" }, { endpoint })`.
 
+## Only some modules
+
+Ask what the app wants to track. If it is not everything, install only that. `pulso.track` and the
+rest do not exist in a client without their module. Run `npx @vdymirlabs/pulso-cli init --only errors`
+(or `--only errors,flags`), or write it by hand:
+
+```ts
+// Errors alone: npm install @vdymirlabs/pulso-errors
+import { createErrors } from "@vdymirlabs/pulso-errors";
+export const pulso = createErrors({ endpoint: "https://example.invalid", publicKey: "pk_demo" });
+```
+
+```ts
+// Any other set. Modules: errors(), analytics(), performance(), flags(), feedback()
+import { createClient, errors, flags } from "@vdymirlabs/pulso/modules";
+export const pulso = createClient({
+  endpoint: "https://example.invalid",
+  publicKey: "pk_demo",
+  modules: [errors(), flags({ defaults: { "new-paywall": "control" } })],
+});
+```
+
+Errors alone sends no sessions, so there is no crash-free rate; `createErrors({ sessions: true })` adds
+them. Use `PulsoErrorBoundary` from `@vdymirlabs/pulso-errors/react` with `client={pulso}`. In React
+Native pass `storage`, `appState` and `app` yourself: `@vdymirlabs/pulso-expo` brings the whole SDK.
+Choose the same modules for the app in the dashboard, under **Settings → Modules**.
+
 ## React provider, screens, events, flags, errors
 
 ```tsx

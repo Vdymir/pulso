@@ -43,7 +43,7 @@ pulso init
    npx @vdymirlabs/pulso-cli init --endpoint https://pulso.example.invalid --key pk_demo --test
    ```
 
-   Without `--endpoint` or `--key`, the CLI prompts for them. Add `--dry-run` first to preview what it would install and write.
+   Without `--endpoint` or `--key`, the CLI prompts for them. Add `--dry-run` first to preview what it would install and write. If the app only needs some modules, name them, for example `--only errors`.
 
 3. **Import the client** when your app starts. The CLI writes `pulso.ts` (if `tsconfig.json` exists) or `pulso.mjs`:
 
@@ -95,12 +95,13 @@ Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, o
 
 Sets up the JavaScript SDK in the current directory.
 
-| Flag             | Description                                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--key pk_…`     | App public key. Prompted for when omitted. Must match `pk_` followed by letters, digits, `_` or `-`.                                                         |
-| `--test`         | After setup, send one `pulso_test` track event to `POST /v1/ingest` with the public key and fail unless the server accepts it. Ignored with `--dry-run`.     |
-| `--skip-install` | Write the client file without installing packages.                                                                                                           |
-| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. Used to test unreleased builds. |
+| Flag             | Description                                                                                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--key pk_…`     | App public key. Prompted for when omitted. Must match `pk_` followed by letters, digits, `_` or `-`.                                                                                                                                    |
+| `--only LIST`    | Install only these modules, separated by commas: `errors`, `analytics`, `performance`, `flags`, `feedback`. Without it, the whole SDK.                                                                                                  |
+| `--test`         | After setup, send one `pulso_test` track event to `POST /v1/ingest` with the public key and fail unless the server accepts it. With `--only`, it sends what those modules allow: an error, or a flag request. Ignored with `--dry-run`. |
+| `--skip-install` | Write the client file without installing packages.                                                                                                                                                                                      |
+| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. Used to test unreleased builds.                                                                            |
 
 What it does:
 
@@ -108,6 +109,7 @@ What it does:
 2. Detects the package manager from the `packageManager` field, then from `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, and falls back to npm.
 3. Prints the project type, the file it will write and the packages it will install. With `--dry-run` it stops here.
 4. Installs `@vdymirlabs/pulso`, plus `@vdymirlabs/pulso-expo` for Expo Router. For Expo Router it also runs `npx expo install expo-application expo-device expo-updates @react-native-async-storage/async-storage @react-native-community/netinfo`.
+   With `--only errors` it installs `@vdymirlabs/pulso-errors` instead. With other modules it installs `@vdymirlabs/pulso` and creates the client with `createClient`. Neither uses `@vdymirlabs/pulso-expo`, which brings the whole SDK: in React Native the file passes `AppState`, and AsyncStorage and `expo-application` when your app already has them.
 5. Writes `pulso.ts` or `pulso.mjs` with the endpoint and public key. It never overwrites an existing file and fails if one is present.
 
 ### `pulso upload-map`

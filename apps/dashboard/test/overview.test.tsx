@@ -145,7 +145,7 @@ describe("follows the modules of the app", () => {
   it("explains how to connect only the parts that the app uses", async () => {
     serveAll();
     show("errors");
-    expect(await screen.findByText(/analytics: false, performance: false, crashes: true/)).toBeTruthy();
+    expect(await screen.findByText(/pulso-cli init --only errors --endpoint \S+ --key pk_/)).toBeTruthy();
     // No error may ever come, so it says how to prove that it works.
     expect(screen.getByRole("heading", { name: "Send a test error" })).toBeTruthy();
     expect(screen.queryByText("Connect RevenueCat")).toBeNull();

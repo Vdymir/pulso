@@ -3,10 +3,10 @@ import { useEffect } from "react";
 import type { TabProps } from "../../AppView.tsx";
 import { useCopy } from "../../charts.tsx";
 import { tr } from "../../locale.ts";
-import { ALL_MODULES, modulesOf } from "../../modules.ts";
+import { modulesOf } from "../../modules.ts";
 import { Facts, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
-import { installs } from "../settings/installs.ts";
+import { sdkSubset } from "../settings/installs-js.ts";
 
 const CHECK_EVERY = 10_000;
 
@@ -30,8 +30,7 @@ export const NewApp = ({ app, reload }: { app: TabProps["app"]; reload: () => vo
   const purchases = modules.includes("revenue");
   /** Purchases arrive from RevenueCat, so an app with nothing else has no SDK to install. */
   const sdk = modules.some((module) => module !== "revenue");
-  const chosen = modules.length < ALL_MODULES.length;
-  const [web] = installs(window.location.origin, app.publicKey, modules);
+  const subset = sdkSubset(modules);
   const link = (section: string) => `#/apps/${app.id}/${section}`;
   useEffect(() => {
     const check = () => {
@@ -62,12 +61,17 @@ export const NewApp = ({ app, reload }: { app: TabProps["app"]; reload: () => vo
                 {tr("Open the webhook settings", "Abrir los ajustes del webhook")}
               </a>
             </li>
-          ) : chosen ? (
+          ) : subset ? (
             <li>
-              <h3>{tr("Install the SDK for the parts this app uses", "Instala el SDK para las partes que usa esta app")}</h3>
-              <Snippet code={web?.code ?? ""} />
+              <h3>{tr("Install the parts this app uses", "Instala las partes que usa esta app")}</h3>
+              <Snippet
+                code={`npx @vdymirlabs/pulso-cli init --only ${subset.join(",")} --endpoint ${window.location.origin} --key ${app.publicKey}`}
+              />
               <p className="muted small">
-                {tr("The key is public. Other platforms are in", "La clave es pública. Las demás plataformas están en")}{" "}
+                {tr(
+                  "It installs the JavaScript SDK and writes the client. The code for every platform is in",
+                  "Instala el SDK de JavaScript y escribe el cliente. El código de cada plataforma está en",
+                )}{" "}
                 <a href={link("settings")}>{tr("Settings", "Ajustes")}</a>.
               </p>
             </li>

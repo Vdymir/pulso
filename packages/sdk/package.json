@@ -21,6 +21,18 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./modules": {
+      "types": "./dist/modules.d.ts",
+      "default": "./dist/modules.js"
+    },
+    "./errors": {
+      "types": "./dist/errors-only.d.ts",
+      "default": "./dist/errors-only.js"
+    },
+    "./error-boundary": {
+      "types": "./dist/error-boundary.d.ts",
+      "default": "./dist/error-boundary.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"

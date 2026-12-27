@@ -78,6 +78,19 @@
         "react": ">=18",
       },
     },
+    "packages/errors": {
+      "name": "@vdymirlabs/pulso-errors",
+      "version": "0.11.0",
+      "dependencies": {
+        "@vdymirlabs/pulso": "workspace:^",
+      },
+      "peerDependencies": {
+        "react": ">=18",
+      },
+      "optionalPeers": [
+        "react",
+      ],
+    },
     "packages/experiments": {
       "name": "@vdymirlabs/pulso-experiments",
       "version": "0.11.0",
@@ -855,6 +868,8 @@
     "@vdymirlabs/pulso-dashboard": ["@vdymirlabs/pulso-dashboard@workspace:apps/dashboard"],
 
     "@vdymirlabs/pulso-devtools": ["@vdymirlabs/pulso-devtools@workspace:packages/devtools"],
+
+    "@vdymirlabs/pulso-errors": ["@vdymirlabs/pulso-errors@workspace:packages/errors"],
 
     "@vdymirlabs/pulso-example-react-web": ["@vdymirlabs/pulso-example-react-web@workspace:examples/react-web"],
 

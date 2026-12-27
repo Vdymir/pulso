@@ -170,7 +170,8 @@ it("shows of each app only what it uses", async () => {
   await waitFor(() => expect(row("App 1")).toMatch(/Active users200/));
   expect(row("App 0")).toMatch(/1 open issue/);
   expect(row("App 0")).not.toMatch(/Active users|Net revenue|feedback/);
-  expect(asked.filter((p) => p.includes("/reports/preview"))).toEqual(["/api/apps/app-1/reports/preview"]);
+  const previews = () => asked.filter((p) => p.includes("/reports/preview"));
+  await waitFor(() => expect(previews()).toEqual(["/api/apps/app-1/reports/preview"]));
   // No app uses revenue, so the page does not mention it.
   expect(document.body.textContent).not.toMatch(/revenue|MRR|subscriptions/i);
   expect(screen.getByText(/up to 20 users a day/)).toBeTruthy();
