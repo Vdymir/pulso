@@ -18,3 +18,4 @@ local.properties
 *.sqlite
 *.sqlite-*
 /apps/server/ota/
+/roadmap/
