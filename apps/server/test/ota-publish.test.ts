@@ -80,6 +80,7 @@ describe("a token that can only publish", () => {
     }
     expect(allowed.sort()).toEqual([
       "GET /api/apps/:appId/ota",
+      "GET /api/apps/:appId/ota/active",
       "GET /api/apps/:appId/ota/updates",
       "GET /api/apps/:appId/ota/updates/:id",
       "POST /api/apps/:appId/ota/assets/missing",

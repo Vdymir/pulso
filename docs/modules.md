@@ -13,7 +13,7 @@ Pulso has six modules. Each app uses the ones it needs, and the dashboard only s
 | `feedback`    | Feedback, and Surveys when `analytics` is on too              | Messages and answers that people send from your app    |
 | `revenue`     | Revenue                                                       | The [RevenueCat webhook](integrations.md), without SDK |
 
-**Overview**, **Alerts**, **SDK health**, **Privacy** and **Settings** always show, with only what the app uses:
+**Overview**, **Alerts**, **OTA updates**, **SDK health**, **Privacy** and **Settings** always show, with only what the app uses:
 
 - **Overview** has the figures of its modules. With `errors` alone those are the open issues, the errors per day and the most common issues.
 - **Crash-free rates** need sessions. They come with `analytics`, so an app with only `errors` has none unless it [sends sessions too](#install-only-what-you-use).

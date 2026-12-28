@@ -90,6 +90,17 @@ npx @vdymirlabs/pulso-cli ota rollback --endpoint https://pulso.example.invalid 
 
 El bundle incluido en la build nativa no está en esa lista. Para volver a él, ve al commit de esa build, expórtalo y publícalo. Hazlo una vez después de cada versión si quieres que `rollback` siempre tenga un destino seguro.
 
+## Mira las actualizaciones en el dashboard
+
+**Configuración → Actualizaciones OTA** muestra, para una app:
+
+- **Qué reciben ahora las apps**: la actualización más reciente de cada canal, plataforma y versión de runtime. Tras rotar la clave, las builds con la anterior tienen su propia fila.
+- **Historial**: todo lo publicado, con su mensaje y las vueltas atrás. Los filtros por plataforma, canal y runtime se aplican a las dos listas.
+- **Volver a esta**: prepara el comando `ota rollback` de una actualización anterior. Lo ejecutas tú donde esté tu clave. El dashboard nunca pide una clave privada, y Pulso no puede firmar ni publicar nada por su cuenta.
+- **Vistas usándola**: la parte de las personas que usa cada actualización, cuando Pulso puede medirlo.
+
+**Pulso no cuenta instalaciones ni descargas.** Las peticiones de actualizaciones no dicen de quién son, y la mayoría viene de builds que ya la tienen. La cifra sale de los [datos de rendimiento](performance.es.md) que el SDK de Pulso envía con consentimiento, cuyo `updateId` dice qué actualización se estaba usando. Abarca a las personas medidas en esa plataforma durante el periodo, cada una en la última que usó. Faltan quienes no dieron su consentimiento, así que léela como una muestra: indica si una actualización está llegando, no cuántas personas la tienen. Sin esos datos, el dashboard dice **Sin medir** en lugar de cero.
+
 ## Canales
 
 Una build solo recibe actualizaciones de su canal, y todas deben indicar uno. Usa, por ejemplo, `preview` para quienes prueban la app y `production` para las tiendas, y define `expo-channel-name` con una variable de entorno en `app.config.js`. Para promover una actualización, publica el mismo export en el otro canal.
@@ -141,7 +152,7 @@ Pulso no guarda nada de los dispositivos que piden actualizaciones: ni direcció
 
 - Archivos de hasta 100 MB, manifiestos de hasta 1 MB y 5000 archivos por actualización.
 - Solo actualizaciones firmadas con claves RSA de 2048 bits o más, las que crea `expo-updates`.
-- Todavía no hay despliegues graduales, parches binarios, vuelta al bundle incluido mediante directiva ni pantallas en el dashboard.
+- Todavía no hay despliegues graduales, parches binarios ni vuelta al bundle incluido mediante directiva.
 
 ## Si una app no se actualiza
 

@@ -16,6 +16,7 @@ import { EventsTab } from "./tabs/Events.tsx";
 import { FeedbackTab } from "./tabs/Feedback.tsx";
 import { FlagsTab } from "./tabs/Flags.tsx";
 import { FunnelsTab } from "./tabs/Funnels.tsx";
+import { OtaTab } from "./tabs/Ota.tsx";
 import { OverviewTab } from "./tabs/Overview.tsx";
 import { PerformanceTab } from "./tabs/Performance.tsx";
 import { PrivacyTab } from "./tabs/Privacy.tsx";
@@ -117,6 +118,7 @@ const groups: { label: string | null; sections: AppSection[] }[] = [
     label: tr("Setup", "Configuración"),
     sections: [
       { id: "alerts", en: "Alerts", es: "Alertas", Component: AlertsTab },
+      { id: "ota", en: "OTA updates", es: "Actualizaciones OTA", ranged: true, Component: OtaTab },
       { id: "sdk-health", en: "SDK health", es: "Salud del SDK", Component: HealthTab },
       { id: "privacy", en: "Privacy", es: "Privacidad", Component: PrivacyTab },
       { id: "settings", en: "Settings", es: "Ajustes", Component: SettingsTab },

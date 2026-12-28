@@ -289,6 +289,11 @@
 .set-sub {
   margin-bottom: 6px;
 }
+.set-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+}
 /* Short fields in a row, with their button on the same line. */
 .set-line {
   display: flex;

@@ -285,6 +285,22 @@ export const createOta = (db: DB, options: { dir: string | undefined; publicUrl:
     return { updates: page.map(summary), next: rows.length > limit ? page.at(-1)!.row : null };
   };
 
+  /**
+   * What installed builds receive now: the newest update of every audience, for each key it was signed with, because a
+   * build only gets the ones its certificate verifies. Every audience that ever had an update is here.
+   */
+  const active = (appId: string) =>
+    (
+      db
+        .prepare(
+          `SELECT ${columns} FROM ota_updates u WHERE u.app_id = ?1 AND NOT EXISTS (
+             SELECT 1 FROM ota_updates k WHERE k.app_id = u.app_id AND k.channel = u.channel AND k.platform = u.platform
+               AND k.runtime_version = u.runtime_version AND k.key_id = u.key_id AND k.created_at > u.created_at)
+           ORDER BY u.rowid DESC`,
+        )
+        .all(appId) as UpdateRow[]
+    ).map(summary);
+
   const get = (appId: string, id: string) => {
     const u = updateById.get(appId, id) as UpdateRow | undefined;
     return u ? { ...summary(u), manifest: u.manifest, signature: { keyId: u.key_id, sig: u.signature } } : null;
@@ -313,6 +329,7 @@ export const createOta = (db: DB, options: { dir: string | undefined; publicUrl:
     missingAssets,
     publish,
     list,
+    active,
     get,
     resolve,
     findAsset,

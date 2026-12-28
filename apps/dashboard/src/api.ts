@@ -8,6 +8,7 @@ export type * from "./api/cohorts.ts";
 export type * from "./api/errors.ts";
 export type * from "./api/experiments.ts";
 export type * from "./api/metrics.ts";
+export type * from "./api/ota.ts";
 export type * from "./api/reports.ts";
 export type * from "./api/surveys.ts";
 

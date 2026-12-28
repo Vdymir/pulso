@@ -90,6 +90,17 @@ npx @vdymirlabs/pulso-cli ota rollback --endpoint https://pulso.example.invalid 
 
 The bundle inside the native build is not in that list. To go back to it, check out the commit of that build, export it and publish it. Do this once after each release if you want `rollback` to always have a safe target.
 
+## See updates in the dashboard
+
+**Setup → OTA updates** shows, for one app:
+
+- **What apps receive now**: the newest update for each channel, platform and runtime version. After a key rotation, builds with the old key have their own row.
+- **History**: everything published, with its message and rollbacks. The filters by platform, channel and runtime apply to both lists.
+- **Go back to this**: prepares the `ota rollback` command of an earlier update. You run it where your key is. The dashboard never asks for a private key, and Pulso has no way to sign or publish an update by itself.
+- **Seen running it**: the share of people who run each update, when Pulso can measure it.
+
+**Pulso does not count installs or downloads.** Requests for updates carry no person, and most come from builds that already have the update. The figure comes from the [performance data](performance.md) that the Pulso SDK sends with consent, whose `updateId` says which update was running. It covers the people measured on that platform during the period, each one under the update they ran last. People without consent are missing, so read it as a sample: it tells you whether an update is reaching people, not how many have it. Without that data the dashboard says **Not measured** instead of zero.
+
 ## Channels
 
 A build only receives updates of its channel, and every build must name one. Use, for example, `preview` for testers and `production` for the stores, setting `expo-channel-name` from an environment variable in `app.config.js`. To promote an update, publish the same export to the other channel.
@@ -141,7 +152,7 @@ Pulso stores nothing about the devices that ask for updates: no address, no ID a
 
 - Files up to 100 MB, manifests up to 1 MB and 5,000 files per update.
 - Only signed updates with RSA keys of 2,048 bits or more, the kind that `expo-updates` creates.
-- No gradual rollouts, binary patches, rollback to the embedded bundle by directive, or dashboard screens yet.
+- No gradual rollouts, binary patches or rollback to the embedded bundle by directive yet.
 
 ## When an app does not update
 

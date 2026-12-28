@@ -54,6 +54,10 @@ These admin routes take a bearer token. `PUT /api/apps/:appId/ota` needs the `ma
 | `PUT /api/apps/:appId/ota/assets/:hash`    | The file as the body, up to 100 MB. The server checks its SHA-256                                            |
 | `POST /api/apps/:appId/ota/updates`        | Publishes one update per platform ([schema](schemas/otaPublish.json)). All become available at once, or none |
 | `GET /api/apps/:appId/ota/updates`         | Lists updates, newest first. Filters: `channel`, `platform`, `runtimeVersion`, `limit` and `before`          |
+| `GET /api/apps/:appId/ota/active`          | What builds receive now: the newest update of each channel, platform, runtime version and key                |
+| `GET /api/apps/:appId/ota/adoption`        | People seen running each update in the last `days`. Only `read`                                              |
 | `GET /api/apps/:appId/ota/updates/:id`     | One update with its manifest and signature                                                                   |
+
+Adoption never comes from update requests, which are not counted. It groups the `perf` events that SDKs send with consent by user and platform, and takes `ctx.updateId` from the latest one. `users` of a platform is everyone measured on it, also on the embedded bundle.
 
 The server refuses an update that is unsigned, that its registered certificate cannot verify or whose files it does not have. The private key stays with the publisher. A rollback is a new update with the content of an earlier one, its own `id` and `createdAt`, a new signature and `rollbackOf`.

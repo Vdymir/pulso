@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { z } from "zod";
+import { rangeOf } from "../metrics-base.ts";
+import { otaAdoption } from "../ota-adoption.ts";
 import { OtaProblem } from "../ota.ts";
 import { multipart, negotiate, parseExpectSignature, signatureHeader, updateHeaders } from "../ota-protocol.ts";
 import {
@@ -15,14 +17,14 @@ import {
   SIGNATURE_ALGORITHM,
 } from "../ota-schemas.ts";
 import type { Services } from "../services.ts";
-import { type Ctx, issueOf, json } from "./http.ts";
+import { type Ctx, days, issueOf, json } from "./http.ts";
 import type { Router } from "./router.ts";
 
 const refuse = ({ status, error, missing }: OtaProblem) => json({ error, ...(missing ? { missing } : {}) }, status);
 const off = () => json({ error: "OTA updates are off for this app" }, 409);
 
 /** Expo OTA updates: what installed apps ask for (/v1/updates) and how publishers manage it (/api/apps/:appId/ota). */
-export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Services) => {
+export const otaRoutes = ({ add, get, requireApp, scoped, report }: Router, { db, ota }: Services) => {
   /** An answer that must never be cached. Clients log the message. */
   const failed = (message: string, status: number) =>
     HttpServerResponse.setHeader(json({ message }, status), "cache-control", "no-store");
@@ -164,6 +166,10 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
     // Escaping can double the size of the manifests inside the JSON body.
     { limit: 5_000_000, guard: "ota", audit: "ota.publish", finishes: true },
   );
+
+  scoped("ota/active", (_c, a) => json({ updates: ota.active(a.id) }), reading);
+  // Analytics about people, unlike the rest, so a token that only publishes cannot read it.
+  report("ota/adoption", (c, a) => json(otaAdoption(db, a.id, rangeOf(days(c)))));
 
   const listQuery = z.object({
     channel: channelSchema.optional(),

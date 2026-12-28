@@ -13,7 +13,7 @@ Pulso tiene seis módulos. Cada app usa los que necesita, y el dashboard solo mu
 | `feedback`    | Feedback, y Encuestas si `analytics` también está activo             | Mensajes y respuestas que la gente envía desde tu app        |
 | `revenue`     | Ingresos                                                             | El [webhook de RevenueCat](integrations.es.md), sin SDK      |
 
-**Resumen**, **Alertas**, **Salud del SDK**, **Privacidad** y **Ajustes** aparecen siempre, solo con lo que usa la app:
+**Resumen**, **Alertas**, **Actualizaciones OTA**, **Salud del SDK**, **Privacidad** y **Ajustes** aparecen siempre, solo con lo que usa la app:
 
 - **Resumen** tiene las cifras de sus módulos. Con `errors` a solas son las incidencias abiertas, los errores por día y las incidencias más frecuentes.
 - **Las tasas sin fallos** necesitan sesiones. Llegan con `analytics`, así que una app con solo `errors` no las tiene salvo que también [envíe sesiones](#instala-solo-lo-que-usas).
