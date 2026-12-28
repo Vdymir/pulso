@@ -35,7 +35,7 @@ Publicada ios 1.0.0 → production: 6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10
 Despliegue registrado: 9382716450
 ```
 
-`--dry-run` lo comprueba todo y no cambia nada. `--platform`, `--dir`, `--project`, `--certificate` y `--key-id` funcionan como en `ota publish`, y `--message` sustituye el mensaje de la lista de actualizaciones. Si validaste una sola plataforma, promuévela con la misma `--platform`.
+`--dry-run` lo comprueba todo y no cambia nada. `--platform`, `--dir`, `--project`, `--certificate` y `--key-id` funcionan como en `ota publish`, y `--message` sustituye el mensaje de la lista de actualizaciones. `--rollout 5` la ofrece antes al 5 % de producción: consulta la [distribución gradual](ota-rollouts.es.md). Si validaste una sola plataforma, promuévela con la misma `--platform`.
 
 ## Qué comprueba
 
@@ -63,7 +63,7 @@ La nueva actualización conserva la versión de runtime, los archivos y la confi
 
 Ejecuta otra vez el mismo comando, con el mismo `--deployment`:
 
-- Lo que el destino ya recibe no se publica de nuevo, tampoco si se cortó la conexión y no sabes si llegó.
+- Lo que el destino ya recibe, o está distribuyendo, no se publica de nuevo, tampoco si se cortó la conexión y no sabes si llegó. El porcentaje se queda como está.
 - Si solo faltó registrar el despliegue, el comando lo registra.
 - Las dos plataformas se publican juntas, o no se publica ninguna.
 - Si el servidor perdió un archivo, se sube desde tu export.
@@ -80,6 +80,5 @@ Usa el ID de la ejecución como `--deployment`, sin el número de intento, para 
 ## Límites
 
 - El informe no está firmado. `promote` vuelve a comprobar los archivos, el origen, el certificado y el registro, pero toma de él los resultados de las pruebas. Usa solo informes de tu propio CI.
-- Solo se puede promover lo que el canal de origen recibe ahora. Si `preview` ya tiene un export más nuevo, promueve ese o publica este ahí otra vez.
-- La actualización llega a todo el canal de destino. Aún no hay distribución gradual.
+- Solo se puede promover lo que el canal de origen recibe ahora. Si `preview` ya tiene un export más nuevo, promueve ese o publica este ahí otra vez. Una distribución abierta en `preview` debe terminar antes.
 - No demuestra que alguien probara la actualización en `preview`, ni que funcione en una build de producción. La versión de runtime solo garantiza el mismo código nativo con la política `fingerprint`.

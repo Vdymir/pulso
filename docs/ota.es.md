@@ -82,6 +82,8 @@ Si usas Pulso para los errores, exporta con `--source-maps` y sube cada mapa con
 
 Para revisar antes un export, sin publicarlo, ejecuta [`pulso ota validate`](ota-validate.es.md). Mira la firma, los archivos, la versión de runtime, el commit, a qué podrías volver y los resultados de tus pruebas.
 
+Para ofrecer antes una actualización al 5 % de las instalaciones, y decidir cada paso, añade `--rollout 5`: consulta la [distribución gradual](ota-rollouts.es.md).
+
 ## Deshaz una actualización
 
 ```sh
@@ -90,7 +92,7 @@ npx @vdymirlabs/pulso-cli ota rollback --endpoint https://pulso.example.invalid 
   --to UPDATE_ID --private-key ../keys/private-key.pem
 ```
 
-`list` marca con `*` lo que recibe ahora cada canal, plataforma y versión de runtime. Las apps solo pasan a actualizaciones más nuevas, así que un rollback vuelve a publicar el contenido de una anterior con ID, hora y firma nuevos, para el mismo canal, plataforma y versión de runtime. Ejecútalo una vez por plataforma.
+`list` marca con `*` lo que reciben ahora todos en cada canal, plataforma y versión de runtime. Las apps solo pasan a actualizaciones más nuevas, así que un rollback vuelve a publicar el contenido de una anterior con ID, hora y firma nuevos, para el mismo canal, plataforma y versión de runtime. Ejecútalo una vez por plataforma.
 
 El bundle incluido en la build nativa no está en esa lista. Para volver a él, ve al commit de esa build, expórtalo y publícalo. Hazlo una vez después de cada versión si quieres que `rollback` siempre tenga un destino seguro.
 
@@ -98,7 +100,8 @@ El bundle incluido en la build nativa no está en esa lista. Para volver a él, 
 
 **Configuración → Actualizaciones OTA** muestra, para una app:
 
-- **Qué reciben ahora las apps**: la actualización más reciente de cada canal, plataforma y versión de runtime. Tras rotar la clave, las builds con la anterior tienen su propia fila.
+- **Qué reciben ahora las apps**: la actualización más reciente para todos en cada canal, plataforma y versión de runtime. Tras rotar la clave, las builds con la anterior tienen su propia fila.
+- **Distribución gradual**: las actualizaciones que solo se ofrecen a [parte de las instalaciones](ota-rollouts.es.md), con los controles para avanzar, pausar o cancelar.
 - **Historial**: todo lo publicado, con su mensaje y las vueltas atrás. Los filtros por plataforma, canal y runtime se aplican a las dos listas.
 - **Volver a esta**: prepara el comando `ota rollback` de una actualización anterior. Lo ejecutas tú donde esté tu clave. El dashboard nunca pide una clave privada, y Pulso no puede firmar ni publicar nada por su cuenta.
 - **Vistas usándola**: la parte de las personas que usa cada actualización, cuando Pulso puede medirlo.
@@ -122,7 +125,7 @@ Una versión de runtime equivocada puede cerrar la app al arrancar. Pulso no pue
 
 ## Publica desde CI
 
-Crea un token en **Acceso** con **OTA en CI**, el alcance `ota`, para esta app. Permite publicar, listar y volver atrás en las apps que elijas, y nada más: no puede leer informes, activar ni desactivar las actualizaciones, cambiar el certificado ni llegar a otra app. Pulso no deja crear uno para todas las apps. Quien lo robe no puede publicar sin tu clave, pero sí llenar el disco de archivos, así que revócalo si se filtra.
+Crea un token en **Acceso** con **OTA en CI**, el alcance `ota`, para esta app. Permite publicar, listar, volver atrás y cambiar la distribución en las apps que elijas, y nada más: no puede leer informes, activar ni desactivar las actualizaciones, cambiar el certificado ni llegar a otra app. Pulso no deja crear uno para todas las apps. Quien lo robe no puede publicar sin tu clave, pero sí llenar el disco de archivos o mover una distribución abierta, así que revócalo si se filtra.
 
 Guarda la clave privada y el token de API como secretos separados. Escribe la clave en un archivo temporal y bórralo al final:
 
@@ -156,11 +159,11 @@ Una clave filtrada no basta para publicar: también hace falta un token con el a
 
 ## Privacidad y límites
 
-Pulso no guarda nada de los dispositivos que piden actualizaciones: ni dirección, ni ID, ni recuento. El registro de actividad guarda quién publicó qué. Cualquiera que conozca el ID de la app puede descargar sus actualizaciones, igual que podría descomprimir la app, así que nunca pongas secretos en el bundle ni en la configuración pública.
+Pulso no guarda nada de los dispositivos que piden actualizaciones: ni dirección, ni ID, ni recuento. Una [distribución gradual](ota-rollouts.es.md#cómo-se-elige-el-grupo) usa el ID aleatorio que envía `expo-updates` solo mientras responde. El registro de actividad guarda quién publicó qué. Cualquiera que conozca el ID de la app puede descargar sus actualizaciones, igual que podría descomprimir la app, así que nunca pongas secretos en el bundle ni en la configuración pública.
 
 - Archivos de hasta 100 MB, manifiestos de hasta 1 MB y 5000 archivos por actualización.
 - Solo actualizaciones firmadas con claves RSA de 2048 bits o más, las que crea `expo-updates`.
-- Todavía no hay despliegues graduales, parches binarios ni vuelta al bundle incluido mediante directiva.
+- Todavía no hay parches binarios ni vuelta al bundle incluido mediante directiva.
 
 ## Si una app no se actualiza
 
@@ -169,6 +172,7 @@ Pulso no guarda nada de los dispositivos que piden actualizaciones: ni direcció
 | HTTP 404 en `updates.url`        | El ID de la app, y que ejecutaste `ota enable`                                                         |
 | HTTP 400                         | La build no tiene `expo-channel-name`                                                                  |
 | HTTP 204, sin actualización      | `ota list` muestra una con el mismo canal, plataforma, versión de runtime e ID de clave que la build   |
+| Solo la reciben algunas          | `ota list` la muestra como gradual. Consulta la [distribución gradual](ota-rollouts.es.md)             |
 | Se descarga, pero no cambia nada | La actualización debe ser más nueva que la build nativa. Abre la app dos veces                         |
 | Errores de firma en el registro  | La build incluye otro certificado u otro `keyid`. `Updates.readLogEntriesAsync()` devuelve el registro |
 

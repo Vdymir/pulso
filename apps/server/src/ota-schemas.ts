@@ -84,6 +84,8 @@ export type OtaManifest = z.infer<typeof otaManifestSchema>;
 export const otaPublishSchema = z.object({
   /** Shown in the update list, never sent to apps. */
   message: z.string().trim().max(500).optional(),
+  /** Offers the updates to part of the installations. Without it, everyone gets them at once. */
+  rollout: z.object({ percentage: z.int().min(1).max(99) }).optional(),
   /** One update per platform. All of them become available together, or none. */
   updates: z
     .array(
@@ -106,6 +108,18 @@ export const otaPublishSchema = z.object({
     .max(PLATFORMS.length),
 });
 export type OtaPublish = z.infer<typeof otaPublishSchema>;
+
+export const otaRolloutSchema = z
+  .strictObject({
+    /** The revision that the change was decided on. Another one means that somebody changed the rollout meanwhile. */
+    revision: z.int().min(1),
+    status: z.enum(["active", "paused", "cancelled"]).optional(),
+    /** It can only grow. 100 completes the rollout. */
+    percentage: z.int().min(1).max(100).optional(),
+  })
+  .refine((x) => x.status !== undefined || x.percentage !== undefined, "Send a status or a percentage")
+  .refine((x) => x.percentage === undefined || (x.status ?? "active") === "active", "Only an active rollout takes a percentage");
+export type OtaRolloutChange = z.infer<typeof otaRolloutSchema>;
 
 export const otaMissingSchema = z.object({
   hashes: z

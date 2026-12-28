@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "bun:test";
-import type { AppInfo, OtaAdoption, OtaUpdate } from "../src/api.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import type { AppInfo, OtaAdoption, OtaRollout, OtaUpdate, Principal } from "../src/api.ts";
+import { AccessProvider } from "../src/session.tsx";
 import { OtaTab } from "../src/tabs/Ota.tsx";
 import { rollbackCommand } from "../src/tabs/ota/commands.ts";
 
@@ -17,6 +18,7 @@ const update = (id: string, next: Partial<OtaUpdate> = {}): OtaUpdate => ({
   message: `Update ${id}`,
   rollbackOf: null,
   current: false,
+  rollout: null,
   ...next,
 });
 const NOW = update("now", { current: true });
@@ -26,6 +28,9 @@ const OLD = update("old");
 
 let settings: { enabled: boolean; certificates: { keyId: string; fingerprint: string; expiresAt: number }[] };
 let active: OtaUpdate[];
+let rollouts: OtaUpdate[];
+/** Answers a change of a rollout. */
+let onChange: (body: Record<string, unknown>) => Response;
 let history: (query: URLSearchParams) => Response;
 let adoption: () => Response;
 let calls: { method: string; url: URL }[];
@@ -34,6 +39,7 @@ const seen = (platforms: OtaAdoption["platforms"]) => () => Response.json({ plat
 beforeEach(() => {
   settings = { enabled: true, certificates: [{ keyId: "main", fingerprint: "AA", expiresAt: Date.now() + 1000 * DAY }] };
   active = [NOW, ANDROID, BETA];
+  rollouts = [];
   history = () => Response.json({ updates: [NOW, ANDROID, BETA, OLD], next: null });
   adoption = seen([]);
   calls = [];
@@ -43,11 +49,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = async (app: Partial<AppInfo> = {}) => {
+const open = async (app: Partial<AppInfo> = {}, permissions: Principal["permissions"] = ["read"]) => {
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const url = new URL(path, "http://localhost");
     calls.push({ method: init.method ?? "GET", url });
-    if (url.pathname.endsWith("/ota/active")) return Response.json({ updates: active });
+    if (init.method === "PUT") return onChange(JSON.parse(init.body as string));
+    if (url.pathname.endsWith("/ota/active")) return Response.json({ updates: active, rollouts });
     if (url.pathname.endsWith("/ota/adoption")) return adoption();
     if (url.pathname.endsWith("/ota/updates")) return history(url.searchParams);
     return Response.json({
@@ -56,7 +63,11 @@ const open = async (app: Partial<AppInfo> = {}) => {
       ...settings,
     });
   });
-  render(<OtaTab app={{ id: "app_1", ...app } as AppInfo} days={30} sub={[]} reloadApp={() => {}} />);
+  render(
+    <AccessProvider principal={{ permissions } as Principal}>
+      <OtaTab app={{ id: "app_1", ...app } as AppInfo} days={30} sub={[]} reloadApp={() => {}} />
+    </AccessProvider>,
+  );
 };
 const section = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section")!);
 const rowOf = (within_: ReturnType<typeof within>, text: string) => within(within_.getByText(text).closest("tr")!);
@@ -168,4 +179,93 @@ it("explains how to start, and that nothing is delivered while updates are off",
   await screen.findByText("Update old");
   expect(screen.queryByRole("button", { name: /Go back/ })).toBeNull();
   expect(screen.getByText(/^Expires/).closest(".level")).toBeTruthy();
+});
+
+describe("gradual rollouts", () => {
+  const rollout = (next: Partial<OtaRollout> = {}): OtaRollout => ({
+    status: "active",
+    percentage: 5,
+    revision: 3,
+    startedAt: 1,
+    updatedAt: 1,
+    ...next,
+  });
+  const next = (over: Partial<OtaRollout> = {}) => update("next", { rollout: rollout(over) });
+  beforeEach(() => {
+    rollouts = [next()];
+    history = () => Response.json({ updates: [...rollouts, NOW, ANDROID, OLD], next: null });
+  });
+  const openDialog = async () => {
+    const section_ = await section("Gradual rollouts");
+    fireEvent.click(section_.getByRole("button", { name: /Change.*Update next/ }));
+    return within(screen.getByRole("dialog", { name: "Change rollout" }));
+  };
+
+  it("tells who is offered an update apart from who was seen running it", async () => {
+    adoption = seen([{ platform: "ios", users: 100, updates: [{ id: "next", users: 2, lastSeen: 1 }] }]);
+    await open();
+    const row = rowOf(await section("Gradual rollouts"), "Update next");
+    expect(row.getByText("5%")).toBeTruthy();
+    expect(await row.findByText("2.0%")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Offered to" })).toBeTruthy();
+    expect((await section("What apps receive now")).queryByText("Update next")).toBeNull();
+    // Without permission to publish there is nothing to press.
+    expect(row.queryByRole("button")).toBeNull();
+  });
+
+  it("raises the percentage from the revision on screen", async () => {
+    const bodies: unknown[] = [];
+    onChange = (body) => {
+      bodies.push(body);
+      rollouts = [next({ percentage: 25, revision: 4 })];
+      return Response.json(rollouts[0]);
+    };
+    await open({}, ["read", "ota"]);
+    const dialog = await openDialog();
+    expect((dialog.getByRole("spinbutton") as HTMLInputElement).value).toBe("25");
+    fireEvent.click(dialog.getByRole("button", { name: "Raise percentage" }));
+    expect(await screen.findByText("25%")).toBeTruthy();
+    expect(bodies).toEqual([{ revision: 3, percentage: 25 }]);
+    expect(calls.find(({ method }) => method === "PUT")!.url.pathname).toBe("/api/apps/app_1/ota/updates/next/rollout");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the newest state when somebody else changed it first", async () => {
+    onChange = () => {
+      rollouts = [next({ status: "paused", revision: 4 })];
+      return Response.json({ error: "The rollout changed meanwhile" }, { status: 409 });
+    };
+    await open({}, ["read", "ota"]);
+    const dialog = await openDialog();
+    fireEvent.click(dialog.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByRole("button", { name: "Resume" })).toBeTruthy();
+    expect(screen.getByText(/Paused at 5%: nobody new gets it/)).toBeTruthy();
+  });
+
+  it("asks twice before cancelling", async () => {
+    const bodies: unknown[] = [];
+    onChange = (body) => {
+      bodies.push(body);
+      rollouts = [next({ status: "cancelled", revision: 4 })];
+      return Response.json(rollouts[0]);
+    };
+    await open({}, ["read", "ota"]);
+    const dialog = await openDialog();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel rollout" }));
+    expect(bodies).toEqual([]);
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel it for good" }));
+    const section_ = await section("Gradual rollouts");
+    expect(await section_.findByText(/Cancelled · 5%/)).toBeTruthy();
+    expect(bodies).toEqual([{ revision: 3, status: "cancelled" }]);
+    expect(section_.queryByRole("button", { name: /Change/ })).toBeNull();
+  });
+
+  it("offers going back to what everyone receives while part of the apps run a newer one", async () => {
+    await open();
+    const past = await section("History");
+    await past.findByText("Update old");
+    expect(rowOf(past, "Update now").getByRole("button", { name: /Go back to this/ })).toBeTruthy();
+    expect(rowOf(past, "Update next").getByText("Active · 5%")).toBeTruthy();
+    expect(rowOf(past, "Update android").getByText("Active")).toBeTruthy();
+  });
 });

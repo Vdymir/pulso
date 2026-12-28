@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createApi, describeUpdate, uploadMissing } from "./ota-api.js";
 import { manifestContents, newIdentity, openExport, openProject, openSigner, readExport } from "./ota-build.js";
 import { promote } from "./ota-promote.js";
+import { checkRollout, describeRollout, hasOneAction, rollout, rolloutBody } from "./ota-rollout.js";
 import { validate } from "./ota-validate.js";
 
 const COMMON = ["lang", "project"];
@@ -13,8 +14,9 @@ const COMMANDS = {
   disable: { needs: [], takes: [] },
   publish: {
     needs: ["channel", "private-key"],
-    takes: ["dir", "platform", "runtime-version", "message", "certificate", "key-id", "dry-run"],
+    takes: ["dir", "platform", "runtime-version", "message", "certificate", "key-id", "dry-run", "rollout"],
   },
+  rollout: { needs: ["update"], takes: ["percentage", "pause", "resume", "cancel"], isComplete: hasOneAction },
   list: { needs: [], takes: ["channel", "platform", "runtime-version"] },
   rollback: { needs: ["to", "private-key"], takes: ["message", "certificate", "key-id", "dry-run"] },
   validate: {
@@ -26,7 +28,7 @@ const COMMANDS = {
   },
   promote: {
     needs: ["from", "channel", "report", "private-key"],
-    takes: ["dir", "platform", "message", "certificate", "key-id", "deployment", "environment", "dry-run"],
+    takes: ["dir", "platform", "message", "certificate", "key-id", "deployment", "environment", "dry-run", "rollout"],
   },
   artifact: { local: true, needs: [], takes: ["dir"] },
 };
@@ -37,17 +39,18 @@ export const isLocalOta = (positionals) => COMMANDS[positionals[1]]?.local === t
 export const otaUsage = (tr) =>
   [
     "pulso ota enable --endpoint URL --app ID [--certificate certs/certificate.pem --key-id main]",
-    "pulso ota publish --endpoint URL --app ID --channel production --private-key ../keys/private-key.pem [--dir dist --project . --platform ios|android --runtime-version VERSION --message TEXT --dry-run]",
+    "pulso ota publish --endpoint URL --app ID --channel production --private-key ../keys/private-key.pem [--dir dist --project . --platform ios|android --runtime-version VERSION --message TEXT --rollout 5 --dry-run]",
+    "pulso ota rollout --endpoint URL --app ID --update UPDATE_ID --percentage 25|--pause|--resume|--cancel",
     "pulso ota list --endpoint URL --app ID [--channel production --platform ios|android --runtime-version VERSION]",
     "pulso ota rollback --endpoint URL --app ID --to UPDATE_ID --private-key ../keys/private-key.pem [--message TEXT --dry-run]",
     "pulso ota disable --endpoint URL --app ID",
     "pulso ota validate --endpoint URL --app ID --channel production [--private-key ../keys/private-key.pem --release RELEASE_ID --commit SHA --evidence DIR --allow-missing CHECKS --json --dir dist --project . --platform ios|android --runtime-version VERSION]",
-    "pulso ota promote --endpoint URL --app ID --from preview --channel production --report ota-report.json --private-key ../keys/private-key.pem [--deployment DEPLOYMENT_ID --environment production --message TEXT --dry-run --dir dist --project . --platform ios|android]",
+    "pulso ota promote --endpoint URL --app ID --from preview --channel production --report ota-report.json --private-key ../keys/private-key.pem [--deployment DEPLOYMENT_ID --environment production --message TEXT --rollout 5 --dry-run --dir dist --project . --platform ios|android]",
     "pulso ota artifact [--dir dist --project .]",
     "  " +
       tr(
-        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list, roll back and validate, releases too for validate and promote to use the registry, and manage to enable and disable. artifact needs no token. The private key never leaves this machine.",
-        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar, volver atrás y validar, también releases para que validate y promote usen el registro, y manage para activar y desactivar. artifact no necesita token. La clave privada nunca sale de esta máquina.",
+        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, change rollouts, list, roll back and validate, releases too for validate and promote to use the registry, and manage to enable and disable. artifact needs no token. The private key never leaves this machine.",
+        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, cambiar la distribución, listar, volver atrás y validar, también releases para que validate y promote usen el registro, y manage para activar y desactivar. artifact no necesita token. La clave privada nunca sale de esta máquina.",
       ),
   ].join("\n");
 
@@ -55,7 +58,8 @@ export const otaUsage = (tr) =>
 export const checkOta = (positionals, values, tr) => {
   const command = Object.hasOwn(COMMANDS, positionals[1] ?? "") ? COMMANDS[positionals[1]] : null;
   const needs = command && [...(command.local ? [] : REMOTE), ...command.needs];
-  if (!command || positionals.length !== 2 || needs.some((name) => !values[name])) throw Error(otaUsage(tr));
+  if (!command || positionals.length !== 2 || needs.some((name) => !values[name]) || command.isComplete?.(values) === false)
+    throw Error(otaUsage(tr));
   const extra = Object.keys(values).find((name) => ![...COMMON, ...needs, ...command.takes].includes(name));
   if (extra) throw Error(tr(`ota ${positionals[1]} does not take --${extra}`, `ota ${positionals[1]} no admite --${extra}`));
   if (values.platform && !["ios", "android"].includes(values.platform))
@@ -74,10 +78,17 @@ const publish = async ({ api, values, project, directory, settings, tr }) => {
     );
   const { bundles, files } = readExport({ directory, platform: values.platform, settings, tr });
   const contents = manifestContents({ bundles, project, values });
+  const body = rolloutBody(values, tr);
+  const { rollouts } = await api("GET", "/active");
+  const audiences = contents.map(({ metadata, runtimeVersion }) => ({ ...metadata, runtimeVersion, keyId: signer.keyId }));
+  checkRollout({ settings, rollouts, body, audiences, tr });
   const { missing } = await api("POST", "/assets/missing", { hashes: [...files.keys()] });
   if (values["dry-run"]) {
     for (const { metadata, runtimeVersion } of contents)
-      console.log(tr("Would publish ", "Se publicaría ") + `${metadata.platform} ${runtimeVersion} → ${metadata.channel}`);
+      console.log(
+        tr("Would publish ", "Se publicaría ") +
+          `${metadata.platform} ${runtimeVersion} → ${metadata.channel}${body.rollout ? ` (${body.rollout.percentage}%)` : ""}`,
+      );
     console.log(
       tr(`Files to upload: ${missing.length} of ${files.size}`, `Archivos por subir: ${missing.length} de ${files.size}`),
     );
@@ -86,13 +97,15 @@ const publish = async ({ api, values, project, directory, settings, tr }) => {
   await uploadMissing({ api, files, missing, tr });
   const { updates } = await api("POST", "/updates", {
     ...(values.message ? { message: values.message } : {}),
+    ...body,
     // Signed after the uploads, so createdAt is the time of publication and not of the export.
     updates: contents.map((content) => {
       const manifest = JSON.stringify({ ...newIdentity(), ...content });
       return { manifest, signature: signer.sign(manifest) };
     }),
   });
-  for (const update of updates) console.log(tr("Published ", "Publicada ") + describeUpdate(update));
+  for (const update of updates)
+    console.log(tr("Published ", "Publicada ") + describeUpdate(update) + describeRollout(update, tr));
 };
 
 const rollback = async ({ api, values, project, settings, tr }) => {
@@ -109,8 +122,20 @@ const rollback = async ({ api, values, project, settings, tr }) => {
   const previous = JSON.parse(source.manifest);
   if (previous.id !== values.to)
     throw Error(tr("The server answered with another update", "El servidor respondió con otra actualización"));
-  if (source.current)
-    throw Error(tr(`Update ${values.to} is already the current one`, `La actualización ${values.to} ya es la actual`));
+  if (["active", "paused"].includes(source.rollout?.status))
+    throw Error(
+      tr(
+        `Update ${values.to} has an open rollout. To offer it to everyone: pulso ota rollout --update ${values.to} --percentage 100`,
+        `La actualización ${values.to} tiene una distribución abierta. Para ofrecerla a todos: pulso ota rollout --update ${values.to} --percentage 100`,
+      ),
+    );
+  if (source.current) {
+    // Part of the apps may run a newer update, from a rollout that did not end. They only come back with a new one.
+    const { channel, platform, runtimeVersion } = source;
+    const newest = await api("GET", "/updates?" + new URLSearchParams({ channel, platform, runtimeVersion, limit: "1" }));
+    if (newest.updates[0]?.id === values.to)
+      throw Error(tr(`Update ${values.to} is already the current one`, `La actualización ${values.to} ya es la actual`));
+  }
   // The server may have moved to another public URL since then.
   const moved = (asset) => ({ ...asset, url: settings.assetBaseUrl + asset.url.split("/").at(-1) });
   const manifest = JSON.stringify({
@@ -175,6 +200,9 @@ export const ota = async ({ positionals, values, endpoint, tr }) => {
         ),
       );
       break;
+    case "rollout":
+      await rollout(context);
+      break;
     case "list": {
       const query = new URLSearchParams();
       for (const [flag, name] of [
@@ -190,7 +218,7 @@ export const ota = async ({ positionals, values, endpoint, tr }) => {
           [
             u.current ? "*" : " ",
             new Date(u.createdAt).toISOString(),
-            describeUpdate(u),
+            describeUpdate(u) + describeRollout(u, tr),
             ...(u.rollbackOf ? [tr(`(rollback to ${u.rollbackOf})`, `(vuelve a ${u.rollbackOf})`)] : []),
             ...(u.message ? [JSON.stringify(u.message)] : []),
           ].join(" "),

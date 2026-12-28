@@ -41,6 +41,12 @@ const OPTIONS = {
   report: { type: "string" },
   deployment: { type: "string" },
   environment: { type: "string" },
+  rollout: { type: "string" },
+  update: { type: "string" },
+  percentage: { type: "string" },
+  pause: { type: "boolean" },
+  resume: { type: "boolean" },
+  cancel: { type: "boolean" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.

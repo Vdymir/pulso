@@ -61,6 +61,14 @@ const sources = {
       "Lleva a producción el mismo export de Expo que probaste en preview, sin exportar otra vez, con hashes verificados y tu propia firma.",
     ],
   },
+  "ota-rollouts": {
+    files: ["docs/ota-rollouts.md", "docs/ota-rollouts.es.md"],
+    titles: ["Gradual rollouts of Expo OTA updates", "Distribución gradual de actualizaciones OTA de Expo"],
+    descriptions: [
+      "Offer an Expo update to 5, 25, 50 or 100% of installations from your own server, with pause, resume and rollback, and no tracking.",
+      "Ofrece una actualización de Expo al 5, 25, 50 o 100 % de las instalaciones desde tu servidor, con pausa, reanudación y rollback, sin rastreo.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

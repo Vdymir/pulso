@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
-import { otaManifestSchema, otaPublishSchema } from "./ota-schemas.ts";
+import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
 import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
 import { planCheckSchema, trackingPlanSchema } from "./tracking-plan.ts";
@@ -32,6 +32,8 @@ export const contracts = {
   /** The signed manifest of an Expo OTA update, and the body of the admin route POST /api/apps/:appId/ota/updates. */
   otaManifest: otaManifestSchema,
   otaPublish: otaPublishSchema,
+  /** The body of the admin route PUT /api/apps/:appId/ota/updates/:id/rollout. */
+  otaRollout: otaRolloutSchema,
   /** The bodies of the admin routes POST /api/apps/:appId/releases and POST /api/apps/:appId/deployments. */
   release: releaseSchema,
   deployment: deploymentSchema,

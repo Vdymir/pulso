@@ -35,7 +35,7 @@ Published ios 1.0.0 → production: 6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10
 Registered deployment 9382716450
 ```
 
-`--dry-run` checks everything and changes nothing. `--platform`, `--dir`, `--project`, `--certificate` and `--key-id` work as in `ota publish`, and `--message` replaces the one in the update list. If you validated only one platform, promote it with the same `--platform`.
+`--dry-run` checks everything and changes nothing. `--platform`, `--dir`, `--project`, `--certificate` and `--key-id` work as in `ota publish`, and `--message` replaces the one in the update list. `--rollout 5` offers it to 5% of production first: see [gradual rollouts](ota-rollouts.md). If you validated only one platform, promote it with the same `--platform`.
 
 ## What it checks
 
@@ -63,7 +63,7 @@ The new update keeps the runtime version, the files and the app config of the so
 
 Run the same command again, with the same `--deployment`:
 
-- What the destination already receives is not published again, also when the connection was cut and you don't know whether it arrived.
+- What the destination already receives, or is rolling out, is not published again, also when the connection was cut and you don't know whether it arrived. The percentage stays as it is.
 - If only the deployment was not registered, the command registers it.
 - Both platforms are published together, or none is.
 - If the server lost a file, it is uploaded from your export.
@@ -80,6 +80,5 @@ Use the run ID as `--deployment`, without the attempt, so a repeated job keeps t
 ## Limits
 
 - The report is not signed. `promote` checks the files, the source, the certificate and the registry again, but takes the test results from it. Only use reports from your own CI.
-- Only what the source channel receives now can be promoted. If `preview` already has a newer export, promote that one or publish this one there again.
-- Everyone in the destination channel gets the update. There is no gradual rollout yet.
+- Only what the source channel receives now can be promoted. If `preview` already has a newer export, promote that one or publish this one there again. An open rollout in `preview` must finish first.
 - It does not prove that anybody tried the update in `preview`, or that it works in a production build. The runtime version only guarantees the same native code with the `fingerprint` policy.

@@ -86,10 +86,11 @@ paths["/v1/updates/{appId}"] = {
       header("expo-runtime-version", true, "Runtime version of the build"),
       header("expo-channel-name", true, "Channel of the build, set in updates.requestHeaders"),
       header("expo-expect-signature", false, "Asks for the signature of one key ID"),
+      header("eas-client-id", false, "Random ID that expo-updates keeps on the device. Only used to choose its rollout group"),
     ],
     responses: {
       200: {
-        description: "The newest update of the channel, platform and runtime version",
+        description: "The newest update of the channel, platform and runtime version that this installation is offered",
         content: {
           "multipart/mixed": { schema: { type: "string" } },
           "application/expo+json": manifestBody,
@@ -116,7 +117,7 @@ paths["/v1/updates/{appId}/assets/{name}"] = {
 };
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.8.0" },
+  info: { title: "Pulso client protocol", version: "1.9.0" },
   paths,
   components: {
     securitySchemes: {

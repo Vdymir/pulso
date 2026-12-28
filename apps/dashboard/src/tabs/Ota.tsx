@@ -2,7 +2,7 @@
 import "../styles/decide.css";
 import "../styles/setup.css";
 import { useState } from "react";
-import type { OtaAdoption, OtaSettings, OtaUpdate } from "../api.ts";
+import type { OtaActive, OtaAdoption, OtaSettings, OtaUpdate } from "../api.ts";
 import type { TabProps } from "../AppView.tsx";
 import { type Column, CopyField, DataTable } from "../charts.tsx";
 import { ago, counted, date, int, pct, platformName } from "../format.ts";
@@ -13,6 +13,7 @@ import { modulesOf } from "../modules.ts";
 import { Facts, Loading, Section } from "../section.tsx";
 import { enableCommand, publishCommand } from "./ota/commands.ts";
 import { Rollback } from "./ota/Rollback.tsx";
+import { Rollouts, rolloutStatus, sameBuilds } from "./ota/Rollouts.tsx";
 import { type Filters, matches, NO_FILTERS, useUpdates } from "./ota/use-updates.ts";
 
 const GUIDE = tr("https://pulso.vdymirlabs.com/docs/reference/ota/", "https://pulso.vdymirlabs.com/es/docs/reference/ota/");
@@ -158,7 +159,7 @@ const FilterBar = ({
 export const OtaTab = ({ app, days }: TabProps) => {
   const base = `/api/apps/${app.id}/ota`;
   const settings = useApi<OtaSettings>(base);
-  const active = useApi<{ updates: OtaUpdate[] }>(`${base}/active`);
+  const active = useApi<OtaActive>(`${base}/active`);
   const adoption = useExtra(`${base}/adoption?days=${days}`, isAdoption);
   const [filters, setFilters] = useState(NO_FILTERS);
   const history = useUpdates(app.id, filters);
@@ -177,13 +178,24 @@ export const OtaTab = ({ app, days }: TabProps) => {
     );
   if (!settings.data || !active.data) return <Loading height={56} />;
   const { enabled, certificates } = settings.data;
-  const known = active.data.updates;
+  const { updates, rollouts } = active.data;
+  const known = [...updates, ...rollouts];
   if (!enabled && known.length === 0) return <Setup appId={app.id} />;
 
   const severalKeys = certificates.length > 1;
-  const inUse = new Set(known.map((u) => u.id));
-  const receiving = known.filter((u) => matches(u, filters));
+  const inUse = new Set(updates.map((u) => u.id));
+  const partial = rollouts.filter((u) => matches(u, filters));
+  const receiving = updates.filter((u) => matches(u, filters));
   const seen = seenColumn(adoption.data);
+  const keyColumn = severalKeys ? [{ key: "k", label: tr("Key", "Clave"), render: (u: OtaUpdate) => u.keyId }] : [];
+  /** What stands in place of the button for updates that make no sense to go back to. */
+  const stateOf = (u: OtaUpdate) => {
+    if (u.rollout && ["active", "paused", "cancelled"].includes(u.rollout.status))
+      return `${rolloutStatus(u.rollout.status)} · ${u.rollout.percentage}%`;
+    // With a newer one on part of the apps, publishing this one again is how they come back.
+    if (!inUse.has(u.id) || rollouts.some((other) => sameBuilds(other, u))) return null;
+    return enabled ? tr("Active", "Activa") : tr("Newest", "Más reciente");
+  };
   const measured = (adoption.data?.platforms ?? []).filter((p) => p.users > 0);
   const refresh = () => {
     settings.reload();
@@ -218,6 +230,13 @@ export const OtaTab = ({ app, days }: TabProps) => {
             </div>
             <pre>{publishCommand(app.id)}</pre>
           </>
+        ) : receiving.length === 0 && partial.length > 0 ? (
+          <p className="empty">
+            {tr(
+              "Nothing for everyone yet: builds outside the rollout keep the bundle they have.",
+              "Todavía nada para todos: las builds fuera de la distribución conservan el bundle que tienen.",
+            )}
+          </p>
         ) : receiving.length === 0 ? (
           <p className="empty">{tr("No updates match these filters.", "Ninguna actualización coincide con estos filtros.")}</p>
         ) : (
@@ -228,7 +247,7 @@ export const OtaTab = ({ app, days }: TabProps) => {
               columns={[
                 updateColumn,
                 ...audienceColumns,
-                ...(severalKeys ? [{ key: "k", label: tr("Key", "Clave"), render: (u: OtaUpdate) => u.keyId }] : []),
+                ...keyColumn,
                 publishedColumn,
                 ...(adoption.settled && !adoption.failed ? [seen] : []),
               ]}
@@ -254,6 +273,17 @@ export const OtaTab = ({ app, days }: TabProps) => {
           </>
         )}
       </Section>
+      {partial.length > 0 && (
+        <Rollouts
+          appId={app.id}
+          rollouts={partial}
+          columns={{
+            before: [updateColumn, ...audienceColumns, ...keyColumn],
+            after: adoption.settled && !adoption.failed ? [seen] : [],
+          }}
+          onChanged={refresh}
+        />
+      )}
       {known.length > 0 && (
         <Section title={tr("History", "Historial")} note={tr("Newest first", "Primero las más recientes")}>
           {history.error && <Failure error={history.error} onRetry={history.retry} />}
@@ -273,8 +303,8 @@ export const OtaTab = ({ app, days }: TabProps) => {
                     key: "x",
                     label: "",
                     render: (u) =>
-                      inUse.has(u.id) ? (
-                        <span className="muted">{enabled ? tr("Active", "Activa") : tr("Newest", "Más reciente")}</span>
+                      stateOf(u) ? (
+                        <span className="muted">{stateOf(u)}</span>
                       ) : (
                         enabled && (
                           <span className="set-row-acts">

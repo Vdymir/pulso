@@ -6,6 +6,19 @@
       "type": "string",
       "maxLength": 500
     },
+    "rollout": {
+      "type": "object",
+      "properties": {
+        "percentage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        }
+      },
+      "required": [
+        "percentage"
+      ]
+    },
     "updates": {
       "minItems": 1,
       "maxItems": 2,

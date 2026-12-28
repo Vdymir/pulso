@@ -226,6 +226,26 @@ it.each<[string, AuditEntry["details"], string]>([
     { channel: "production", platforms: ["ios", "android"], rollback: false },
     "Published an OTA update for ios and android (production)",
   ],
+  [
+    "ota.publish",
+    { channel: "production", platforms: ["ios"], rollback: false, percentage: 5 },
+    "Published an OTA update for ios (production) to 5%",
+  ],
+  [
+    "ota.rollout",
+    { channel: "production", platform: "ios", status: "active", percentage: 25, previousPercentage: 5 },
+    "Raised the OTA rollout for ios (production) to 25%",
+  ],
+  [
+    "ota.rollout",
+    { channel: "production", platform: "ios", status: "active", percentage: 25, previousPercentage: 25 },
+    "Resumed the OTA rollout for ios (production) at 25%",
+  ],
+  [
+    "ota.rollout",
+    { channel: "production", platform: "ios", status: "paused", percentage: 25, previousPercentage: 25 },
+    "Paused the OTA rollout for ios (production) at 25%",
+  ],
   ["release.register", { commitSha: "8f464cc", artifacts: [] }, "Registered release “t1”"],
   [
     "deployment.register",

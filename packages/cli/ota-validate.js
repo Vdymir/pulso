@@ -133,7 +133,10 @@ const hashesOf = ({ launchAsset, assets }) => [launchAsset.hash, ...assets.map((
 const findRollback = async ({ api, signer, platform, channel, runtimeVersion, content, tr }) => {
   if (!runtimeVersion) return { check: missing(tr("The runtime version is unknown", "No se conoce la versión de runtime")) };
   const { updates } = await api("GET", "/updates?" + new URLSearchParams({ channel, platform, runtimeVersion, limit: "50" }));
-  const candidates = updates.filter((update) => update.keyId === signer.keyId).slice(0, ROLLBACK_CANDIDATES);
+  // Whoever cancelled a rollout does not want to go back to that update.
+  const candidates = updates
+    .filter((update) => update.keyId === signer.keyId && update.rollout?.status !== "cancelled")
+    .slice(0, ROLLBACK_CANDIDATES);
   const same = content && hashesOf(content.bundles[0]).sort().join();
   let problem;
   for (const { id, publishedAt } of candidates) {

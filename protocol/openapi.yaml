@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pulso client protocol",
-    "version": "1.8.0"
+    "version": "1.9.0"
   },
   "paths": {
     "/v1/ingest": {
@@ -647,11 +647,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "eas-client-id",
+            "in": "header",
+            "required": false,
+            "description": "Random ID that expo-updates keeps on the device. Only used to choose its rollout group",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The newest update of the channel, platform and runtime version",
+            "description": "The newest update of the channel, platform and runtime version that this installation is offered",
             "content": {
               "multipart/mixed": {
                 "schema": {

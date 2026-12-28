@@ -86,6 +86,7 @@ describe("a token that can only publish", () => {
       "POST /api/apps/:appId/ota/assets/missing",
       "POST /api/apps/:appId/ota/updates",
       "PUT /api/apps/:appId/ota/assets/:hash",
+      "PUT /api/apps/:appId/ota/updates/:id/rollout",
     ]);
     const { body } = await server.call("/api/auth/me", { token });
     expect(body).toMatchObject({ permissions: ["ota"], appIds: [appId] });

@@ -5,6 +5,7 @@ import { describeUpdate, uploadMissing } from "./ota-api.js";
 import { newIdentity, openExport, openSigner, PLATFORMS, readExport } from "./ota-build.js";
 import { checkBuild, checkRelease, COMMIT } from "./ota-evidence.js";
 import { CHECKS, createCleaner, resultOf } from "./ota-report.js";
+import { checkRollout, describeRollout, rolloutBody } from "./ota-rollout.js";
 import { checkCertificate, checkTarget, LIMITS } from "./ota-validate.js";
 
 /** How old a report may be. Validating again takes seconds, and the server may have changed since. */
@@ -131,12 +132,21 @@ const warnOfConfig = ({ tested, project, platform, tr }) => {
 };
 
 /** Compares one platform of the export with its source update, and finds what the destination already has. */
-const planPlatform = async ({ api, signer, active, bundle, runtimeVersion, values, project, tr }) => {
+const planPlatform = async ({ api, signer, active, rollouts, bundle, runtimeVersion, values, project, tr }) => {
   const { platform } = bundle;
   const { from, channel } = values;
-  const find = (name) =>
-    active.find(
+  const find = (name, updates = active) =>
+    updates.find(
       (u) => u.channel === name && u.platform === platform && u.runtimeVersion === runtimeVersion && u.keyId === signer.keyId,
+    );
+  // Only what the whole source channel receives was tested as such.
+  const unfinished = find(from, rollouts);
+  if (unfinished && unfinished.rollout.status !== "cancelled")
+    throw Error(
+      tr(
+        `Finish or cancel this rollout first: ${describeUpdate(unfinished)}`,
+        `Completa o cancela antes esta distribución: ${describeUpdate(unfinished)}`,
+      ),
     );
   const source = find(from);
   if (!source)
@@ -156,8 +166,15 @@ const planPlatform = async ({ api, signer, active, bundle, runtimeVersion, value
         `${from} tiene ahora otra actualización de ${platform}, ${source.id}, cuyos archivos no son los de este export`,
       ),
     );
-  const plan = { platform, runtimeVersion, source, manifest, bundle, updateId: null };
+  const plan = { platform, runtimeVersion, source, manifest, bundle, updateId: null, rollout: null };
   const destination = { ...audience, channel };
+  // An open rollout of this export is this promotion, repeated. Only pulso ota rollout moves it.
+  const partial = find(channel, rollouts);
+  if (partial && partial.rollout.status !== "cancelled") {
+    const { id, rollout } = partial;
+    if (contentOf(await openUpdate({ api, signer, id, audience: destination, tr })) === content)
+      return { ...plan, updateId: id, rollout };
+  }
   const current = find(channel);
   if (current && contentOf(await openUpdate({ api, signer, id: current.id, audience: destination, tr })) === content)
     return { ...plan, updateId: current.id };
@@ -166,8 +183,8 @@ const planPlatform = async ({ api, signer, active, bundle, runtimeVersion, value
   if (replaced)
     throw Error(
       tr(
-        `${channel} already had this ${platform} export as ${replaced}, and it was replaced. To return to it: pulso ota rollback --to ${replaced}`,
-        `${channel} ya tuvo este export de ${platform} como ${replaced}, y se reemplazó. Para volver a él: pulso ota rollback --to ${replaced}`,
+        `${channel} already had this ${platform} export as ${replaced}, and it was replaced or cancelled. To return to it: pulso ota rollback --to ${replaced}`,
+        `${channel} ya tuvo este export de ${platform} como ${replaced}, y se reemplazó o se canceló. Para volver a él: pulso ota rollback --to ${replaced}`,
       ),
     );
   if (current && current.publishedAt > source.publishedAt)
@@ -236,6 +253,7 @@ const run = async ({ api, registry, values, project, directory, tr }) => {
       ),
     );
 
+  const rolloutOf = rolloutBody(values, tr);
   const { metadata, id } = openExport(directory, tr);
   const platforms = values.platform ? [values.platform] : PLATFORMS.filter((name) => metadata.fileMetadata?.[name]);
   const artifactId = id();
@@ -252,26 +270,33 @@ const run = async ({ api, registry, values, project, directory, tr }) => {
   }
   await checkDestination({ registry, values, project, settings, signer, report, runtimes, tr });
 
-  const { updates: active } = await api("GET", "/active");
+  const { updates: active, rollouts = [] } = await api("GET", "/active");
   const plans = [];
   for (const bundle of bundles) {
     const runtimeVersion = runtimes.get(bundle.platform);
-    plans.push(await planPlatform({ api, signer, active, bundle, runtimeVersion, values, project, tr }));
+    plans.push(await planPlatform({ api, signer, active, rollouts, bundle, runtimeVersion, values, project, tr }));
   }
+  const pending = plans.filter((plan) => !plan.updateId);
+  const audiences = pending.map(({ platform, runtimeVersion }) => ({ channel, platform, runtimeVersion, keyId: signer.keyId }));
+  checkRollout({ settings, rollouts, body: rolloutOf, audiences, tr });
   const { releaseId, commitSha } = report;
   if (values.deployment) await checkDeployment({ registry, values, releaseId, plans, tr });
 
   console.log(`Export ${artifactId}\nCommit ${commitSha} · ${releaseId}`);
-  for (const { platform, runtimeVersion, source, updateId } of plans)
+  for (const { platform, runtimeVersion, source, updateId, rollout } of plans)
     console.log(
       updateId
-        ? tr("Already published ", "Ya publicada ") + describeUpdate({ platform, runtimeVersion, channel, id: updateId })
+        ? tr("Already published ", "Ya publicada ") +
+            describeUpdate({ platform, runtimeVersion, channel, id: updateId }) +
+            describeRollout({ rollout }, tr)
         : tr("Verified ", "Verificada ") + describeUpdate(source),
     );
-  const pending = plans.filter((plan) => !plan.updateId);
   if (values["dry-run"]) {
     for (const { platform, runtimeVersion } of pending)
-      console.log(tr("Would publish ", "Se publicaría ") + `${platform} ${runtimeVersion} → ${channel}`);
+      console.log(
+        tr("Would publish ", "Se publicaría ") +
+          `${platform} ${runtimeVersion} → ${channel}${rolloutOf.rollout ? ` (${rolloutOf.rollout.percentage}%)` : ""}`,
+      );
     return;
   }
 
@@ -281,6 +306,7 @@ const run = async ({ api, registry, values, project, directory, tr }) => {
     const { updates } = await api("POST", "/updates", {
       message:
         values.message ?? tr(`Promoted from ${from} · ${releaseId}`, `Promovida desde ${from} · ${releaseId}`).slice(0, 500),
+      ...rolloutOf,
       updates: pending.map((plan) => {
         const { launchAsset, assets } = plan.bundle;
         const metadata = { ...plan.manifest.metadata, channel };
@@ -293,7 +319,7 @@ const run = async ({ api, registry, values, project, directory, tr }) => {
     });
     for (const update of updates) {
       pending.find((plan) => plan.platform === update.platform).updateId = update.id;
-      console.log(tr("Published ", "Publicada ") + describeUpdate(update));
+      console.log(tr("Published ", "Publicada ") + describeUpdate(update) + describeRollout(update, tr));
     }
   }
   if (!values.deployment) return;

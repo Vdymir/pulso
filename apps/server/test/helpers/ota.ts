@@ -80,16 +80,27 @@ export const otaServer = async (options: { db?: DB; otaDir?: string; now?: () =>
       ...over,
     };
   };
-  const publish = (appId: string, updates: unknown[], token = ADMIN) =>
-    call(`/api/apps/${appId}/ota/updates`, { method: "POST", body: { updates }, token });
+  const publish = (appId: string, updates: unknown[], token = ADMIN, percentage?: number) =>
+    call(`/api/apps/${appId}/ota/updates`, {
+      method: "POST",
+      body: { updates, ...(percentage === undefined ? {} : { rollout: { percentage } }) },
+      token,
+    });
 
-  /** Uploads and publishes one update. Returns its ID. */
-  const release = async (appId: string, signer: Signer, content: string, over: Record<string, unknown> = {}, keyId = "main") => {
+  /** Uploads and publishes one update, for everyone or for a percentage. Returns its ID. */
+  const release = async (
+    appId: string,
+    signer: Signer,
+    content: string,
+    over: Record<string, unknown> = {},
+    keyId = "main",
+    percentage?: number,
+  ) => {
     clock.now += 1_000;
     await upload(appId, content);
     await upload(appId, "png " + content);
     const manifest = manifestOf(appId, content, over);
-    const { status, body } = await publish(appId, [signed(JSON.stringify(manifest), signer, keyId)]);
+    const { status, body } = await publish(appId, [signed(JSON.stringify(manifest), signer, keyId)], ADMIN, percentage);
     if (status !== 201) throw new Error(JSON.stringify(body));
     return manifest.id;
   };

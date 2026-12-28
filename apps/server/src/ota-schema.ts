@@ -48,4 +48,17 @@ CREATE TABLE IF NOT EXISTS ota_updates (
 CREATE UNIQUE INDEX IF NOT EXISTS ota_updates_latest ON ota_updates(app_id, channel, platform, runtime_version, created_at);
 -- Lists an app's updates, newest first by rowid.
 CREATE INDEX IF NOT EXISTS ota_updates_app ON ota_updates(app_id);
+
+-- Gradual rollouts. An update without a row is for everyone. revision grows with every change, to refuse stale ones.
+CREATE TABLE IF NOT EXISTS ota_rollouts (
+  app_id TEXT NOT NULL,
+  update_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'completed', 'cancelled', 'superseded')),
+  percentage INTEGER NOT NULL CHECK (percentage BETWEEN 1 AND 100),
+  revision INTEGER NOT NULL,
+  started_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (app_id, update_id),
+  FOREIGN KEY (app_id, update_id) REFERENCES ota_updates(app_id, id) ON DELETE CASCADE
+);
 `;

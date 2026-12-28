@@ -26,6 +26,7 @@
     "ota-files.js",
     "ota-promote.js",
     "ota-report.js",
+    "ota-rollout.js",
     "ota-validate.js",
     "LICENSE",
     "README.md"

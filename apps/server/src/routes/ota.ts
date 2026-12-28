@@ -3,7 +3,7 @@ import { HttpServerResponse } from "effect/http";
 import { z } from "zod";
 import { rangeOf } from "../metrics-base.ts";
 import { otaAdoption } from "../ota-adoption.ts";
-import { OtaProblem } from "../ota.ts";
+import { OtaProblem } from "../ota-problem.ts";
 import { multipart, negotiate, parseExpectSignature, signatureHeader, updateHeaders } from "../ota-protocol.ts";
 import {
   assetHashSchema,
@@ -11,6 +11,7 @@ import {
   MAX_ASSET_BYTES,
   otaMissingSchema,
   otaPublishSchema,
+  otaRolloutSchema,
   otaSettingsSchema,
   PLATFORMS,
   runtimeVersionSchema,
@@ -53,7 +54,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped, report }: Router, { db
       return failed(`Updates are signed with ${SIGNATURE_ALGORITHM}`, 406);
 
     const headers = updateHeaders(audience.data.channel);
-    const update = ota.resolve(appId, audience.data, expect?.keyId);
+    const update = ota.resolve(appId, audience.data, expect?.keyId, c.header("eas-client-id"));
     if (!update)
       // Only the multipart format can say that there is no update.
       return formats.includes("multipart/mixed")
@@ -154,20 +155,52 @@ export const otaRoutes = ({ add, get, requireApp, scoped, report }: Router, { db
         if (!body.success) return json({ error: issueOf(body.error) }, 400);
         const result = yield* ota.publish(a.id, body.data);
         if (result instanceof OtaProblem) return refuse(result);
-        c.audit.target = result.map((u) => u.id).join(", ");
+        const { updates, superseded } = result;
+        c.audit.target = updates.map((u) => u.id).join(", ");
         c.audit.details = {
-          channel: result[0]?.channel,
-          platforms: result.map((u) => u.platform),
-          runtimeVersions: [...new Set(result.map((u) => u.runtimeVersion))],
-          rollback: result.some((u) => u.rollbackOf !== null),
+          channel: updates[0]?.channel,
+          platforms: updates.map((u) => u.platform),
+          runtimeVersions: [...new Set(updates.map((u) => u.runtimeVersion))],
+          rollback: updates.some((u) => u.rollbackOf !== null),
+          ...(body.data.rollout ? { percentage: body.data.rollout.percentage } : {}),
+          ...(superseded.length > 0 ? { endedRollouts: superseded } : {}),
         };
-        return json({ updates: result }, 201);
+        return json({ updates }, 201);
       }),
     // Escaping can double the size of the manifests inside the JSON body.
     { limit: 5_000_000, guard: "ota", audit: "ota.publish", finishes: true },
   );
 
-  scoped("ota/active", (_c, a) => json({ updates: ota.active(a.id) }), reading);
+  scoped("ota/active", (_c, a) => json({ updates: ota.active(a.id), rollouts: ota.partial(a.id) }), reading);
+
+  add(
+    "PUT",
+    "/api/apps/:appId/ota/updates/:id/rollout",
+    (c) =>
+      Effect.gen(function* () {
+        const a = requireApp(c);
+        if (!a) return json({ error: "not found" }, 404);
+        const body = otaRolloutSchema.safeParse(yield* c.body);
+        if (!body.success) return json({ error: issueOf(body.error) }, 400);
+        const result = ota.changeRollout(a.id, c.param("id"), body.data);
+        if (result instanceof OtaProblem) return refuse(result);
+        const { changed, before, update } = result;
+        c.audit.skip = !changed;
+        c.audit.target = update.id;
+        c.audit.details = {
+          channel: update.channel,
+          platform: update.platform,
+          runtimeVersion: update.runtimeVersion,
+          status: update.rollout?.status,
+          percentage: update.rollout?.percentage,
+          previousStatus: before.status,
+          previousPercentage: before.percentage,
+        };
+        return json(update);
+      }),
+    { guard: "ota", audit: "ota.rollout", finishes: true },
+  );
+
   // Analytics about people, unlike the rest, so a token that only publishes cannot read it.
   report("ota/adoption", (c, a) => json(otaAdoption(db, a.id, rangeOf(days(c)))));
 

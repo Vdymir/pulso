@@ -184,10 +184,30 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         : tr("Turned OTA updates on", "Activó las actualizaciones OTA");
     case "ota.publish": {
       const platforms = Array.isArray(d.platforms) ? list(d.platforms.map(String)) : "?";
-      const where = `${platforms} (${str(d.channel) ?? "?"})`;
+      const share = typeof d.percentage === "number" ? tr(` to ${d.percentage}%`, ` al ${d.percentage} %`) : "";
+      const where = `${platforms} (${str(d.channel) ?? "?"})${share}`;
       return d.rollback === true
         ? tr(`Rolled back the OTA update of ${where}`, `Revirtió la actualización OTA de ${where}`)
         : tr(`Published an OTA update for ${where}`, `Publicó una actualización OTA para ${where}`);
+    }
+    case "ota.rollout": {
+      const which = `${str(d.platform) ?? "?"} (${str(d.channel) ?? "?"})`;
+      const share = typeof d.percentage === "number" ? d.percentage : "?";
+      switch (d.status) {
+        case "paused":
+          return tr(`Paused the OTA rollout for ${which} at ${share}%`, `Pausó la distribución OTA de ${which} al ${share} %`);
+        case "cancelled":
+          return tr(
+            `Cancelled the OTA rollout for ${which} at ${share}%`,
+            `Canceló la distribución OTA de ${which} al ${share} %`,
+          );
+        case "completed":
+          return tr(`Offered the OTA update for ${which} to everyone`, `Ofreció a todos la actualización OTA de ${which}`);
+        default:
+          return d.percentage === d.previousPercentage
+            ? tr(`Resumed the OTA rollout for ${which} at ${share}%`, `Reanudó la distribución OTA de ${which} al ${share} %`)
+            : tr(`Raised the OTA rollout for ${which} to ${share}%`, `Subió la distribución OTA de ${which} al ${share} %`);
+      }
     }
     case "release.register":
       return tr(`Registered release ${quote(target)}`, `Registró la versión ${quote(target)}`);

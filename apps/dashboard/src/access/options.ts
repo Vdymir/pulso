@@ -49,8 +49,8 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
     id: "ota",
     label: tr("Publish OTA updates", "Publicar OTA"),
     description: tr(
-      "Publish and list signed Expo updates of the chosen apps, for example from CI. It cannot read reports or change settings.",
-      "Publicar y listar actualizaciones firmadas de Expo de las apps elegidas, por ejemplo desde CI. No permite leer informes ni cambiar ajustes.",
+      "Publish and list signed Expo updates of the chosen apps, and change their rollouts, for example from CI. It cannot read reports or change settings.",
+      "Publicar y listar actualizaciones firmadas de Expo de las apps elegidas, y cambiar su distribución, por ejemplo desde CI. No permite leer informes ni cambiar ajustes.",
     ),
   },
   {

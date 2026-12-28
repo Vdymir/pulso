@@ -82,6 +82,8 @@ If you use Pulso for errors, export with `--source-maps` and upload each map wit
 
 To check an export first, without publishing it, run [`pulso ota validate`](ota-validate.md). It looks at the signature, the files, the runtime version, the commit, what you could roll back to and your test results.
 
+To offer an update to 5% of installations first, and decide each step, add `--rollout 5`: see [gradual rollouts](ota-rollouts.md).
+
 ## Undo an update
 
 ```sh
@@ -90,7 +92,7 @@ npx @vdymirlabs/pulso-cli ota rollback --endpoint https://pulso.example.invalid 
   --to UPDATE_ID --private-key ../keys/private-key.pem
 ```
 
-`list` marks with `*` what each channel, platform and runtime version receives now. Apps only move to newer updates, so a rollback publishes the content of an earlier one again, with a new ID, time and signature, for the same channel, platform and runtime version. Run it once per platform.
+`list` marks with `*` what everyone in each channel, platform and runtime version receives now. Apps only move to newer updates, so a rollback publishes the content of an earlier one again, with a new ID, time and signature, for the same channel, platform and runtime version. Run it once per platform.
 
 The bundle inside the native build is not in that list. To go back to it, check out the commit of that build, export it and publish it. Do this once after each release if you want `rollback` to always have a safe target.
 
@@ -98,7 +100,8 @@ The bundle inside the native build is not in that list. To go back to it, check 
 
 **Setup → OTA updates** shows, for one app:
 
-- **What apps receive now**: the newest update for each channel, platform and runtime version. After a key rotation, builds with the old key have their own row.
+- **What apps receive now**: the newest update for everyone in each channel, platform and runtime version. After a key rotation, builds with the old key have their own row.
+- **Gradual rollouts**: updates that only [part of the installations](ota-rollouts.md) are offered, with the controls to go on, pause or cancel.
 - **History**: everything published, with its message and rollbacks. The filters by platform, channel and runtime apply to both lists.
 - **Go back to this**: prepares the `ota rollback` command of an earlier update. You run it where your key is. The dashboard never asks for a private key, and Pulso has no way to sign or publish an update by itself.
 - **Seen running it**: the share of people who run each update, when Pulso can measure it.
@@ -122,7 +125,7 @@ A wrong runtime version can crash the app on launch. Pulso cannot detect it, bec
 
 ## Publish from CI
 
-Create a token under **Access** with **CI OTA updates**, the `ota` scope, for this app. It can publish, list and roll back the updates of the apps you choose, and nothing else: it can't read reports, turn updates on or off, change the certificate or reach another app. Pulso refuses to create one for all apps. Someone who steals it can't publish without your key, but could fill the disk with files, so revoke it if it leaks.
+Create a token under **Access** with **CI OTA updates**, the `ota` scope, for this app. It can publish, list and roll back the updates of the apps you choose, and change their rollouts, and nothing else: it can't read reports, turn updates on or off, change the certificate or reach another app. Pulso refuses to create one for all apps. Someone who steals it can't publish without your key, but could fill the disk with files or move an open rollout, so revoke it if it leaks.
 
 Store the private key and the API token as separate secrets. Write the key to a temporary file and delete it at the end:
 
@@ -156,11 +159,11 @@ A leaked key alone cannot publish: that also takes a token with the `ota` or `ma
 
 ## Privacy and limits
 
-Pulso stores nothing about the devices that ask for updates: no address, no ID and no count. The audit log records who published what. Anyone who knows the app ID can download its updates, as they could unpack the app, so never put secrets in the bundle or the public config.
+Pulso stores nothing about the devices that ask for updates: no address, no ID and no count. A [gradual rollout](ota-rollouts.md#how-the-group-is-chosen) uses the random ID that `expo-updates` sends only while it answers. The audit log records who published what. Anyone who knows the app ID can download its updates, as they could unpack the app, so never put secrets in the bundle or the public config.
 
 - Files up to 100 MB, manifests up to 1 MB and 5,000 files per update.
 - Only signed updates with RSA keys of 2,048 bits or more, the kind that `expo-updates` creates.
-- No gradual rollouts, binary patches or rollback to the embedded bundle by directive yet.
+- No binary patches or rollback to the embedded bundle by directive yet.
 
 ## When an app does not update
 
@@ -169,6 +172,7 @@ Pulso stores nothing about the devices that ask for updates: no address, no ID a
 | HTTP 404 from `updates.url`            | The app ID, and that `ota enable` ran                                                               |
 | HTTP 400                               | The build has no `expo-channel-name`                                                                |
 | HTTP 204, no update                    | `ota list` shows an update with the same channel, platform, runtime version and key ID as the build |
+| Only some installations get it         | `ota list` shows it as gradual. See [rollouts](ota-rollouts.md)                                     |
 | The download works but nothing changes | The update must be newer than the native build. Open the app twice                                  |
 | Signature errors in the app's log      | The build embeds another certificate or `keyid`. `Updates.readLogEntriesAsync()` returns the log    |
 

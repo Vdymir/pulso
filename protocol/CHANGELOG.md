@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.9.0
+
+Added gradual rollouts of Expo OTA updates ([ota.md](ota.md#rollouts)). `POST /api/apps/:appId/ota/updates` takes an optional `rollout`, and `PUT /api/apps/:appId/ota/updates/:id/rollout` raises, pauses, resumes or cancels it. New schema: `otaRollout.json`. The server reads the `EAS-Client-ID` header that stock `expo-updates` clients already send, only to choose the group, and stores nothing about it. Updates in admin answers have `rollout`, null when they were for everyone, and `current` and `/ota/active` now mean what everyone receives, which is the same as before without rollouts. Servers that support them answer `rollouts: true` in `GET /api/apps/:appId/ota`: older ones ignore the field and would offer the update to everyone. No SDK or wire change.
+
 ## 1.8.0
 
 Added the release registry ([release-registry.md](release-registry.md)): admin routes where CI registers the commit and files behind a `releaseId`, and what each `deploymentId` put on each platform, and where anyone with access reads it back. It also defines the `artifactId` of an Expo export, which is a folder, and what [promoting an Expo update](ota.md#publishing) to another channel keeps and changes, with the existing routes. New schemas: `release.json` and `deployment.json`. API tokens have a new permission, `releases`, limited to chosen apps. No SDK or wire change: clients keep sending the same `ctx`, and never call these routes.

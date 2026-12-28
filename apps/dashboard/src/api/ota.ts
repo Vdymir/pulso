@@ -10,6 +10,18 @@ export interface OtaSettings {
   stored: { assets: number; bytes: number };
 }
 
+export type OtaRolloutStatus = "active" | "paused" | "completed" | "cancelled" | "superseded";
+
+export interface OtaRollout {
+  status: OtaRolloutStatus;
+  /** Share of installations that are offered the update, not how many have it. */
+  percentage: number;
+  /** Grows with every change. */
+  revision: number;
+  startedAt: number;
+  updatedAt: number;
+}
+
 export interface OtaUpdate {
   id: string;
   channel: string;
@@ -20,8 +32,17 @@ export interface OtaUpdate {
   keyId: string;
   message: string | null;
   rollbackOf: string | null;
-  /** The newest of its channel, platform and runtime version. */
+  /** The newest one for everyone in its channel, platform and runtime version. */
   current: boolean;
+  /** Null when it was offered to everyone at once. */
+  rollout: OtaRollout | null;
+}
+
+export interface OtaActive {
+  /** What everyone receives. */
+  updates: OtaUpdate[];
+  /** Newer updates that only part of the installations were offered. */
+  rollouts: OtaUpdate[];
 }
 
 export interface OtaUpdates {
