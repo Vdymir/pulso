@@ -5,13 +5,16 @@
 //
 // A backup only gets its final name after it passes an integrity check, so every `pulso-*.db` in the directory
 // can be restored. The names carry the time, which makes the directory the only state: it survives restarts and
-// restores without a row in the database.
+// restores without a row in the database. The files of OTA updates are outside the database: see backup-ota.ts.
 import { DateTime } from "effect";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- copies, renames and disk syncs run in a worker or in the command line, without an Effect runtime.
 import * as fs from "node:fs";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helpers for the same code.
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { checkSpace, sync } from "./backup-disk.ts";
+import { type OtaCopy, pruneAssets, restoreAssets, storeAssets } from "./backup-ota.ts";
+import { defaultOtaDir } from "./ota-files.ts";
 import { DAY, nowMillis, shortId } from "./util.ts";
 
 const HOUR = 3_600_000;
@@ -35,6 +38,10 @@ export interface BackupFile {
   /** When it was taken, from its name. */
   at: number;
   bytes: number;
+}
+
+export interface CreatedBackup extends BackupFile {
+  ota: OtaCopy;
 }
 
 /** Backup settings from the environment, or null when PULSO_BACKUP_DIR is unset. */
@@ -74,16 +81,6 @@ export const listBackups = (dir: string): BackupFile[] => {
   return files.sort((a, b) => b.at - a.at);
 };
 
-/** Flushes a file or directory to disk, so a power cut after the rename cannot leave an empty backup. */
-const sync = (path: string) => {
-  const fd = fs.openSync(path, "r");
-  try {
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-};
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Throws unless `path` is an intact Pulso database. */
@@ -108,19 +105,8 @@ export const verifyBackup = (path: string): void => {
   if (problem) throw new Error(`${path} cannot be used as a backup: ${problem}`);
 };
 
-/** Fails before writing when the copy could fill the disk, which may be the one the live database uses. */
-const checkSpace = (dir: string, needed: number) => {
-  const { bavail, bsize } = fs.statfsSync(dir);
-  const free = bavail * bsize;
-  // Leave a tenth of the size as headroom so the server can keep writing.
-  if (free < needed * 1.1) {
-    const mb = (n: number) => `${Math.ceil(n / 1_048_576)} MB`;
-    throw new Error(`Not enough free space in ${dir}: the backup needs up to ${mb(needed * 1.1)} and ${mb(free)} are free`);
-  }
-};
-
 /** Takes one verified backup of the database at `dbPath`. Blocks while it runs: the server calls it in a worker. */
-export const createBackup = (dbPath: string, dir: string, at = nowMillis()): BackupFile => {
+export const createBackup = (dbPath: string, dir: string, at = nowMillis(), otaDir = defaultOtaDir(dbPath)): CreatedBackup => {
   if (!fs.existsSync(dbPath)) throw new Error(`${dbPath} does not exist`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Two backups in the same second must not replace each other.
@@ -130,6 +116,7 @@ export const createBackup = (dbPath: string, dir: string, at = nowMillis()): Bac
   const path = join(dir, name);
   const work = join(dir, `.pulso-partial-${shortId()}`);
   const partial = join(work, name);
+  let ota: OtaCopy;
   try {
     // Not `readOnly`: after a clean stop there is no WAL index, and only a writable connection can create it.
     const db = new DatabaseSync(dbPath);
@@ -146,26 +133,36 @@ export const createBackup = (dbPath: string, dir: string, at = nowMillis()): Bac
     }
     fs.chmodSync(partial, 0o600);
     verifyBackup(partial);
+    // Before the database gets its name, so a backup that can be restored always has its files.
+    ota = storeAssets(partial, otaDir, dir);
     sync(partial);
     fs.renameSync(partial, path);
     sync(dir);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
-  return { name, path, at: time, bytes: fs.statSync(path).size };
+  return { name, path, at: time, bytes: fs.statSync(path).size, ota };
 };
 
 /** Deletes all but the newest `keep` backups, and what interrupted runs left behind. Never touches other files. */
 export const pruneBackups = (dir: string, keep: number, now = nowMillis()): string[] => {
   const old = listBackups(dir).slice(Math.max(1, keep));
   for (const file of old) fs.rmSync(file.path, { force: true });
+  let running = false;
   for (const name of fs.readdirSync(dir)) {
     if (!PARTIAL.test(name)) continue;
     const path = join(dir, name);
     // A large backup may still be running from the command line.
     const stat = fs.statSync(path, { throwIfNoEntry: false });
     if (stat && now - stat.mtimeMs > DAY) fs.rmSync(path, { recursive: true, force: true });
+    else running = true;
   }
+  // A backup without a name yet may count on files that no other one needs. The next rotation deletes the rest.
+  if (!running)
+    pruneAssets(
+      dir,
+      listBackups(dir).map((file) => file.path),
+    );
   return old.map((file) => file.name);
 };
 
@@ -197,16 +194,18 @@ const claim = (dbPath: string, force: boolean) => {
 export interface RestoreResult {
   /** Where the replaced database went, or null when there was none. */
   previous: string | null;
+  /** Files of OTA updates that came back. The ones in `missing` are neither in the backup nor on the server. */
+  ota: OtaCopy;
 }
 
 /**
  * Replaces the database at `dbPath` with a verified copy of `source`. The server must be stopped. The current
- * database is renamed, not deleted, and stays in place when anything fails.
+ * database is renamed, not deleted, and stays in place when anything fails. Files of OTA updates are only added.
  */
 export const restoreBackup = (
   source: string,
   dbPath: string,
-  { force = false, at = nowMillis() }: { force?: boolean; at?: number } = {},
+  { force = false, at = nowMillis(), otaDir = defaultOtaDir(dbPath) }: { force?: boolean; at?: number; otaDir?: string } = {},
 ): RestoreResult => {
   if (!fs.existsSync(source)) throw new Error(`${source} does not exist`);
   // Follow a symbolic link, so the database it points to is the one replaced.
@@ -217,17 +216,20 @@ export const restoreBackup = (
   const current = fs.statSync(target, { throwIfNoEntry: false });
   const partial = `${target}.${shortId()}.partial`;
   const suffix = `.before-restore-${stamp(at)}`;
+  const owner = current && process.getuid?.() === 0 ? { uid: current.uid, gid: current.gid } : undefined;
+  let ota: OtaCopy;
   const moved: [from: string, to: string][] = [];
   try {
     checkSpace(dir, fs.statSync(source).size);
     fs.copyFileSync(source, partial, fs.constants.COPYFILE_EXCL);
     fs.chmodSync(partial, current ? current.mode & 0o777 : 0o600);
     // Run as root, the copy would belong to root and the server could not open it.
-    if (current && process.getuid?.() === 0) fs.chownSync(partial, current.uid, current.gid);
+    if (owner) fs.chownSync(partial, owner.uid, owner.gid);
     // Check the copy, not the source: it is the file the server will use.
     verifyBackup(partial);
     sync(partial);
     if (current) claim(target, force);
+    ota = restoreAssets(source, otaDir, owner);
     // A leftover WAL belongs to the old database: next to the restored one, SQLite could apply it.
     for (const side of ["", "-wal", "-shm"]) {
       if (!fs.existsSync(target + side)) continue;
@@ -245,22 +247,28 @@ export const restoreBackup = (
     for (const side of ["-wal", "-shm"]) fs.rmSync(partial + side, { force: true });
     throw new Error(message(error).replaceAll(partial, basename(source)), { cause: error });
   }
-  return { previous: current ? target + suffix : null };
+  return { previous: current ? target + suffix : null, ota };
 };
 
-export type BackupState = "off" | "pending" | "ok" | "stale" | "failed";
+/** "incomplete": the last backup lacks files of OTA updates that the server itself has lost. */
+export type BackupState = "off" | "pending" | "ok" | "stale" | "failed" | "incomplete";
 
 export interface BackupStatus {
   state: BackupState;
   /** Newest backup in the directory, taken by the server or the command line. */
   last: { at: number; bytes: number } | null;
-  /** Why the last attempt since the server started failed. */
+  /** Why the last attempt since the server started failed or is incomplete. */
   error: { at: number; message: string } | null;
 }
 
-export type WorkerResult = { ok: true; file: BackupFile; removed: string[] } | { ok: false; message: string };
+/** Says which files a backup lacks and what brings them back. */
+export const lostFiles = (count: number) =>
+  `${count} OTA update ${count === 1 ? "file is" : "files are"} missing or damaged on the server. Delete the damaged ones, which "backup verify" lists, and publish those updates again from their exports`;
+
+export type WorkerResult = { ok: true; file: CreatedBackup; removed: string[] } | { ok: false; message: string };
 export interface WorkerJob {
   dbPath: string;
+  otaDir: string;
   dir: string;
   keep: number;
   at: number;
@@ -286,9 +294,12 @@ export const createBackups = (
   {
     now = nowMillis,
     run = runInWorker,
-  }: { now?: () => number; run?: ((job: WorkerJob) => Promise<WorkerResult>) | undefined } = {},
+    otaDir = defaultOtaDir(dbPath),
+  }: { now?: () => number; otaDir?: string; run?: ((job: WorkerJob) => Promise<WorkerResult>) | undefined } = {},
 ) => {
   let error: BackupStatus["error"] = null;
+  /** The last backup worked, but the server had lost files that it needs. */
+  let incomplete: BackupStatus["error"] = null;
   let running: Promise<WorkerResult> | null = null;
 
   /** Newest backup that is not from the future, which a clock change could leave behind. */
@@ -312,7 +323,7 @@ export const createBackups = (
       let result: WorkerResult;
       try {
         if (!due()) return null;
-        running = run({ dbPath, dir: config.dir, keep: config.keep, at: now() });
+        running = run({ dbPath, otaDir, dir: config.dir, keep: config.keep, at: now() });
         result = await running;
       } catch (cause) {
         result = { ok: false, message: message(cause) };
@@ -320,6 +331,10 @@ export const createBackups = (
         running = null;
       }
       error = result.ok ? null : { at: now(), message: result.message };
+      if (result.ok) {
+        const { missing } = result.file.ota;
+        incomplete = missing > 0 ? { at: now(), message: lostFiles(missing) } : null;
+      }
       return result;
     },
 
@@ -334,7 +349,8 @@ export const createBackups = (
       const last = file ? { at: file.at, bytes: file.bytes } : null;
       if (error) return { state: "failed", last, error };
       if (!last) return { state: "pending", last, error };
-      return { state: now() - last.at > 2 * config.intervalMs ? "stale" : "ok", last, error };
+      if (now() - last.at > 2 * config.intervalMs) return { state: "stale", last, error };
+      return { state: incomplete ? "incomplete" : "ok", last, error: incomplete };
     },
   };
 };

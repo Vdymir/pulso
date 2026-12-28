@@ -5,11 +5,11 @@ import { HttpRouter, HttpStaticServer } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
-import { createBackups, parseBackupConfig } from "./backup.ts";
+import { createBackups, lostFiles, parseBackupConfig } from "./backup.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
-import { defaultOtaDir } from "./ota.ts";
+import { otaDirectory } from "./ota-files.ts";
 import { createQueryPool } from "./queries.ts";
 import { token } from "./util.ts";
 
@@ -58,7 +58,8 @@ Effect.runSync(
 );
 
 const backupConfig = parseBackupConfig(process.env);
-const backups = createBackups(dbPath, backupConfig);
+const otaDir = otaDirectory(process.env, dbPath);
+const backups = createBackups(dbPath, backupConfig, { otaDir });
 
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
@@ -66,7 +67,7 @@ const app = createApp(db, {
   queries: createQueryPool({ dbPath, publicUrl }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
-  otaDir: process.env.PULSO_OTA_DIR?.trim() || defaultOtaDir(dbPath),
+  otaDir,
   adminToken,
   adminTokenSource,
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
@@ -128,7 +129,12 @@ const backupSchedule = Layer.effectDiscard(
       if (!result) return Effect.void;
       if (!result.ok) return Effect.logError(`Backup failed: ${result.message}`);
       const removed = result.removed.length > 0 ? `, ${result.removed.length} old removed` : "";
-      return Effect.log(`Backup created: ${result.file.path} (${result.file.bytes} bytes${removed})`);
+      const { path, bytes, ota } = result.file;
+      const files = ota.files > 0 ? `, ${ota.copied} of ${ota.files} OTA files copied` : "";
+      const created = Effect.log(`Backup created: ${path} (${bytes} bytes${files}${removed})`);
+      return ota.missing > 0
+        ? Effect.andThen(created, Effect.logWarning(`Backup incomplete: ${lostFiles(ota.missing)}`))
+        : created;
     }),
     Effect.catchCause((cause) => Effect.logError("Backup failed", cause)),
     Effect.andThen(Effect.sleep("1 minute")),

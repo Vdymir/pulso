@@ -32,7 +32,14 @@ export interface SecurityContext {
 
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/;
 /** Off is only a note, because another tool may back the volume up. */
-const BACKUP_LEVEL: Record<BackupState, Level> = { off: "info", pending: "info", ok: "ok", stale: "warn", failed: "warn" };
+const BACKUP_LEVEL: Record<BackupState, Level> = {
+  off: "info",
+  pending: "info",
+  ok: "ok",
+  stale: "warn",
+  failed: "warn",
+  incomplete: "warn",
+};
 const ORDER: Record<Level, number> = { risk: 0, warn: 1, info: 2, ok: 3 };
 
 export const securityChecks = ({

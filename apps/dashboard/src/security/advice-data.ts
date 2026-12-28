@@ -123,6 +123,18 @@ export const DATA_ADVICE: Record<string, (check: SecurityCheck, n: number) => Ad
         link,
       };
     }
+    if (state === "incomplete") {
+      return {
+        title: tr("The last backup lacks files of OTA updates", "A la última copia le faltan archivos de actualizaciones OTA"),
+        passed,
+        why: tr(
+          "The database was copied, but the server has lost files that apps download with their updates. Those downloads fail now, and would after a restore.",
+          "La base de datos se copió, pero el servidor ha perdido archivos que las apps descargan con sus actualizaciones. Esas descargas fallan ahora, y fallarían tras restaurar.",
+        ),
+        fix: tr(`Fix this error: ${error}`, `Corrige este error: ${error}`),
+        link,
+      };
+    }
     return {
       title: tr("Pulso is not making backups", "Pulso no está haciendo copias de seguridad"),
       passed,

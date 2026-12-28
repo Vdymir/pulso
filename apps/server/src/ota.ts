@@ -2,8 +2,6 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect and Web Crypto cannot read X.509 certificates.
 import { X509Certificate } from "node:crypto";
 import { Data, Effect } from "effect";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helpers.
-import { dirname, join } from "node:path";
 import { type DB, parse, tx } from "./db.ts";
 import { readCertificate, samePublicKey, signatureMatches, validityProblem } from "./ota-certificates.ts";
 import { createOtaFiles, hashOf, parseAssetName } from "./ota-files.ts";
@@ -50,9 +48,6 @@ type UpdateRow = {
   rollback_of: string | null;
   current: number;
 };
-
-/** Next to the database, so the volume that keeps one keeps the other. */
-export const defaultOtaDir = (dbPath: string) => join(dirname(dbPath), "ota");
 
 export const createOta = (db: DB, options: { dir: string | undefined; publicUrl: string; now: () => number }) => {
   const { now } = options;

@@ -3,7 +3,7 @@ import { Effect } from "effect";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Bun has no API to sync, rename or remove files.
 import { mkdir, open, rename, rm } from "node:fs/promises";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- plain path helpers for the same code.
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { ASSET_TYPES } from "./ota-schemas.ts";
@@ -26,6 +26,17 @@ const WORTH_IT = 0.9;
 /** Most files of an update are images and other compressed media, so a sample decides whether to try. */
 const SAMPLE_BYTES = 64_000;
 
+/** Where the files go unless PULSO_OTA_DIR says otherwise: next to the database, so they share its volume. */
+export const defaultOtaDir = (dbPath: string) => join(dirname(dbPath), "ota");
+export const otaDirectory = (env: Record<string, string | undefined>, dbPath: string) =>
+  env.PULSO_OTA_DIR?.trim() || defaultOtaDir(dbPath);
+
+/** Hexadecimal, because some file systems ignore the case that base64url depends on. */
+export const assetPath = (root: string, appId: string, hash: string) => {
+  const hex = Buffer.from(hash, "base64url").toString("hex");
+  return join(root, appId, hex.slice(0, 2), hex);
+};
+
 export const hashOf = (bytes: Uint8Array) => Bun.CryptoHasher.hash("sha256", bytes, "base64url");
 
 /** Splits the last segment of an asset URL, `<hash>.<extension>`. Returns null for anything else. */
@@ -42,14 +53,9 @@ const accepts = (header: string | undefined, encoding: string) =>
   });
 
 export const createOtaFiles = (root: string | undefined) => {
-  const appDir = (appId: string) => {
-    if (!root) throw new Error("OTA updates need Config.otaDir");
-    return join(root, appId);
-  };
-  // Hexadecimal, because some file systems ignore the case that base64url depends on.
   const pathOf = (appId: string, hash: string) => {
-    const hex = Buffer.from(hash, "base64url").toString("hex");
-    return join(appDir(appId), hex.slice(0, 2), hex);
+    if (!root) throw new Error("OTA updates need Config.otaDir");
+    return assetPath(root, appId, hash);
   };
 
   /** Writes to a temporary name, syncs and renames, so a crash never leaves a partial file under a hash. */
@@ -108,7 +114,7 @@ export const createOtaFiles = (root: string | undefined) => {
   });
 
   const removeApp = (appId: string) =>
-    root ? Effect.promise(() => rm(appDir(appId), { recursive: true, force: true })) : Effect.void;
+    root ? Effect.promise(() => rm(join(root, appId), { recursive: true, force: true })) : Effect.void;
 
   return { save, missing, find, removeApp };
 };

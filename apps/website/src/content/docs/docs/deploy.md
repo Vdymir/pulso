@@ -120,7 +120,7 @@ Admins open **Security**, next to **Access**, to see recommendations about this 
 
 ## Backups
 
-Pulso keeps everything in one SQLite file, `/data/pulso.db` in the `pulso-data` volume. Don't copy that file by hand while Pulso runs: recent data waits in `pulso.db-wal`, so the copy can be incomplete or damaged. Pulso makes its own copies, which are consistent while it receives events.
+Pulso keeps everything in one SQLite file, `/data/pulso.db` in the `pulso-data` volume, except the files of [Expo OTA updates](/docs/reference/ota/), which are in `/data/ota`. Don't copy that file by hand while Pulso runs: recent data waits in `pulso.db-wal`, so the copy can be incomplete or damaged. Pulso makes its own copies, which are consistent while it receives events.
 
 ### Schedule backups
 
@@ -141,7 +141,7 @@ Each backup is a complete database named after its UTC time, such as `pulso-2026
 
 **Copy the backups to another machine.** `/data/backups` is in the same volume as the database, so it helps after a mistake or a bad upgrade, but not if you lose the disk or the volume. Mount a directory from another disk, or sync the files to external storage. If you mount one, UID 1000 must be able to write to it.
 
-Backups do not include the files of [Expo OTA updates](/docs/reference/ota/#run-it-in-production). Copy the `ota` folder of the volume too if you use them.
+If you publish [Expo OTA updates](/docs/reference/ota/#run-it-in-production), each backup also copies their files to `pulso-ota-files`, in the same directory. Those files never change, so all the backups share one copy of each: a new backup only adds the new ones, and rotation deletes the ones that no backup needs any more. **Always copy `pulso-ota-files` together with the `.db` files.** When you sync them to another place, copy the folder first and the `.db` files after it, so that every database there finds its files.
 
 A backup holds everything the database does: user data, password and token hashes, and webhook secrets. Pulso makes the files readable only by its own user. Keep the external copies private and encrypted.
 
@@ -154,7 +154,7 @@ docker compose exec pulso bun apps/server/src/backup-cli.ts create
 docker compose exec pulso bun apps/server/src/backup-cli.ts list
 ```
 
-Add `--dir /data/backups` if you haven't set `PULSO_BACKUP_DIR`. These copies count towards `PULSO_BACKUP_KEEP`. To keep one for longer, copy it somewhere else.
+Add `--dir /data/backups` if you haven't set `PULSO_BACKUP_DIR`. These copies count towards `PULSO_BACKUP_KEEP`. To keep one for longer, copy it somewhere else, with `pulso-ota-files` next to it.
 
 ### Restore a backup
 
@@ -166,11 +166,13 @@ docker compose run --rm pulso bun apps/server/src/backup-cli.ts restore pulso-20
 docker compose up -d
 ```
 
+It also brings back the files of OTA updates that the server doesn't have, from the `pulso-ota-files` folder next to the backup. It never deletes files, so newer ones stay for the replaced database. If some are in neither place, the database is restored anyway, with a warning: put the folder next to the backup and restore again, or publish those updates again. Backups made before Pulso included these files work the same way.
+
 The replaced database stays next to the new one as `pulso.db.before-restore-…`. Delete it once you've checked the result, because it takes space and holds personal data. If the current database is damaged and can't be read, add `--force`.
 
 Restoring goes back in time in every way: members and API tokens you removed after the backup work again, and user data you erased returns. Review **Access** and repeat the deletions.
 
-Practise a restore on another machine from time to time, and use `verify FILE` to check a copy without restoring it. Without Docker, run the same commands as `bun run --filter @vdymirlabs/pulso-server backup create`, with the same `DATABASE_PATH` as the server.
+Practise a restore on another machine from time to time, and use `verify FILE` to check a copy, OTA files included, without restoring it. Without Docker, run the same commands as `bun run --filter @vdymirlabs/pulso-server backup create`, with the same `DATABASE_PATH` and `PULSO_OTA_DIR` as the server.
 
 Keep the volume when you replace the container.
 
