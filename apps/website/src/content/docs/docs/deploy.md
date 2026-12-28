@@ -82,6 +82,8 @@ From a checkout of the repository, `docker compose up -d --build` builds the ima
 
 Put HTTPS in front of port 4318. Sign in to the dashboard with the admin token, then invite your team as described below. Create an app and check that its webhook URL uses your public hostname. Only the public app key belongs in the SDK.
 
+The image already carries the dashboard compressed with Brotli and gzip and sets its cache headers. A proxy only has to pass `Accept-Encoding`, `Cache-Control` and `Vary` through.
+
 ## Health and system status
 
 `GET /health` needs no credential. It reads from the database and answers 200 `{"ok":true}`, or 503 `{"ok":false}` when that fails, so point your load balancer or uptime monitor at it. The image has a `HEALTHCHECK` that calls it every 30 seconds, and `docker compose ps` shows the result. Docker doesn't restart an unhealthy container by itself.

@@ -1,11 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, Layer } from "effect";
-import { HttpRouter, HttpStaticServer } from "effect/http";
+import { HttpRouter } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
 import { createBackups, lostFiles, parseBackupConfig } from "./backup.ts";
+import { dashboardLayer } from "./dashboard.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
@@ -77,10 +78,9 @@ const app = createApp(db, {
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
 
-// Serve the built dashboard (apps/dashboard/dist) from the same origin, with SPA fallback.
 const dashboard = fileURLToPath(new URL("../../dashboard/dist", import.meta.url));
 const routes = (await Bun.file(`${dashboard}/index.html`).exists())
-  ? Layer.mergeAll(app.layer, HttpStaticServer.layer({ root: dashboard, spa: true }))
+  ? Layer.mergeAll(app.layer, dashboardLayer(dashboard))
   : app.layer;
 
 const ready = Layer.effectDiscard(Effect.log(`Pulso running at http://localhost:${port}  (db: ${dbPath})`));
