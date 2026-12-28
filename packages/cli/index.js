@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { checkCheckout, checkout, checkoutUsage, isLocalCheckout } from "./checkout.js";
 import { init } from "./init.js";
 import { checkOta, isLocalOta, ota, otaUsage } from "./ota.js";
+import { checkRegression, regression, regressionUsage } from "./regression.js";
 import { checkReproduce, reproduce, reproduceUsage } from "./reproduce.js";
 
 const OPTIONS = {
@@ -63,6 +64,12 @@ const OPTIONS = {
   screenshot: { type: "string" },
   device: { type: "string" },
   out: { type: "string" },
+  "bundle-id": { type: "string" },
+  "expect-text": { type: "string" },
+  kit: { type: "string" },
+  before: { type: "string" },
+  after: { type: "string" },
+  fixed: { type: "string" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -112,6 +119,7 @@ const USAGE = {
   ota: otaUsage(tr),
   checkout: checkoutUsage(tr),
   reproduce: reproduceUsage(tr),
+  regression: regressionUsage(tr),
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -186,8 +194,10 @@ try {
   if (command === "ota") checkOta(positionals, values, tr);
   if (command === "checkout") checkCheckout(positionals, values, tr);
   if (command === "reproduce") checkReproduce(positionals, values, tr);
+  if (command === "regression") checkRegression(positionals, values, tr);
   const isLocal =
     command === "reproduce" ||
+    command === "regression" ||
     (command === "ota" && isLocalOta(positionals)) ||
     (command === "checkout" && isLocalCheckout(positionals));
   const endpoint = isLocal ? null : await readEndpoint();
@@ -238,6 +248,8 @@ try {
     await checkout({ positionals, values, endpoint, tr });
   } else if (command === "reproduce") {
     await reproduce({ positionals, values, tr });
+  } else if (command === "regression") {
+    await regression({ positionals, values, tr });
   } else if (UPLOADS.includes(positionals[0])) {
     const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.

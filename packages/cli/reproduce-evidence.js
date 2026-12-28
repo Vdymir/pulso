@@ -58,7 +58,7 @@ export const readScreenshot = (path, tr) => {
 };
 
 /** Whether a line has a text that the server cleaned: its literal parts, in order. */
-const has = (line, cleaned) => {
+export const has = (line, cleaned) => {
   let at = 0;
   for (const part of cleaned.split(GAPS).filter((piece) => piece.trim() !== "")) {
     const found = line.indexOf(part, at);

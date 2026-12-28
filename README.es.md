@@ -8,7 +8,7 @@
 
 Mide uso e ingresos, investiga errores, prueba funciones y publica [actualizaciones OTA firmadas para Expo](docs/ota.es.md) desde tu servidor.
 
-[SDK por plataforma y eventos tipados](docs/platforms.es.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Módulos](docs/modules.es.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Encuestas](docs/surveys.es.md) · [Ingresos y LTV](docs/revenue.es.md) · [Comprobación del plan de tracking](docs/tracking-plan.es.md) · [Diagnóstico de incidencias](docs/issue-diagnostics.es.md) · [Código de una incidencia](docs/issue-checkout.es.md) · [Reproducir una incidencia](docs/issue-reproduction.es.md)
+[SDK por plataforma y eventos tipados](docs/platforms.es.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Módulos](docs/modules.es.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Encuestas](docs/surveys.es.md) · [Ingresos y LTV](docs/revenue.es.md) · [Comprobación del plan de tracking](docs/tracking-plan.es.md) · [Diagnóstico de incidencias](docs/issue-diagnostics.es.md) · [Código de una incidencia](docs/issue-checkout.es.md) · [Reproducir una incidencia](docs/issue-reproduction.es.md) · [Prueba de regresión](docs/issue-regression.es.md)
 
 ![Portafolio de Pulso que compara ingresos netos, MRR, usuarios activos y sesiones sin crash de tres apps de demostración](docs/screenshots/01-portfolio.png)
 

@@ -171,11 +171,15 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 ### `pulso checkout`
 
-`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust. `verify` compares it and `remove` deletes it. It runs nothing. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
+`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust. `verify` compares it and `remove` deletes it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
 
 ### `pulso reproduce`
 
 `plan` prints how to run that checkout of an Expo app, and `record` keeps whether the error happened again, with cleaned evidence. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-reproduction.md).
+
+### `pulso regression`
+
+`create` turns that record into an E2E test, and `record` checks that it fails without the fix and passes with it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-regression.md).
 
 ### Environment variables
 
@@ -186,7 +190,7 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), and `reproduce` adds `2` (refused) and `3` (not confirmed). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), and `reproduce` and `regression` add `2` (refused) and `3` (not confirmed or proven). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -199,8 +203,8 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 ## Security
 
 - **Apps only get the public key.** `init` writes the `pk_…` key into your source; never put an API token or the admin token there.
-- **Never use the admin token in the CLI.** The server's `ADMIN_TOKEN` grants full access. `PULSO_ADMIN_TOKEN` still works for `upload-map` but is deprecated. Create a dedicated API token with only the `sourcemaps` scope, limited to the app, and revoke it under **Access** if it leaks. Tokens expire (90 days by default).
-- **Keep the token out of source control.** Pass it through the environment from your CI secret store, never as a flag or in a committed file. For example, in GitHub Actions after the release build (`VERSION_NAME` and `VERSION_CODE` set by an earlier step):
+- **Never use the admin token in the CLI.** It grants full access, and `PULSO_ADMIN_TOKEN` is deprecated. Create an API token with only the `sourcemaps` scope, limited to the app, and revoke it under **Access** if it leaks. Tokens expire (90 days by default).
+- **Keep the token out of source control.** Pass it through the environment from your CI secret store, never as a flag. For example, in GitHub Actions after the release build:
 
   ```yaml
   - name: Upload R8 mapping
@@ -211,7 +215,7 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
       PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
   ```
 
-- **Transport.** The CLI refuses non-HTTPS endpoints (except localhost) and URLs with embedded credentials, and refuses redirects so the `Authorization` header cannot be forwarded to another host.
+- **Transport.** The CLI refuses non-HTTPS endpoints (except localhost), URLs with credentials, and redirects.
 
 ## Documentation
 

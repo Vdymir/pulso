@@ -1,6 +1,6 @@
 # Reproduce an issue
 
-English · [Español](issue-reproduction.es.md) · [Issue diagnostics](issue-diagnostics.md) · [Code of an issue](issue-checkout.md)
+English · [Español](issue-reproduction.es.md) · [Issue diagnostics](issue-diagnostics.md) · [Code of an issue](issue-checkout.md) · [Regression test](issue-regression.md)
 
 `pulso reproduce` helps you see an error happen again in an Expo app, on a simulator, an emulator or a phone, and keeps a record of what came out. You run the app: the command **prints steps and reads files**, needs no server, and never installs, builds or runs anything. Neither does your Pulso server.
 
@@ -124,6 +124,8 @@ Steps written by hand are `{ "text": "…" }`. Each one is whole: a scenario of 
 - **The files that you pass are not cleaned.** Delete `metro.log`, `screen.txt`, `steps.ad` and the screenshot when you finish.
 - **Pulso does not receive it.** The page of the issue and the diagnostic do not change. `deleteAfter` says when to delete your copy.
 - **Agent Device has its own data.** It keeps sessions and logs in your home folder and may ask npm for new versions. See its [security page](https://agent-device.dev/docs/security-trust).
+
+To check a fix, turn a confirmed reproduction into a [regression test](issue-regression.md). It needs this checkout.
 
 Then delete the code with [`pulso checkout remove`](issue-checkout.md#delete-it). It asks for `--force` if Expo changed `package.json`.
 

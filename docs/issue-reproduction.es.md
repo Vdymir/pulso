@@ -1,6 +1,6 @@
 # Reproduce una incidencia
 
-[English](issue-reproduction.md) · Español · [Diagnóstico de incidencias](issue-diagnostics.es.md) · [Código de una incidencia](issue-checkout.es.md)
+[English](issue-reproduction.md) · Español · [Diagnóstico de incidencias](issue-diagnostics.es.md) · [Código de una incidencia](issue-checkout.es.md) · [Prueba de regresión](issue-regression.es.md)
 
 `pulso reproduce` te ayuda a ver otra vez un error en una app de Expo, en un simulador, un emulador o un teléfono, y guarda lo que salió. La app la ejecutas tú: el comando **muestra pasos y lee archivos**, no necesita servidor y nunca instala, compila ni ejecuta nada. Tu servidor de Pulso tampoco.
 
@@ -124,6 +124,8 @@ Los pasos escritos a mano son `{ "text": "…" }`. Nunca faltan pasos: un escena
 - **Los archivos que pasas no se limpian.** Borra `metro.log`, `screen.txt`, `steps.ad` y la captura cuando termines.
 - **Pulso no lo recibe.** La página de la incidencia y el diagnóstico no cambian. `deleteAfter` dice cuándo borrar tu copia.
 - **Agent Device tiene sus propios datos.** Guarda sesiones y registros en tu carpeta personal y puede consultar a npm si hay versiones nuevas. Consulta su [página de seguridad](https://agent-device.dev/docs/security-trust).
+
+Para comprobar una corrección, convierte una reproducción confirmada en una [prueba de regresión](issue-regression.es.md). Necesita este checkout.
 
 Después borra el código con [`pulso checkout remove`](issue-checkout.es.md#bórralo). Pide `--force` si Expo cambió `package.json`.
 

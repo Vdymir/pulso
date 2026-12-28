@@ -4,7 +4,7 @@ import { refuse } from "./checkout-source.js";
 import { installOf, jsonFile, openCase, PLATFORMS, reviewSource } from "./reproduce-case.js";
 import { createRedactor, frameOf } from "./reproduce-evidence.js";
 
-const quote = (text) => (/^[\w./:@%+=-]+$/.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
+export const quote = (text) => (/^[\w./:@%+=-]+$/.test(text) ? text : `'${text.replaceAll("'", String.raw`'\''`)}'`);
 
 export const plan = async ({ values, print, tr }) => {
   const found = openCase(values, tr);

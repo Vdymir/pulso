@@ -117,6 +117,14 @@ const sources = {
       "Repite un error de tu app de Expo en un simulador o teléfono, a mano o con Agent Device, y anota si quedó confirmado.",
     ],
   },
+  "issue-regression": {
+    files: ["docs/issue-regression.md", "docs/issue-regression.es.md"],
+    titles: ["Regression test for an app error", "Prueba de regresión de un error de tu app"],
+    descriptions: [
+      "Turn a confirmed error of your Expo app into an E2E test, and prove that it fails without the fix and passes with it.",
+      "Convierte un error confirmado de tu app de Expo en una prueba de E2E y demuestra que falla sin la corrección y pasa con ella.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],
