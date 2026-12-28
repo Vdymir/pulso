@@ -53,6 +53,14 @@ const sources = {
       "Comprueba la firma, el bundle, los assets, el runtime, el commit, el rollback y las pruebas de una actualización OTA de Expo antes de publicarla.",
     ],
   },
+  "ota-promote": {
+    files: ["docs/ota-promote.md", "docs/ota-promote.es.md"],
+    titles: ["Promote Expo OTA updates to production", "Promueve actualizaciones OTA de Expo a producción"],
+    descriptions: [
+      "Take the Expo export that you tested in preview to production without exporting again, with verified hashes and your own signature.",
+      "Lleva a producción el mismo export de Expo que probaste en preview, sin exportar otra vez, con hashes verificados y tu propia firma.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

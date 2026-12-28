@@ -107,7 +107,7 @@ The bundle inside the native build is not in that list. To go back to it, check 
 
 ## Channels
 
-A build only receives updates of its channel, and every build must name one. Use, for example, `preview` for testers and `production` for the stores, setting `expo-channel-name` from an environment variable in `app.config.js`. To promote an update, publish the same export to the other channel.
+A build only receives updates of its channel, and every build must name one. Use, for example, `preview` for testers and `production` for the stores, setting `expo-channel-name` from an environment variable in `app.config.js`. To take a tested export from one to the other without exporting again, use [`pulso ota promote`](ota-promote.md).
 
 ## Runtime versions
 

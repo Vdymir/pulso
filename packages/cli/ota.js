@@ -1,7 +1,8 @@
 // pulso ota: publishes Expo exports to the app's own Pulso server for the stock expo-updates client.
 import { join } from "node:path";
-import { createApi } from "./ota-api.js";
+import { createApi, describeUpdate, uploadMissing } from "./ota-api.js";
 import { manifestContents, newIdentity, openExport, openProject, openSigner, readExport } from "./ota-build.js";
+import { promote } from "./ota-promote.js";
 import { validate } from "./ota-validate.js";
 
 const COMMON = ["lang", "project"];
@@ -23,6 +24,10 @@ const COMMANDS = {
       ...["commit", "release", "evidence", "allow-missing", "json"],
     ],
   },
+  promote: {
+    needs: ["from", "channel", "report", "private-key"],
+    takes: ["dir", "platform", "message", "certificate", "key-id", "deployment", "environment", "dry-run"],
+  },
   artifact: { local: true, needs: [], takes: ["dir"] },
 };
 
@@ -37,11 +42,12 @@ export const otaUsage = (tr) =>
     "pulso ota rollback --endpoint URL --app ID --to UPDATE_ID --private-key ../keys/private-key.pem [--message TEXT --dry-run]",
     "pulso ota disable --endpoint URL --app ID",
     "pulso ota validate --endpoint URL --app ID --channel production [--private-key ../keys/private-key.pem --release RELEASE_ID --commit SHA --evidence DIR --allow-missing CHECKS --json --dir dist --project . --platform ios|android --runtime-version VERSION]",
+    "pulso ota promote --endpoint URL --app ID --from preview --channel production --report ota-report.json --private-key ../keys/private-key.pem [--deployment DEPLOYMENT_ID --environment production --message TEXT --dry-run --dir dist --project . --platform ios|android]",
     "pulso ota artifact [--dir dist --project .]",
     "  " +
       tr(
-        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list, roll back and validate, releases too for the registry checks of validate, and manage to enable and disable. artifact needs no token. The private key never leaves this machine.",
-        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar, volver atrás y validar, también releases para las comprobaciones del registro de validate, y manage para activar y desactivar. artifact no necesita token. La clave privada nunca sale de esta máquina.",
+        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list, roll back and validate, releases too for validate and promote to use the registry, and manage to enable and disable. artifact needs no token. The private key never leaves this machine.",
+        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar, volver atrás y validar, también releases para que validate y promote usen el registro, y manage para activar y desactivar. artifact no necesita token. La clave privada nunca sale de esta máquina.",
       ),
   ].join("\n");
 
@@ -55,24 +61,6 @@ export const checkOta = (positionals, values, tr) => {
   if (values.platform && !["ios", "android"].includes(values.platform))
     throw Error(tr("Expected --platform ios or android", "Se espera --platform ios o android"));
 };
-
-/** Runs `work` over the items, four at a time, and stops starting new ones after a failure. */
-const eachInParallel = async (items, work) => {
-  const queue = [...items];
-  const worker = async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
-      try {
-        await work(item);
-      } catch (error) {
-        queue.length = 0;
-        throw error;
-      }
-    }
-  };
-  await Promise.all([worker(), worker(), worker(), worker()]);
-};
-
-const describe = (u) => `${u.platform} ${u.runtimeVersion} → ${u.channel}: ${u.id}`;
 
 const publish = async ({ api, values, project, directory, settings, tr }) => {
   const signer = openSigner({ values, project, withKey: true, tr });
@@ -95,8 +83,7 @@ const publish = async ({ api, values, project, directory, settings, tr }) => {
     );
     return;
   }
-  await eachInParallel(missing, (hash) => api("PUT", "/assets/" + hash, files.get(hash).bytes));
-  console.log(tr(`Files uploaded: ${missing.length} of ${files.size}`, `Archivos subidos: ${missing.length} de ${files.size}`));
+  await uploadMissing({ api, files, missing, tr });
   const { updates } = await api("POST", "/updates", {
     ...(values.message ? { message: values.message } : {}),
     // Signed after the uploads, so createdAt is the time of publication and not of the export.
@@ -105,7 +92,7 @@ const publish = async ({ api, values, project, directory, settings, tr }) => {
       return { manifest, signature: signer.sign(manifest) };
     }),
   });
-  for (const update of updates) console.log(tr("Published ", "Publicada ") + describe(update));
+  for (const update of updates) console.log(tr("Published ", "Publicada ") + describeUpdate(update));
 };
 
 const rollback = async ({ api, values, project, settings, tr }) => {
@@ -146,7 +133,7 @@ const rollback = async ({ api, values, project, settings, tr }) => {
   });
   for (const update of updates)
     console.log(
-      tr("Published ", "Publicada ") + describe(update) + tr(` (rollback to ${values.to})`, ` (vuelve a ${values.to})`),
+      tr("Published ", "Publicada ") + describeUpdate(update) + tr(` (rollback to ${values.to})`, ` (vuelve a ${values.to})`),
     );
 };
 
@@ -160,9 +147,11 @@ export const ota = async ({ positionals, values, endpoint, tr }) => {
   }
   const scope = ["enable", "disable"].includes(command) ? "manage" : "ota";
   const api = createApi({ endpoint, app: values.app, base: "/ota", scope, tr });
-  if (command === "validate") {
+  if (command === "validate" || command === "promote") {
     const registry = createApi({ endpoint, app: values.app, base: "", scope: "releases", tr });
-    process.exitCode = await validate({ api, registry, values, project, directory, tr });
+    const run = { api, registry, values, project, directory, tr };
+    if (command === "promote") await promote(run);
+    else process.exitCode = await validate(run);
     return;
   }
   const context = { api, values, project, directory, tr };
@@ -201,7 +190,7 @@ export const ota = async ({ positionals, values, endpoint, tr }) => {
           [
             u.current ? "*" : " ",
             new Date(u.createdAt).toISOString(),
-            describe(u),
+            describeUpdate(u),
             ...(u.rollbackOf ? [tr(`(rollback to ${u.rollbackOf})`, `(vuelve a ${u.rollbackOf})`)] : []),
             ...(u.message ? [JSON.stringify(u.message)] : []),
           ].join(" "),

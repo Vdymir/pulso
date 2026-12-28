@@ -36,3 +36,28 @@ export const createApi = ({ endpoint, app, base, scope, tr }) => {
     );
   };
 };
+
+/** Runs `work` over the items, four at a time, and stops starting new ones after a failure. */
+const eachInParallel = async (items, work) => {
+  const queue = [...items];
+  const worker = async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+      try {
+        await work(item);
+      } catch (error) {
+        queue.length = 0;
+        throw error;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+};
+
+/** Uploads the files that the server lacks. `missing` saves asking when the caller already knows them. */
+export const uploadMissing = async ({ api, files, missing, tr }) => {
+  const hashes = missing ?? (await api("POST", "/assets/missing", { hashes: [...files.keys()] })).missing;
+  await eachInParallel(hashes, (hash) => api("PUT", "/assets/" + hash, files.get(hash).bytes));
+  console.log(tr(`Files uploaded: ${hashes.length} of ${files.size}`, `Archivos subidos: ${hashes.length} de ${files.size}`));
+};
+
+export const describeUpdate = (u) => `${u.platform} ${u.runtimeVersion} → ${u.channel}: ${u.id}`;

@@ -37,6 +37,10 @@ const OPTIONS = {
   evidence: { type: "string" },
   "allow-missing": { type: "string" },
   json: { type: "boolean" },
+  from: { type: "string" },
+  report: { type: "string" },
+  deployment: { type: "string" },
+  environment: { type: "string" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.

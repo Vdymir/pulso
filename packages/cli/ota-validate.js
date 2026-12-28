@@ -22,7 +22,7 @@ const plainUrl = (value) => {
   return url ? url.origin + url.pathname : "?";
 };
 
-const checkTarget = ({ settings, updates, channel, tr }) => {
+export const checkTarget = ({ settings, updates, channel, tr }) => {
   if (!settings.enabled)
     return fail(tr("OTA updates are off for this app", "Las actualizaciones OTA de esta app están desactivadas"));
   if (updates.url !== settings.manifestUrl)
@@ -45,7 +45,7 @@ const checkTarget = ({ settings, updates, channel, tr }) => {
   return pass(settings.manifestUrl);
 };
 
-const checkCertificate = ({ signer, settings, updates, tr }) => {
+export const checkCertificate = ({ signer, settings, updates, tr }) => {
   const { certificate, keyId } = signer;
   const algorithm = updates.codeSigningMetadata?.alg;
   if (algorithm && algorithm !== SIGNATURE_ALGORITHM)

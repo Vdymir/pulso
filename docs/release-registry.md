@@ -71,7 +71,7 @@ A target with an `artifactId` takes the version, build and runtime version from 
 
 ### Expo updates
 
-An update has its own ID for each platform. After `ota publish`, ask Pulso for them. This example uses a token with both the `ota` and `releases` scopes, and an update published with `--message "$GITHUB_SHA"`, as in [Publish from CI](ota.md#publish-from-ci):
+An update has its own ID for each platform. After `ota publish`, ask Pulso for them. This example uses a token with both the `ota` and `releases` scopes, and an update published with `--message "$GITHUB_SHA"`, as in [Publish from CI](ota.md#publish-from-ci). [`pulso ota promote`](ota-promote.md) can register its own deployment:
 
 ```sh
 TARGETS=$(curl -fsS "$API/ota/updates?channel=production&limit=20" -H "$AUTH" | jq -c --arg commit "$GITHUB_SHA" '

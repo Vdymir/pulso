@@ -61,3 +61,5 @@ These admin routes take a bearer token. `PUT /api/apps/:appId/ota` needs the `ma
 Adoption never comes from update requests, which are not counted. It groups the `perf` events that SDKs send with consent by user and platform, and takes `ctx.updateId` from the latest one. `users` of a platform is everyone measured on it, also on the embedded bundle.
 
 The server refuses an update that is unsigned, that its registered certificate cannot verify or whose files it does not have. The private key stays with the publisher. A rollback is a new update with the content of an earlier one, its own `id` and `createdAt`, a new signature and `rollbackOf`.
+
+A promotion is a new update with the content of the one that another channel receives: the same `runtimeVersion`, `launchAsset`, `assets` and `extra`, with its own `id` and `createdAt`, the new `metadata.channel` and a new signature. It has no `rollbackOf`, which only names updates of the same audience. The publisher compares and signs it, and the server treats it like any other update. Its origin can be [registered](release-registry.md) as a deployment, with the `artifactId` of the export and the `updateId`.

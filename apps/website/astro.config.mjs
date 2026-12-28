@@ -34,6 +34,7 @@ export default defineConfig({
             "docs/reference/release-registry",
             "docs/reference/ota",
             "docs/reference/ota-validate",
+            "docs/reference/ota-promote",
           ],
         },
         {

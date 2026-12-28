@@ -107,7 +107,7 @@ El bundle incluido en la build nativa no está en esa lista. Para volver a él, 
 
 ## Canales
 
-Una build solo recibe actualizaciones de su canal, y todas deben indicar uno. Usa, por ejemplo, `preview` para quienes prueban la app y `production` para las tiendas, y define `expo-channel-name` con una variable de entorno en `app.config.js`. Para promover una actualización, publica el mismo export en el otro canal.
+Una build solo recibe actualizaciones de su canal, y todas deben indicar uno. Usa, por ejemplo, `preview` para quienes prueban la app y `production` para las tiendas, y define `expo-channel-name` con una variable de entorno en `app.config.js`. Para llevar un export probado de uno a otro sin exportar otra vez, usa [`pulso ota promote`](ota-promote.es.md).
 
 ## Versiones de runtime
 

@@ -143,11 +143,11 @@ El informe no contiene tokens, claves, firmas ni manifiestos. Los valores de las
 
 ## En CI
 
-[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml) tiene un workflow de GitHub Actions. Exporta una vez, registra la versión, ejecuta las pruebas con ese export, lo valida y guarda el informe. No publica. Para publicar después, descarga el mismo export en lugar de exportar otra vez, y ejecuta `ota publish` desde el mismo commit.
+[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml) tiene un workflow de GitHub Actions. Exporta una vez, registra la versión, ejecuta las pruebas con ese export, lo valida y guarda el informe. No publica. Para publicar después, descarga el mismo export en lugar de exportar otra vez, y [promuévelo](ota-promote.es.md) con el informe.
 
 ## Límites
 
-- Describe el momento en que se ejecuta. Otra actualización, un certificado nuevo o un token caducado pueden cambiar el resultado antes de publicar, y `ota publish` no lee el informe.
+- Describe el momento en que se ejecuta. Otra actualización, un certificado nuevo o un token caducado pueden cambiar el resultado antes de publicar, y `ota publish` no lee el informe. `ota promote` sí, y vuelve a comprobar el servidor.
 - Un export no dice de qué commit salió. `commit` mira el checkout, y `release` y los resultados de las pruebas repiten lo que declaró CI. Quien pueda escribir esos archivos o registrar versiones puede declarar algo falso.
 - La misma versión de runtime no demuestra que el código nativo sea el mismo, salvo con la política `fingerprint`. Prueba en una build real.
 - El bytecode de Hermes no nombra su source map. Se relacionan por el nombre del archivo, y `validate` no sube el mapa.

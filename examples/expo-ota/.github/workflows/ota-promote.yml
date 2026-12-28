@@ -1,0 +1,103 @@
+# Takes the export of a "Validate OTA update" run to preview and, after an approval, the same files to production.
+# It never exports again. Guide: https://github.com/Vdymir/pulso/blob/main/docs/ota-promote.md
+#
+# Before using it, set up ota-validate.yml, and:
+# - Set PULSO_ENDPOINT and PULSO_APP below.
+# - Create the environment `production` in the repository settings, with required reviewers. Without them it does not
+#   wait. Its secrets can hold another PULSO_API_TOKEN, which only this workflow uses.
+# - Register your native builds, as the guide explains.
+name: Promote OTA update
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: ID of the "Validate OTA update" run whose export you want to promote
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+# One at a time, and never cancelled halfway.
+concurrency:
+  group: ota-promote
+  cancel-in-progress: false
+
+env:
+  PULSO_ENDPOINT: https://example.invalid
+  PULSO_APP: APP_ID
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.run.outputs.commit }}
+    steps:
+      - id: run
+        name: Find the commit of the export
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run-id }}
+        run: |
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --jq 'select(.path | startswith(".github/workflows/ota-validate.yml")) | select(.conclusion == "success") | .head_sha')
+          test -n "$COMMIT" || { echo "::error::It is not a successful run of ota-validate.yml"; exit 1; }
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { ref: "${{ steps.run.outputs.commit }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: export, path: dist, run-id: "${{ inputs.run-id }}", github-token: "${{ github.token }}" }
+      - name: Publish in preview
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+          COMMIT: ${{ steps.run.outputs.commit }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/ota.pem"' EXIT
+          (umask 077 && printf '%s\n' "$OTA_PRIVATE_KEY" > "$RUNNER_TEMP/ota.pem")
+          npx @vdymirlabs/pulso-cli ota publish --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --channel preview --private-key "$RUNNER_TEMP/ota.pem" --message "$COMMIT"
+
+  production:
+    needs: preview
+    # Waits here until somebody has tried the update in preview and approves it.
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { ref: "${{ needs.preview.outputs.commit }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: export, path: dist, run-id: "${{ inputs.run-id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "evidence-*"
+          path: evidence
+          merge-multiple: true
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+      # A report lasts 24 hours and the approval may take longer, so validate now with the results of that run.
+      # For the first update of a runtime version, add --allow-missing rollback, as in ota-validate.yml.
+      - name: Validate and promote
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+          COMMIT: ${{ needs.preview.outputs.commit }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/ota.pem"' EXIT
+          (umask 077 && printf '%s\n' "$OTA_PRIVATE_KEY" > "$RUNNER_TEMP/ota.pem")
+          npx @vdymirlabs/pulso-cli ota validate --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --channel production --private-key "$RUNNER_TEMP/ota.pem" --commit "$COMMIT" \
+            --release "ota-$COMMIT" --evidence evidence --json > ota-report.json
+          npx @vdymirlabs/pulso-cli ota promote --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --from preview --channel production --report ota-report.json --private-key "$RUNNER_TEMP/ota.pem" \
+            --deployment "$GITHUB_RUN_ID" --environment production
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with: { name: ota-report, path: ota-report.json, overwrite: true }

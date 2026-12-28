@@ -1,6 +1,6 @@
 {
   "name": "@vdymirlabs/pulso-cli",
-  "description": "Set up Pulso and upload JavaScript source maps, R8 mappings and dSYMs, and validate and publish Expo OTA updates.",
+  "description": "Set up Pulso and upload JavaScript source maps, R8 mappings and dSYMs, and validate, publish and promote Expo OTA updates.",
   "version": "0.14.1",
   "license": "MIT",
   "repository": {
@@ -24,6 +24,7 @@
     "ota-build.js",
     "ota-evidence.js",
     "ota-files.js",
+    "ota-promote.js",
     "ota-report.js",
     "ota-validate.js",
     "LICENSE",

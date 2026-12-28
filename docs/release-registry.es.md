@@ -71,7 +71,7 @@ Un destino con `artifactId` toma del archivo la versión, el build y la versión
 
 ### Actualizaciones de Expo
 
-Una actualización tiene un ID distinto en cada plataforma. Después de `ota publish`, pídeselos a Pulso. Este ejemplo usa un token con los alcances `ota` y `releases`, y una actualización publicada con `--message "$GITHUB_SHA"`, como en [Publica desde CI](ota.es.md#publica-desde-ci):
+Una actualización tiene un ID distinto en cada plataforma. Después de `ota publish`, pídeselos a Pulso. Este ejemplo usa un token con los alcances `ota` y `releases`, y una actualización publicada con `--message "$GITHUB_SHA"`, como en [Publica desde CI](ota.es.md#publica-desde-ci). [`pulso ota promote`](ota-promote.es.md) puede registrar su propio despliegue:
 
 ```sh
 TARGETS=$(curl -fsS "$API/ota/updates?channel=production&limit=20" -H "$AUTH" | jq -c --arg commit "$GITHUB_SHA" '

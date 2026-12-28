@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { channelSchema, MAX_ASSETS, MAX_MANIFEST_LENGTH, otaManifestSchema, runtimeVersionSchema } from "../src/ota-schemas.ts";
 import { type CliServer, hermes, makeProject, MD5, SOURCE_MAP, startCli } from "./helpers/ota-cli.ts";
+import { RELEASE, setUpApp } from "./helpers/ota-app.ts";
 import { makeSigner, type Signer } from "./helpers/ota.ts";
 import { tempDir } from "./helpers/native.ts";
 
-const RELEASE = "checkout-2.4.0";
 const OTHER = "1".repeat(64);
 const ALL = "commit,release,source-map,build,signature,rollback,unit,integration,e2e";
 
@@ -16,55 +16,12 @@ beforeAll(async () => {
 });
 afterAll(() => cli.stop());
 
-const git = (dir: string, ...args: string[]) =>
-  Bun.$`git -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -C ${dir} ${args}`.quiet().text();
 /** The statuses of a report by check, with the platform when there is one. */
 const statuses = (report: any): Record<string, string> =>
   Object.fromEntries(report.checks.map((c: any) => [[c.check, c.platform].filter(Boolean).join(" "), c.status]));
 const detailOf = (report: any, check: string): string => report.checks.find((c: any) => c.check === check).detail;
 
-/** An app with updates on, its committed project and a token that can only publish and use the registry. */
-const setUp = async (options: Parameters<typeof makeProject>[2] = {}) => {
-  const appId = await cli.server.createOtaApp(signer);
-  const project = await makeProject(appId, signer, options);
-  await project.write(".gitignore", "dist/\n");
-  await git(project.dir, "init", "-q");
-  await git(project.dir, "add", "-A");
-  await git(project.dir, "commit", "-qm", "First");
-  const commitSha = (await git(project.dir, "rev-parse", "HEAD")).trim();
-  const body = { name: "CI", scopes: ["ota", "releases"], appIds: [appId] };
-  const token = (await cli.server.call("/api/access/tokens", { method: "POST", body })).body.secret as string;
-  const artifact = async () => (await cli.spawn(["artifact", "--project", project.dir])).out.trim();
-  const post = async (path: string, value: unknown) => {
-    const { status, body: answer } = await cli.server.call(`/api/apps/${appId}/${path}`, { method: "POST", body: value, token });
-    if (status !== 201) throw new Error(JSON.stringify(answer));
-  };
-  const register = async (artifactId: string, sha = commitSha) => {
-    await post("releases", { releaseId: RELEASE, commitSha: sha, artifacts: [{ artifactId }] });
-    const targets = ["ios", "android"].map((platform) => ({ platform, buildNumber: "241", runtimeVersion: `1.0.0-${platform}` }));
-    await post("deployments", { deploymentId: "store", releaseId: RELEASE, environment: "production", targets });
-  };
-  /** Writes the results of the three kinds of tests. Returns their folder. */
-  const prove = async (artifactId: string, over: Record<string, unknown> = {}) => {
-    const dir = await tempDir("ota-evidence");
-    for (const kind of ["unit", "integration", "e2e"]) {
-      const evidence = { kind, artifactId, commitSha, status: "passed", tests: 12, platforms: ["ios", "android"], ...over };
-      await Bun.write(`${dir}/${kind}.json`, JSON.stringify(evidence));
-    }
-    return dir;
-  };
-  const args = ["--project", project.dir, "--channel", "production"];
-  const validate = async (extra: string[] = [], env: Record<string, string> = {}) => {
-    const result = await cli.run("validate", appId, [...args, "--json", ...extra], token, env);
-    return { ...result, report: result.out ? JSON.parse(result.out) : null };
-  };
-  const publish = async () => {
-    const { out, err } = await cli.run("publish", appId, [...args, "--private-key", signer.key], token);
-    expect(err).toBe("");
-    return /Published ios .*: ([0-9a-f-]{36})/.exec(out)![1]!;
-  };
-  return { appId, project, commitSha, token, artifact, register, prove, validate, publish };
-};
+const setUp = (options?: Parameters<typeof makeProject>[2]) => setUpApp(cli, signer, options);
 
 describe("pulso ota validate", () => {
   it("confirms an export with all its evidence, changes nothing and shows no secret", async () => {

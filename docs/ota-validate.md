@@ -143,11 +143,11 @@ The report has no token, key, signature or manifest. Values of environment varia
 
 ## In CI
 
-[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml) has a GitHub Actions workflow. It exports once, registers the release, runs the tests on that export, validates it and keeps the report. It does not publish. To publish afterwards, download the same export instead of exporting again, and run `ota publish` from the same commit.
+[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml) has a GitHub Actions workflow. It exports once, registers the release, runs the tests on that export, validates it and keeps the report. It does not publish. To publish afterwards, download the same export instead of exporting again, and [promote it](ota-promote.md) with the report.
 
 ## Limits
 
-- It describes the moment it runs. Another update, a new certificate or an expired token can change the result before you publish, and `ota publish` does not read the report.
+- It describes the moment it runs. Another update, a new certificate or an expired token can change the result before you publish, and `ota publish` does not read the report. `ota promote` does, and checks the server again.
 - An export does not say which commit it came from. `commit` looks at the checkout, and `release` and the test results repeat what CI declared. Anyone who can write those files or register releases can declare something false.
 - The same runtime version does not prove that the native code is the same, except with the `fingerprint` policy. Test on a real build.
 - Hermes bytecode does not name its source map. They are matched by file name, and `validate` does not upload the map.
