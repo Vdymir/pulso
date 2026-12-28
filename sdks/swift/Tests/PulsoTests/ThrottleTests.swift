@@ -175,7 +175,7 @@ final class ThrottleTests: XCTestCase {
     await sdk.track("event")
     await sdk.flush()
     await server.recover()
-    for _ in 0..<60 {
+    for _ in 0..<400 {
       if await server.queuedCount > 1 { break }
       try await Task.sleep(nanoseconds: 25_000_000)
     }

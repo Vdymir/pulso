@@ -350,13 +350,16 @@ class DeliveryTest {
         val stop = worker.submit<() -> Unit> { sdk.monitorHangs(mainThread, { main.execute(it) }, { worker.execute(it) }, 100) }.get()
         val release = java.util.concurrent.CountDownLatch(1)
         main.execute { release.await() }
-        Thread.sleep(600)
+        fun hangs() =
+            worker.submit<List<JsonObject>> { sdk.recentErrors.filter { it["type"]?.jsonPrimitive?.content == "AppHang" } }.get()
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (hangs().isEmpty() && System.nanoTime() < deadline) Thread.sleep(10)
+        // Still blocked for more than two thresholds: the same hang is not reported again.
+        Thread.sleep(250)
         release.countDown()
-        Thread.sleep(200)
-        val hangs = worker.submit<List<JsonObject>> { sdk.recentErrors.filter { it["type"]?.jsonPrimitive?.content == "AppHang" } }.get()
-        assertEquals(1, hangs.size)
-        assertEquals(false, hangs[0].getValue("fatal").jsonPrimitive.boolean)
-        assertTrue("CountDownLatch.await" in hangs[0].getValue("stack").jsonPrimitive.content)
+        val hang = hangs().single()
+        assertEquals(false, hang.getValue("fatal").jsonPrimitive.boolean)
+        assertTrue("CountDownLatch.await" in hang.getValue("stack").jsonPrimitive.content)
         worker.submit { stop() }.get()
         main.shutdown()
         worker.shutdown()

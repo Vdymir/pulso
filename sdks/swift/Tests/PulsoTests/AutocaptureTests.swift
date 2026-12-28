@@ -124,11 +124,10 @@ final class AutocaptureTests: XCTestCase {
       await pulso.autocaptured(.screen(name))
     }
     let events = await recorded(pulso)
+    // Screens only: no lifecycle events.
     XCTAssertEqual(
       names(events),
       ["session_start:", "screen:HomeViewController", "screen:SettingsViewController", "screen:HomeViewController"])
-    // Screens only: no lifecycle events.
-    XCTAssertFalse(names(events).contains("track:app_opened"))
     // Signals go through the session in order until it stops.
     let active = await pulso.autocapture
     let session = try XCTUnwrap(active)

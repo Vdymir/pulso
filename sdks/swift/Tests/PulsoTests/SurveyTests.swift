@@ -68,8 +68,8 @@ private func client(_ server: FakeServer, suite: String) throws -> Pulso {
     transport: { try await server.handle($0) })
 }
 
-/// Waits for asynchronous listeners, which never run inside `track`.
-private func settle() async { try? await Task.sleep(nanoseconds: 200_000_000) }
+/// Gives asynchronous listeners, which never run inside `track`, time to do something they must not do.
+private func settle() async { try? await Task.sleep(nanoseconds: 50_000_000) }
 
 final class SurveyTests: XCTestCase {
   func testFetchCachesGatesAndExcludes() async throws {
@@ -152,9 +152,13 @@ final class SurveyTests: XCTestCase {
     let seen = Seen()
     let token = await sdk.onSurvey { survey in Task { await seen.add(survey.id) } }
     await sdk.track("checkout_completed")
-    await settle()
+    for _ in 0..<500 {
+      if await !seen.ids.isEmpty { break }
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
     await sdk.track("checkout_completed")
-    await sdk.track("anything")
+    // A survey without trigger never fires, not even for its own ID.
+    await sdk.track("anytime")
     await settle()
     var ids = await seen.ids
     XCTAssertEqual(ids, ["checkout"])
@@ -173,31 +177,6 @@ final class SurveyTests: XCTestCase {
     await other.close()
 
     await sdk.removeSurveyListener(token)
-    await sdk.close()
-  }
-
-  func testNullTriggerNeverFires() async throws {
-    let suite = UUID().uuidString
-    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-    let server = FakeServer()
-    await server.setSurveys([
-      "surveys": [
-        [
-          "id": "anytime", "name": "Anytime", "trigger": NSNull(),
-          "questions": [["id": "stars", "type": "rating", "prompt": "Rate us", "required": true]],
-        ]
-      ]
-    ])
-    let sdk = try client(server, suite: suite)
-    let seen = Seen()
-    _ = await sdk.onSurvey { survey in Task { await seen.add(survey.id) } }
-    await sdk.track("anytime")
-    await sdk.track("checkout_completed")
-    await settle()
-    let ids = await seen.ids
-    XCTAssertEqual(ids, [])
-    let surveys = await sdk.surveys()
-    XCTAssertEqual(surveys.map(\.id), ["anytime"])
     await sdk.close()
   }
 

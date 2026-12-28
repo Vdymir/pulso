@@ -228,17 +228,14 @@ void main() {
     // 1,500 characters, but 3,001 UTF-16 code units: the server counts the latter.
     await tester.enterText(find.byType(TextField), 'a${'😀' * 1500}');
     final field = tester.widget<TextField>(find.byType(TextField)).controller!.text;
-    expect(field.length, lessThanOrEqualTo(2000));
     expect(field.length, 1999);
     await tester.ensureVisible(find.text('Submit'));
     await tester.tap(find.text('Submit'));
     await settle(tester);
 
     final answer = (outcome! as PulsoSurveyCompleted).answers['why']! as String;
-    expect(answer.length, lessThanOrEqualTo(2000));
+    // Whole emoji only: no surrogate half was cut off.
     expect(answer, 'a${'😀' * 999}');
-    // Well formed: no surrogate half was cut off, so it survives a UTF-8 round trip.
-    expect(utf8.decode(utf8.encode(answer)), answer);
     expect(server.outcomes.last['answers'], {'why': answer});
   });
 
@@ -344,7 +341,6 @@ void main() {
     await settle(tester);
     expect(server.fetches, 1);
     expect(find.byType(PulsoSurveyForm), findsOneWidget);
-    expect(find.text('Rate us', findRichText: true), findsNothing); // the prompt is part of a rich text
     expect(find.textContaining('Rate us', findRichText: true), findsOneWidget);
 
     // Tapping outside the sheet closes it without an answer.

@@ -358,12 +358,16 @@ class PulsoTest {
         val stop = sdk.monitorHangs(mainThread, { main.execute(it) }, thresholdMs = 100)
         val release = java.util.concurrent.CountDownLatch(1)
         main.execute { blockCheckout(release) }
-        Thread.sleep(600)
+        fun hangs() =
+            sdk.recentErrors().get().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }.filter {
+                it.getString("type") == "AppHang"
+            }
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (hangs().isEmpty() && System.nanoTime() < deadline) Thread.sleep(10)
+        // Still blocked for more than two thresholds: the same hang is not reported again.
+        Thread.sleep(250)
         release.countDown()
-        Thread.sleep(300)
-        var hangs = sdk.recentErrors().get().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
-        assertEquals(1, hangs.count { it.getString("type") == "AppHang" })
-        val hang = hangs.first { it.getString("type") == "AppHang" }
+        val hang = hangs().single()
         assertFalse(hang.getBoolean("fatal"))
         assertTrue("blockCheckout" in hang.getString("stack"))
         assertTrue(hang.has("sessionId"))
@@ -375,8 +379,7 @@ class PulsoTest {
         blocked.countDown()
         sdk.configureConsent(crashes = true)
         Thread.sleep(200)
-        hangs = sdk.recentErrors().get().let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
-        assertEquals(0, hangs.count { it.getString("type") == "AppHang" })
+        assertEquals(emptyList(), hangs())
         stop()
         main.shutdown()
         sdk.close()

@@ -161,7 +161,8 @@ void main() {
     expect(seen, isEmpty);
     await settle();
     sdk.track('checkout_completed');
-    sdk.track('anything');
+    // A survey without trigger never fires, not even for its own ID.
+    sdk.track('anytime');
     await settle();
     expect(seen, ['checkout']);
     expect(server.count('/v1/surveys'), 1);
@@ -177,32 +178,6 @@ void main() {
     await settle();
     expect(blocked, isEmpty);
     other.close();
-  });
-
-  test('a survey without trigger never fires', () async {
-    SharedPreferences.setMockInitialValues({});
-    final server = FakeServer()
-      ..surveys = {
-        'surveys': [
-          {
-            'id': 'anytime',
-            'name': 'Anytime',
-            'trigger': null,
-            'questions': [
-              {'id': 'stars', 'type': 'rating', 'prompt': 'Rate us', 'required': true}
-            ]
-          }
-        ]
-      };
-    final sdk = await server.client();
-    final seen = <String>[];
-    sdk.onSurvey((survey) => seen.add(survey.id));
-    sdk.track('anytime');
-    sdk.track('checkout_completed');
-    await settle();
-    expect(seen, isEmpty);
-    expect((await sdk.surveys()).map((s) => s.id), ['anytime']);
-    sdk.close();
   });
 
   test('the outbox persists, retries and drops', () async {

@@ -98,7 +98,6 @@
       let why = survey.questions[4]
       // 1,500 emoji are 3,000 UTF-16 code units: only 1,000 fit.
       model.setText(String(repeating: "😀", count: 1500), why)
-      XCTAssertEqual(model.text(why).utf16.count, 2000)
       XCTAssertEqual(model.text(why), String(repeating: "😀", count: 1000))
       // An emoji that would cross the limit is dropped whole, never split into half a surrogate pair.
       model.setText("a" + String(repeating: "😀", count: 1000), why)
@@ -108,9 +107,7 @@
       model.setText(String(repeating: "b", count: 1995) + family, why)
       XCTAssertEqual(model.text(why), String(repeating: "b", count: 1995))
       model.setText(String(repeating: "b", count: 1989) + family, why)
-      XCTAssertEqual(model.text(why).utf16.count, 2000)
-      XCTAssertTrue(model.text(why).hasSuffix(family))
-      if case .text(let sent)? = model.answers["why"] { XCTAssertLessThanOrEqual(sent.utf16.count, 2000) }
+      XCTAssertEqual(model.answers["why"], .text(String(repeating: "b", count: 1989) + family))
     }
 
     func testRequiredQuestionsBlockSubmit() async throws {
@@ -271,7 +268,14 @@
       #if os(macOS)
         let host = NSHostingView(rootView: view.frame(width: 320, height: 640))
         host.layout()
-        XCTAssertGreaterThan(host.fittingSize.height, 0)
+        // Every type draws its input below the prompt.
+        func height(_ view: some View) -> CGFloat { NSHostingView(rootView: view.frame(width: 320)).fittingSize.height }
+        let model = PulsoSurveyModel(client: sdk, survey: survey)
+        for question in survey.questions {
+          XCTAssertGreaterThan(
+            height(PulsoSurveyQuestionView(model: model, question: question, labels: .spanish)),
+            height(Text(question.prompt)) + 10, "\(question.type)")
+        }
       #endif
     }
   }

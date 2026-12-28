@@ -128,7 +128,8 @@ class SurveysTest {
         sdk.track("checkout_completed")
         settle(sdk)
         sdk.track("checkout_completed")
-        sdk.track("anything")
+        // A survey without trigger never fires, not even for its own ID.
+        sdk.track("anytime")
         settle(sdk)
         assertEquals(listOf("checkout"), seen)
         assertEquals(1, server.count("/v1/surveys"))
@@ -144,25 +145,6 @@ class SurveysTest {
         settle(other)
         assertEquals(emptyList(), blocked)
         other.close()
-        dir.deleteRecursively()
-    }
-
-    @Test
-    fun nullTriggerNeverFires() {
-        val dir = Files.createTempDirectory("pulso").toFile()
-        val server = FakeServer()
-        server.surveys =
-            """{"surveys":[{"id":"anytime","name":"Anytime","trigger":null,"questions":[
-            {"id":"stars","type":"rating","prompt":"Rate us","required":true}]}]}"""
-        val sdk = client(server, dir)
-        val seen = CopyOnWriteArrayList<String>()
-        sdk.onSurvey { seen.add(it.id) }
-        sdk.track("anytime")
-        sdk.track("checkout_completed")
-        settle(sdk)
-        assertEquals(emptyList(), seen)
-        assertEquals(listOf("anytime"), sdk.surveys().get().map { it.id })
-        sdk.close()
         dir.deleteRecursively()
     }
 

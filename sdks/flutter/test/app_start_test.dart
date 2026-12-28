@@ -23,7 +23,11 @@ void main() {
           return http.Response('{"accepted":1,"rejected":0}', 200);
         }));
     sdk.markAppReady();
-    await pumpEventQueue(); // The plugin answers after create returns.
+    // The answer arrives after create returns. Without a plugin the engine itself sends it, which
+    // can take longer than any fixed number of event loop turns.
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .platformMessagesFinished;
+    await pumpEventQueue();
     await sdk.flush();
     sdk.close();
     return sent.where((e) => e['name'] == 'app.start').toList();

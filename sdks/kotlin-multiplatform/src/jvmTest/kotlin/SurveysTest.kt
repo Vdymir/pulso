@@ -128,7 +128,8 @@ class SurveysTest {
         assertEquals(listOf("checkout"), seen)
         // With fresh surveys it fires right after track, but only once.
         sdk.track("checkout_completed")
-        sdk.track("anything")
+        // A survey without trigger never fires, not even for its own ID.
+        sdk.track("anytime")
         sdk.flush()
         assertEquals(listOf("checkout"), seen)
         assertEquals(1, server.count("surveys"))
@@ -144,23 +145,6 @@ class SurveysTest {
         other.flush()
         assertEquals(emptyList(), blocked)
         other.close()
-    }
-
-    @Test
-    fun nullTriggerNeverFires() {
-        val server = FakeServer()
-        server.surveys =
-            """{"surveys":[{"id":"anytime","name":"Anytime","trigger":null,"questions":[
-            {"id":"stars","type":"rating","prompt":"Rate us","required":true}]}]}"""
-        val sdk = server.client()
-        val seen = mutableListOf<String>()
-        sdk.onSurvey { seen.add(it.id) }
-        assertEquals(listOf("anytime"), sdk.surveys().map { it.id })
-        sdk.track("anytime")
-        sdk.track("checkout_completed")
-        sdk.flush()
-        assertEquals(emptyList(), seen)
-        sdk.close()
     }
 
     @Test
