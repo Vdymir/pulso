@@ -4,12 +4,11 @@
 
 [English](README.md) · Español
 
+**Pulso es una alternativa gratis y de código abierto** a Google Analytics, Sentry, PostHog, Expo Observe y EAS Update. Con la [licencia MIT](LICENSE) solo pagas tu infraestructura.
+
+Mide uso e ingresos, investiga errores, prueba funciones y publica [actualizaciones OTA firmadas para Expo](docs/ota.es.md) desde tu servidor.
+
 [SDK por plataforma y eventos tipados](docs/platforms.es.md) · [Ejemplos](examples/README.md) · [Protocolo v1](protocol/README.md) · [Módulos](docs/modules.es.md) · [Simbolización nativa](docs/symbolication.es.md) · [ANR y bloqueos](docs/native-diagnostics.es.md) · [Cohortes](docs/cohorts.es.md) · [Experimentos](docs/experiments.es.md) · [Encuestas](docs/surveys.es.md) · [Ingresos y LTV](docs/revenue.es.md) · [Comprobación del plan de tracking](docs/tracking-plan.es.md)
-
-Plataforma propia para medir tus apps: **analítica, sesiones, rendimiento, errores, feature flags,
-feedback e ingresos (RevenueCat)**, con un panel que muestra lo que genera cada app.
-
-> Lo que no se mide no se puede mejorar.
 
 ![Portafolio de Pulso que compara ingresos netos, MRR, usuarios activos y sesiones sin crash de tres apps de demostración](docs/screenshots/01-portfolio.png)
 

@@ -6,6 +6,8 @@ head:
     content: "Run open source app analytics locally | Pulso"
 ---
 
+Pulso is free and open source (MIT). Try it locally or host it on your own server. To deliver [Expo OTA updates](/docs/reference/ota/), use a server reachable over HTTPS. You can publish updates without enabling analytics.
+
 Install Bun 1.5 or newer, then start an empty instance in a fresh checkout.
 
 ```sh

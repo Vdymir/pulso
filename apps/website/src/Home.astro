@@ -128,19 +128,22 @@ const inside: [string, string[]][] = [
     </header>
     <main id="content" tabindex="-1">
       <section class="wrap hero">
-        <h1>{t("One open source tool instead of four", "Cuatro herramientas en una, y open source")}</h1>
+        <div>
+          <p class="license">{t("Free and open source", "Gratis y de código abierto")} · MIT</p>
+          <h1>{t("App analytics, crashes and Expo updates", "Analítica, errores y actualizaciones de Expo")}</h1>
+        </div>
         <div>
           <p>
             {
               t(
-                "The alternative to Google Analytics, Sentry, PostHog and Expo Observe, built for solo devs. Every app you ship, on one timeline, on your own server.",
-                "La alternativa a Google Analytics, Sentry, PostHog y Expo Observe, hecha para solo devs. Todas tus apps en una línea de tiempo y en tu propio servidor.",
+                "A self-hosted alternative to Google Analytics, Sentry, PostHog, Expo Observe and EAS Update. Track usage, fix crashes and ship signed Expo updates from your own server.",
+                "Una alternativa a Google Analytics, Sentry, PostHog, Expo Observe y EAS Update. Mide el uso, investiga errores y publica actualizaciones firmadas para Expo desde tu servidor.",
               )
             }
           </p>
           <p class="cta">
             <a class="button primary" href={docs}>{start}</a>
-            <a class="button" href={docs + "reference/integrations/"}>{t("Read the docs", "Leer las guías")}</a>
+            <a class="button" href="#compare">{t("Compare tools", "Comparar herramientas")}</a>
           </p>
         </div>
       </section>

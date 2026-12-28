@@ -6,12 +6,12 @@ import { screenshot } from "./social";
 const { es, repo, docs } = Astro.props;
 const t = (en: string, spanish: string) => (es ? spanish : en);
 const title = t(
-  "Pulso: open source app analytics and crash reporting for solo devs",
-  "Pulso: analítica y errores open source para solo devs",
+  "Pulso: free, open source app analytics, crashes and Expo updates",
+  "Pulso: analítica, errores y OTA para Expo gratis y de código abierto",
 );
 const description = t(
-  "The open source alternative to Google Analytics, Sentry, PostHog and Expo Observe. Usage, crashes, speed and revenue on your own server.",
-  "La alternativa open source a Google Analytics, Sentry, PostHog y Expo Observe. Uso, errores, velocidad e ingresos en tu propio servidor.",
+  "A free, open source alternative to Google Analytics, Sentry, PostHog, Expo Observe and EAS Update. Run Pulso on your own server.",
+  "Una alternativa gratis y de código abierto a Google Analytics, Sentry, PostHog, Expo Observe y EAS Update. Instala Pulso en tu servidor.",
 );
 const home = new URL("/", Astro.site);
 const spanish = new URL("/es/", Astro.site);

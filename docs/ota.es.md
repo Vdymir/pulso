@@ -2,7 +2,9 @@
 
 [English](ota.md) · Español
 
-Publica cambios de JavaScript y de recursos en tus apps de Expo ya instaladas desde tu propio servidor Pulso, sin pasar por la revisión de las tiendas. Las apps usan la biblioteca oficial [`expo-updates`](https://docs.expo.dev/versions/latest/sdk/updates/) sin cambios, y Pulso implementa la parte del servidor de su [protocolo](../protocol/ota.md). Tu máquina o tu CI firma cada actualización, y las apps rechazan lo que tu clave no firmó, aunque alguien tome el control del servidor.
+Pulso es una alternativa de código abierto a EAS Update para distribuir JavaScript y recursos desde tu servidor. Tú gestionas el alojamiento, el tráfico y las claves de firma.
+
+Las apps usan la biblioteca oficial [`expo-updates`](https://docs.expo.dev/versions/latest/sdk/updates/) sin cambios, y Pulso implementa la parte del servidor de su [protocolo](../protocol/ota.md). Tu máquina o tu CI firma cada actualización, y las apps rechazan lo que tu clave no firmó, aunque alguien tome el control del servidor.
 
 Las actualizaciones son independientes del resto de Pulso. Funcionan sin el SDK de Pulso, no dependen del consentimiento de analítica porque no recogen nada, y están desactivadas hasta que las activas en una app.
 

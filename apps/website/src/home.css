@@ -199,6 +199,11 @@ h1 {
   font-size: 18px;
   line-height: 28px;
 }
+.hero .license {
+  margin-bottom: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
 .hero .cta {
   display: flex;
   flex-wrap: wrap;

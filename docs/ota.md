@@ -2,7 +2,9 @@
 
 English · [Español](ota.es.md)
 
-Publish JavaScript and asset changes to your installed Expo apps from your own Pulso server, without a store review. Apps use the stock [`expo-updates`](https://docs.expo.dev/versions/latest/sdk/updates/) library, and Pulso implements the server side of its [protocol](../protocol/ota.md). Your machine or CI signs every update, and apps reject what your key did not sign, even if someone takes over the server.
+Pulso is an open source alternative to EAS Update for delivering JavaScript and assets from your own server. You manage hosting, bandwidth and signing keys.
+
+Apps use the stock [`expo-updates`](https://docs.expo.dev/versions/latest/sdk/updates/) library, and Pulso implements the server side of its [protocol](../protocol/ota.md). Your machine or CI signs every update, and apps reject what your key did not sign, even if someone takes over the server.
 
 Updates are independent of the rest of Pulso. They work without the Pulso SDK, ignore analytics consent because they collect nothing, and are off until you enable them for an app.
 

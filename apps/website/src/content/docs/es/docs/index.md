@@ -6,6 +6,8 @@ head:
     content: "Analítica open source en tu equipo | Pulso"
 ---
 
+Pulso es gratis y de código abierto (MIT). Puedes probarlo en tu equipo o alojarlo en tu servidor. Para distribuir [actualizaciones OTA de Expo](/es/docs/reference/ota/) necesitas un servidor accesible por HTTPS. Puedes publicar sin activar la analítica.
+
 Instala Bun 1.5 o posterior y arranca una instancia vacía en una copia nueva del repositorio.
 
 ```sh

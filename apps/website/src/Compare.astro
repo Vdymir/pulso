@@ -35,6 +35,11 @@ const tools = [
     ),
     keep: t("You need frame rates, battery and thermal state, or tvOS", "Necesitas fotogramas por segundo, batería y temperatura, o tvOS"),
   },
+  {
+    name: "EAS Update",
+    pulso: t("Signed Expo updates by channel and runtime, with rollback", "Actualizaciones firmadas para Expo por canal y runtime, con opción de volver a una versión anterior"),
+    keep: t("You want Expo to host and deliver your updates", "Prefieres que Expo aloje y distribuya tus actualizaciones"),
+  },
 ];
 const memory: [string, number, string, string?][] = [
   ["Pulso", 0.15, t("150 MB measured with the demo open", "150 MB medidos con la demo abierta")],
@@ -49,11 +54,11 @@ const memory: [string, number, string, string?][] = [
   title={t("What it replaces, and what it doesn’t", "Qué sustituye y qué no")}
   text={[
     t(
-      "Pulso covers what a solo dev opens those four tools for. It does not copy every feature, so check the last column before you switch.",
-      "Pulso cubre aquello para lo que un solo dev abre esas cuatro herramientas. No copia todas sus funciones: mira la última columna antes de cambiarte.",
+      "Pulso is free under the MIT license. You cover hosting, storage and bandwidth. Compare the features you use before switching.",
+      "Pulso es gratis bajo la licencia MIT. Tú cubres el alojamiento, el almacenamiento y el tráfico. Compara las funciones que usas antes de cambiarte.",
     ),
   ]}
-  link={{ label: t("See everything it records", "Ver todo lo que registra"), href: docs + "reference/sdk/" }}
+  link={{ label: t("Set up Expo updates", "Configurar actualizaciones de Expo"), href: docs + "reference/ota/" }}
 >
   <table class="versus" role="table">
     <thead role="rowgroup">

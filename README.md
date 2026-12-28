@@ -4,9 +4,13 @@
 
 English · [Español](README.es.md)
 
+**Pulso is a free, open source alternative** to Google Analytics, Sentry, PostHog, Expo Observe and EAS Update. Pulso is [MIT licensed](LICENSE). You pay for your own infrastructure.
+
+Track usage and revenue, investigate crashes, run experiments and ship [signed Expo updates](docs/ota.md) from your own server.
+
 [Platform SDKs and typed events](docs/platforms.md) · [Samples](examples/README.md) · [Protocol v1](protocol/README.md)
 
-Pulso is a self-hosted analytics platform for web, React Native, Expo, Node.js, Swift, Android and Flutter apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
+Pulso supports web, React Native, Expo, Node.js, Swift, Android and Flutter apps. Compare the revenue and health of your apps in one dashboard, then investigate individual releases, funnels and errors.
 
 Build [saved reports](docs/reports.md) with your own metrics, date ranges and filters.
 
