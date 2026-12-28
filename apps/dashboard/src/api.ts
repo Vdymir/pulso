@@ -1,5 +1,6 @@
 import { tr } from "./locale.ts";
 import type { Principal } from "./api/access.ts";
+import { changesData, forgetReports } from "./report-cache.ts";
 
 export type * from "./api/access.ts";
 export type * from "./api/admin.ts";
@@ -132,6 +133,17 @@ const messages: Record<string, string> = {
  * /api/auth/ calls report it to their caller instead (wrong password, expired invite, signed out).
  */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (!changesData(init.method ?? "GET", path)) return send<T>(path, init);
+  // Before and after: a report read while the server writes may already be out of date.
+  forgetReports();
+  try {
+    return await send<T>(path, init);
+  } finally {
+    forgetReports();
+  }
+}
+
+async function send<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(path, {
     method: init.method ?? "GET",
     credentials: "same-origin",
@@ -151,6 +163,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 const failure = (path: string, res: Response, data: { error?: string; message?: string } | null): ApiError => {
   const raw = data?.error ?? data?.message ?? `HTTP ${res.status}`;
   const message = Object.hasOwn(messages, raw) ? (messages[raw] as string) : raw;
+  // The session ended, or this person can no longer see something: what they saw before must not come back.
+  if ([401, 403, 404].includes(res.status)) forgetReports();
   if (res.status === 401) {
     if (!path.startsWith("/api/auth/")) for (const l of listeners) l();
     return new UnauthorizedError(message, 401);

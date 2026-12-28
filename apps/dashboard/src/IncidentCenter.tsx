@@ -55,7 +55,7 @@ export function IncidentCenter({ days, first, id }: { days: number; first: Extra
   const start = filter === "all" && page === 0;
   const own = useApi<IncidentPage>(start && !first.failed ? null : incidentsPath(days, filter, page));
   const data = start && first.data ? first.data : own.data;
-  const waiting = start && !first.failed ? !first.settled : own.loading;
+  const waiting = start && !first.failed ? !first.settled || first.stale : own.loading;
   const error = start && !first.failed ? null : own.error;
   const choose = (value: string) => {
     setFilter(value);

@@ -82,6 +82,8 @@ En una copia del repositorio, `docker compose up -d --build` compila la imagen e
 
 Configura HTTPS delante del puerto 4318. Entra al panel con el token de administración y después invita a tu equipo como se explica más abajo. Crea una app y verifica que la URL del webhook use tu dominio público. El SDK solo necesita la clave pública de la app.
 
+La imagen ya incluye el panel comprimido con Brotli y gzip, y define sus cabeceras de caché. El proxy solo tiene que dejar pasar `Accept-Encoding`, `Cache-Control` y `Vary`.
+
 ## Salud y estado del sistema
 
 `GET /health` no necesita credenciales. Lee la base de datos y responde 200 `{"ok":true}`, o 503 `{"ok":false}` si la lectura falla, así que puedes apuntar ahí tu balanceador o monitor de disponibilidad. La imagen incluye un `HEALTHCHECK` que la consulta cada 30 segundos, y `docker compose ps` muestra el resultado. Docker no reinicia por sí solo un contenedor no saludable.

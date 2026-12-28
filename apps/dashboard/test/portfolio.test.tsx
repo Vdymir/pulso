@@ -5,10 +5,12 @@ import type { Module, Portfolio as PortfolioData, Principal } from "../src/api.t
 import type { PortfolioIncident } from "../src/attention.ts";
 import "../src/AppView.tsx";
 import { Portfolio, roundUp } from "../src/Portfolio.tsx";
+import { forgetReports } from "../src/report-cache.ts";
 import { AccessProvider } from "../src/session.tsx";
 
 afterEach(() => {
   cleanup();
+  forgetReports();
   vi.unstubAllGlobals();
   localStorage.clear();
 });

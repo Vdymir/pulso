@@ -2,10 +2,12 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import type { AppInfo, Module, Overview } from "../src/api.ts";
+import { forgetReports } from "../src/report-cache.ts";
 import { OverviewTab } from "../src/tabs/Overview.tsx";
 
 afterEach(() => {
   cleanup();
+  forgetReports();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -136,6 +138,7 @@ describe("follows the modules of the app", () => {
     expect(await screen.findByRole("heading", { name: "What this app uses" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("#/apps/demo/performance");
     cleanup();
+    forgetReports();
     // Flags are read and never send anything.
     serveAll();
     show("flags");
@@ -150,6 +153,7 @@ describe("follows the modules of the app", () => {
     expect(screen.getByRole("heading", { name: "Send a test error" })).toBeTruthy();
     expect(screen.queryByText("Connect RevenueCat")).toBeNull();
     cleanup();
+    forgetReports();
     show("revenue");
     expect(await screen.findByRole("heading", { name: "Connect RevenueCat" })).toBeTruthy();
     expect(screen.queryByText(/pk_demo/)).toBeNull();

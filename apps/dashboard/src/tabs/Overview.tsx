@@ -184,24 +184,26 @@ const Loaded = ({ app, data, loading }: { app: TabProps["app"]; data: Overview; 
       : []),
   ];
   const dates = data.daily.map((d) => d.day);
+  const needs = attention(
+    {
+      issues: issues.data,
+      payers: purchases ? payers.data : "unused",
+      releases: errors ? releases.data : null,
+      revenue: revenue.data?.kpis,
+      alerts: alerts.data?.rules,
+    },
+    app,
+    days,
+  );
 
   const dailyFile = { rows: data.daily, range };
 
   return (
     <div className={`stack${loading ? " loading" : ""}`}>
       <Attention
-        items={attention(
-          {
-            issues: issues.data,
-            payers: purchases ? payers.data : "unused",
-            releases: errors ? releases.data : null,
-            revenue: revenue.data?.kpis,
-            alerts: alerts.data?.rules,
-          },
-          app,
-          days,
-        )}
-        pending={sources.some((s) => !s.settled) || !first}
+        items={needs}
+        // Only new answers can say that nothing needs attention.
+        pending={sources.some((s) => !s.settled || (s.stale && needs.length === 0)) || !first}
         incomplete={sources.some((s) => s.failed)}
         tools={errors && <a href={link("errors")}>{tr("See all issues", "Ver todas las incidencias")}</a>}
       />
