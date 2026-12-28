@@ -10,7 +10,7 @@ Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app 
 
   | Command                                                         | Credential                                                                                                    |
   | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-  | `plan check`                                                    | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                                          |
+  | `plan check`, `checkout prepare`                                | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                                          |
   | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
   | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
 
@@ -80,7 +80,7 @@ pulso init
 
 ## Commands
 
-Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag, a missing value (`--endpoint` with nothing after it) or a value given to a switch (`--test=yes`) prints a one-line error naming the flag to stderr, followed by that command's usage, and exits with code 1.
+Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, or `pulso <command> --help` for one command. Each exits with code 0. An unknown command prints the usage and exits with code 1. An unknown flag, a missing value or a value given to a switch (`--test=yes`) prints an error naming the flag and the usage to stderr, and exits with code 1.
 
 ### Global flags
 
@@ -124,7 +124,7 @@ Uploads one flat v3 JavaScript source map to `PUT /api/apps/:appId/maps`, so err
 | `--file NAME`         | Yes      | Bundle file name exactly as it appears in stack traces, without a path, for example `main.jsbundle`. |
 | `--map PATH`          | Yes      | Local path to the source map JSON. Compose Hermes maps before uploading.                             |
 
-The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`. With `--dry-run` it reads and parses the map and prints `Would upload <map> for <file> (<platform> <release>)` without sending it.
+The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`. With `--dry-run` it only parses the map.
 
 ### `pulso upload-mapping`
 
@@ -148,7 +148,7 @@ Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS a
 | `--app ID`    | Yes      | App ID from the dashboard.                                                                                              |
 | `--file PATH` | Yes      | A `.dSYM` bundle, a folder that directly contains `.dSYM` bundles (such as `MyApp.xcarchive/dSYMs`), or one DWARF file. |
 
-The CLI uploads every file under each bundle's `Contents/Resources/DWARF`, one request per file, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. The server splits universal files by architecture, and re-uploading the same UUID replaces that slice. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. With `--dry-run` it prints `Would upload <path>` per DWARF file without sending anything.
+The CLI uploads every file under each bundle's `Contents/Resources/DWARF`, one request per file, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. The server splits universal files by architecture, and re-uploading the same UUID replaces that slice. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. With `--dry-run` it only prints what it would upload.
 
 ### `pulso upload-symbols`
 
@@ -169,6 +169,10 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 `validate` checks an export, `artifact` prints its ID and [`promote`](https://github.com/Vdymir/pulso/blob/main/docs/ota-promote.md) takes a validated one to another channel.
 
+### `pulso checkout`
+
+`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust, and runs nothing of it. `verify` compares it with the commit and `remove` deletes it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
+
 ### Environment variables
 
 | Variable            | Description                                                                                               |
@@ -178,7 +182,7 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), and `checkout` adds `2` (refused or changed). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -209,7 +213,6 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 
 - [Pulso repository and quick start](https://github.com/Vdymir/pulso#readme)
 - [JavaScript integrations, Expo and source maps](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)
-- [Native symbolication (R8 mappings, dSYMs and ELF symbols)](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.md)
 - [ANRs, hangs and native stacks](https://github.com/Vdymir/pulso/blob/main/docs/native-diagnostics.md)
 - [JavaScript SDK reference](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md)
 - [Team access and API tokens](https://github.com/Vdymir/pulso/blob/main/apps/website/src/content/docs/docs/deploy.md#team-access)

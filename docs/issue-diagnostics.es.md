@@ -50,7 +50,7 @@ En una cronología, `link` distingue lo que la app envió dentro del error (`rep
 }
 ```
 
-Una petición que falla justo antes del error es una pista, no la causa. El agente solo lee: no puede cambiar la incidencia, y Pulso no abre tu repositorio.
+Una petición que falla justo antes del error es una pista, no la causa. El agente solo lee: no puede cambiar la incidencia, y Pulso no abre tu repositorio. Para tener en tu máquina el código exacto de esa versión, usa [`pulso checkout`](issue-checkout.es.md).
 
 ## Qué contiene
 

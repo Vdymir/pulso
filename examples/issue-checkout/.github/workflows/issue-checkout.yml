@@ -1,0 +1,58 @@
+# Checks out the exact code that an issue of Pulso ran on. It never installs, builds or runs that code.
+# Guide: https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md
+#
+# Before using it:
+# - Set PULSO_ENDPOINT and PULSO_APP below.
+# - Add the secret PULSO_API_TOKEN, an API token with only the `read` scope, limited to this app.
+# - Register your releases with their `repository`, which must be the one of this workflow.
+name: Check out the code of an issue
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue ID
+        required: true
+      occurrence:
+        description: Occurrence ID. The latest one by default
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  PULSO_ENDPOINT: https://example.invalid
+  PULSO_APP: APP_ID
+
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    steps:
+      # The clone that is trusted. The commit of the issue must be in its history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - name: Prepare
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          # As variables, so nobody can write commands in them.
+          ISSUE: ${{ inputs.issue }}
+          OCCURRENCE: ${{ inputs.occurrence }}
+        run: |
+          npx @vdymirlabs/pulso-cli checkout prepare --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --issue "$ISSUE" ${OCCURRENCE:+--occurrence "$OCCURRENCE"} \
+            --repository "$GITHUB_WORKSPACE" --dir "$RUNNER_TEMP/issue"
+      # Your steps go here, with `working-directory: ${{ runner.temp }}/issue/source`. They run code of that commit, so
+      # do not give them PULSO_API_TOKEN or any other secret.
+      - name: Check that the code is still the one of the commit
+        run: npx @vdymirlabs/pulso-cli checkout verify --dir "$RUNNER_TEMP/issue"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with: { name: issue-checkout, path: "${{ runner.temp }}/issue/pulso-checkout.json", if-no-files-found: ignore }
+      - name: Delete it
+        if: ${{ always() }}
+        run: |
+          if [ -d "$RUNNER_TEMP/issue" ]; then
+            npx @vdymirlabs/pulso-cli checkout remove --dir "$RUNNER_TEMP/issue" --force
+          fi

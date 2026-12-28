@@ -50,7 +50,7 @@ In a timeline, `link` tells apart what the app sent inside the error (`reported`
 }
 ```
 
-A failed request right before the error is a clue, not the cause. The agent only reads: it cannot change the issue, and Pulso does not open your repository.
+A failed request right before the error is a clue, not the cause. The agent only reads: it cannot change the issue, and Pulso does not open your repository. To get the exact code of that release on your machine, use [`pulso checkout`](issue-checkout.md).
 
 ## What it has
 

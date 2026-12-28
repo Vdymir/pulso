@@ -101,6 +101,14 @@ const sources = {
       "Descarga un paquete JSON con la traza, los pasos previos, la versión, el commit y el impacto de un error de tu app, sin datos personales.",
     ],
   },
+  "issue-checkout": {
+    files: ["docs/issue-checkout.md", "docs/issue-checkout.es.md"],
+    titles: ["Check out the exact code of an app error", "Obtén el código exacto de un error de tu app"],
+    descriptions: [
+      "Copy the exact commit that an app error ran on to a disposable folder, on your machine or in CI, without running any of its code.",
+      "Copia el commit exacto que ejecutaba un error de tu app a una carpeta desechable, en tu máquina o en CI, sin ejecutar su código.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

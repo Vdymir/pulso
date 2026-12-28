@@ -3,6 +3,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, s
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
+import { checkCheckout, checkout, checkoutUsage, isLocalCheckout } from "./checkout.js";
 import { init } from "./init.js";
 import { checkOta, isLocalOta, ota, otaUsage } from "./ota.js";
 
@@ -47,6 +48,10 @@ const OPTIONS = {
   pause: { type: "boolean" },
   resume: { type: "boolean" },
   cancel: { type: "boolean" },
+  repository: { type: "string" },
+  issue: { type: "string" },
+  occurrence: { type: "string" },
+  force: { type: "boolean" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -94,6 +99,7 @@ const USAGE = {
   "upload-dsym": "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM",
   "upload-symbols": "pulso upload-symbols --endpoint URL --app ID --file build/symbols",
   ota: otaUsage(tr),
+  checkout: checkoutUsage(tr),
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -166,7 +172,9 @@ try {
   )
     throw Error(USAGE.plan);
   if (command === "ota") checkOta(positionals, values, tr);
-  const endpoint = command === "ota" && isLocalOta(positionals) ? null : await readEndpoint();
+  if (command === "checkout") checkCheckout(positionals, values, tr);
+  const isLocal = (command === "ota" && isLocalOta(positionals)) || (command === "checkout" && isLocalCheckout(positionals));
+  const endpoint = isLocal ? null : await readEndpoint();
   if (command === "plan") {
     const token = process.env.PULSO_API_TOKEN?.trim();
     if (!token) throw Error(USAGE.plan);
@@ -210,6 +218,8 @@ try {
     if (values.strict && counts.some((n) => n > 0)) process.exitCode = 2;
   } else if (command === "ota") {
     await ota({ positionals, values, endpoint, tr });
+  } else if (command === "checkout") {
+    await checkout({ positionals, values, endpoint, tr });
   } else if (UPLOADS.includes(positionals[0])) {
     const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.
@@ -365,7 +375,7 @@ try {
   }
 } catch (error) {
   console.error(error.message);
-  process.exitCode = 1;
+  process.exitCode = error.exitCode ?? 1;
 } finally {
   rl.close();
 }
