@@ -93,6 +93,14 @@ const sources = {
       "Permite que Pulso pause una distribución OTA de Expo si se demuestra que va peor, con una aprobación revocable, y aprueba en CI lo demás.",
     ],
   },
+  "issue-diagnostics": {
+    files: ["docs/issue-diagnostics.md", "docs/issue-diagnostics.es.md"],
+    titles: ["Export an app error for debugging", "Exporta un error de tu app para depurarlo"],
+    descriptions: [
+      "Download a JSON package with the stack, breadcrumbs, release, commit, requests and impact of an app error, without personal data.",
+      "Descarga un paquete JSON con la traza, los pasos previos, la versión, el commit y el impacto de un error de tu app, sin datos personales.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

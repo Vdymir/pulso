@@ -251,6 +251,22 @@ it("says when the status could not change, and keeps the page", async () => {
   expect(screen.getByRole("heading", { name: "RangeError" })).toBeTruthy();
 });
 
+it("downloads the diagnostic with only read access, and says when it fails", async () => {
+  const calls = serve({ i1: detail, diagnostic: { version: 1 } });
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+  const view = render(<ErrorsTab app={app} days={2} sub={["i1"]} reloadApp={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Download diagnostic (JSON)" }));
+  expect(await screen.findByText(/Check the file before you share it/)).toBeTruthy();
+  expect(calls.at(-1)).toMatchObject({ path: "/api/apps/demo/issues/i1/diagnostic", method: "GET" });
+  view.unmount();
+
+  serve({ i1: detail });
+  render(<ErrorsTab app={app} days={2} sub={["i1"]} reloadApp={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Download diagnostic (JSON)" }));
+  expect(await screen.findByText(/The diagnostic could not be downloaded: nope/)).toBeTruthy();
+  expect(screen.queryByText(/Check the file before you share it/)).toBeNull();
+});
+
 it("hides the actions from people who can only read", async () => {
   serve({ i1: detail });
   render(<ErrorsTab app={app} days={2} sub={["i1"]} reloadApp={() => {}} />);

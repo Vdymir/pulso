@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { canAccessApp, type Permission, type Principal, SESSION_COOKIE } from "../access.ts";
 import { pseudonym } from "../audit.ts";
+import { json as toJson } from "../db.ts";
 import type { HeavyRequest, HeavyResponse } from "../queries.ts";
 import type { AppRow, Services } from "../services.ts";
 import { BodyTooLarge, type Ctx, decodeJson, type Handler, json, type Response } from "./http.ts";
@@ -93,6 +94,11 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
        * database, and gets no headers, client address or audit details.
        */
       heavy?: boolean;
+      /**
+       * Runs in the server before the handler of a `heavy` route, for what a query worker cannot do, such as running a
+       * tool or writing a cache. The handler gets its answer as the body, in place of whatever the client sent.
+       */
+      prepare?: (c: Ctx) => Effect.Effect<unknown>;
       /** Runs to the end, audit entry included, when the client disconnects. Otherwise it stops at its next pause. */
       finishes?: boolean;
     } = {},
@@ -149,8 +155,13 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
         ),
         Effect.cached,
       );
-      const read = yield* bytes;
-      const ctx = createContext({ url, params, principal, remote, header, bytes: read });
+      const sent = yield* bytes;
+      const from = { url, params, principal, remote, header };
+      const { prepare } = options;
+      const read = prepare
+        ? Effect.succeed(new TextEncoder().encode(toJson(yield* prepare(createContext({ ...from, bytes: sent }))) ?? "null"))
+        : sent;
+      const ctx = createContext({ ...from, bytes: read });
       const { queries } = config;
       const result =
         options.heavy && queries

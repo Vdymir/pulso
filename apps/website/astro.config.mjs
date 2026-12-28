@@ -39,6 +39,7 @@ export default defineConfig({
             "docs/reference/release-comparison",
             "docs/reference/release-recommendations",
             "docs/reference/ota-policies",
+            "docs/reference/issue-diagnostics",
           ],
         },
         {

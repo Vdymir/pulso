@@ -290,6 +290,8 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         `Marked issue ${target} as ${word(ISSUE_STATUS, d.status)}`,
         `Marcó la incidencia ${target} como ${word(ISSUE_STATUS, d.status)}`,
       );
+    case "issue.export":
+      return tr(`Downloaded the diagnostic of issue ${target}`, `Descargó el diagnóstico de la incidencia ${target}`);
     case "feedback.update":
       return tr(
         `Marked feedback ${target} as ${word(FEEDBACK_STATUS, d.status)}`,

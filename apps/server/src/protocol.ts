@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
+import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
 import { otaPolicySchema } from "./ota-policy-schemas.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
@@ -52,6 +53,8 @@ export const contracts = {
   releaseRecommendation: releaseRecommendationSchema,
   recommendationSettings: recommendationSettingsSchema,
   externalIncident: externalIncidentSchema,
+  /** What the admin route GET /api/apps/:appId/issues/:issueId/diagnostic answers, to be read outside Pulso. */
+  issueDiagnostic: issueDiagnosticSchema,
 };
 
 export const schemas = Object.fromEntries(

@@ -68,6 +68,8 @@ describe("query workers", () => {
       [`${app}/retention`],
       [`${app}/payer-alerts`],
       [`${app}/issues?status=open`],
+      [`${app}/issues/${value("SELECT id FROM issues WHERE app_id = ? ORDER BY count DESC")}/diagnostic`],
+      [`${app}/issues/missing/diagnostic`],
       [`${app}/performance`],
       [`${app}/attribution`],
       [`${app}/attribution?by=nothing`],
@@ -103,7 +105,7 @@ describe("query workers", () => {
       const init = body ? { method: "POST", headers: auth, body: JSON.stringify(body) } : { headers: auth };
       const response = await server.request(path, init);
       // When the report was made is the only thing that may differ.
-      const text = (await response.text()).replace(/"(computedAt|exportedAt)":[^,}]+/g, "");
+      const text = (await response.text()).replace(/"(computedAt|exportedAt|generatedAt|deleteAfter)":[^,}]+/g, "");
       const headers = Object.fromEntries(response.headers);
       return { path, status: response.status, headers, text };
     };

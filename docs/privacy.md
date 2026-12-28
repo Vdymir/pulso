@@ -117,7 +117,7 @@ curl -fsS -X DELETE "$PULSO_URL/api/apps/$APP_ID/users/$USER_ID" \
 
 The export includes the user's anonymous activity before sign-in. Feedback screenshots appear as `has_screenshot` instead of the image. An unknown user ID returns an export with empty lists, so check the ID if the file is empty. HTTP 403 means the token lacks the `manage` scope, and HTTP 404 means an unknown app or one outside the token's apps.
 
-Erasure removes the user's events, sessions, errors, performance samples, feedback, survey responses, profile, anonymous ID links and local revenue, and recalculates the affected issues. It doesn't reach backups, personal data inside free text of other records, data on the device or data in RevenueCat. If the app keeps sending events for that user, Pulso creates a new profile, so stop tracking them in the app too. To erase their data in RevenueCat, use RevenueCat's own deletion tools.
+Erasure removes the user's events, sessions, errors, performance samples, feedback, survey responses, profile, anonymous ID links and local revenue, and recalculates the affected issues. It doesn't reach backups, [issue diagnostics](issue-diagnostics.md) that someone downloaded, personal data inside free text of other records, data on the device or data in RevenueCat. If the app keeps sending events for that user, Pulso creates a new profile, so stop tracking them in the app too. To erase their data in RevenueCat, use RevenueCat's own deletion tools.
 
 The same settings are available through the API. Reading them needs the `read` scope. Saving needs `manage`, takes the full object and returns how many rows were deleted right away:
 

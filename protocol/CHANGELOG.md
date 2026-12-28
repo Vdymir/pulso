@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.13.0
+
+Added issue diagnostics ([issue-diagnostic.md](issue-diagnostic.md)): the read-only admin route `GET /api/apps/:appId/issues/:issueId/diagnostic`, a versioned JSON document to investigate an issue outside Pulso. It keeps recorded facts, inferences and confirmed reproductions apart, marks telemetry as untrusted, takes only known fields and cleans their text again. New schema: `issueDiagnostic.json`, the first one that describes an answer instead of a request. No SDK or wire change: clients never call this route.
+
 ## 1.12.0
 
 Added rollout policies ([ota-policies.md](ota-policies.md)): admin routes to approve and revoke automatic pauses of the gradual rollouts of a channel, and to read what Pulso decided after each check. Every channel is manual until somebody approves it, so nothing changes by default. A policy can only pause, once for each update, and never publishes or signs anything. New schema: `otaPolicy.json`. No SDK or wire change: clients never call these routes.

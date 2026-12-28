@@ -15,6 +15,7 @@ import { type Channel, Recorder } from "../../recorder.tsx";
 import { Facts, Loading, type Reading, Readings, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
 import type { ReleaseHealth } from "../Releases.tsx";
+import { Diagnostic } from "./Diagnostic.tsx";
 import { DAY, Failed, STATUS, WhoCounts } from "./who.tsx";
 import { isList, place } from "./Issues.tsx";
 import { StackTrace } from "./StackTrace.tsx";
@@ -453,6 +454,7 @@ const Loaded = ({
           <DataTable rows={data.releases} columns={releaseColumns} limit={10} />
         </Section>
       )}
+      <Diagnostic appId={app.id} issueId={issue.id} days={days} />
     </div>
   );
 };

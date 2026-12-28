@@ -11,6 +11,7 @@ import type { FlagDef } from "./flags.ts";
 import { sdkHealth } from "./health.ts";
 import { createIngestLimits } from "./ingest-limits.ts";
 import { createIngest } from "./ingest.ts";
+import { createIssueDiagnostics } from "./issue-diagnostic.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
@@ -68,6 +69,7 @@ export const createServices = (db: DB, config: Config) => {
     ...(config.symbolCacheDir ? { cacheDir: config.symbolCacheDir } : {}),
     now,
   });
+  const issueDiagnostics = createIssueDiagnostics(db, { privacy, symbols, now });
   const releaseHealth = createReleaseHealth(db);
   const releaseComparison = createReleaseComparison(db, now);
   const releaseRecommendations = createReleaseRecommendations(db, { comparison: releaseComparison, otaDir: config.otaDir, now });
@@ -128,6 +130,7 @@ export const createServices = (db: DB, config: Config) => {
     digests,
     explore,
     symbols,
+    issueDiagnostics,
     releaseHealth,
     releaseComparison,
     releaseRecommendations,
