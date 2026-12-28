@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "bun:test";
+import { afterEach, beforeEach, expect, it, setSystemTime } from "bun:test";
 import { createApp } from "../src/app.ts";
 import { type DB, openDb } from "../src/db.ts";
 import { MODULES } from "../src/modules.ts";
@@ -18,8 +18,14 @@ const admin = async (path: string, method = "GET", body?: unknown) => {
 };
 
 beforeEach(() => {
+  // Ingest and the report periods read the system clock, not `now`.
+  setSystemTime(NOW);
   db = openDb(":memory:");
   app = createApp(db, { adminToken: ADMIN, publicUrl: "https://example.invalid", now: () => NOW });
+});
+
+afterEach(() => {
+  setSystemTime();
 });
 
 it("gives an app every module unless it chooses, also those of older databases", async () => {

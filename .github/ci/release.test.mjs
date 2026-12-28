@@ -30,9 +30,7 @@ const tarball = (files, manifest = {}) => {
   return dir;
 };
 
-test("a clean package passes", () => expect(auditPackage(tarball({}), "@vdymirlabs/pulso-react")).toEqual([]));
-
-test("placeholders in docs are not secrets", () =>
+test("a clean package with documented placeholders passes", () =>
   expect(
     auditPackage(tarball({ "index.js": "// PULSO_API_TOKEN=pat_… publicKey: 'pk_demo'" }), "@vdymirlabs/pulso-react"),
   ).toEqual([]));

@@ -82,64 +82,30 @@ describe("CLI uploads", () => {
     TOOLCHAIN_TEST_TIMEOUT_MS,
   );
 
-  it("uploads an R8 mapping and every DWARF file of a .dSYM bundle", async () => {
-    await setup();
-    const server = Bun.serve({
-      port: 0,
-      hostname: "127.0.0.1",
-      fetch: async (req) => {
-        const url = new URL(req.url);
-        return app.request(url.pathname + url.search, {
-          method: req.method,
-          headers: req.headers,
-          body: await req.arrayBuffer(),
+  it(
+    "uploads an R8 mapping and every DWARF file of a .dSYM bundle",
+    async () => {
+      await setup();
+      const dir = await tempDir("cli");
+      await Bun.write(`${dir}/MyApp.app.dSYM/Contents/Resources/DWARF/Checkout`, dwarf, { createPath: true });
+      await Bun.write(`${dir}/mapping.txt`, mapping);
+      try {
+        await withCli(async (cli, endpoint) => {
+          const upload = ["upload-mapping", "--endpoint", endpoint, "--app", created.id, "--release", "1.4.0"];
+          const missing = await cli([...upload, "--file", `${dir}/mapping.txt`]);
+          expect(missing.code).toBe(1);
+          expect(missing.text).toContain("--build");
+          const r8 = await cli([...upload, "--build", "42", "--file", `${dir}/mapping.txt`]);
+          expect(r8.text).toContain("R8 mapping saved for 1.4.0 (42) · pg_map_id b4fae0a69716");
+          const dsym = await cli(["upload-dsym", "--endpoint", endpoint, "--app", created.id, "--file", dir, "--lang", "es"]);
+          expect(dsym.text).toContain(`dSYM guardado: Checkout (x86_64 ${X86_64}, arm64 ${ARM64})`);
+          const files = (await call(`/api/apps/${created.id}/debug-files`)).body.files as { kind: string }[];
+          expect(files.map((f) => f.kind).sort()).toEqual(["dsym", "dsym", "r8"]);
         });
-      },
-    });
-    const dir = await tempDir("cli");
-    await Bun.write(`${dir}/MyApp.app.dSYM/Contents/Resources/DWARF/Checkout`, dwarf, { createPath: true });
-    await Bun.write(`${dir}/mapping.txt`, mapping);
-    // Asynchronous, so this process keeps serving the CLI's requests.
-    const cli = async (args: string[]) => {
-      const proc = Bun.spawn(["bun", new URL("../../../packages/cli/index.js", import.meta.url).pathname, ...args], {
-        env: { ...process.env, PULSO_API_TOKEN: ADMIN },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
-      const [out, err, code] = await Promise.all([
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-        proc.exited,
-      ]);
-      return { code, text: out + err };
-    };
-    try {
-      const endpoint = `http://127.0.0.1:${server.port}`;
-      const missing = await cli([
-        "upload-mapping",
-        "--endpoint",
-        endpoint,
-        "--app",
-        created.id,
-        "--release",
-        "1.4.0",
-        "--file",
-        `${dir}/mapping.txt`,
-      ]);
-      expect(missing.code).toBe(1);
-      expect(missing.text).toContain("--build");
-      const r8 = await cli([
-        "upload-mapping",
-        ...["--endpoint", endpoint, "--app", created.id, "--release", "1.4.0", "--build", "42", "--file", `${dir}/mapping.txt`],
-      ]);
-      expect(r8.text).toContain("R8 mapping saved for 1.4.0 (42) · pg_map_id b4fae0a69716");
-      const dsym = await cli(["upload-dsym", "--endpoint", endpoint, "--app", created.id, "--file", dir, "--lang", "es"]);
-      expect(dsym.text).toContain(`dSYM guardado: Checkout (x86_64 ${X86_64}, arm64 ${ARM64})`);
-      const files = (await call(`/api/apps/${created.id}/debug-files`)).body.files as { kind: string }[];
-      expect(files.map((f) => f.kind).sort()).toEqual(["dsym", "dsym", "r8"]);
-    } finally {
-      void server.stop(true);
-      await Bun.$`rm -rf ${dir}`.quiet();
-    }
-  });
+      } finally {
+        await Bun.$`rm -rf ${dir}`.quiet();
+      }
+    },
+    TOOLCHAIN_TEST_TIMEOUT_MS,
+  );
 });

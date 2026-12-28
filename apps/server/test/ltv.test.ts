@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
 import { DAY_MARKS } from "../src/ltv.ts";
@@ -48,6 +48,10 @@ type Mark = { day: number; users: number; complete: boolean; netRevenue: number 
 type Group = { key: string; users: number; payingUsers: number; netRevenue: number | null; marks: Mark[] };
 const group = (body: { groups: Group[] }, key: string) => body.groups.find((g) => g.key === key) as Group;
 const mark = (g: Group, day: number) => g.marks.find((m) => m.day === day) as Mark;
+
+afterEach(() => {
+  setSystemTime();
+});
 
 beforeEach(async () => {
   db = openDb(":memory:");
@@ -219,6 +223,8 @@ describe("revenue and LTV by cohort", () => {
   });
 
   it("leaves the revenue report unchanged", async () => {
+    // This report counts its days from the system clock, not from `now`.
+    setSystemTime(NOW);
     const res = await api(`/api/apps/${shop}/revenue?days=90`);
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual(

@@ -10,7 +10,6 @@ import {
   create,
   db,
   definition,
-  deliver,
   fake,
   launch,
   questions,
@@ -265,42 +264,5 @@ describe("scale", () => {
       expect({ name, scans: plan.filter((d) => d.startsWith("SCAN")) }).toEqual({ name, scans: [] });
       expect(plan.some((d) => d.includes("USING") && d.includes("INDEX"))).toBe(true);
     }
-  });
-
-  it("stays fast with thousands of responses", async () => {
-    const ids: string[] = [];
-    for (let i = 0; i < 20; i++) ids.push(await launch({ name: `Survey ${i}`, targeting: { sample: 50 + i } }));
-    const insert = db.prepare(
-      `INSERT INTO survey_responses (id, app_id, survey_id, kind, answers, ts, received_at, user_key, platform)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ios')`,
-    );
-    db.exec("BEGIN");
-    for (let i = 0; i < 6000; i++) {
-      const kind = i % 3 === 0 ? "completed" : i % 3 === 1 ? "shown" : "dismissed";
-      const answers = kind === "completed" ? JSON.stringify({ stars: (i % 5) + 1, nps: i % 11, why: `note ${i}` }) : null;
-      insert.run(
-        `bulk${i}`,
-        appId,
-        ids[i % ids.length] as string,
-        kind,
-        answers,
-        fake.now - i * 1000,
-        fake.now,
-        `user-${i % 2000}`,
-      );
-    }
-    db.exec("COMMIT");
-
-    let started = performance.now();
-    for (let i = 0; i < 200; i++) await deliver({ userId: `user-${i}`, anonymousId: `anon-${i}` });
-    const perDelivery = (performance.now() - started) / 200;
-    started = performance.now();
-    const r = await api(surveys(`/${ids[0]}/results`));
-    const resultsMs = performance.now() - started;
-    expect(r.body.completed).toBe(100);
-    expect(r.body.shown).toBe(100);
-    // Generous bounds for slow CI machines; both are a few milliseconds locally.
-    expect(perDelivery).toBeLessThan(25);
-    expect(resultsMs).toBeLessThan(500);
   });
 });

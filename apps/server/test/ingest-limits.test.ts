@@ -33,9 +33,9 @@ const send = (count: number, publicKey = key) =>
       events: Array.from({ length: count }, () => ({ id: `e${++n}`, ts: clock, kind: "track", name: "tap", anonymousId: "a" })),
     }),
   });
-/** Sends full batches until the app is refused, and returns how many events got in. */
+/** Sends full batches until the app is refused, and returns how many events got in. The largest limit here allows 6,000. */
 const fill = async () => {
-  for (let sent = 0; sent < 50_000; sent += 200) if ((await send(200)).status === 429) return sent;
+  for (let sent = 0; sent < 10_000; sent += 200) if ((await send(200)).status === 429) return sent;
   return Number.POSITIVE_INFINITY;
 };
 const stored = () => Number((db.prepare("SELECT COUNT(*) n FROM events").get() as { n: number }).n);

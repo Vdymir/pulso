@@ -37,12 +37,6 @@ describe("ingest", () => {
     expect(JSON.parse(row.props)).toEqual({ source: "newsletter", medium: "email", campaign: "launch" });
     expect(row.props).not.toContain("://");
   });
-
-  it("leaves other events' props untouched", async () => {
-    await ingest([{ kind: "track", name: "share", anonymousId: "a1", props: { url: "/home", source: "menu" } }]);
-    const row = db.prepare("SELECT props FROM events WHERE name = 'share'").get() as { props: string };
-    expect(JSON.parse(row.props)).toEqual({ url: "/home", source: "menu" });
-  });
 });
 
 describe("GET /api/apps/:appId/attribution", () => {

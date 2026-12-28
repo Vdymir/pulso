@@ -207,6 +207,7 @@ describe("GET /api/apps/:appId/attribution/conversion", () => {
     expect(theirs.rows).toEqual([expect.objectContaining({ source: "elsewhere", users: 1, converters: 1, revenue: 1000 })]);
   });
 
+  // Good test: adding conversion once leaked windowDays into the existing attribution response.
   it("leaves the attribution report as it was", async () => {
     await scenario(nowMillis() - 10 * DAY);
     const report = (await api(`/api/apps/${created.id}/attribution?model=first_user&by=source&goal=purchase`)).body;

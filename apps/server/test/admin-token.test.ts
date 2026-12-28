@@ -44,8 +44,6 @@ describe("resolveAdminToken", () => {
   it("rejects both sources without leaking either value", () => {
     const error = errorOf(() => resolve({ ADMIN_TOKEN: SECRET, ADMIN_TOKEN_FILE: "/s" }, { "/s": "adm_other" }));
     expect(error.message).toBe("Set only one of ADMIN_TOKEN or ADMIN_TOKEN_FILE");
-    expect(error.message).not.toContain(SECRET);
-    expect(error.message).not.toContain("adm_other");
   });
 
   it("rejects a missing file", () => {

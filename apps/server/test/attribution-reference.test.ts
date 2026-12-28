@@ -31,14 +31,12 @@ type Event = {
 /** A stored campaign field as ingest would keep it: text, or a number stored by an older client, cleaned. */
 const valid = (value: unknown) => campaignValue(typeof value === "number" ? String(value) : value);
 
-function reference(db: DB, app: string, range: Range, query: AttributionQuery) {
-  const { model, by, goal } = query;
-  const windowDays = query.windowDays ?? (model === "session" ? undefined : 30);
+/** The plain rows of an app and the first session of each user, read once for all the reports checked on them. */
+function load(db: DB, app: string) {
   const sessions = db.prepare("SELECT id, user_key, started_at, last_seen FROM sessions WHERE app_id=?").all(app) as Session[];
   const events = db
     .prepare("SELECT rowid, kind, name, ts, session_id, user_key, props FROM events WHERE app_id=?")
     .all(app) as Event[];
-  const inRange = (s: Session) => s.started_at >= range.from && s.started_at <= range.to;
   const before = (a: Session, b: Session) => a.started_at - b.started_at || (a.id < b.id ? -1 : 1);
   const firstSessions = new Map<string, Session>();
   for (const s of sessions)
@@ -46,14 +44,20 @@ function reference(db: DB, app: string, range: Range, query: AttributionQuery) {
       const current = firstSessions.get(s.user_key);
       if (!current || before(s, current) < 0) firstSessions.set(s.user_key, s);
     }
-  const entries = model === "session" ? sessions.filter(inRange) : [...firstSessions.values()].filter(inRange);
-
   const opens = new Map<string, Event[]>();
-  const goals: Event[] = [];
   for (const e of events)
     if (e.kind === "track" && e.name === "campaign_open" && e.session_id !== null)
       opens.set(e.session_id, [...(opens.get(e.session_id) ?? []), e]);
-    else if (e.kind === "track" && e.name === goal) goals.push(e);
+  return { sessions, events, firstSessions, opens };
+}
+
+function reference({ sessions, events, firstSessions, opens }: ReturnType<typeof load>, range: Range, query: AttributionQuery) {
+  const { model, by, goal } = query;
+  const windowDays = query.windowDays ?? (model === "session" ? undefined : 30);
+  const inRange = (s: Session) => s.started_at >= range.from && s.started_at <= range.to;
+  const entries = model === "session" ? sessions.filter(inRange) : [...firstSessions.values()].filter(inRange);
+
+  const goals = events.filter((e) => e.kind === "track" && e.name === goal);
 
   const groups = new Map<string | null, { count: number; converted: number }>();
   const unattributed = { count: 0, converted: 0 };
@@ -201,6 +205,7 @@ const RANGES: Range[] = [
 ];
 
 const compare = (db: DB, app: string) => {
+  const rows = load(db, app);
   let checked = 0;
   for (const range of RANGES)
     for (const model of ATTRIBUTION_MODELS)
@@ -211,7 +216,7 @@ const compare = (db: DB, app: string) => {
             expect({ query, range, report: attribution(db, app, range, query) }).toEqual({
               query,
               range,
-              report: reference(db, app, range, query),
+              report: reference(rows, range, query),
             });
             checked++;
           }

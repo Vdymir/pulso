@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type DB, openDb } from "../src/db.ts";
 import { seedDemo, type SeedResult, seedScale } from "../src/seed.ts";
 import { createSurveys } from "../src/surveys.ts";
-import { compareVersions, DAY, nowMillis } from "../src/util.ts";
+import { compareVersions, DAY } from "../src/util.ts";
 
 // The demo seeds into its own temporary database file, never into pulso.db.
 const dir = mkdtempSync(join(tmpdir(), "pulso-seed-"));
@@ -78,7 +78,7 @@ describe("demo seed", () => {
         expect(survey.counts).toEqual({ shown: 0, dismissed: 0, completed: 0 });
         continue;
       }
-      expect(survey.startedAt).toBeLessThan(nowMillis() - DAY);
+      expect(survey.startedAt).toBeLessThan(SEEDED_AT - DAY);
       if (survey.status === "stopped") expect(survey.stoppedAt).toBeGreaterThan(survey.startedAt!);
       expect(survey.counts.shown).toBeGreaterThan(0);
       expect(survey.counts.completed).toBeGreaterThan(0);
