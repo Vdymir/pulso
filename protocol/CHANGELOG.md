@@ -2,7 +2,7 @@
 
 ## 1.6.0
 
-Added over-the-air updates for Expo apps with the Expo Updates v1 protocol ([ota.md](ota.md)): `GET /v1/updates/:appId`, its immutable assets and the admin routes that publish signed manifests. New schemas: `otaManifest.json` and `otaPublish.json`. Off by default for every app. No SDK change: the client is the stock `expo-updates` library.
+Added over-the-air updates for Expo apps with the Expo Updates v1 protocol ([ota.md](ota.md)): `GET /v1/updates/:appId`, its immutable assets and the admin routes that publish signed manifests. New schemas: `otaManifest.json` and `otaPublish.json`. Off by default for every app. API tokens for publishing have their own permission, `ota`, limited to chosen apps. No SDK change: the client is the stock `expo-updates` library.
 
 ## 1.5.0
 

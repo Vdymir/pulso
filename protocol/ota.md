@@ -42,7 +42,9 @@ The publisher builds and signs the manifest ([schema](schemas/otaManifest.json))
 
 ## Publishing
 
-These admin routes take a bearer token. Reading needs the `read` permission and everything else needs `manage`.
+These admin routes take a bearer token. `PUT /api/apps/:appId/ota` needs the `manage` permission. Uploading and publishing need `ota`, and reading needs `read` or `ota`.
+
+`ota` is the least a publisher needs. It gives no other access, and a token can only carry it for a list of apps, never for all of them. `manage` includes it. Members publish only with the `admin` role.
 
 | Route                                      | Purpose                                                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |

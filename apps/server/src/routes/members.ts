@@ -105,6 +105,9 @@ export const memberRoutes = ({ add, get }: Router, { db, reports, access, appByI
           .safeParse(yield* c.body);
         if (!body.success) return json({ error: "Enter a name and at least one scope" }, 400);
         if (body.data.appIds && !knownApps(body.data.appIds)) return json({ error: "Unknown app" }, 400);
+        // These tokens live in CI. One that reached every app would also publish to the apps created later.
+        if (body.data.scopes.includes("ota") && !body.data.appIds?.length)
+          return json({ error: "Choose the apps that a token with the ota scope can publish to" }, 400);
         const principal = c.principal as Principal;
         const created = access.createToken({ ...body.data, createdBy: principal.email ?? principal.id });
         c.audit.target = created.token.id;

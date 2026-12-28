@@ -84,9 +84,9 @@ const makeProject = async (appId: string, options: { bundle?: string; assetPath?
   return { dir, setBundle };
 };
 
-const run = async (command: string, appId: string, args: string[]) => {
+const run = async (command: string, appId: string, args: string[], token = ADMIN) => {
   const proc = Bun.spawn(["bun", CLI, "ota", command, "--endpoint", `http://127.0.0.1:${http.port}`, "--app", appId, ...args], {
-    env: { ...process.env, NODE_ENV: "", PULSO_API_TOKEN: ADMIN },
+    env: { ...process.env, NODE_ENV: "", PULSO_API_TOKEN: token },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -189,6 +189,29 @@ describe("pulso ota", () => {
     expect(wrongKey).toMatchObject({ code: 1, err: expect.stringContaining("does not belong to the certificate") });
     expect(escaped).toMatchObject({ code: 1, err: expect.stringContaining("outside of it") });
     expect(writes).toEqual([]);
+  }, 30_000);
+
+  it("publishes and rolls back with a token that can only do that", async () => {
+    const appId = await server.createOtaApp(signer);
+    const body = { name: "CI", scopes: ["ota"], appIds: [appId] };
+    const { secret } = (await server.call("/api/access/tokens", { method: "POST", body })).body;
+    const project = await makeProject(appId);
+    const common = ["--project", project.dir];
+    const args = [...common, "--private-key", signer.key];
+    const publish = () => run("publish", appId, [...args, "--channel", "production", "--platform", "ios"], secret);
+    const first = await publish();
+    expect(first).toMatchObject({ code: 0, err: "" });
+    await project.setBundle("two");
+    expect((await publish()).code).toBe(0);
+    expect((await run("rollback", appId, [...args, "--to", idOf(first.out)], secret)).code).toBe(0);
+    const [list, enable, disable] = await Promise.all([
+      run("list", appId, [], secret),
+      run("enable", appId, common, secret),
+      run("disable", appId, [], secret),
+    ]);
+    expect(list.out.trimEnd().split("\n")).toHaveLength(3);
+    for (const refused of [enable, disable])
+      expect(refused).toMatchObject({ code: 1, err: expect.stringContaining("the token lacks the manage scope") });
   }, 30_000);
 
   it("explains wrong usage before asking the server anything", async () => {

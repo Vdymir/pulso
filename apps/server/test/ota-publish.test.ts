@@ -45,6 +45,102 @@ describe("who may publish", () => {
   });
 });
 
+describe("a token that can only publish", () => {
+  const create = async (scopes: string[], appIds: string[] | null) =>
+    server.call("/api/access/tokens", { method: "POST", body: { name: "CI", scopes, appIds } });
+  const secretFor = async (scopes: string[], appIds: string[]) => (await create(scopes, appIds)).body.secret as string;
+
+  it("uploads, publishes, lists and reads updates of its app", async () => {
+    const token = await secretFor(["ota"], [appId]);
+    const base = `/api/apps/${appId}/ota`;
+    const as = (path: string, init: { method?: string; body?: unknown } = {}) => server.call(base + path, { ...init, token });
+    expect((await as("")).body).toMatchObject({ enabled: true, certificates: [{ keyId: "main" }] });
+    const hashes = ["one", "png one"].map(sha256);
+    expect((await as("/assets/missing", { method: "POST", body: { hashes } })).body).toEqual({ missing: hashes });
+    for (const content of ["one", "png one"])
+      expect((await as(`/assets/${sha256(content)}`, { method: "PUT", body: new TextEncoder().encode(content) })).status).toBe(
+        200,
+      );
+    const manifest = server.manifestOf(appId, "one");
+    expect((await server.publish(appId, [signed(JSON.stringify(manifest), signer)], token)).status).toBe(201);
+    expect((await as("/updates")).body.updates).toMatchObject([{ id: manifest.id, current: true }]);
+    expect((await as(`/updates/${manifest.id}`)).status).toBe(200);
+  });
+
+  it("cannot call any other admin route, not even for its app", async () => {
+    const token = await secretFor(["ota"], [appId]);
+    const allowed: string[] = [];
+    for (const { method, path } of server.app.routes) {
+      // Any signed-in caller may ask who it is, or for a route that does not exist.
+      if (!path.startsWith("/api/") || path.startsWith("/api/auth/") || path === "/api/*") continue;
+      // A valid route for its own app, with every other parameter made up.
+      const url = path.replace(":appId", appId).replaceAll(/:\w+/g, "x");
+      const { status } = await server.call(url, { method, ...(method === "GET" ? {} : { body: {} }), token });
+      if (status !== 403) allowed.push(`${method} ${path}`);
+    }
+    expect(allowed.sort()).toEqual([
+      "GET /api/apps/:appId/ota",
+      "GET /api/apps/:appId/ota/updates",
+      "GET /api/apps/:appId/ota/updates/:id",
+      "POST /api/apps/:appId/ota/assets/missing",
+      "POST /api/apps/:appId/ota/updates",
+      "PUT /api/apps/:appId/ota/assets/:hash",
+    ]);
+    const { body } = await server.call("/api/auth/me", { token });
+    expect(body).toMatchObject({ permissions: ["ota"], appIds: [appId] });
+  });
+
+  it("cannot turn updates off, change the certificate or trust another key", async () => {
+    const token = await secretFor(["ota", "read", "write", "sourcemaps"], [appId]);
+    const certificate = { keyId: "second", pem: other.pem };
+    for (const body of [{ enabled: false }, { enabled: true, certificate }])
+      expect((await server.call(`/api/apps/${appId}/ota`, { method: "PUT", body, token })).status).toBe(403);
+    await upload("one");
+    const forged = signed(JSON.stringify(server.manifestOf(appId, "one")), other, "second");
+    expect((await server.publish(appId, [forged], token)).status).toBe(400);
+    const settings = (await server.call(`/api/apps/${appId}/ota`, { token })).body;
+    expect(settings).toMatchObject({ enabled: true, certificates: [{ keyId: "main" }] });
+    expect(settings.certificates).toHaveLength(1);
+  });
+
+  it("does not reach other apps, and cannot be created for all of them", async () => {
+    const elsewhere = await server.createOtaApp(signer, "Elsewhere");
+    const token = await secretFor(["ota"], [appId]);
+    await Promise.all([upload("one", elsewhere), upload("one")]);
+    const update = signed(JSON.stringify(server.manifestOf(elsewhere, "one")), signer);
+    expect((await server.publish(elsewhere, [update], token)).status).toBe(404);
+    // The same manifest sent to its own app names files of the other one.
+    expect((await server.publish(appId, [update], token)).status).toBe(400);
+    for (const path of ["ota", "ota/updates"])
+      expect((await server.call(`/api/apps/${elsewhere}/${path}`, { token })).status).toBe(404);
+    expect(await server.idFor(elsewhere)).toBe(204);
+    for (const appIds of [null, []]) {
+      const { status, body } = await create(["read", "ota"], appIds);
+      expect(status).toBe(400);
+      expect(body.error).toContain("Choose the apps");
+    }
+  });
+
+  it("is not something editors have", async () => {
+    const invite = await server.call("/api/access/members", {
+      method: "POST",
+      body: { name: "Bea", email: "bea@example.invalid", role: "editor", appIds: null },
+    });
+    const body = JSON.stringify({ token: invite.body.invite, password: "a long enough password" });
+    const headers = { "x-requested-with": "pulso" };
+    const accepted = await server.app.request("/api/auth/accept", { method: "POST", headers, body });
+    const cookie = accepted.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const as = (path: string, method: string) =>
+      server.app.request(`/api/apps/${appId}/ota${path}`, {
+        method,
+        headers: { ...headers, cookie },
+        ...(method === "GET" ? {} : { body: '{"updates":[]}' }),
+      });
+    expect((await as("/updates", "GET")).status).toBe(200);
+    expect((await as("/updates", "POST")).status).toBe(403);
+  });
+});
+
 describe("what may be published", () => {
   it("makes both platforms available together, or none", async () => {
     await Promise.all([upload("ios"), upload("android")]);

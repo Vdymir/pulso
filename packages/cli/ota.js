@@ -24,8 +24,8 @@ export const otaUsage = (tr) =>
     "pulso ota disable --endpoint URL --app ID",
     "  " +
       tr(
-        "Requires PULSO_API_TOKEN with the manage scope, limited to the app. The private key never leaves this machine.",
-        "Requiere PULSO_API_TOKEN con el alcance manage, limitado a la app. La clave privada nunca sale de esta máquina.",
+        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list and roll back, and manage to enable and disable. The private key never leaves this machine.",
+        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar y volver atrás, y manage para activar y desactivar. La clave privada nunca sale de esta máquina.",
       ),
   ].join("\n");
 
@@ -40,7 +40,8 @@ export const checkOta = (positionals, values, tr) => {
     throw Error(tr("Expected --platform ios or android", "Se espera --platform ios o android"));
 };
 
-const createApi = ({ endpoint, app, tr }) => {
+const createApi = ({ endpoint, app, command, tr }) => {
+  const scope = ["enable", "disable"].includes(command) ? "manage" : "ota";
   const token = process.env.PULSO_API_TOKEN?.trim();
   if (!token) throw Error(tr("Set PULSO_API_TOKEN", "Define PULSO_API_TOKEN"));
   return async (method, path, body) => {
@@ -59,7 +60,7 @@ const createApi = ({ endpoint, app, tr }) => {
     const reason =
       {
         401: tr("PULSO_API_TOKEN is wrong, expired or revoked", "PULSO_API_TOKEN es incorrecto, caducó o fue revocado"),
-        403: tr("the token lacks the manage scope", "al token le falta el alcance manage"),
+        403: tr(`the token lacks the ${scope} scope`, `al token le falta el alcance ${scope}`),
         413: tr("the file is too large", "el archivo es demasiado grande"),
       }[response.status] ??
       answer?.error ??
@@ -178,7 +179,7 @@ const rollback = async ({ api, values, project, settings, tr }) => {
 };
 
 export const ota = async ({ positionals, values, endpoint, tr }) => {
-  const api = createApi({ endpoint, app: values.app, tr });
+  const api = createApi({ endpoint, app: values.app, command: positionals[1], tr });
   const project = openProject(values.project, tr);
   const context = { api, values, project, tr };
   switch (positionals[1]) {

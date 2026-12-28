@@ -14,6 +14,7 @@ const PERMISSIONS: Record<string, string> = {
   read: tr("read", "lectura"),
   write: tr("write", "escritura"),
   sourcemaps: "source maps",
+  ota: tr("publish OTA updates", "publicar actualizaciones OTA"),
   manage: tr("manage apps", "gestionar apps"),
   admin: tr("admin", "administración"),
 };

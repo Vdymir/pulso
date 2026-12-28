@@ -46,6 +46,14 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
     description: tr("Upload source maps, for example from CI.", "Subir source maps, por ejemplo desde CI."),
   },
   {
+    id: "ota",
+    label: tr("Publish OTA updates", "Publicar OTA"),
+    description: tr(
+      "Publish and list signed Expo updates of the chosen apps, for example from CI. It cannot read reports or change settings.",
+      "Publicar y listar actualizaciones firmadas de Expo de las apps elegidas, por ejemplo desde CI. No permite leer informes ni cambiar ajustes.",
+    ),
+  },
+  {
     id: "manage",
     label: tr("Manage apps", "Gestionar apps"),
     description: tr(
@@ -58,6 +66,7 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
 export const PRESETS: { label: string; name: string; scopes: TokenScope[] }[] = [
   { label: tr("MCP (read only)", "MCP (solo lectura)"), name: "MCP", scopes: ["read"] },
   { label: tr("CI source maps", "Source maps en CI"), name: "CI source maps", scopes: ["sourcemaps"] },
+  { label: tr("CI OTA updates", "OTA en CI"), name: "CI OTA updates", scopes: ["ota"] },
 ];
 
 export const EXPIRY: { value: string; label: string }[] = [

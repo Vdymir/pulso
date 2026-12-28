@@ -47,7 +47,7 @@ Pulso uses the app ID from **Settings** in the dashboard. Add the update URL, th
 
 ### 3. Turn updates on
 
-Create an API token under **Access** with the `manage` scope, limited to this app. That scope can also change and delete the app, so treat the token as an admin credential.
+Turning updates on and registering the certificate decide whose updates your apps accept, so they need an API token with the `manage` scope. Create one under **Access**, limited to this app. It can also change and delete the app: give it a short expiry and revoke it when you finish. To publish, use a token that [can only publish](#publish-from-ci).
 
 ```sh
 export PULSO_API_TOKEN=pat_…
@@ -105,7 +105,9 @@ A wrong runtime version can crash the app on launch. Pulso cannot detect it, bec
 
 ## Publish from CI
 
-Store the private key and the API token as secrets. Write the key to a temporary file and delete it at the end:
+Create a token under **Access** with **CI OTA updates**, the `ota` scope, for this app. It can publish, list and roll back the updates of the apps you choose, and nothing else: it can't read reports, turn updates on or off, change the certificate or reach another app. Pulso refuses to create one for all apps. Someone who steals it can't publish without your key, but could fill the disk with files, so revoke it if it leaks.
+
+Store the private key and the API token as separate secrets. Write the key to a temporary file and delete it at the end:
 
 ```yaml
 - run: npx expo export --platform ios --platform android
@@ -131,7 +133,7 @@ Store the private key and the API token as secrets. Write the key to a temporary
 
 Before the certificate expires, or if the key leaks, create a new key in another folder, set a new `keyid` such as `main-2` in `codeSigningMetadata`, run `ota enable` again and make a new native build. Each build only gets updates signed with its own key. To update the old builds too, publish from a checkout that still has their certificate, with the old key.
 
-A leaked key alone cannot publish: that also takes a token of the server. Revoke the tokens under **Access**, and stop using the key as soon as the new build is out.
+A leaked key alone cannot publish: that also takes a token with the `ota` or `manage` scope. Revoke the tokens under **Access**, and stop using the key as soon as the new build is out.
 
 ## Privacy and limits
 

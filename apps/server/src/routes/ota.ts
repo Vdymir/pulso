@@ -88,7 +88,9 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
     }),
   );
 
-  scoped("ota", (_c, a) => json(ota.settings(a.id)));
+  /** Publishers read the settings and the updates, which the CLI needs, without access to the app's reports. */
+  const reading = { guard: ["read", "ota"] } as const;
+  scoped("ota", (_c, a) => json(ota.settings(a.id)), reading);
 
   add(
     "PUT",
@@ -119,7 +121,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
         if (!body.success) return json({ error: issueOf(body.error) }, 400);
         return json({ missing: yield* ota.missingAssets(a.id, body.data.hashes) });
       }),
-    { guard: "manage" },
+    { guard: "ota" },
   );
 
   add(
@@ -136,7 +138,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
         const problem = yield* ota.saveAsset(a.id, hash.data, bytes);
         return problem ? refuse(problem) : json({ hash: hash.data, size: bytes.byteLength });
       }),
-    { limit: MAX_ASSET_BYTES, guard: "manage", finishes: true },
+    { limit: MAX_ASSET_BYTES, guard: "ota", finishes: true },
   );
 
   add(
@@ -160,7 +162,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
         return json({ updates: result }, 201);
       }),
     // Escaping can double the size of the manifests inside the JSON body.
-    { limit: 5_000_000, guard: "manage", audit: "ota.publish", finishes: true },
+    { limit: 5_000_000, guard: "ota", audit: "ota.publish", finishes: true },
   );
 
   const listQuery = z.object({
@@ -172,12 +174,20 @@ export const otaRoutes = ({ add, get, requireApp, scoped }: Router, { ota }: Ser
   });
   const queryOf = (c: Ctx) =>
     Object.fromEntries(Object.keys(listQuery.shape).flatMap((name) => (c.query(name) ? [[name, c.query(name)]] : [])));
-  scoped("ota/updates", (c, a) => {
-    const query = listQuery.safeParse(queryOf(c));
-    return query.success ? json(ota.list(a.id, query.data)) : json({ error: issueOf(query.error) }, 400);
-  });
-  scoped("ota/updates/:id", (c, a) => {
-    const update = ota.get(a.id, c.param("id"));
-    return update ? json(update) : json({ error: "not found" }, 404);
-  });
+  scoped(
+    "ota/updates",
+    (c, a) => {
+      const query = listQuery.safeParse(queryOf(c));
+      return query.success ? json(ota.list(a.id, query.data)) : json({ error: issueOf(query.error) }, 400);
+    },
+    reading,
+  );
+  scoped(
+    "ota/updates/:id",
+    (c, a) => {
+      const update = ota.get(a.id, c.param("id"));
+      return update ? json(update) : json({ error: "not found" }, 404);
+    },
+    reading,
+  );
 };

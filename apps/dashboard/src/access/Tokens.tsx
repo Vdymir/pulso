@@ -30,6 +30,11 @@ const TokenForm = ({
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ token: ApiToken; secret: string } | null>(null);
   const valid = !!name.trim() && scopes.length > 0 && (appIds === null || appIds.length > 0);
+  /** Publishing tokens are always limited to some apps, so choosing that permission leaves "All apps". */
+  const choose = (next: TokenScope[]) => {
+    setScopes(next);
+    if (next.includes("ota") && appIds === null) setAppIds([]);
+  };
 
   if (created)
     return (
@@ -77,7 +82,7 @@ const TokenForm = ({
             type="button"
             aria-pressed={same(scopes, p.scopes)}
             onClick={() => {
-              setScopes(p.scopes);
+              choose(p.scopes);
               if (!name.trim()) setName(p.name);
             }}
           >
@@ -104,7 +109,7 @@ const TokenForm = ({
             <input
               type="checkbox"
               checked={scopes.includes(s.id)}
-              onChange={(e) => setScopes(e.target.checked ? [...scopes, s.id] : scopes.filter((x) => x !== s.id))}
+              onChange={(e) => choose(e.target.checked ? [...scopes, s.id] : scopes.filter((x) => x !== s.id))}
             />
             <span>
               {s.label}
@@ -116,7 +121,7 @@ const TokenForm = ({
           <small className="muted">{tr("Choose at least one permission.", "Elige al menos un permiso.")}</small>
         )}
       </fieldset>
-      <AppPicker apps={apps} value={appIds} onChange={setAppIds} />
+      <AppPicker apps={apps} value={appIds} onChange={setAppIds} chosenOnly={scopes.includes("ota")} />
       <label className="field">
         <span>{tr("Expires after", "Caduca tras")}</span>
         <select value={expiry} onChange={(e) => setExpiry(e.target.value)}>

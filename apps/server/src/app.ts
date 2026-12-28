@@ -54,5 +54,6 @@ export const createApp = (db: DB, config: Config) => {
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   const { privacy, audit, alerts, digests } = services;
-  return { layer, fetch: web.handler, request, answer: router.answer, dispose: web.dispose, privacy, audit, alerts, digests };
+  const { routes, answer } = router;
+  return { layer, routes, fetch: web.handler, request, answer, dispose: web.dispose, privacy, audit, alerts, digests };
 };

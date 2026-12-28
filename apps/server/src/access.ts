@@ -10,11 +10,17 @@ import { type DB, parse } from "./db.ts";
 import { nowMillis, safeEqual, sha256, shortId, token } from "./util.ts";
 
 /** What a principal may do. Routes declare the one they need. */
-export const PERMISSIONS = ["read", "write", "sourcemaps", "manage", "admin"] as const;
+export const PERMISSIONS = ["read", "write", "sourcemaps", "ota", "manage", "admin"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 /** Scopes an API token may carry. Tokens can never manage members or other tokens. */
-export const TOKEN_SCOPES = ["read", "write", "sourcemaps", "manage"] as const;
+export const TOKEN_SCOPES = ["read", "write", "sourcemaps", "ota", "manage"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
+/**
+ * What the scopes of a token allow. Managing an app includes publishing its updates; publishing includes nothing
+ * else, not even reading the app.
+ */
+const scopePermissions = (scopes: readonly Permission[]): ReadonlySet<Permission> =>
+  new Set(scopes.includes("manage") ? [...scopes, "ota"] : scopes);
 export const ROLES = ["admin", "editor", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -177,7 +183,7 @@ export const createAccess = (db: DB, adminToken: string, now: () => number = now
         id: t.id,
         name: t.name,
         role: "token",
-        permissions: new Set(parse<Permission[]>(t.scopes) ?? []),
+        permissions: scopePermissions(parse<Permission[]>(t.scopes) ?? []),
         appIds: appIdsOf(t.app_ids),
       };
     }

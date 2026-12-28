@@ -42,7 +42,7 @@ Out of scope:
 
 - Generate a long random `ADMIN_TOKEN`, for example with `openssl rand -hex 32`, and never embed it in an app. Use it only to set Pulso up and as break-glass access. Rotate it if it leaks: every dashboard session opened with it ends.
 - Invite your team as members under **Access** with the smallest role and the fewest apps they need, instead of sharing `ADMIN_TOKEN`.
-- Give the MCP server, the CLI and CI their own API tokens with only the scopes they need, such as `read` for the MCP server and `sourcemaps` for source map uploads, limited to the apps they use. Revoke tokens you no longer use. Never put an API token in an app.
+- Give the MCP server, the CLI and CI their own API tokens with only the scopes they need, such as `read` for the MCP server, `sourcemaps` for source map uploads and `ota` to publish Expo updates, limited to the apps they use. Revoke tokens you no longer use. Never put an API token in an app.
 - Serve Pulso over HTTPS and set `PUBLIC_URL=https://…`, or forward `X-Forwarded-Proto: https` from your proxy, so session cookies are marked `Secure`.
 - Enable RevenueCat webhook signing and save the signing secret in Pulso.
 - Rotate an app's public key in **Settings** if it is abused.

@@ -5,25 +5,39 @@ import { CopyField } from "../charts.tsx";
 import { tr } from "../locale.ts";
 import { errorText } from "./options.ts";
 
-/** Chooses every app (null, including apps created later) or a list of them. */
+/** Chooses every app (null, including apps created later) or a list of them. `chosenOnly` leaves only the list. */
 export const AppPicker = ({
   apps,
   value,
   onChange,
+  chosenOnly = false,
 }: {
   apps: AppInfo[];
   value: string[] | null;
   onChange: (value: string[] | null) => void;
+  chosenOnly?: boolean;
 }) => {
   const hintId = useId();
   return (
     <fieldset className="choices" aria-describedby={value?.length === 0 ? hintId : undefined}>
       <legend>Apps</legend>
       <label className="choice">
-        <input type="checkbox" checked={value === null} onChange={(e) => onChange(e.target.checked ? null : [])} />
+        <input
+          type="checkbox"
+          checked={value === null}
+          disabled={chosenOnly}
+          onChange={(e) => onChange(e.target.checked ? null : [])}
+        />
         <span>
           {tr("All apps", "Todas las apps")}
-          <small>{tr("Includes apps created later.", "Incluye las apps que se creen después.")}</small>
+          <small>
+            {chosenOnly
+              ? tr(
+                  "Not with the permission to publish OTA updates.",
+                  "No está disponible con el permiso para publicar actualizaciones OTA.",
+                )
+              : tr("Includes apps created later.", "Incluye las apps que se creen después.")}
+          </small>
         </span>
       </label>
       {value !== null && (

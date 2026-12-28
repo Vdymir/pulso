@@ -1,6 +1,6 @@
 // Members, roles and API tokens (apps/server/src/access.ts).
 
-export type Permission = "read" | "write" | "sourcemaps" | "manage" | "admin";
+export type Permission = "read" | "write" | "sourcemaps" | "ota" | "manage" | "admin";
 export type TokenScope = Exclude<Permission, "admin">;
 export type Role = "admin" | "editor" | "viewer";
 

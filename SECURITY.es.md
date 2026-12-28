@@ -42,7 +42,7 @@ Fuera de alcance:
 
 - Genera un `ADMIN_TOKEN` largo y aleatorio, por ejemplo con `openssl rand -hex 32`, y nunca lo incluyas en una app. Úsalo solo para configurar Pulso y como acceso de emergencia. Rótalo si se filtra: se cierran todas las sesiones del panel abiertas con él.
 - Invita a tu equipo como miembros en **Acceso** con el rol más limitado y las menos apps que necesiten, en lugar de compartir `ADMIN_TOKEN`.
-- Da al servidor MCP, a la CLI y a CI sus propios tokens de API solo con los alcances que necesitan, como `read` para el servidor MCP y `sourcemaps` para subir source maps, limitados a las apps que usan. Revoca los tokens que ya no uses. Nunca pongas un token de API en una app.
+- Da al servidor MCP, a la CLI y a CI sus propios tokens de API solo con los alcances que necesitan, como `read` para el servidor MCP, `sourcemaps` para subir source maps y `ota` para publicar actualizaciones de Expo, limitados a las apps que usan. Revoca los tokens que ya no uses. Nunca pongas un token de API en una app.
 - Sirve Pulso por HTTPS y define `PUBLIC_URL=https://…`, o reenvía `X-Forwarded-Proto: https` desde tu proxy, para que las cookies de sesión se marquen como `Secure`.
 - Activa la firma de los webhooks de RevenueCat y guarda el signing secret en Pulso.
 - Rota la clave pública de una app en **Ajustes** si se usa de forma indebida.

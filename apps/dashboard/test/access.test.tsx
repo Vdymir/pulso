@@ -185,6 +185,32 @@ it("creates a read-only token for MCP and shows the secret once", async () => {
   expect(within(shown).getByText(/only time it is shown/)).toBeTruthy();
 });
 
+it("limits a token that publishes OTA updates to chosen apps", async () => {
+  const calls = serve({
+    ...accessRoutes,
+    "POST /api/access/tokens": () => Response.json({ error: "Stop here" }, { status: 400 }),
+  });
+  render(
+    <AccessProvider principal={admin}>
+      <AccessScreen />
+    </AccessProvider>,
+  );
+  await click(await screen.findByRole("button", { name: "Create token" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Create API token" }));
+  await click(dialog.getByRole("button", { name: "CI OTA updates" }));
+  const all = dialog.getByRole("checkbox", { name: /^All apps/ }) as HTMLInputElement;
+  const create = dialog.getByRole("button", { name: "Create token" }) as HTMLButtonElement;
+  expect([all.checked, all.disabled, create.disabled]).toEqual([false, true, true]);
+  fireEvent.click(dialog.getByRole("checkbox", { name: "Demo" }));
+  await click(create);
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    name: "CI OTA updates",
+    scopes: ["ota"],
+    appIds: ["app_1"],
+    expiresInDays: 90,
+  });
+});
+
 it("hides app management from viewers in Settings", async () => {
   serve({ "GET /api/apps/app_1": () => Response.json(app) });
   render(

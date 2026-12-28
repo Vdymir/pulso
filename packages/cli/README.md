@@ -165,7 +165,7 @@ Stored files are listed under **Settings → Native debug files** in the dashboa
 
 ### `pulso ota`
 
-Publishes Expo exports as signed OTA updates: `enable`, `publish`, `list`, `rollback` and `disable`. It needs a `PULSO_API_TOKEN` with the `manage` scope. See [Expo OTA updates](https://github.com/Vdymir/pulso/blob/main/docs/ota.md).
+Publishes Expo exports as signed OTA updates: `enable`, `publish`, `list`, `rollback` and `disable`. It needs an API token with the `ota` scope; `enable` and `disable` need `manage`. See [Expo OTA updates](https://github.com/Vdymir/pulso/blob/main/docs/ota.md).
 
 ### Environment variables
 

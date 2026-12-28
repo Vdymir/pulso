@@ -112,7 +112,7 @@ Cada miembro cambia su contraseña y cierra sus demás sesiones en **Preferencia
 
 Las cookies de sesión solo se marcan como `Secure` cuando Pulso sabe que la conexión usa HTTPS. Define `PUBLIC_URL=https://…` o haz que tu proxy envíe `X-Forwarded-Proto: https`. Si el proxy también añade `X-Forwarded-For`, pon `TRUST_PROXY=1` para que los límites de inicio de sesión y el registro de actividad vean la dirección de cada cliente en lugar de la del proxy.
 
-Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `ADMIN_TOKEN`: el alcance `read` para el [servidor MCP](/es/docs/reference/mcp/) y el alcance `sourcemaps` para subir source maps, cada uno limitado a las apps que necesita. El secreto se muestra una sola vez y los tokens caducan a los 90 días por defecto. Nunca pongas un token en una app.
+Para herramientas y CI, crea tokens de API en **Acceso** en lugar de compartir `ADMIN_TOKEN`: el alcance `read` para el [servidor MCP](/es/docs/reference/mcp/), el alcance `sourcemaps` para subir source maps y el alcance `ota` para publicar [actualizaciones OTA de Expo](/es/docs/reference/ota/#publica-desde-ci), cada uno limitado a las apps que necesita. El secreto se muestra una sola vez y los tokens caducan a los 90 días por defecto. Nunca pongas un token en una app.
 
 ### Revisa la actividad y las recomendaciones
 

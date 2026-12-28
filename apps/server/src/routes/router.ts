@@ -9,10 +9,10 @@ import { BodyTooLarge, type Ctx, decodeJson, type Handler, json, type Response }
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "*";
 
 /**
- * Who may call a route: a permission, any signed-in principal ("session"), or anyone ("public").
+ * Who may call a route: a permission or any one of several, any signed-in principal ("session"), or anyone ("public").
  * Dashboard routes default to "read" for GET and "write" for every other method.
  */
-type Guard = Permission | "session" | "public";
+type Guard = Permission | readonly Permission[] | "session" | "public";
 
 /** Header the dashboard sends on state-changing requests. Cross-site forms cannot set it. */
 const CSRF_HEADER = "x-requested-with";
@@ -98,6 +98,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
   ) => {
     const { limit = 10_000_000, tooLarge = () => json({ error: "payload too large" }, 413) } = options;
     const guard: Guard = options.guard ?? (method === "GET" ? "read" : "write");
+    const needs = typeof guard === "object" ? guard : [guard as Permission];
     if (options.heavy) heavyHandlers.set(`${method} ${path}`, handler);
     const run = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
@@ -112,7 +113,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
           action: "access.denied",
           actor: p,
           appId: params.appId ?? null,
-          details: { method, route: String(path), reason, ...(reason === "permission" ? { needs: guard } : {}) },
+          details: { method, route: String(path), reason, ...(reason === "permission" ? { needs: needs[0] } : {}) },
           client: remote,
         });
       };
@@ -124,7 +125,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
           const result = authenticate(request.method, header, request.cookies);
           if (HttpServerResponse.isHttpServerResponse(result)) return result;
           principal = result;
-          if (guard !== "session" && !principal.permissions.has(guard)) {
+          if (guard !== "session" && !needs.some((permission) => principal?.permissions.has(permission))) {
             denied("permission", principal);
             return json({ error: "forbidden" }, 403);
           }

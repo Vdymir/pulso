@@ -47,7 +47,7 @@ Pulso usa el ID de la app, que está en **Ajustes** en el dashboard. Añade a la
 
 ### 3. Activa las actualizaciones
 
-Crea en **Acceso** un token de API con el alcance `manage`, limitado a esta app. Ese alcance también permite cambiar y borrar la app, así que trata el token como una credencial de administrador.
+Activar las actualizaciones y registrar el certificado decide de quién las aceptan tus apps, así que requiere un token de API con el alcance `manage`. Créalo en **Acceso**, limitado a esta app. También permite cambiar y borrar la app: ponle una caducidad corta y revócalo al terminar. Para publicar, usa un token que [solo pueda publicar](#publica-desde-ci).
 
 ```sh
 export PULSO_API_TOKEN=pat_…
@@ -105,7 +105,9 @@ Una versión de runtime equivocada puede cerrar la app al arrancar. Pulso no pue
 
 ## Publica desde CI
 
-Guarda la clave privada y el token de API como secretos. Escribe la clave en un archivo temporal y bórralo al final:
+Crea un token en **Acceso** con **OTA en CI**, el alcance `ota`, para esta app. Permite publicar, listar y volver atrás en las apps que elijas, y nada más: no puede leer informes, activar ni desactivar las actualizaciones, cambiar el certificado ni llegar a otra app. Pulso no deja crear uno para todas las apps. Quien lo robe no puede publicar sin tu clave, pero sí llenar el disco de archivos, así que revócalo si se filtra.
+
+Guarda la clave privada y el token de API como secretos separados. Escribe la clave en un archivo temporal y bórralo al final:
 
 ```yaml
 - run: npx expo export --platform ios --platform android
@@ -131,7 +133,7 @@ Guarda la clave privada y el token de API como secretos. Escribe la clave en un 
 
 Antes de que caduque el certificado, o si se filtra la clave, crea otra en una carpeta distinta, define un `keyid` nuevo como `main-2` en `codeSigningMetadata`, ejecuta otra vez `ota enable` y haz una build nativa nueva. Cada build solo recibe actualizaciones firmadas con su propia clave. Para actualizar también las anteriores, publica desde un checkout que conserve su certificado, con la clave antigua.
 
-Una clave filtrada no basta para publicar: también hace falta un token del servidor. Revoca los tokens en **Acceso** y deja de usar la clave en cuanto salga la build nueva.
+Una clave filtrada no basta para publicar: también hace falta un token con el alcance `ota` o `manage`. Revoca los tokens en **Acceso** y deja de usar la clave en cuanto salga la build nueva.
 
 ## Privacidad y límites
 
