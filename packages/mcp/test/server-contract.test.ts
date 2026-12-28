@@ -86,6 +86,10 @@ describe("MCP data tools against the server", () => {
     expect(detail.issue.id).toBe(issue.id);
     expect(detail.latest.stack).toContain("at ");
     expect(detail.latest).not.toHaveProperty("rawStack");
+    const { facts } = await run("pulso_issue_occurrences", { issueId: issue.id });
+    const [{ id: occurrenceId }] = facts.occurrences;
+    for (const name of ["pulso_issue_diagnostic", "pulso_issue_timeline", "pulso_issue_traces", "pulso_issue_release"])
+      expect((await run(name, { issueId: issue.id, occurrenceId })).facts.occurrence.id).toBe(occurrenceId);
     await run("pulso_issues_affecting_payers");
     expect((await run("pulso_release_health")).platforms.length).toBeGreaterThan(0);
 

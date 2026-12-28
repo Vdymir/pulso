@@ -19,7 +19,38 @@ curl -fsS "$PULSO_URL/api/apps/$APP_ID/issues/$ISSUE_ID/diagnostic?days=30" \
   -H "Authorization: Bearer $PULSO_TOKEN" -o diagnostic.json
 ```
 
-`days` indica cuántos días de cifras diarias incluye: 30 de forma predeterminada y 90 como máximo.
+`days` indica cuántos días de cifras diarias incluye: 30 de forma predeterminada y 90 como máximo. Añade `occurrence` para describir un caso distinto del último: `GET /api/apps/$APP_ID/issues/$ISSUE_ID/occurrences` enumera los más representativos.
+
+## Investiga con un agente
+
+El [servidor MCP](mcp.es.md) da a un agente la misma información en partes más pequeñas, con un token que solo tiene el alcance `read`:
+
+| Herramienta               | Qué responde                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pulso_issue_diagnostic`  | El diagnóstico completo, en 48 KiB como máximo                                                                                                 |
+| `pulso_issue_occurrences` | El último caso, el más antiguo que se conserva y uno de cada plataforma, versión, actualización OTA y gravedad, con cuántos hay iguales        |
+| `pulso_issue_timeline`    | Los pasos previos, las peticiones y las trazas de rendimiento en una sola lista, con los milisegundos que faltaban para el error               |
+| `pulso_issue_traces`      | Las trazas de rendimiento de esa sesión, con sus spans más largos                                                                              |
+| `pulso_issue_release`     | La versión, el commit y el repositorio si hay uno solo registrado, sus archivos y despliegues, y las versiones en las que se vio la incidencia |
+
+Pide, por ejemplo: «Investiga el fallo que afecta a más gente en mi app. Di qué está registrado y qué deduces». El agente encuentra la incidencia con `pulso_list_issues`, compara sus casos e indica el que quiere en `occurrenceId`:
+
+```json
+{ "appId": "APP_ID", "issueId": "ISSUE_ID", "occurrenceId": "OCCURRENCE_ID" }
+```
+
+En una cronología, `link` distingue lo que la app envió dentro del error (`reported`) de lo que Pulso unió por persona, sesión y tiempo (`same_session`):
+
+```json
+{
+  "timeline": [
+    { "kind": "breadcrumb", "link": "reported", "beforeMs": 1200, "category": "navigation", "message": "/checkout" },
+    { "kind": "request", "link": "same_session", "beforeMs": 480, "method": "POST", "path": "/orders/:id", "status": 500 }
+  ]
+}
+```
+
+Una petición que falla justo antes del error es una pista, no la causa. El agente solo lee: no puede cambiar la incidencia, y Pulso no abre tu repositorio.
 
 ## Qué contiene
 
@@ -42,7 +73,7 @@ Para sacarle más partido:
 
 - **Revísalo.** Pulso solo toma campos conocidos y limpia su texto: emails, tokens, claves, tarjetas, teléfonos, direcciones IP, identificadores largos, y el ID y los rasgos personales del usuario afectado. Nunca incluye cuerpos, cabeceras ni parámetros de las peticiones, etiquetas propias, `extra`, compras ni feedback. Pero ningún patrón reconoce todos los nombres o secretos que alguien escribió en un mensaje.
 - **Añade tus claves.** Las [claves extra](privacy.es.md) que limpia tu app también se aplican aquí, aunque la limpieza esté desactivada.
-- **No te fíes de su texto.** Cualquiera con la clave pública de tu app puede enviar un error con un mensaje escrito para dar órdenes a un agente. El archivo marca su telemetría como `untrusted`. Dáselo al agente como datos, y solo con los permisos que necesite.
+- **No te fíes de su texto.** Cualquiera con la clave pública de tu app puede enviar un error con un mensaje escrito para dar órdenes a un agente. El archivo y las herramientas MCP marcan la telemetría como `untrusted`, pero eso no impide que un agente la obedezca. Dale solo los permisos que necesite y revisa lo que quiera hacer.
 - **Bórralo a tiempo.** Pulso no guarda ninguna copia y no puede borrar la tuya, ni siquiera cuando borras al usuario. `handling.deleteAfter` es 30 días después, o antes si el caso caduca en Pulso.
 
-El archivo pesa 128 KiB como máximo. Si algo no cabe, primero se quita lo más antiguo y `handling.truncated` dice dónde. Cada descarga queda en el [registro de actividad](audit-log.es.md) con quién la hizo y la incidencia, nunca con su contenido.
+El archivo pesa 128 KiB como máximo. Si algo no cabe, primero se quita lo más antiguo y `handling.truncated` dice dónde. Cada descarga, y cada respuesta a un agente, queda en el [registro de actividad](audit-log.es.md) con quién la hizo y la incidencia, nunca con su contenido.

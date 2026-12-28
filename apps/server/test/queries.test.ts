@@ -59,6 +59,7 @@ describe("query workers", () => {
     const range = db.prepare("SELECT date('now', '-31 days') \"from\", date('now', '-2 days') \"to\"").get();
     const window = { mode: "concurrent", range };
     const comparison = { platform: "ios", baseline, candidate, window, conversion: "paywall_viewed", funnel: { steps } };
+    const issue = `${app}/issues/${value("SELECT id FROM issues WHERE app_id = ? ORDER BY count DESC")}`;
     const requests: [path: string, body?: unknown][] = [
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
@@ -68,7 +69,9 @@ describe("query workers", () => {
       [`${app}/retention`],
       [`${app}/payer-alerts`],
       [`${app}/issues?status=open`],
-      [`${app}/issues/${value("SELECT id FROM issues WHERE app_id = ? ORDER BY count DESC")}/diagnostic`],
+      [`${issue}/diagnostic`],
+      [`${issue}/diagnostic?occurrence=missing`],
+      [`${issue}/occurrences?limit=10`],
       [`${app}/issues/missing/diagnostic`],
       [`${app}/performance`],
       [`${app}/attribution`],

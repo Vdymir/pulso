@@ -41,7 +41,7 @@ prefer them over manual steps:
 | Find the app ID                               | `pulso_list_apps`                                                                                                                                    |
 | Verify the app's own events arrived           | `pulso_live_events` (`appId`), `pulso_sdk_health` (`appId`)                                                                                          |
 | Compare the plan with what the app sends      | `pulso_check_tracking_plan` (`appId`, `plan`, `days?`)                                                                                               |
-| After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_issue_details`, `pulso_performance`, `pulso_list_flags` (`appId`)                                  |
+| After integration                             | `pulso_app_overview`, `pulso_list_issues`, `pulso_issue_diagnostic`, `pulso_performance`, `pulso_list_flags` (`appId`)                               |
 | Surveys, experiments, campaigns               | `pulso_list_surveys`, `pulso_survey_results`, `pulso_list_experiments`, `pulso_experiment_results`, `pulso_attribution`, `pulso_campaign_conversion` |
 
 The tools that read the app's data (from `pulso_list_apps` down; all of them in `docs/mcp-tools.md`) exist

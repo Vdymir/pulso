@@ -8,14 +8,16 @@ export const DIAGNOSTIC_VERSION = 1;
 
 /** The most a package can weigh, as UTF-8 JSON. */
 export const DIAGNOSTIC_MAX_BYTES = 128 * 1024;
+/** The least that a reader can ask for: under this, what is never cut may not fit. */
+export const DIAGNOSTIC_MIN_BYTES = 48 * 1024;
 /** Copies are outside Pulso, which cannot erase them, so each one says when to do it. */
 export const DIAGNOSTIC_KEEP_DAYS = 30;
 
-const text = (max: number) => z.string().max(max);
-const id = text(100);
-const time = z.number().int();
-const count = z.number().int().min(0);
-const context = text(80).nullable();
+export const text = (max: number) => z.string().max(max);
+export const id = text(100);
+export const time = z.number().int();
+export const count = z.number().int().min(0);
+export const context = text(80).nullable();
 
 const httpSchema = z.object({
   method: text(16).nullable(),
@@ -26,9 +28,9 @@ const httpSchema = z.object({
   status: z.number().int().min(0).max(999).nullable(),
 });
 
-const scalar = z.union([text(200), z.number(), z.boolean()]);
+export const scalar = z.union([text(200), z.number(), z.boolean()]);
 
-const occurrenceSchema = z.object({
+export const occurrenceSchema = z.object({
   id,
   at: time,
   type: text(200),
@@ -79,10 +81,32 @@ const spanSchema = z.object({
   http: httpSchema.optional(),
 });
 
+export const issueSchema = z.object({
+  id,
+  fingerprint: id,
+  type: text(200),
+  status: z.enum(["open", "resolved", "ignored", "regressed"]),
+});
+
+/** What an occurrence says that it ran on. */
+export const declaredSchema = z.object({
+  platform: context,
+  appVersion: context,
+  buildNumber: context,
+  runtimeVersion: context,
+  updateId: context,
+  channel: context,
+  releaseId: context,
+  deploymentId: context,
+  environment: context,
+});
+
+export const trustSchema = z.object({ telemetry: z.literal("untrusted"), paths: z.array(text(200)), notice: text(500) });
+
 /** What was recorded. Text in it was written by the app or by whoever has its public key. */
 const factsSchema = z.object({
-  issue: z.object({ id, fingerprint: id, type: text(200), status: z.enum(["open", "resolved", "ignored", "regressed"]) }),
-  /** The latest one kept, which the rest describes. Null when none is left. */
+  issue: issueSchema,
+  /** The one that was asked for, or else the latest one kept. The rest describes it. Null when none is left. */
   occurrence: occurrenceSchema.nullable(),
   stack: stackSchema.nullable(),
   breadcrumbs: z
@@ -97,18 +121,7 @@ const factsSchema = z.object({
     )
     .max(50),
   device: z.record(z.string(), scalar),
-  release: z.object({
-    platform: context,
-    appVersion: context,
-    buildNumber: context,
-    runtimeVersion: context,
-    updateId: context,
-    channel: context,
-    releaseId: context,
-    deploymentId: context,
-    environment: context,
-    source: sourceSchema,
-  }),
+  release: declaredSchema.extend({ source: sourceSchema }),
   network: z.object({
     status: availability,
     requests: z
@@ -172,7 +185,7 @@ export const issueDiagnosticSchema = z.object({
   version: z.literal(DIAGNOSTIC_VERSION),
   generatedAt: time,
   app: z.object({ id }),
-  trust: z.object({ telemetry: z.literal("untrusted"), paths: z.array(text(200)), notice: text(500) }),
+  trust: trustSchema,
   facts: factsSchema,
   inferences: z.array(inferenceSchema).max(10),
   /** Whether somebody made it happen again and showed how. Never deduced from telemetry. */

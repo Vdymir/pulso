@@ -7,7 +7,7 @@ Todas las herramientas del [servidor MCP de Pulso](mcp.es.md), con sus argumento
 Pregunta con tus palabras y el agente elige las herramientas. Por ejemplo:
 
 - «¿Cómo van mis apps esta semana?» empieza por `pulso_portfolio`.
-- «¿Qué fallo afecta a más gente y por qué ocurre?» usa `pulso_list_issues` y `pulso_issue_details`.
+- «¿Qué fallo afecta a más gente y por qué ocurre?» usa `pulso_list_issues` y `pulso_issue_diagnostic`.
 - «¿La 3.2.1 va mejor que la 3.2.0?» usa `pulso_release_health` y `pulso_performance_by_release`.
 - «¿Dónde se pierde la gente antes de suscribirse?» usa `pulso_top_events`, `pulso_funnel` y `pulso_paths`.
 
@@ -67,6 +67,19 @@ Son de solo lectura y solo se registran con un token. `days?` siempre va de 1 a 
 Las trazas de error son legibles si están subidos los source maps, mappings de R8, dSYM o símbolos ELF de la app, igual que en el panel. Las horas son milisegundos epoch y los días son UTC.
 
 Algunos datos se quedan en el panel a propósito: la ficha de cada persona, los miembros de una cohorte, las compras individuales y los correos y capturas de los comentarios. Los resultados se recortan a un tamaño que un agente pueda leer; si falta algo, el resultado dice cuánto (`omittedNodes`, `omittedSpans`).
+
+### Investigar una incidencia
+
+Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos separados de las deducciones. [Qué responde cada una](issue-diagnostics.es.md#investiga-con-un-agente).
+
+| Herramienta                                                           | Ruta, dentro de `/api/apps/:appId`                               |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `pulso_issue_diagnostic` (también `days?`, 1–90)                      | `GET /issues/:issueId/diagnostic`, 48 KiB como máximo            |
+| `pulso_issue_occurrences` (`limit?`, 1–10, en vez de `occurrenceId?`) | `GET /issues/:issueId/occurrences`                               |
+| `pulso_issue_timeline`, `pulso_issue_traces`                          | Una parte de `/diagnostic`                                       |
+| `pulso_issue_release`                                                 | Una parte de `/diagnostic`, `GET /releases/:id` y `/deployments` |
+
+Mejor que `pulso_issue_details` y `pulso_trace_details`, que devuelven el texto tal como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
 
 ### Encuestas, experimentos y atribución
 

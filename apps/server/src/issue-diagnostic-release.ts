@@ -33,6 +33,24 @@ export const EMPTY: Declared = {
   environment: null,
 };
 
+/** What a stored error says it ran on. Those from before protocol 1.7.0 only have the update and the build as tags. */
+export const declaredBy = (error: Declared, tags: Record<string, unknown>): Declared => {
+  const tag = (key: string) => (typeof tags[key] === "string" ? tags[key] : null);
+  return { ...error, update_id: error.update_id ?? tag("updateId"), build_number: error.build_number ?? tag("build") };
+};
+
+export const describeDeclared = (d: Declared, clean: Cleaner) => ({
+  platform: clean.identifier(d.platform),
+  appVersion: clean.identifier(d.app_version),
+  buildNumber: clean.identifier(d.build_number),
+  runtimeVersion: clean.identifier(d.runtime_version),
+  updateId: clean.identifier(d.update_id),
+  channel: clean.identifier(d.channel),
+  releaseId: clean.identifier(d.release_id),
+  deploymentId: clean.identifier(d.deployment_id),
+  environment: clean.identifier(d.environment),
+});
+
 const TARGET_COLUMNS = ["app_version", "build_number", "runtime_version", "channel", "update_id"] as const;
 
 export const createDiagnosticRelease = (db: DB) => {
@@ -140,15 +158,7 @@ export const createDiagnosticRelease = (db: DB) => {
   };
 
   const facts = (appId: string, d: Declared, clean: Cleaner): DiagnosticFacts["release"] => ({
-    platform: clean.identifier(d.platform),
-    appVersion: clean.identifier(d.app_version),
-    buildNumber: clean.identifier(d.build_number),
-    runtimeVersion: clean.identifier(d.runtime_version),
-    updateId: clean.identifier(d.update_id),
-    channel: clean.identifier(d.channel),
-    releaseId: clean.identifier(d.release_id),
-    deploymentId: clean.identifier(d.deployment_id),
-    environment: clean.identifier(d.environment),
+    ...describeDeclared(d, clean),
     source: sourceOf(appId, d, clean),
   });
 

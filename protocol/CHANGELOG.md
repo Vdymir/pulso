@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.14.0
+
+Extended [issue diagnostics](issue-diagnostic.md) for agents that read them through the MCP server. `GET /api/apps/:appId/issues/:issueId/diagnostic` takes `occurrence`, to describe another occurrence than the latest, and `maxBytes`, to ask for a smaller package. The new read-only admin route `GET /api/apps/:appId/issues/:issueId/occurrences` lists a few occurrences that stand for the rest, with the same cleaning and audit entry. New schema: `issueOccurrences.json`. Without the new parameters, packages are the same as before. No SDK or wire change: clients never call these routes.
+
 ## 1.13.0
 
 Added issue diagnostics ([issue-diagnostic.md](issue-diagnostic.md)): the read-only admin route `GET /api/apps/:appId/issues/:issueId/diagnostic`, a versioned JSON document to investigate an issue outside Pulso. It keeps recorded facts, inferences and confirmed reproductions apart, marks telemetry as untrusted, takes only known fields and cleans their text again. New schema: `issueDiagnostic.json`, the first one that describes an answer instead of a request. No SDK or wire change: clients never call this route.

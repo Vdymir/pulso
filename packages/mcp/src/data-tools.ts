@@ -80,7 +80,7 @@ export function registerDataTools(server: McpServer, { call, get }: Api): void {
     {
       title: "List error issues",
       description:
-        "Grouped errors and crashes for an app, optionally filtered by status, worst first (at most 100). Read one with pulso_issue_details.",
+        "Grouped errors and crashes for an app, optionally filtered by status, worst first (at most 100). Investigate one with pulso_issue_diagnostic.",
       inputSchema: { appId, days, status: z.enum(["open", "regressed", "resolved", "ignored"]).optional() },
       annotations: readOnly,
     },

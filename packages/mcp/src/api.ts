@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { errorMessage, text } from "./result.ts";
 
@@ -41,14 +42,18 @@ export const createApi = ({
   type Scope = "read" | "write";
   type Query = Record<string, string | number | undefined>;
   type Options = { map?: (data: unknown) => unknown; timeoutMs?: number };
-  const call = async (
+  /** What a route answered, or the result that tells the agent why it did not. */
+  type Answer = { data?: unknown; failure?: CallToolResult };
+  const request = async (
     scope: Scope,
     method: "GET" | "POST",
     path: string,
     query: Query = {},
     body?: unknown,
     { map = (data) => data, timeoutMs = 15_000 }: Options = {},
-  ) => {
+  ): Promise<Answer> => {
+    // URLs resolve these, so an ID could lead to a route outside the allowlist.
+    if (path.split("/").some((segment) => segment === "." || segment === "..")) return { failure: text("Invalid ID", true) };
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined) params.set(k, String(v));
     const qs = params.size ? `?${params}` : "";
@@ -69,19 +74,25 @@ export const createApi = ({
         const detail = (await res.json().catch(() => null)) as { error?: unknown; detail?: unknown } | null;
         const reason = [detail?.error, detail?.detail].filter((x) => typeof x === "string" && x).join(": ");
         const hint = res.status === 403 ? ` (the token lacks the ${scope} scope)` : (hints[res.status] ?? "");
-        return text(
-          redact(`Pulso returned HTTP ${res.status} for ${method} /api${path}${hint}${reason ? `: ${reason}` : ""}`),
-          true,
-        );
+        const message = `Pulso returned HTTP ${res.status} for ${method} /api${path}${hint}${reason ? `: ${reason}` : ""}`;
+        return { failure: text(redact(message), true) };
       }
-      // Compact: indentation nearly doubles the tokens of a daily series and tells the agent nothing.
-      return text(redact(JSON.stringify(map(await res.json()))));
+      return { data: map(await res.json()) };
     } catch (error) {
-      return text(redact(`Could not ${scope === "read" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`), true);
+      const message = `Could not ${scope === "read" ? "read" : "call"} /api${path} on ${base}: ${errorMessage(error)}`;
+      return { failure: text(redact(message), true) };
     }
   };
+  /** Compact: indentation nearly doubles the tokens of a daily series and tells the agent nothing. */
+  const compact = (value: unknown) => text(redact(JSON.stringify(value)));
+  const call = async (...args: Parameters<typeof request>) => {
+    const { failure, data } = await request(...args);
+    return failure ?? compact(data);
+  };
   const get = (path: string, query: Query = {}, options?: Options) => call("read", "GET", path, query, undefined, options);
-  return { call, get };
+  /** For tools that put together the answers of several routes, or cut them to size. */
+  const read = (path: string, query: Query = {}, options?: Options) => request("read", "GET", path, query, undefined, options);
+  return { call, get, read, compact };
 };
 
 export type Api = ReturnType<typeof createApi>;
