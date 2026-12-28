@@ -11,6 +11,7 @@
 !apps/dashboard/index.html
 !apps/dashboard/tsconfig.json
 !apps/dashboard/vite.config.ts
+!apps/dashboard/precompress.ts
 **/.env*
 **/*.db*
 **/*.sqlite*
