@@ -78,6 +78,7 @@ class Pulso(
     internal var closed = false
     private var propagationTargets = emptySet<String>()
     internal val events = mutableListOf<JsonObject>()
+    internal val encoded = EncodedEvents()
     internal val outbox = mutableListOf<JsonObject>()
     internal val history = mutableListOf<JsonObject>()
     internal val crumbs = mutableListOf<JsonObject>()

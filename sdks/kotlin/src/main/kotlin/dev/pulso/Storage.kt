@@ -40,7 +40,7 @@ internal fun Pulso.persist() {
     runCatching {
         target.parentFile?.mkdirs()
         val tmp = File(target.path + ".tmp")
-        tmp.writeText(
+        val state =
             JSONObject()
                 .put("anon", anon)
                 .put("enabled", access.grantedAnalytics)
@@ -52,9 +52,17 @@ internal fun Pulso.persist() {
                 .put("feedback", JSONArray(outbox))
                 .put("surveyOutbox", JSONArray(surveyOutbox))
                 .put("surveysDone", JSONArray(surveysDone.sorted()))
-                .put("events", JSONArray(queue))
                 .toString()
-        )
+        // The events go last and only the new ones are encoded: this runs for every event recorded.
+        tmp.outputStream().buffered(1 shl 16).use { out ->
+            out.write(state.dropLast(1).toByteArray())
+            out.write(",\"events\":[".toByteArray())
+            queue.forEachIndexed { index, event ->
+                if (index > 0) out.write(','.code)
+                out.write(encoded.getOrPut(event) { event.toString().toByteArray() })
+            }
+            out.write("]}".toByteArray())
+        }
         check(tmp.renameTo(target))
     }
 }

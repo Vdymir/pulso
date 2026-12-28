@@ -51,10 +51,33 @@ internal fun Pulso.save() =
                     put("surveyOutbox", JsonArray(surveyOutbox))
                     put("surveysDone", JsonArray(surveysDone.sorted().map { JsonPrimitive(it) }))
                 }
-                put("events", JsonArray(events))
             }
             .toString()
+            // The events go last and only the new ones are encoded: this runs for every event recorded.
+            .let { state -> state.dropLast(1) + ",\"events\":" + encoded.array(events) + "}" }
     )
+
+/**
+ * The encoded copy of each queued event, so that saving the queue only encodes the new ones. The queue
+ * only drops events and adds new ones at the end, so both lists keep the same order.
+ */
+internal class EncodedEvents {
+    private var events = emptyList<JsonObject>()
+    private var copies = emptyList<String>()
+
+    /** The same text as `JsonArray(queue).toString()`. */
+    fun array(queue: List<JsonObject>): String {
+        val next = ArrayList<String>(queue.size)
+        var i = 0
+        for (event in queue) {
+            while (i < events.size && events[i] !== event) i++
+            next.add(if (i < events.size) copies[i++] else event.toString())
+        }
+        events = queue.toList()
+        copies = next
+        return next.joinToString(",", "[", "]")
+    }
+}
 
 /** New IDs, and nothing left of the previous person or session. */
 internal fun Pulso.forgetPerson() {

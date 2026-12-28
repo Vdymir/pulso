@@ -1,5 +1,9 @@
 part of '../pulso_sdk.dart';
 
+/// The encoded copy of each queued event, so that saving the queue only encodes the new ones. Events never
+/// change once they are queued.
+final _encoded = Expando<String>();
+
 /// The state that survives a restart.
 extension _Storage on Pulso {
   void _restoreConsent() {
@@ -22,8 +26,14 @@ extension _Storage on Pulso {
   }
 
   void _save() {
-    unawaited(_storage.setString(_key, jsonEncode(_queue)));
+    _saveQueue();
     unawaited(_storage.setString('$_key.feedback', jsonEncode(_feedback)));
+  }
+
+  /// Saves the same text as `jsonEncode(_queue)`.
+  void _saveQueue() {
+    final events = _queue.map((e) => _encoded[e] ??= jsonEncode(e));
+    unawaited(_storage.setString(_key, '[${events.join(',')}]'));
   }
 
   void _saveSurveys() {

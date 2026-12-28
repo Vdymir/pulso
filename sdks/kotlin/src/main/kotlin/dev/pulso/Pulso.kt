@@ -4,6 +4,7 @@ import java.io.File
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.WeakHashMap
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
@@ -65,6 +66,8 @@ class Pulso(
             Thread(r, "Pulso").apply { isDaemon = true }
         }
     internal val queue = mutableListOf<JSONObject>()
+    /** The encoded copy of each queued event, by identity. Events never change once queued. */
+    internal val encoded = WeakHashMap<JSONObject, ByteArray>()
 
     // The pause a `Retry-After` asked for, in memory only and on the monotonic clock. Worker-confined.
     internal var pausedAt = 0L

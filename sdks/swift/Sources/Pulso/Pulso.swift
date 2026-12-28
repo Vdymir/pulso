@@ -133,7 +133,10 @@ public actor Pulso {
   }
   func persist() {
     store.set(try? JSONSerialization.data(withJSONObject: outbox), forKey: namespace + ".feedback")
-    store.set(try? JSONSerialization.data(withJSONObject: events), forKey: namespace + ".queue")
+    persistEvents()
+  }
+  private func persistEvents() {
+    store.set(try? encoded.array(events), forKey: namespace + ".queue")
   }
   func persistSurveys() {
     store.set(
@@ -183,7 +186,7 @@ public actor Pulso {
     timer?.cancel()
     timer = nil
   }
-  private var began = false
+  private var began = false, encoded = EncodedEvents()
   func record(_ kind: String, _ fields: Properties = [:], native: Bool = false) {
     guard !closed, access.allows(kind: kind) else { return }
     // Reports of an earlier process never belong to the current session.
@@ -215,7 +218,7 @@ public actor Pulso {
     if history.count > 50 { history.removeFirst() }
     events.append(filtered)
     if events.count > 500 { events.removeFirst() }
-    persist()
+    persistEvents()
     schedule()
     if kind == "track", let name = fields["name"] as? String { surveyTrigger(name) }
   }

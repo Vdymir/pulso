@@ -251,7 +251,7 @@ class Pulso with WidgetsBindingObserver {
       return;
     }
     if (_queue.length > 500) _queue.removeAt(0);
-    _save();
+    _saveQueue();
     _schedule();
     final name = fields['name'];
     if (kind == 'track' && name is String && _surveyListeners.isNotEmpty)
