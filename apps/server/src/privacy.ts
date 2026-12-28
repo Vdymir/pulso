@@ -14,10 +14,14 @@ const SECRET_KEY = /password|passwd|token|authorization|cookie|secret|api[_-]?ke
 const ID_KEYS = new Set(["id", "userId", "anonymousId", "externalId", "sessionId", "traceId", "spanId", "parentSpanId"]);
 const REDACTED = "[redacted]";
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi;
+/**
+ * The end of an email and of a JWT is optional, so that a long word without it is read once. When it is required, the
+ * search starts again at each character of the word, and its cost grows with the square of the length.
+ */
+const EMAIL = /[\w.+-]+(@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})?/gi;
 const BEARER = /Bearer\s+[^\s"']+/gi;
 const QUERY_SECRET = /([?&](?:token|key|password|secret|access_token|api_key)=)[^&\s"']+/gi;
-const JWT = /\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}/g;
+const JWT = /\beyJ[\w-]{5,}(\.[\w-]{5,}\.[\w-]{5,})?/g;
 /**
  * 13 to 19 digits, optionally grouped by spaces or dashes, that pass the Luhn check and look like a card.
  * UUIDs match first so their digit groups, such as Mach-O image UUIDs in native stacks, stay intact.
@@ -42,11 +46,10 @@ const looksLikeCard = (match: string) => {
 
 /** Removes emails, bearer tokens, secrets in URLs, JWTs and card numbers from free text. */
 export const scrubText = (text: string): string =>
-  text
-    .replace(EMAIL, "[email]")
+  (text.includes("@") ? text.replace(EMAIL, (word, end) => (end ? "[email]" : word)) : text)
     .replace(BEARER, `Bearer ${REDACTED}`)
     .replace(QUERY_SECRET, `$1${REDACTED}`)
-    .replace(JWT, "[jwt]")
+    .replace(JWT, (word, end) => (end ? "[jwt]" : word))
     .replace(CARD, (m) => (!UUID.test(m) && looksLikeCard(m) ? "[card]" : m));
 
 /**

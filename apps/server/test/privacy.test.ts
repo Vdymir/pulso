@@ -66,6 +66,21 @@ describe("scrubText", () => {
     );
     expect(scrubText("card 42424242-4242-4242")).toBe("card [card]");
   });
+
+  it("finds emails and JWTs that follow another one or a word that is not one", () => {
+    expect(scrubText("a@b.com1@example.com x@y z@example.com")).toBe("[email][email] x@y [email]");
+    expect(scrubText("eyJhbGciOi.no.eyJhbGciOi.eyJzdWIiOi.SflKxw")).toBe("eyJhbGciOi.no.[jwt]");
+  });
+
+  it("reads long words once", () => {
+    // Milliseconds, and about a minute when the cost grows with the square of the length.
+    const started = performance.now();
+    for (const piece of ["a", "-eyJ"]) {
+      const word = `${piece.repeat(600_000 / piece.length)} @`;
+      expect(scrubText(word) === word).toBe(true);
+    }
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
 });
 
 describe("scrub", () => {
