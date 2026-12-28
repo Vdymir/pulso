@@ -93,7 +93,8 @@ function check(raw) {
   const start = one("perf", "app.start");
   assert.ok(start.value >= 0);
   assert.equal(start.attrs.type, "cold");
-  assert.equal(start.attrs.source, "process");
+  // Good test: a valid cold-start event can silently fall back to sdk_init despite a known process age (#221).
+  assert.equal(start.attrs.source, "process", "app.start must use the supplied process age");
   assert.ok(start.attrs.beforeSdkMs >= 1500 && start.attrs.beforeSdkMs <= start.value);
   assert.match(start.traceId, /^[0-9a-f]{32}$/);
   assert.match(start.spanId, /^[0-9a-f]{16}$/);
