@@ -4,24 +4,27 @@ import { isoDay } from "./csv.ts";
 import { netOf } from "./format.ts";
 import { preference, visit } from "./preferences.ts";
 import { completeDays, daysToCompare, type Split, splitDaily } from "./period.ts";
+import { recall, rememberer, requestKey } from "./report-cache.ts";
 import type { ReleaseHealth } from "./tabs/Releases.tsx";
 
 /**
  * GET with state. While it reloads it keeps the previous data (the view dims, with no jumps or
- * skeletons) until the new data arrives.
+ * skeletons) until the new data arrives. A report seen a moment ago starts the same way, with its last answer.
  */
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => (path && (recall(requestKey(path)) as T | undefined)) || null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(data !== null);
   const [tick, setTick] = useState(0);
   const seq = useRef(0);
   useEffect(() => {
     if (!path) return;
     const id = ++seq.current;
     setLoading(true);
+    const remember = rememberer(path);
     api<T>(path)
       .then((d) => {
+        remember(d);
         if (id !== seq.current) return;
         setData(d);
         setError(null);
@@ -45,6 +48,8 @@ export interface Extra<T> {
   settled: boolean;
   /** It failed or answered something unexpected. Leave the page as it is and never show an error. */
   failed: boolean;
+  /** The data is the last answer from a previous visit, and the new one has not arrived. */
+  stale: boolean;
 }
 
 /**
@@ -52,8 +57,11 @@ export interface Extra<T> {
  * Data always belongs to the current `path` and `body`: it is dropped as soon as they change.
  */
 export function useExtra<T>(path: string | null, accept: (data: unknown) => data is T, body?: unknown): Extra<T> {
-  const key = path && `${path} ${body === undefined ? "" : JSON.stringify(body)}`;
-  const [answer, setAnswer] = useState<{ key: string; data: T | null } | null>(null);
+  const key = path && requestKey(path, body);
+  const [answer, setAnswer] = useState<{ key: string; data: T | null; stale?: boolean } | null>(() => {
+    const last = recall(key);
+    return key && last !== undefined && accept(last) ? { key, data: last, stale: true } : null;
+  });
   const request = useRef({ accept, body });
   request.current = { accept, body };
   useEffect(() => {
@@ -61,8 +69,12 @@ export function useExtra<T>(path: string | null, accept: (data: unknown) => data
     let live = true;
     const { accept, body } = request.current;
     const done = (data: T | null) => live && setAnswer({ key, data });
+    const remember = rememberer(path, body);
     api<unknown>(path, body === undefined ? {} : { method: "POST", body }).then(
-      (data) => done(accept(data) ? data : null),
+      (data) => {
+        remember(data);
+        done(accept(data) ? data : null);
+      },
       () => done(null),
     );
     return () => {
@@ -70,7 +82,12 @@ export function useExtra<T>(path: string | null, accept: (data: unknown) => data
     };
   }, [path, key]);
   const current = answer?.key === key ? answer : null;
-  return { data: current?.data ?? null, settled: !path || current !== null, failed: !!path && current?.data === null };
+  return {
+    data: current?.data ?? null,
+    settled: !path || current !== null,
+    failed: !!path && current?.data === null,
+    stale: current?.stale === true,
+  };
 }
 
 const COMPARED = ["active_users", "sessions", "crash_free_sessions", "errors", "crashes"] as const satisfies ReportMetric[];

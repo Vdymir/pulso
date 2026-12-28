@@ -98,7 +98,11 @@ const Loaded = ({ data, loading }: { data: PortfolioData; loading: boolean }) =>
   ]);
   const open = apps.reduce((sum, a) => sum + (uses(a, "errors") ? a.openIssues : 0), 0);
   const listed = items.slice(0, 5).filter((item) => item.id.startsWith("issue-")).length;
-  const checking = !incidents.settled || shown.some((a) => rated(a) && !(key("health", a) in answers));
+  // Only new answers can say that nothing needs attention.
+  const checking =
+    !incidents.settled ||
+    (incidents.stale && items.length === 0) ||
+    shown.some((a) => rated(a) && !(key("health", a) in answers));
 
   // ── Files and table: the same as always, in the order of the server
   const range = spanOf(apps[0]?.daily ?? []);
