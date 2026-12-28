@@ -32,6 +32,8 @@ export interface QueryRunner {
 export interface QueryWorkerOptions {
   readonly dbPath: string;
   readonly publicUrl: string;
+  /** Only to check that the files of an update are there. */
+  readonly otaDir?: string;
 }
 export type QueryJob = { readonly options: QueryWorkerOptions; readonly request: HeavyRequest };
 export type QueryResult = { ok: true; response: HeavyResponse } | { ok: false; message: string };

@@ -15,6 +15,7 @@ import { memberRoutes } from "./routes/members.ts";
 import { otaRoutes } from "./routes/ota.ts";
 import { registryRoutes } from "./routes/registry.ts";
 import { releaseComparisonRoutes } from "./routes/release-comparison.ts";
+import { releaseRecommendationRoutes } from "./routes/release-recommendation.ts";
 import { reportRoutes } from "./routes/reports.ts";
 import { sdkRoutes } from "./routes/sdk.ts";
 import { surveyRoutes } from "./routes/surveys.ts";
@@ -44,6 +45,7 @@ const routeGroups = [
   otaRoutes,
   registryRoutes,
   releaseComparisonRoutes,
+  releaseRecommendationRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {
@@ -57,7 +59,19 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  const { privacy, audit, alerts, digests } = services;
+  const { privacy, audit, alerts, digests, releaseAlerts } = services;
   const { routes, answer } = router;
-  return { layer, routes, fetch: web.handler, request, answer, dispose: web.dispose, privacy, audit, alerts, digests };
+  return {
+    layer,
+    routes,
+    fetch: web.handler,
+    request,
+    answer,
+    dispose: web.dispose,
+    privacy,
+    audit,
+    alerts,
+    digests,
+    releaseAlerts,
+  };
 };

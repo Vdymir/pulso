@@ -311,6 +311,32 @@ it("validates metric rules like the server", () => {
   });
 });
 
+it("creates a rule about release recommendations", async () => {
+  const saved: AlertRule = { ...crashRule, kind: "release", name: "Rollouts", minAction: "pause" };
+  const calls = serve({
+    "GET /api/apps/app_1": () => Response.json(app),
+    "GET /api/apps/app_1/alerts": () => Response.json(state({ rules: [saved] })),
+    "POST /api/apps/app_1/alerts": (call) => Response.json({ ...call.body, id: "r4", state: "ok" }, { status: 201 }),
+  });
+  renderTab(admin);
+  expect(await screen.findByText("When to pause or roll back")).toBeTruthy();
+  expect(screen.getByText("Triggered")).toBeTruthy();
+  await click(screen.getByRole("button", { name: "New rule" }));
+  const form = within(screen.getByRole("form", { name: "New alert rule" }));
+  fireEvent.change(form.getByRole("textbox", { name: "Name" }), { target: { value: "Bad updates" } });
+  fireEvent.change(form.getByRole("combobox", { name: "Notify on" }), { target: { value: "release" } });
+  fireEvent.change(form.getByRole("combobox", { name: "Recommendation" }), { target: { value: "consider_rollback" } });
+  fireEvent.click(form.getByRole("checkbox", { name: /On-call/ }));
+  await click(form.getByRole("button", { name: "Create rule" }));
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    name: "Bad updates",
+    kind: "release",
+    destinations: ["oncall"],
+    enabled: true,
+    minAction: "consider_rollback",
+  });
+});
+
 it("offers only what the app uses, and keeps what a rule already watches", async () => {
   const options = (name: string) =>
     within(screen.getByRole("combobox", { name }) as HTMLElement)
@@ -326,7 +352,13 @@ it("offers only what the app uses, and keeps what a rule already watches", async
     fireEvent.click(await screen.findByRole("button", { name: button }));
   };
   await open(["errors"], "New rule");
-  expect(options("Notify on")).toEqual(["New issue", "Regression", "Crash-free sessions", "Number of errors"]);
+  expect(options("Notify on")).toEqual([
+    "New issue",
+    "Regression",
+    "Crash-free sessions",
+    "Number of errors",
+    "Release recommendation",
+  ]);
   fireEvent.change(screen.getByRole("combobox", { name: "Notify on" }), { target: { value: "metric" } });
   expect(options("Metric")).toEqual(["Errors"]);
 

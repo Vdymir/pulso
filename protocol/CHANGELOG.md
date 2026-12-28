@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.11.0
+
+Added release recommendations ([release-recommendation.md](release-recommendation.md)): admin routes that say whether to continue, observe, investigate, pause or consider a rollback of a release, with the evidence, its doubts and the checks of the update to go back to. They never change a rollout. The thresholds belong to each app, and people can write down incidents outside the app. Alert rules have a new kind, `release`, with `minAction`. New schemas: `releaseRecommendation.json`, `recommendationSettings.json` and `externalIncident.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.10.0
 
 Added release comparisons ([release-comparison.md](release-comparison.md)): the read-only admin routes `POST /api/apps/:appId/release-comparison` and `GET /api/apps/:appId/release-comparison/options`. They compare two versions, builds, OTA updates, releases or deployments by the `ctx` of the events that were already stored. New schema: `releaseComparison.json`. No SDK or wire change: clients send the same events and never call these routes.

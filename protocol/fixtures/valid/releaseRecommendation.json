@@ -1,0 +1,7 @@
+{
+  "platform": "ios",
+  "baseline": { "updateId": "6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10" },
+  "candidate": { "updateId": "0b0f4f0e-6a51-4d0c-8f5e-2f9f0a3f7c11" },
+  "since": "2026-12-20",
+  "segment": { "channel": "production", "runtimeVersion": "1.0.0" }
+}

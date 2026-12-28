@@ -51,6 +51,8 @@ export interface Context {
   cohorts: Both<Cohort>;
   windows: Both<Span>;
   now: number;
+  /** How many comparisons are read together with each one of these, itself included. It makes the intervals wider. */
+  family: number;
 }
 
 const shares = (users: Both<number>, counted: Both<Set<string>>): Both<Share> =>
@@ -59,7 +61,7 @@ const sizes = (sets: Both<{ size: number }>) => both((side) => sets[side].size);
 
 // ───────── Crashes and errors ─────────
 
-export const stability = ({ appId, input, reader, passes, cohorts }: Context) => {
+export const stability = ({ appId, input, reader, passes, cohorts, now, family }: Context) => {
   const crashed = both(() => new Set<string>());
   const errored = both(() => new Set<string>());
   const reports = both(() => 0);
@@ -96,11 +98,11 @@ export const stability = ({ appId, input, reader, passes, cohorts }: Context) =>
   }
   // An app that never sent an error may not report them at all, so no crashes is not good news.
   const empty: Reason | null =
-    reader.all(sql`SELECT 1 FROM errors WHERE app_id = ${appId} LIMIT 1`).length === 0 ? "no_data" : null;
+    reader.all(sql`SELECT 1 FROM errors WHERE app_id = ${appId} AND ts <= ${now} LIMIT 1`).length === 0 ? "no_data" : null;
   const users = both((side) => cohorts[side].entries.size);
   const compare = (counted: Both<Set<string>>) => {
     const { baseline, candidate } = shares(users, counted);
-    return { users, count: sizes(counted), ...compareShares(baseline, candidate, { higherIs: "worse", empty }) };
+    return { users, count: sizes(counted), ...compareShares(baseline, candidate, { higherIs: "worse", family, empty }) };
   };
   return {
     crashes: {
@@ -131,7 +133,7 @@ const shortage = (starts: Both<{ size: number }>, complete: Both<{ size: number 
 
 /** Users who did an event on the same side within the follow-up. One done on another release counts for neither. */
 const reached = (context: Context, step: EventStep, starts: Both<Map<string, number>>) => {
-  const { appId, input, reader, passes, now } = context;
+  const { appId, input, reader, passes, now, family } = context;
   const length = input.followUpHours * HOUR;
   const complete = followed(starts, length, now);
   const done = both(() => new Set<string>());
@@ -168,6 +170,7 @@ const reached = (context: Context, step: EventStep, starts: Both<Map<string, num
     waiting: both((side) => starts[side].size - complete[side].size),
     ...compareShares(baseline, candidate, {
       higherIs: "better",
+      family,
       // Too soon to tell comes first: the event may still arrive.
       empty: done.baseline.size + done.candidate.size === 0 && short !== "follow_up" ? "no_data" : null,
       short,
@@ -193,7 +196,7 @@ export const activation = (context: Context, step: EventStep) =>
  * when that is the last thing its user was seen running, on any platform.
  */
 export const purchases = (context: Context) => {
-  const { appId, input, reader, passes, cohorts, now } = context;
+  const { appId, input, reader, passes, cohorts, now, family } = context;
   const length = input.followUpHours * HOUR;
   const starts = both((side) => cohorts[side].entries);
   const complete = followed(starts, length, now);
@@ -253,6 +256,7 @@ export const purchases = (context: Context) => {
     withoutUser,
     ...compareShares(baseline, candidate, {
       higherIs: "better",
+      family,
       empty: none.length === 0 ? "no_data" : null,
       short: shortage(starts, complete),
     }),
@@ -261,7 +265,7 @@ export const purchases = (context: Context) => {
 
 /** A closed funnel where every step happens on the same side. An update in the middle ends the attempt. */
 export const funnel = (context: Context, { steps, windowHours }: NonNullable<ComparisonInput["funnel"]>) => {
-  const { appId, input, reader, passes, cohorts, windows, now } = context;
+  const { appId, input, reader, passes, cohorts, windows, now, family } = context;
   const length = windowHours * HOUR;
   const names = [...new Set(steps.map(nameOf))];
   const withProps = steps.some((step) => whereOf(step).length > 0);
@@ -319,7 +323,7 @@ export const funnel = (context: Context, { steps, windowHours }: NonNullable<Com
               { users: users.candidate, count: counts.candidate[i]! },
               {
                 higherIs: "better",
-                family: steps.length - 1,
+                family: family * (steps.length - 1),
                 empty: users.baseline + users.candidate === 0 ? "no_data" : null,
               },
             ),

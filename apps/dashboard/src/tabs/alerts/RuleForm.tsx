@@ -1,6 +1,7 @@
 // Creates or edits an alert rule.
 import { useId, useState } from "react";
 import {
+  type AlertAction,
   type AlertCondition,
   type AlertDestination,
   type AlertKind,
@@ -13,6 +14,7 @@ import { LevelIcon } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Sentence, useFormFocus } from "../Settings.tsx";
 import {
+  ACTION_LABEL,
   blank,
   check,
   comparesWindows,
@@ -305,6 +307,25 @@ export const RuleForm = ({
               )}
             </p>
           </div>
+        ) : draft.kind === "release" ? (
+          <Sentence
+            text={tr("Notify when the recommendation is to {action}", "Avisar cuando la recomendación sea {action}")}
+            parts={{
+              action: (
+                <select
+                  aria-label={tr("Recommendation", "Recomendación")}
+                  value={draft.minAction}
+                  onChange={(e) => update({ minAction: e.target.value as AlertAction })}
+                >
+                  {(Object.keys(ACTION_LABEL) as AlertAction[]).map((a) => (
+                    <option key={a} value={a}>
+                      {ACTION_LABEL[a]}
+                    </option>
+                  ))}
+                </select>
+              ),
+            }}
+          />
         ) : (
           <label className="choice">
             <input type="checkbox" checked={draft.fatalOnly} onChange={(e) => update({ fatalOnly: e.target.checked })} />

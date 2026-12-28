@@ -3,6 +3,11 @@ import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
 import { releaseComparisonSchema } from "./release-comparison-schemas.ts";
+import {
+  externalIncidentSchema,
+  recommendationSettingsSchema,
+  releaseRecommendationSchema,
+} from "./release-recommendation-schemas.ts";
 import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
 import { planCheckSchema, trackingPlanSchema } from "./tracking-plan.ts";
 
@@ -40,6 +45,10 @@ export const contracts = {
   deployment: deploymentSchema,
   /** The body of the admin route POST /api/apps/:appId/release-comparison. */
   releaseComparison: releaseComparisonSchema,
+  /** The bodies of the admin routes under /api/apps/:appId/release-recommendations and /api/apps/:appId/external-incidents. */
+  releaseRecommendation: releaseRecommendationSchema,
+  recommendationSettings: recommendationSettingsSchema,
+  externalIncident: externalIncidentSchema,
 };
 
 export const schemas = Object.fromEntries(

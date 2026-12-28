@@ -4,7 +4,7 @@
 
 Pon dos versiones, builds, actualizaciones OTA o despliegues uno al lado del otro y mira qué fue distinto: cierres, errores, arranque, pantallas, peticiones, conversión, activación, embudos y compras. Cada cifra dice de cuántas personas sale y cómo de segura es.
 
-**Muestra una diferencia, no su causa.** Nadie recibe una versión al azar: quienes actualizan pronto suelen ser los más activos o tener móviles más nuevos. Para demostrar una causa, haz un [experimento](experiments.es.md). Pulso tampoco recomienda aquí ninguna decisión.
+**Muestra una diferencia, no su causa.** Nadie recibe una versión al azar: quienes actualizan pronto suelen ser los más activos o tener móviles más nuevos. Para demostrar una causa, haz un [experimento](experiments.es.md). Para decidir sobre una actualización que está llegando a las personas, mira su [recomendación](release-recommendations.es.md).
 
 ## Compara
 
@@ -72,4 +72,4 @@ curl -H "Authorization: Bearer $PULSO_TOKEN" -H "Content-Type: application/json"
 - Quienes no comparten los informes de fallos parecen iguales a quienes no tuvieron ninguno. Lee con cuidado la proporción de cada lado si cambiaste cómo pides el [consentimiento](privacy.es.md).
 - Alguien cuyas sesiones antiguas ya se [borraron por antigüedad](stored-data.es.md) cuenta como persona nueva.
 - Un país o una [cohorte](cohorts.es.md) guardada aún no pueden acotar una comparación.
-- Las comparaciones no se guardan ni se repiten solas. Para recibir un aviso cuando algo empeore, usa las [alertas](alerts.es.md).
+- Las comparaciones no se guardan ni se repiten solas. Para recibir un aviso cuando una actualización vaya peor, usa las [recomendaciones](release-recommendations.es.md#alertas).

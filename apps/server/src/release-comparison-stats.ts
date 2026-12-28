@@ -70,7 +70,7 @@ const missing = (reason: Reason): Compared => ({
   reason,
 });
 
-type Bounded = { rate: number; low: number; high: number };
+export type Bounded = { rate: number; low: number; high: number };
 const judge = (baseline: Bounded, candidate: Bounded, higherIs: "worse" | "better", digits: number, minChange: number) => {
   const { difference, low, high } = newcombe(baseline, candidate);
   const change = baseline.rate > 0 ? difference / baseline.rate : null;

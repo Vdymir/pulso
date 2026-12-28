@@ -60,6 +60,7 @@ const SAVED: Record<string, [en: string, es: string]> = {
   survey: ["survey", "la encuesta"],
   alert: ["alert rule", "la regla de alerta"],
   digest: ["digest", "el resumen"],
+  incident: ["external incident", "la incidencia externa"],
 };
 
 /** A readable sentence for an audit entry. Unknown actions read as their name and target. */
@@ -213,6 +214,14 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       return tr(`Registered release ${quote(target)}`, `Registró la versión ${quote(target)}`);
     case "release.delete":
       return tr(`Deleted release ${quote(target)} from the registry`, `Borró del registro la versión ${quote(target)}`);
+    case "recommendation.settings": {
+      const changed = d.after && typeof d.after === "object" ? Object.keys(d.after) : [];
+      const what = changed.length ? `: ${list(changed)}` : "";
+      return tr(
+        `Changed the thresholds of release recommendations${what}`,
+        `Cambió los umbrales de las recomendaciones de versiones${what}`,
+      );
+    }
     case "deployment.register":
     case "deployment.delete": {
       const what = `${quote(target)} (${str(d.releaseId) ?? "?"}, ${str(d.environment) ?? "?"})`;
@@ -295,10 +304,12 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     case "cohort.create":
     case "experiment.create":
     case "survey.create":
+    case "incident.create":
       return tr(`Created ${saved[0]} ${name}`, `Creó ${saved[1]} ${name}`);
     case "report.update":
     case "cohort.update":
     case "survey.update":
+    case "incident.update":
       return tr(`Changed ${saved[0]} ${name}`, `Cambió ${saved[1]} ${name}`);
     case "experiment.update": {
       const status =
@@ -316,6 +327,7 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     case "survey.delete":
     case "alert.delete":
     case "digest.delete":
+    case "incident.delete":
       return tr(`Deleted ${saved[0]} ${name}`, `Borró ${saved[1]} ${name}`);
     case "survey.start":
       return tr(`Started survey ${name}`, `Puso en marcha la encuesta ${name}`);

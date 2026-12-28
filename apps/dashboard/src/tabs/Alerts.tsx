@@ -124,7 +124,7 @@ const AlertsView = ({
           tr("Paused", "En pausa")
         ) : r.state === "firing" ? (
           <Level level="act">
-            {r.kind === "metric" ? tr("Triggered", "Disparada") : tr("Below threshold", "Bajo el umbral")}
+            {r.kind === "crash_free" ? tr("Below threshold", "Bajo el umbral") : tr("Triggered", "Disparada")}
           </Level>
         ) : (
           tr("Active", "Activa")

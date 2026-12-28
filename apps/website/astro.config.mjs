@@ -37,6 +37,7 @@ export default defineConfig({
             "docs/reference/ota-promote",
             "docs/reference/ota-rollouts",
             "docs/reference/release-comparison",
+            "docs/reference/release-recommendations",
           ],
         },
         {

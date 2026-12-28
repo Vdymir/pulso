@@ -93,6 +93,9 @@ describe("query workers", () => {
       [`${app}/release-comparison/options`],
       [`${app}/release-comparison`, comparison],
       [`${app}/release-comparison`, { ...comparison, candidate: comparison.baseline }],
+      [`${app}/release-recommendations`],
+      [`${app}/release-recommendations`, { platform: "ios", baseline, candidate, since: String(Object.values(range!)[0]) }],
+      [`${app}/release-recommendations`, { platform: "ios", baseline, candidate }],
       [`${app}/cohorts/preview`, { definition: "wrong" }],
       [`${app}/reports/preview`, {}],
     ];

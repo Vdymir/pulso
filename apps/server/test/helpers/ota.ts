@@ -3,6 +3,7 @@
 import { createHash, createPrivateKey, randomUUID, sign, verify, X509Certificate } from "node:crypto";
 import { DateTime } from "effect";
 import { createApp } from "../../src/app.ts";
+import type { Config } from "../../src/config.ts";
 import { type DB, openDb } from "../../src/db.ts";
 import { nowMillis } from "../../src/util.ts";
 import { tempDir } from "./native.ts";
@@ -32,11 +33,11 @@ export const signed = (manifest: string, signer: Signer, keyId = "main") => ({
 });
 
 /** A server with its own database and OTA folder. The clock only moves when a test moves it. */
-export const otaServer = async (options: { db?: DB; otaDir?: string; now?: () => number } = {}) => {
-  const db = options.db ?? openDb(":memory:");
-  const otaDir = options.otaDir ?? (await tempDir("ota"));
+export const otaServer = async (options: Partial<Config> & { db?: DB } = {}) => {
+  const { db = openDb(":memory:"), ...config } = options;
+  const otaDir = config.otaDir ?? (await tempDir("ota"));
   const clock = { now: nowMillis() };
-  const app = createApp(db, { adminToken: ADMIN, publicUrl: PUBLIC_URL, otaDir, now: options.now ?? (() => clock.now) });
+  const app = createApp(db, { adminToken: ADMIN, publicUrl: PUBLIC_URL, now: () => clock.now, ...config, otaDir });
   const call = async (path: string, init: { method?: string; body?: unknown; token?: string | null } = {}) => {
     const { method = "GET", body, token = ADMIN } = init;
     const response = await app.request(path, {

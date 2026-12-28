@@ -383,7 +383,7 @@ describe("alert_rules migration", () => {
 
     const migrated = openDb(path);
     const after = snapshot(migrated);
-    const added = { metric: null, event_name: null, condition: null, min_baseline: null };
+    const added = { metric: null, event_name: null, condition: null, min_baseline: null, min_action: null };
     expect(after.rules).toEqual(before.rules.map((r) => ({ ...r, ...added })));
     // Digests added a nullable column, a table and indexes afterwards; nothing that was there is lost.
     expect(after.deliveries).toEqual(before.deliveries.map((d) => ({ ...d, digest_id: null })));
@@ -398,6 +398,7 @@ describe("alert_rules migration", () => {
     const again = openDb(path);
     expect(snapshot(again)).toEqual(after);
     again.prepare("UPDATE alert_rules SET kind = 'metric' WHERE id = 'r2'").run();
+    again.prepare("UPDATE alert_rules SET kind = 'release', min_action = 'pause' WHERE id = 'r2'").run();
     again.prepare("DELETE FROM alert_rules WHERE id = 'r1'").run();
     expect(again.prepare("SELECT id FROM alert_deliveries").all()).toEqual([{ id: "d2" }]);
     again.close();

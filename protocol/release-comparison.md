@@ -2,7 +2,7 @@
 
 Two releases side by side, from the events that apps already send. Only the server and the dashboard take part: SDKs send the `ctx` of [deployment-context.md](deployment-context.md) and never call these routes. See the [guide](../docs/release-comparison.md).
 
-A comparison **describes a difference between two groups of people, never its cause**. Nobody is given a release at random. It does not recommend anything either.
+A comparison **describes a difference between two groups of people, never its cause**. Nobody is given a release at random. It does not recommend anything either: see [release-recommendation.md](release-recommendation.md) for that.
 
 ## Sides
 

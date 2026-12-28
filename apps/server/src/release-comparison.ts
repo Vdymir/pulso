@@ -51,7 +51,7 @@ export const createReleaseComparison = (db: DB, now: () => number) => {
      WHERE u.app_id = ? AND u.id = LOWER(?) AND u.platform = ?`,
   );
 
-  const report = (appId: string, input: ComparisonInput, at: number) => {
+  const report = (appId: string, input: ComparisonInput, at: number, family = 1) => {
     const reader = createCohortReader(db, appId, input);
     const asked = requested(input, at);
     const seen = both((side) => reader.seen(side, asked[side]));
@@ -77,7 +77,7 @@ export const createReleaseComparison = (db: DB, now: () => number) => {
       reader.read(pass, cohorts, people, records);
       for (const side of pass.sides) observed[side] = people;
     }
-    const context: Context = { appId, input, reader, passes, cohorts, windows: windows ?? asked, now: at };
+    const context: Context = { appId, input, reader, passes, cohorts, windows: windows ?? asked, now: at, family };
     const metrics = windows && {
       ...stability(context),
       startup: startup(context),
@@ -154,6 +154,12 @@ export const createReleaseComparison = (db: DB, now: () => number) => {
   return {
     /** Every figure is read from the same moment of the database. */
     compare: (appId: string, input: ComparisonInput) => snapshot(db, () => report(appId, input, now())),
+    /**
+     * The same as it was at an earlier moment. Every interval is wider, as if it were one of `family` comparisons that
+     * must hold together.
+     */
+    compareAt: (appId: string, input: ComparisonInput, at: number, family: number) =>
+      snapshot(db, () => report(appId, input, at, family)),
     /** Whether a period of the request is still to come. */
     startsLater: (input: ComparisonInput) => {
       const at = now();

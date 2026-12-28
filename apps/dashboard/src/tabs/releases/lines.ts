@@ -38,7 +38,11 @@ export const RESULTS: Record<ComparisonResult, string> = {
 };
 
 /** Why there is not enough evidence. */
-export const reasonText = (reason: ComparisonReason, { thresholds, followUpHours }: ReleaseComparison, unit: Line["unit"]) => {
+export const reasonText = (
+  reason: ComparisonReason,
+  { thresholds, followUpHours }: Pick<ReleaseComparison, "thresholds" | "followUpHours">,
+  unit: Line["unit"],
+) => {
   const needed = unit === "ms" ? thresholds.minMeasuredUsers : thresholds.minUsers;
   return {
     no_overlap: tr("never seen at the same time", "nunca se vieron a la vez"),

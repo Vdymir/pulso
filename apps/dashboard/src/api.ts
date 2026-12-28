@@ -11,6 +11,7 @@ export type * from "./api/experiments.ts";
 export type * from "./api/metrics.ts";
 export type * from "./api/ota.ts";
 export type * from "./api/release-comparison.ts";
+export type * from "./api/release-recommendation.ts";
 export type * from "./api/reports.ts";
 export type * from "./api/surveys.ts";
 
@@ -57,6 +58,16 @@ const messages: Record<string, string> = {
   "Invalid release comparison": tr(
     "Check the two releases, their dates and the events",
     "Revisa las dos versiones, sus fechas y los eventos",
+  ),
+  "Invalid release recommendation": tr(
+    "Check the two releases and the day the candidate started",
+    "Revisa las dos versiones y el día en que empezó la candidata",
+  ),
+  "Invalid recommendation settings": tr("Check the thresholds", "Revisa los umbrales"),
+  "Invalid external incident": tr("Check the incident fields", "Revisa los campos de la incidencia"),
+  "An app can have at most 200 external incidents": tr(
+    "An app can have at most 200 incidents",
+    "Una app puede tener como máximo 200 incidencias",
   ),
   "Confirm the user ID": tr("Confirm the user ID", "Confirma el identificador del usuario"),
   "not found": tr("Not found", "No encontrado"),

@@ -2,7 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { OTA_SCHEMA } from "./ota-schema.ts";
 import { REGISTRY_SCHEMA } from "./registry-schema.ts";
-import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES, SCHEMA } from "./schema.ts";
+import { RECOMMENDATION_SCHEMA } from "./release-recommendation-tables.ts";
+import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES } from "./schema-changes.ts";
+import { SCHEMA } from "./schema.ts";
 
 /**
  * Storage: embedded SQLite (node:sqlite, no native dependencies). The schema is in schema.ts and only the server
@@ -34,23 +36,31 @@ CREATE INDEX IF NOT EXISTS debug_files_build ON debug_files(app_id, kind, releas
   });
 };
 
+/** The kinds of alert rules added after the first ones, each with the end of the CHECK list that it goes after. */
+const ADDED_RULE_KINDS = [
+  { kind: "'metric'", after: "'crash_free'" },
+  { kind: "'release'", after: "'metric'" },
+];
+
 /**
- * Widens the alert_rules kind check for metric rules, rebuilding the table like `allowElfDebugFiles`.
+ * Widens the alert_rules kind check for the newer kinds of rules, rebuilding the table like `allowElfDebugFiles`.
  * alert_deliveries references alert_rules with ON DELETE CASCADE, so foreign keys must be off while the old
  * table is dropped or every delivery would go with it. The pragma does nothing inside a transaction, hence
  * the order. New columns are added afterwards through ADDED_COLUMNS.
  */
-const allowMetricRules = (db: DB) => {
+const allowNewRuleKinds = (db: DB) => {
   const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'alert_rules'").get() as
     { sql: string } | undefined;
-  if (!table || table.sql.includes("'metric'")) return;
+  const missing = ADDED_RULE_KINDS.filter(({ kind }) => table && !table.sql.includes(kind));
+  if (!table || missing.length === 0) return;
+  const widened = missing.reduce((sql, { kind, after }) => sql.replace(`${after})`, `${after}, ${kind})`), table.sql);
   db.exec("PRAGMA foreign_keys = OFF");
   try {
     tx(db, () => {
-      db.exec(table.sql.replace("alert_rules", "alert_rules_metric").replace("'crash_free')", "'crash_free', 'metric')"));
-      db.exec("INSERT INTO alert_rules_metric SELECT * FROM alert_rules");
+      db.exec(widened.replace("alert_rules", "alert_rules_wider"));
+      db.exec("INSERT INTO alert_rules_wider SELECT * FROM alert_rules");
       db.exec("DROP TABLE alert_rules");
-      db.exec("ALTER TABLE alert_rules_metric RENAME TO alert_rules");
+      db.exec("ALTER TABLE alert_rules_wider RENAME TO alert_rules");
       db.exec("CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind)");
       if (db.prepare("PRAGMA foreign_key_check(alert_deliveries)").all().length > 0)
         throw new Error("Rebuilding alert_rules would break alert_deliveries");
@@ -72,9 +82,10 @@ export const openDb = (path: string): DB => {
   db.exec(SCHEMA);
   db.exec(OTA_SCHEMA);
   db.exec(REGISTRY_SCHEMA);
+  db.exec(RECOMMENDATION_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
-  allowMetricRules(db);
+  allowNewRuleKinds(db);
   for (const [table, column, type] of ADDED_COLUMNS) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

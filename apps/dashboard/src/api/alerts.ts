@@ -8,7 +8,9 @@ export interface AlertDestination {
   type: DestinationType;
 }
 
-export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric";
+export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric" | "release";
+/** The calmest release recommendation that a rule notifies about. */
+export type AlertAction = "investigate" | "pause" | "consider_rollback";
 export type AlertMetric = "events" | "sessions" | "active_users" | "errors" | "revenue";
 export type AlertCondition = "above" | "below" | "drops" | "rises";
 
@@ -35,7 +37,8 @@ export type AlertRuleInput =
       threshold: number;
       windowHours: number;
       minBaseline?: number;
-    };
+    }
+  | { kind: "release"; name: string; destinations: string[]; enabled: boolean; minAction: AlertAction };
 
 export type AlertRule = AlertRuleInput & {
   id: string;

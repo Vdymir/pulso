@@ -1,5 +1,6 @@
 // Names, checks and conversions of alert rules.
 import type {
+  AlertAction,
   AlertCondition,
   AlertDestination,
   AlertKind,
@@ -35,6 +36,14 @@ export const KIND_LABEL: Record<AlertKind, string> = {
   regression: tr("Regression", "Regresión"),
   crash_free: tr("Crash-free sessions", "Sesiones sin fallos"),
   metric: tr("Usage or revenue metric", "Métrica de uso o ingresos"),
+  release: tr("Release recommendation", "Recomendación sobre una versión"),
+};
+
+/** As they read after "Notify when the recommendation is to". */
+export const ACTION_LABEL: Record<AlertAction, string> = {
+  investigate: tr("investigate, pause or roll back", "investigar, pausar o volver atrás"),
+  pause: tr("pause or roll back", "pausar o volver atrás"),
+  consider_rollback: tr("consider a rollback", "considerar volver atrás"),
 };
 
 export const METRIC_LABEL: Record<AlertMetric, string> = {
@@ -80,6 +89,10 @@ const KIND_HINT: Record<AlertKind, string> = {
   metric: tr(
     "When usage or revenue crosses a limit or changes against the same window 7 days earlier, and again when it is back to normal. Checked every 5 minutes.",
     "Cuando el uso o los ingresos cruzan un límite o cambian respecto a la misma ventana 7 días antes, y otra vez cuando vuelven a la normalidad. Se comprueba cada 5 minutos.",
+  ),
+  release: tr(
+    "When an OTA update does worse than the one before it. One notification per update and recommendation, and again only if it gets more urgent. Checked every 6 hours.",
+    "Cuando una actualización OTA va peor que la anterior. Un aviso por actualización y recomendación, y otro solo si se vuelve más urgente. Se comprueba cada 6 horas.",
   ),
 };
 
@@ -133,9 +146,11 @@ export const condition = (rule: AlertRuleInput) =>
           `Below ${percent(rule.threshold)} over ${rule.windowHours} h (at least ${counted(rule.minSessions, "session", "sessions")})`,
           `Por debajo del ${percent(rule.threshold)} en ${rule.windowHours} h (al menos ${counted(rule.minSessions, "sesión", "sesiones")})`,
         )
-      : rule.fatalOnly
-        ? tr("Crashes only", "Solo cierres")
-        : tr("Errors and crashes", "Errores y cierres");
+      : rule.kind === "release"
+        ? tr(`When to ${ACTION_LABEL[rule.minAction]}`, `Cuando toque ${ACTION_LABEL[rule.minAction]}`)
+        : rule.fatalOnly
+          ? tr("Crashes only", "Solo cierres")
+          : tr("Errors and crashes", "Errores y cierres");
 
 export type Draft = {
   name: string;
@@ -152,6 +167,7 @@ export type Draft = {
   /** Separate from the crash-free threshold, whose default makes no sense for a metric. */
   limit: string;
   minBaseline: string;
+  minAction: AlertAction;
 };
 
 /** What a new rule starts with. The only destination there is comes chosen, if it takes the first kind of rule. */
@@ -172,6 +188,7 @@ export const blank = (destinations: AlertDestination[], modules: Module[]): Draf
   condition: "drops",
   limit: "50",
   minBaseline: String(DEFAULT_MIN_BASELINE),
+  minAction: "investigate",
 });
 
 export const draftOf = (rule: AlertRule): Draft => {
@@ -199,6 +216,7 @@ export const draftOf = (rule: AlertRule): Draft => {
       windowHours: String(rule.windowHours),
       minBaseline: String(rule.minBaseline ?? DEFAULT_MIN_BASELINE),
     };
+  if (rule.kind === "release") return { ...draft, minAction: rule.minAction };
   return { ...draft, fatalOnly: rule.fatalOnly };
 };
 
@@ -245,6 +263,7 @@ export const triggerOf = (d: Draft): Problem | { trigger: Trigger } => {
       },
     };
   }
+  if (d.kind === "release") return { trigger: { kind: d.kind, minAction: d.minAction } };
   if (d.kind !== "crash_free") return { trigger: { kind: d.kind, fatalOnly: d.fatalOnly } };
   const threshold = Number(d.threshold);
   const minSessions = Number(d.minSessions);

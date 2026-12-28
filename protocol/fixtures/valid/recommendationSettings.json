@@ -1,0 +1,14 @@
+{
+  "evaluationDays": 7,
+  "minUsers": 500,
+  "minHours": 48,
+  "minCoverage": 0.95,
+  "maxSharedUsers": 0.3,
+  "followUpHours": 24,
+  "conversion": { "event": "checkout_completed", "where": [{ "property": "plan", "op": "eq", "value": "pro" }] },
+  "metrics": {
+    "crashes": { "margin": 0.002 },
+    "screens": { "enabled": false },
+    "conversion": { "margin": 0.05, "action": "pause", "required": true }
+  }
+}

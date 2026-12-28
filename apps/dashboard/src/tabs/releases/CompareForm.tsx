@@ -63,7 +63,7 @@ const Dates = ({ side, value, onChange }: { side: string; value: DayRange; onCha
   </fieldset>
 );
 
-const EventRule = ({
+export const EventRule = ({
   appId,
   label,
   none,

@@ -8,7 +8,12 @@ import { DAY } from "./util.ts";
 /** Longest window, in days. */
 export const MAX_DAYS = 366;
 
-const identifier = z.string().trim().min(1).max(80).regex(IDENTIFIER, "Square brackets and control characters are not allowed");
+export const identifier = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(IDENTIFIER, "Square brackets and control characters are not allowed");
 
 /** The fields of `ctx` that can name a release, with their column. */
 export const RELEASE_FIELDS = {
@@ -34,7 +39,7 @@ const fields = <K extends string>(names: Record<K, string>) =>
     z.ZodOptional<typeof identifier>
   >;
 
-const selectorSchema = z
+export const selectorSchema = z
   .strictObject(fields(RELEASE_FIELDS))
   .refine((s) => Object.values(s).some((value) => value !== undefined), "Name a version, build, update, release or deployment");
 export type Selector = z.output<typeof selectorSchema>;
@@ -43,7 +48,7 @@ export type Selector = z.output<typeof selectorSchema>;
 export const sameValue = (field: string, a: string, b: string) =>
   field === "updateId" ? a.toLowerCase() === b.toLowerCase() : a === b;
 
-const isoDate = z
+export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => {
@@ -69,19 +74,21 @@ const windowSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("historical"), baseline: daysSchema, candidate: daysSchema }),
 ]);
 
+export const segmentSchema = z
+  .strictObject({
+    ...fields(SEGMENT_FIELDS),
+    /** Whether the first session of the user is inside the window. */
+    users: z.enum(["all", "new", "returning"]).default("all"),
+  })
+  .default({ users: "all" });
+
 export const releaseComparisonSchema = z.strictObject({
   /** One platform, because the mix of platforms differs between releases and moves every figure. */
   platform: identifier,
   baseline: selectorSchema,
   candidate: selectorSchema.describe("Must differ from the baseline in a field that both name"),
   window: windowSchema.default({ mode: "concurrent", days: 30 }),
-  segment: z
-    .strictObject({
-      ...fields(SEGMENT_FIELDS),
-      /** Whether the first session of the user is inside the window. */
-      users: z.enum(["all", "new", "returning"]).default("all"),
-    })
-    .default({ users: "all" }),
+  segment: segmentSchema,
   /** How long after the start of each user conversion, activation and purchases still count. */
   followUpHours: z.number().int().min(1).max(720).default(24),
   /** The event that counts as a conversion, for every user. */
@@ -97,7 +104,7 @@ export const releaseComparisonSchema = z.strictObject({
  * Without a field that both name with other values, one record could belong to both sides, as with a version against an
  * update of that same version.
  */
-export const comparisonInput = releaseComparisonSchema.superRefine((input, ctx) => {
+export const sidesApart = (input: { baseline: Selector; candidate: Selector }, ctx: z.RefinementCtx) => {
   const apart = (Object.keys(RELEASE_FIELDS) as ReleaseField[]).some((field) => {
     const [a, b] = [input.baseline[field], input.candidate[field]];
     return a !== undefined && b !== undefined && !sameValue(field, a, b);
@@ -108,5 +115,6 @@ export const comparisonInput = releaseComparisonSchema.superRefine((input, ctx) 
       path: ["candidate"],
       message: "Both sides must name the same field with different values, or a record could belong to both",
     });
-});
+};
+export const comparisonInput = releaseComparisonSchema.superRefine(sidesApart);
 export type ComparisonInput = z.output<typeof comparisonInput>;

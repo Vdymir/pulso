@@ -104,7 +104,7 @@ export const startup = (context: Context) => {
       : seenOn.baseline || seenOn.candidate
         ? "few_users"
         : "no_data";
-  const result = latency(sides, 2, empty);
+  const result = latency(sides, 2 * context.family, empty);
   return {
     source: usable?.[0] ?? null,
     ...result,
@@ -126,7 +126,7 @@ export const screens = (context: Context) => {
   const { groups, sampled } = readMeasurements(context, "screen.load", ["screen"]);
   const { rows, omitted } = largest(groups, ([screen]) => !!screen);
   return {
-    rows: rows.map(({ key, group }) => ({ screen: String(key[0]), ...latency(group.sides, rows.length * 2) })),
+    rows: rows.map(({ key, group }) => ({ screen: String(key[0]), ...latency(group.sides, rows.length * 2 * context.family) })),
     omitted,
     sampled,
   };
@@ -137,7 +137,7 @@ export const http = (context: Context) => {
   const { rows, omitted } = largest(groups, ([method, , path]) => !!method && !!path);
   return {
     rows: rows.map(({ key: [method, host, path], group }) => {
-      const result = latency(group.sides, rows.length * 2);
+      const result = latency(group.sides, rows.length * 2 * context.family);
       return {
         method: String(method),
         host: String(host ?? ""),

@@ -1,0 +1,432 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "evaluationDays": {
+      "default": 14,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "minUsers": {
+      "default": 200,
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 1000000
+    },
+    "minHours": {
+      "default": 24,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 336
+    },
+    "minCoverage": {
+      "default": 0.9,
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 1
+    },
+    "maxSharedUsers": {
+      "default": 0.5,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "followUpHours": {
+      "default": 24,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 168
+    },
+    "conversion": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "where": {
+              "default": [],
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "op": {
+                    "default": "eq",
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "contains",
+                      "gt",
+                      "lt",
+                      "exists",
+                      "not_exists"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "property"
+                ]
+              }
+            }
+          },
+          "required": [
+            "event"
+          ]
+        }
+      ]
+    },
+    "activation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "where": {
+              "default": [],
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "op": {
+                    "default": "eq",
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "contains",
+                      "gt",
+                      "lt",
+                      "exists",
+                      "not_exists"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "property"
+                ]
+              }
+            }
+          },
+          "required": [
+            "event"
+          ]
+        }
+      ]
+    },
+    "metrics": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "crashes": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.005,
+              "description": "Share of people, from 0 to 1",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 0.5
+            },
+            "action": {
+              "default": "rollback",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "errors": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.03,
+              "description": "Share of people, from 0 to 1",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 0.5
+            },
+            "action": {
+              "default": "pause",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "startup": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.2,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "pause",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "screens": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.3,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "investigate",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "http": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.3,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "investigate",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "conversion": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.1,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "pause",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "activation": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.1,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "pause",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "purchases": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "type": "boolean"
+            },
+            "margin": {
+              "default": 0.1,
+              "description": "Fraction of the baseline's value",
+              "type": "number",
+              "minimum": 0.0001,
+              "maximum": 5
+            },
+            "action": {
+              "default": "pause",
+              "type": "string",
+              "enum": [
+                "investigate",
+                "pause",
+                "rollback"
+              ]
+            },
+            "required": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

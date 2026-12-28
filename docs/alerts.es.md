@@ -10,6 +10,7 @@ Pulso puede avisar por Slack, Microsoft Teams, Discord, Telegram, WhatsApp, emai
 | Regresión            | Llega una nueva aparición de una incidencia marcada como resuelta                                                                                                |
 | Sesiones sin crashes | El porcentaje de sesiones sin crash en una ventana de tiempo baja de un umbral, y otra vez cuando se recupera                                                    |
 | Métrica              | Los eventos, sesiones, usuarios activos, errores o ingresos netos cruzan un límite o cambian respecto a la semana anterior, y otra vez al volver a la normalidad |
+| Versión              | Una actualización OTA va peor que la anterior y Pulso [recomienda](release-recommendations.es.md) investigarla, pausarla o considerar volver atrás               |
 
 Los [destinos](alert-destinations.es.md) los define quien administra el servidor. Quien gestiona una app elige a qué destinos avisa cada regla en la sección **Alertas** de la app. El panel y la API solo muestran el ID, el nombre y el tipo de cada destino, nunca su URL, su clave de API ni sus destinatarios.
 
@@ -22,18 +23,19 @@ Abre una app y ve a **Configuración › Alertas**. Quien tiene el permiso **man
 
 Quien puede leer la app ve sus reglas, su estado y las últimas 50 notificaciones con su estado, intentos y último error.
 
-| Ajuste            | Reglas                      | Por defecto | Rango                                                                         |
-| ----------------- | --------------------------- | ----------- | ----------------------------------------------------------------------------- |
-| Solo crashes      | Nueva incidencia, regresión | No          |                                                                               |
-| Umbral            | Sesiones sin crashes        | 99 %        | 50 a 100 %                                                                    |
-| Ventana           | Sesiones sin crashes        | 24 h        | 1 a 168 h                                                                     |
-| Sesiones mínimas  | Sesiones sin crashes        | 100         | 1 o más                                                                       |
-| Métrica           | Métrica                     |             | `events`, `sessions`, `active_users`, `errors`, `revenue`                     |
-| Nombre del evento | Métrica (`events`)          | Todos       | 1 a 200 caracteres                                                            |
-| Condición         | Métrica                     |             | `above`, `below`, `drops`, `rises`                                            |
-| Umbral            | Métrica                     |             | Un valor en `above` y `below`; un porcentaje en `drops` (hasta 100) y `rises` |
-| Ventana           | Métrica                     | 24 h        | 1 a 168 h                                                                     |
-| Base mínima       | Métrica (`drops`, `rises`)  | 20          | 1 o más                                                                       |
+| Ajuste            | Reglas                      | Por defecto   | Rango                                                                         |
+| ----------------- | --------------------------- | ------------- | ----------------------------------------------------------------------------- |
+| Solo crashes      | Nueva incidencia, regresión | No            |                                                                               |
+| Umbral            | Sesiones sin crashes        | 99 %          | 50 a 100 %                                                                    |
+| Ventana           | Sesiones sin crashes        | 24 h          | 1 a 168 h                                                                     |
+| Sesiones mínimas  | Sesiones sin crashes        | 100           | 1 o más                                                                       |
+| Métrica           | Métrica                     |               | `events`, `sessions`, `active_users`, `errors`, `revenue`                     |
+| Nombre del evento | Métrica (`events`)          | Todos         | 1 a 200 caracteres                                                            |
+| Condición         | Métrica                     |               | `above`, `below`, `drops`, `rises`                                            |
+| Umbral            | Métrica                     |               | Un valor en `above` y `below`; un porcentaje en `drops` (hasta 100) y `rises` |
+| Ventana           | Métrica                     | 24 h          | 1 a 168 h                                                                     |
+| Base mínima       | Métrica (`drops`, `rises`)  | 20            | 1 o más                                                                       |
+| Recomendación     | Versión                     | `investigate` | `investigate`, `pause`, `consider_rollback`, o algo más urgente               |
 
 La misma API sirve al panel:
 
@@ -54,7 +56,7 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
 
 `GET /api/apps/:appId/alerts` devuelve también las últimas 50 notificaciones en `deliveries`. Su `summary` está en inglés; añade `?locale=es` para leerlo en español, sea cual sea el idioma de cada destino.
 
-`kind` es `new_issue` o `regression` (con `fatalOnly` opcional), `crash_free` (con `threshold`, `windowHours` y `minSessions`), o `metric` (con `metric`, `condition`, `threshold` y, opcionalmente, `eventName`, `windowHours` y `minBaseline`).
+`kind` es `new_issue` o `regression` (con `fatalOnly` opcional), `crash_free` (con `threshold`, `windowHours` y `minSessions`), `metric` (con `metric`, `condition`, `threshold` y, opcionalmente, `eventName`, `windowHours` y `minBaseline`), o `release` (con `minAction` opcional).
 
 ## Reglas de métrica
 
@@ -86,7 +88,7 @@ curl -X POST https://pulso.example.invalid/api/apps/APP_ID/alerts \
 
 Pulso guarda cada notificación en una bandeja de salida dentro de la misma transacción de base de datos que los datos que la provocan, y una tarea en segundo plano envía las pendientes cada 30 segundos. Las notificaciones sobreviven a un reinicio.
 
-- **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes o de métrica avisa al empezar a dispararse, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el valor vuelve a la normalidad.
+- **Una notificación por suceso.** Cada nueva incidencia avisa una vez por regla y destino. Una regresión avisa una vez cada vez que la incidencia pasa de resuelta a regresión. Una regla de sesiones sin crashes o de métrica avisa al empezar a dispararse, no en cada comprobación, y como mucho una vez por hora; vuelve a avisar cuando el valor vuelve a la normalidad. Una regla de versión avisa una vez por actualización y recomendación, solo si es más urgente que la última, y no dice nada cuando la situación mejora.
 - **Límite de avalancha.** Una regla de nuevas incidencias o regresiones envía como mucho 20 notificaciones por hora. El resto se guarda como `suppressed`, visible en el panel, y no se envía.
 - **Reintentos.** Los errores de red, los tiempos agotados (10 s) y las respuestas `408`, `429` y `5xx` se reintentan a los 1 min, 5 min, 30 min, 2 h y 6 h, o más tarde si la respuesta lo pide con una cabecera `Retry-After`, hasta 6 h. Tras un `429`, un tiempo agotado o un error de red, las demás notificaciones de ese destino también esperan, al menos 1 min, sin gastar sus intentos. Las API de email también se reintentan tras un `409`, su respuesta mientras un intento anterior sigue en curso, y WhatsApp tras los códigos que usa para sus límites y caídas, sea cual sea el estado. Los límites de GitHub se reintentan aunque lleguen como un `403`. Las demás respuestas, como un `404` de un webhook borrado, fallan en el momento. Pulso nunca sigue redirecciones.
 - **Los fallos quedan registrados.** Una notificación que se da por perdida añade una entrada `alert.failed` al [registro de actividad](audit-log.es.md), con el ID del destino y el motivo (`HTTP 404`, `timeout`, `network error`), nunca su URL.
@@ -101,6 +103,7 @@ Las notificaciones describen la app, no a sus usuarios:
 - el nombre de la app y un enlace a la incidencia o a la app en el panel (a partir de `PUBLIC_URL`);
 - en incidencias: el tipo de error, el mensaje, el origen y la versión. El mensaje y el origen pasan por el mismo filtro que la [limpieza en el servidor](privacy.es.md#limpieza-en-el-servidor), sean cuales sean los ajustes de privacidad de la app, y se recortan a 300 y 200 caracteres;
 - en reglas de sesiones sin crashes: el porcentaje, el umbral, el número de sesiones y la ventana;
-- en reglas de métrica: la métrica, el nombre del evento, la condición, el umbral, la ventana, el valor y, en `drops` y `rises`, el valor anterior y el cambio.
+- en reglas de métrica: la métrica, el nombre del evento, la condición, el umbral, la ventana, el valor y, en `drops` y `rises`, el valor anterior y el cambio;
+- en reglas de versión: la actualización, su canal, runtime y porcentaje, la métrica que empeoró con su diferencia y su rango, el título de una incidencia que alguien anotó y la actualización a la que volver.
 
 Nunca incluyen IDs de usuario ni de sesión, trazas, breadcrumbs, datos del dispositivo ni propiedades de eventos. El texto para Slack y Discord se escapa, Slack no convierte en enlace ninguna dirección que contenga, Teams lo muestra sin formato, Telegram, GitHub y Jira lo muestran como código, sin enlaces ni menciones, y los mensajes de Discord no pueden mencionar a `@everyone`, a roles ni a usuarios.

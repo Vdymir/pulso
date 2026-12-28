@@ -25,13 +25,17 @@ export const wilson = (converted: number, n: number, z = Z) => {
 };
 
 type Arm = { rate: number; low: number; high: number };
-/** Newcombe's hybrid score interval (method 10) for the difference b − a of two independent proportions. */
-export const newcombe = (a: Arm, b: Arm) => {
+/**
+ * Newcombe's hybrid score interval (method 10) for the difference b − a of two proportions. They are independent unless
+ * `correlation` says how much they could vary against each other at most, as when the same people are in both.
+ */
+export const newcombe = (a: Arm, b: Arm, correlation = 0) => {
   const delta = b.rate - a.rate;
+  const radius = (x: number, y: number) => Math.sqrt(x * x + y * y + 2 * correlation * x * y);
   return {
     difference: delta,
-    low: delta - Math.hypot(b.rate - b.low, a.high - a.rate),
-    high: delta + Math.hypot(b.high - b.rate, a.rate - a.low),
+    low: delta - radius(b.rate - b.low, a.high - a.rate),
+    high: delta + radius(b.high - b.rate, a.rate - a.low),
   };
 };
 

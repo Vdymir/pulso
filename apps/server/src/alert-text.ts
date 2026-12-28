@@ -1,5 +1,6 @@
 // What a notification says, in English and Spanish.
 
+import { describeRelease } from "./release-alert-text.ts";
 import type { AlertCondition, AlertKind, AlertMetric } from "./alert-rules.ts";
 
 export type NotificationKind = AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
@@ -198,6 +199,7 @@ export const describe = (n: Notification, locale: "en" | "es" = "en") => {
   if (n.kind === "digest") return describeDigest(n.app.name, n.facts, locale);
   const t = TEXT[locale];
   const f = n.facts;
+  if (n.kind === "release") return { ...describeRelease(n.app.name, f, locale), open: t.open };
   const title = `[${n.app.name}] ${t[n.kind]}`;
   const lines: string[] = [];
   if (n.kind === "new_issue" || n.kind === "regression") {

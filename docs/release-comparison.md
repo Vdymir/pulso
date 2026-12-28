@@ -4,7 +4,7 @@ English · [Español](release-comparison.es.md) · [Release health](release-heal
 
 Put two versions, builds, OTA updates, releases or deployments side by side and see what was different: crashes, errors, startup, screens, requests, conversion, activation, funnels and purchases. Every figure comes with the people behind it and how sure it is.
 
-**It shows a difference, not its cause.** Nobody gets a release at random: people who update early are often the most active ones, or have newer phones. To prove a cause, run an [experiment](experiments.md). Pulso does not recommend a decision here either.
+**It shows a difference, not its cause.** Nobody gets a release at random: people who update early are often the most active ones, or have newer phones. To prove a cause, run an [experiment](experiments.md). For a decision about an update that is reaching people, see its [recommendation](release-recommendations.md).
 
 ## Compare
 
@@ -72,4 +72,4 @@ curl -H "Authorization: Bearer $PULSO_TOKEN" -H "Content-Type: application/json"
 - People who do not share crash reports look the same as people without crashes. Compare both sides' share with care if you changed how you ask for [consent](privacy.md).
 - Someone whose old sessions were already [deleted by age](stored-data.md) counts as new.
 - A country or a saved [cohort](cohorts.md) cannot narrow a comparison yet.
-- Comparisons are not saved or repeated on their own. For a warning when something gets worse, use [alerts](alerts.md).
+- Comparisons are not saved or repeated on their own. For a warning when an update does worse, use [recommendations](release-recommendations.md#alerts).

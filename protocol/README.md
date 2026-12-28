@@ -40,7 +40,7 @@ Clients must avoid false values:
 
 ## Execution and deployment context
 
-The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared.
+The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared, and [release-recommendation.md](release-recommendation.md) what is recommended from that.
 
 ## Reserved property diagnostics
 

@@ -1,0 +1,1 @@
+{ "evaluationDays": 7, "minUsers": 5, "metrics": { "crashes": { "action": "cancel" } } }

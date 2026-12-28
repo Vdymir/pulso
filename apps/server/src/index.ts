@@ -65,7 +65,7 @@ const backups = createBackups(dbPath, backupConfig, { otaDir });
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
 const app = createApp(db, {
-  queries: createQueryPool({ dbPath, publicUrl }),
+  queries: createQueryPool({ dbPath, publicUrl, otaDir }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   otaDir,
@@ -118,6 +118,17 @@ const alerts = Layer.effectDiscard(
     Effect.forkScoped,
   ),
 );
+
+// Ask what to do with the updates that are being rolled out, once per check. Apart from the alerts above, which must
+// not wait for a slow report. It only queues notifications.
+const releases = Layer.effectDiscard(
+  Effect.suspend(() => app.releaseAlerts.tick()).pipe(
+    Effect.catchCause((cause) => Effect.logError("Release recommendation failed", cause)),
+    Effect.andThen(Effect.sleep("1 minute")),
+    Effect.forever,
+    Effect.forkScoped,
+  ),
+);
 if (alertDestinations.length > 0) {
   Effect.runSync(Effect.log(`Outbound alerts: ${alertDestinations.map((d) => `${d.id} (${d.type})`).join(", ")}`));
 }
@@ -152,6 +163,7 @@ HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
   Layer.merge(retention),
   Layer.merge(alerts),
+  Layer.merge(releases),
   Layer.merge(backupConfig ? backupSchedule : Layer.empty),
   Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,

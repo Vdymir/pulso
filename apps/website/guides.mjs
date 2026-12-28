@@ -77,6 +77,14 @@ const sources = {
       "Mira qué fue distinto entre dos versiones o actualizaciones OTA: cierres, velocidad, conversión y compras, con muestras e intervalos.",
     ],
   },
+  "release-recommendations": {
+    files: ["docs/release-recommendations.md", "docs/release-recommendations.es.md"],
+    titles: ["Continue, pause or roll back a release", "Continuar, pausar o revertir una versión"],
+    descriptions: [
+      "Know whether to continue, pause or roll back an OTA update, with thresholds per app, honest uncertainty and a verified way back.",
+      "Sabe si continuar, pausar o revertir una actualización OTA, con umbrales por app, incertidumbre clara y una vuelta atrás verificada.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

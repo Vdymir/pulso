@@ -163,9 +163,16 @@ describe("after a write", () => {
   });
 
   it("tells questions sent as a POST from writes", () => {
-    for (const question of ["funnel", "funnel/breakdown", "paths", "reports/preview", "cohorts/preview"])
+    for (const question of [
+      "funnel",
+      "funnel/breakdown",
+      "paths",
+      "reports/preview",
+      "cohorts/preview",
+      "release-recommendations",
+    ])
       expect(changesData("POST", `/api/apps/demo/${question}`)).toBe(false);
-    for (const change of ["reports", "cohorts", "alerts/test", "surveys/s1/start"])
+    for (const change of ["reports", "cohorts", "alerts/test", "surveys/s1/start", "external-incidents"])
       expect(changesData("POST", `/api/apps/demo/${change}`)).toBe(true);
     expect(changesData("DELETE", "/api/apps/demo/cohorts/preview")).toBe(true);
     expect(changesData("GET", FLAGS)).toBe(false);

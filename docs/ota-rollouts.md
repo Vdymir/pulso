@@ -83,6 +83,6 @@ The workflow of [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-p
 
 ## Limits
 
-- Steps are manual. Pulso does not schedule them or stop a rollout when errors grow. [Compare the update](release-comparison.md) with the stable one, among the people seen running each.
+- Steps are manual. Pulso does not schedule them or stop a rollout when errors grow. [Compare the update](release-comparison.md) with the stable one, among the people seen running each, or see what Pulso [recommends](release-recommendations.md).
 - You cannot choose who gets it, by country, version or person. Use another [channel](ota.md#channels) for testers.
 - **Do not go back to an earlier version of Pulso with an open rollout**: it does not know about percentages and would offer the update to everyone. Finish or cancel it first, and roll back if you cancelled.

@@ -1,5 +1,4 @@
 // The database schema. openDb (db.ts) runs it on every start, so each statement must be safe to repeat.
-import { CONTEXT_COLUMNS, CONTEXT_TABLES } from "./execution-context.ts";
 
 export const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -363,7 +362,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free', 'metric')),
+  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free', 'metric', 'release')),
   destinations TEXT NOT NULL,
   fatal_only INTEGER NOT NULL DEFAULT 0,
   threshold REAL,
@@ -380,7 +379,9 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   metric TEXT,
   event_name TEXT,
   condition TEXT,
-  min_baseline REAL
+  min_baseline REAL,
+  -- Only release rules use this.
+  min_action TEXT
 );
 CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind);
 
@@ -503,43 +504,4 @@ CREATE INDEX IF NOT EXISTS survey_responses_user ON survey_responses(app_id, use
 CREATE INDEX IF NOT EXISTS survey_responses_survey ON survey_responses(survey_id, kind, ts, id);
 -- Retention deletes by time, like events.
 CREATE INDEX IF NOT EXISTS survey_responses_app_ts ON survey_responses(app_id, ts);
-`;
-
-/** Indexes that a wider one in SCHEMA replaced. Keeping both would make every write pay for the old one. */
-export const REPLACED_INDEXES = `
-DROP INDEX IF EXISTS events_app_name_ts;
-DROP INDEX IF EXISTS sessions_user_latest;
-DROP INDEX IF EXISTS events_anon;
-DROP INDEX IF EXISTS sessions_anon;
-`;
-
-/**
- * Data migrations that are safe to run on every start. RevenueCat webhooks used to be stored whole,
- * including subscriber attributes (email, phone, name) that Pulso never reads.
- */
-export const MIGRATIONS = `
-UPDATE revenue_events SET raw = json_remove(raw, '$.event.subscriber_attributes')
-WHERE json_valid(raw) AND json_type(raw, '$.event.subscriber_attributes') IS NOT NULL;
-`;
-
-/** Columns added after a table first shipped. `CREATE TABLE IF NOT EXISTS` leaves older databases without them. */
-export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
-  // JSON list of modules (modules.ts), or NULL for all of them.
-  ["apps", "modules", "TEXT"],
-  ["sdk_health", "dropped_props", "INTEGER NOT NULL DEFAULT 0"],
-  ["perf", "trace_id", "TEXT"],
-  ["perf", "span_id", "TEXT"],
-  ["perf", "parent_span_id", "TEXT"],
-  ["perf", "status", "TEXT"],
-  ...CONTEXT_TABLES.flatMap((table) => CONTEXT_COLUMNS.map((column): [string, string, string] => [table, column, "TEXT"])),
-  ["alert_rules", "metric", "TEXT"],
-  ["alert_rules", "event_name", "TEXT"],
-  ["alert_rules", "condition", "TEXT"],
-  ["alert_rules", "min_baseline", "REAL"],
-  // Deleting a digest drops its deliveries, as deleting a rule does.
-  ["alert_deliveries", "digest_id", "TEXT REFERENCES alert_digests(id) ON DELETE CASCADE"],
-];
-export const INDEXES_ON_ADDED_COLUMNS = `
-CREATE INDEX IF NOT EXISTS alert_deliveries_digest ON alert_deliveries(digest_id) WHERE digest_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS perf_app_trace ON perf(app_id, trace_id) WHERE trace_id IS NOT NULL;
 `;

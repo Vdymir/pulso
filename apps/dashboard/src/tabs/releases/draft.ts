@@ -112,7 +112,8 @@ export const problem = (choice: Choice, goals: Goals): string | null => {
     : tr("Complete or remove the unfinished filters.", "Completa o quita los filtros sin terminar.");
 };
 
-const eventStep = ({ event, where }: Step): EventStep => (where.length > 0 ? { event, where: where.map(filterBody) } : event);
+export const eventStep = ({ event, where }: Step): EventStep =>
+  where.length > 0 ? { event, where: where.map(filterBody) } : event;
 
 export const requestOf = (choice: Choice, goals: Goals, days: number): ComparisonRequest => ({
   platform: choice.platform,

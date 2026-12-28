@@ -1,0 +1,46 @@
+/* What to do with a release. */
+
+.advice-action {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.advice-why {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 12px 0;
+}
+.advice-why h3 {
+  margin: 0;
+}
+.advice-why .compare-notes {
+  margin-top: 4px;
+}
+.advice details {
+  margin-top: 12px;
+}
+.advice summary,
+.advice-settings summary {
+  width: fit-content;
+  min-height: 24px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.advice-checks {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.advice-checks > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.advice-checks .level-icon {
+  flex: none;
+}
+.advice-number {
+  width: 90px;
+}

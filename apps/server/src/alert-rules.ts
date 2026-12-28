@@ -3,13 +3,16 @@
 import { z } from "zod";
 import { parse } from "./db.ts";
 
-export const ALERT_KINDS = ["new_issue", "regression", "crash_free", "metric"] as const;
+export const ALERT_KINDS = ["new_issue", "regression", "crash_free", "metric", "release"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export const ALERT_METRICS = ["events", "sessions", "active_users", "errors", "revenue"] as const;
 export type AlertMetric = (typeof ALERT_METRICS)[number];
 export const ALERT_CONDITIONS = ["above", "below", "drops", "rises"] as const;
 export type AlertCondition = (typeof ALERT_CONDITIONS)[number];
+/** The recommendations that a release rule can notify about, from the calmest. */
+export const ALERT_ACTIONS = ["investigate", "pause", "consider_rollback"] as const;
+export type AlertAction = (typeof ALERT_ACTIONS)[number];
 /** `drops` and `rises` are not evaluated when the earlier window holds less than this (events, users, USD…). */
 export const DEFAULT_MIN_BASELINE = 20;
 /** `drops` and `rises` compare a window with the same one this long before, so weekday and hour match. */
@@ -58,6 +61,12 @@ export const ruleSchema = z.discriminatedUnion("kind", [
           issue("threshold", "percentage out of range");
       } else if (r.threshold < 0 && r.metric !== "revenue") issue("threshold", "must not be negative");
     }),
+  z.object({
+    ...ruleBase,
+    kind: z.literal("release"),
+    /** The calmest recommendation that is worth a notification. */
+    minAction: z.enum(ALERT_ACTIONS).default("investigate"),
+  }),
 ]);
 export type RuleInput = z.infer<typeof ruleSchema>;
 
@@ -82,6 +91,7 @@ export type RuleRow = {
   event_name: string | null;
   condition: AlertCondition | null;
   min_baseline: number | null;
+  min_action: AlertAction | null;
 };
 
 export const metricSettings = (r: RuleRow) => {
@@ -106,7 +116,9 @@ export const ruleOf = (r: RuleRow) => ({
     ? { threshold: r.threshold ?? 99, windowHours: r.window_hours ?? 24, minSessions: r.min_sessions ?? 100 }
     : r.kind === "metric"
       ? metricSettings(r)
-      : { fatalOnly: r.fatal_only === 1 }),
+      : r.kind === "release"
+        ? { minAction: r.min_action ?? "investigate" }
+        : { fatalOnly: r.fatal_only === 1 }),
   state: r.state,
   lastValue: r.last_value,
   lastEvaluatedAt: r.last_evaluated_at,
