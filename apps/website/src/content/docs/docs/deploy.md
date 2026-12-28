@@ -114,7 +114,7 @@ Members change their own password and sign out of their other sessions under **P
 
 Session cookies are marked `Secure` only when Pulso knows the connection uses HTTPS. Set `PUBLIC_URL=https://…`, or have your proxy send `X-Forwarded-Proto: https`. If the proxy also appends `X-Forwarded-For`, set `TRUST_PROXY=1` so sign-in limits and the audit log see each client's address instead of the proxy's.
 
-For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_TOKEN`: the `read` scope for the [MCP server](/docs/reference/mcp/), the `sourcemaps` scope for source map uploads and the `ota` scope to publish [Expo OTA updates](/docs/reference/ota/#publish-from-ci), each limited to the apps it needs. The secret is shown once, and tokens expire after 90 days by default. Never put a token in an app.
+For tools and CI, create API tokens under **Access** instead of sharing `ADMIN_TOKEN`: the `read` scope for the [MCP server](/docs/reference/mcp/), the `sourcemaps` scope for source map uploads, the `ota` scope to publish [Expo OTA updates](/docs/reference/ota/#publish-from-ci) and the `releases` scope for the [release registry](/docs/reference/release-registry/), each limited to the apps it needs. The secret is shown once, and tokens expire after 90 days by default. Never put a token in an app.
 
 ### Review activity and recommendations
 

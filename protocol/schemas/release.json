@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "releaseId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "repository": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https:\\/\\/[^\\s@?#]+$"
+    },
+    "artifacts": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+          },
+          "appVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+          },
+          "buildNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+          },
+          "runtimeVersion": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[!-~](?:[ -~]*[!-~])?$"
+          }
+        },
+        "required": [
+          "artifactId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "releaseId",
+    "commitSha"
+  ],
+  "additionalProperties": false
+}

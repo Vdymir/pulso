@@ -1,6 +1,6 @@
 # Versiones, despliegues y entornos
 
-[English](deployment-context.md) · Español · [SDK por plataforma](platforms.es.md) · [Actualizaciones OTA de Expo](ota.es.md)
+[English](deployment-context.md) · Español · [Registro de versiones](release-registry.es.md) · [SDK por plataforma](platforms.es.md) · [Actualizaciones OTA de Expo](ota.es.md)
 
 Dile a Pulso a qué versión y despliegue pertenece cada copia de tu app, y cada evento, error y muestra de rendimiento lo conserva. Es opcional: sin ello todo funciona como antes.
 
@@ -74,7 +74,7 @@ Se quitan los espacios de los extremos y se distinguen mayúsculas y minúsculas
 
 ## ¿Y el commit?
 
-No lo envíes desde la app. El commit y el hash del archivo compilado pertenecen a la versión, y CI los conoce. Por ahora, guarda en CI qué commit hay detrás de cada `releaseId`. Pulso todavía no registra versiones.
+No lo envíes desde la app. El commit y el hash del archivo compilado pertenecen a la versión, y CI los conoce. Regístralos desde allí, con los mismos `releaseId` y `deploymentId`, en el [registro de versiones](release-registry.es.md).
 
 ## Dónde se ve
 

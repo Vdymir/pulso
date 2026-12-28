@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { OTA_SCHEMA } from "./ota-schema.ts";
+import { REGISTRY_SCHEMA } from "./registry-schema.ts";
 import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES, SCHEMA } from "./schema.ts";
 
 /**
@@ -70,6 +71,7 @@ export const openDb = (path: string): DB => {
   db.exec(BUSY_TIMEOUT);
   db.exec(SCHEMA);
   db.exec(OTA_SCHEMA);
+  db.exec(REGISTRY_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowMetricRules(db);

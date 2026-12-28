@@ -14,9 +14,14 @@ export interface Ctx {
   readonly principal: Principal | null;
   /** Client address for rate limits and the audit log, when the platform knows it. */
   readonly remote: string | undefined;
-  /** What the audit entry of this request records. Handlers fill in details, or the target and app of new things. */
-  readonly audit: { details: Record<string, unknown>; target?: string; appId?: string };
+  /**
+   * What the audit entry of this request records. Handlers fill in details, or the target and app of new things, and
+   * set `skip` when a repeated request changed nothing.
+   */
+  readonly audit: { details: Record<string, unknown>; target?: string; appId?: string; skip?: boolean };
   query(name: string): string | undefined;
+  /** Every query parameter, for routes that refuse the ones they do not know. */
+  readonly queries: Readonly<Record<string, string>>;
   header(name: string): string | undefined;
   param(name: string): string;
   /** Raw body bytes, failing with BodyTooLarge above the route limit. */

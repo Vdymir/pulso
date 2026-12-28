@@ -1,0 +1,14 @@
+{
+  "deploymentId": "9382716450-1",
+  "releaseId": "checkout-2.4.0",
+  "environment": "production",
+  "targets": [
+    { "platform": "ios", "artifactId": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae" },
+    {
+      "platform": "android",
+      "runtimeVersion": "2.4.0",
+      "channel": "production",
+      "updateId": "6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10"
+    }
+  ]
+}

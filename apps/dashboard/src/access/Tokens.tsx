@@ -9,7 +9,7 @@ import { tr } from "../locale.ts";
 import { Level } from "../level.tsx";
 import { Loading, Section } from "../section.tsx";
 import { AppPicker, Confirm, ShownOnce } from "./controls.tsx";
-import { appsText, errorText, EXPIRY, focusSection, PRESETS, SCOPES } from "./options.ts";
+import { appsText, errorText, EXPIRY, focusSection, needsChosenApps, PRESETS, SCOPES } from "./options.ts";
 
 const TokenForm = ({
   titleId,
@@ -33,7 +33,7 @@ const TokenForm = ({
   /** Publishing tokens are always limited to some apps, so choosing that permission leaves "All apps". */
   const choose = (next: TokenScope[]) => {
     setScopes(next);
-    if (next.includes("ota") && appIds === null) setAppIds([]);
+    if (needsChosenApps(next) && appIds === null) setAppIds([]);
   };
 
   if (created)
@@ -121,7 +121,7 @@ const TokenForm = ({
           <small className="muted">{tr("Choose at least one permission.", "Elige al menos un permiso.")}</small>
         )}
       </fieldset>
-      <AppPicker apps={apps} value={appIds} onChange={setAppIds} chosenOnly={scopes.includes("ota")} />
+      <AppPicker apps={apps} value={appIds} onChange={setAppIds} chosenOnly={needsChosenApps(scopes)} />
       <label className="field">
         <span>{tr("Expires after", "Caduca tras")}</span>
         <select value={expiry} onChange={(e) => setExpiry(e.target.value)}>

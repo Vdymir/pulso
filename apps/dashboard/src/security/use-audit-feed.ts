@@ -9,7 +9,7 @@ export const CATEGORIES: { id: string; label: string; actions: (string | undefin
   { id: "auth", label: tr("Sign-in", "Inicio de sesión"), actions: ["auth"] },
   { id: "access", label: tr("Access", "Acceso"), actions: ["member"] },
   { id: "tokens", label: tr("API tokens", "Tokens de API"), actions: ["token"] },
-  { id: "apps", label: "Apps", actions: ["app", "ota"] },
+  { id: "apps", label: "Apps", actions: ["app", "ota", "release", "deployment"] },
   { id: "flags", label: "Flags", actions: ["flag"] },
   { id: "issues", label: tr("Issues & feedback", "Incidencias y feedback"), actions: ["issue", "feedback"] },
   { id: "privacy", label: tr("Privacy & user data", "Privacidad y datos de usuarios"), actions: ["privacy", "user"] },

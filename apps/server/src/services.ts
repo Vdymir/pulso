@@ -18,6 +18,7 @@ import { createModuleActivity } from "./modules.ts";
 import { createOta } from "./ota.ts";
 import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
+import { createRegistry } from "./registry.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import { createReports } from "./reports.ts";
 import { createRevenueCat } from "./revenuecat.ts";
@@ -77,6 +78,7 @@ export const createServices = (db: DB, config: Config) => {
   const access = createAccess(db, config.adminToken, now);
   const system = createSystem(db, now);
   const ota = createOta(db, { dir: config.otaDir, publicUrl: config.publicUrl, now });
+  const registry = createRegistry(db, now);
 
   const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
   const appById = db.prepare("SELECT * FROM apps WHERE id = ?");
@@ -120,6 +122,7 @@ export const createServices = (db: DB, config: Config) => {
     access,
     system,
     ota,
+    registry,
     appByKey,
     appById,
     loadFlags,

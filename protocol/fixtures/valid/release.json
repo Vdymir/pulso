@@ -1,0 +1,15 @@
+{
+  "releaseId": "checkout-2.4.0",
+  "commitSha": "8f464ccac3c332167104310e84ac399df933edea",
+  "repository": "https://example.invalid/shop/checkout",
+  "artifacts": [
+    {
+      "artifactId": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "platform": "ios",
+      "appVersion": "2.4.0",
+      "buildNumber": "241",
+      "runtimeVersion": "2.4.0"
+    },
+    { "artifactId": "fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9" }
+  ]
+}

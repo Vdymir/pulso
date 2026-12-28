@@ -63,6 +63,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       remote,
       audit: { details: {} },
       query: (name) => url.searchParams.get(name) ?? undefined,
+      queries: Object.fromEntries(url.searchParams),
       header,
       param: (name) => params[name] ?? "",
       bytes,
@@ -161,7 +162,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
             )
           : handler(ctx);
       const response = HttpServerResponse.isHttpServerResponse(result) ? result : yield* result;
-      if (options.audit && principal && response.status < 400) {
+      if (options.audit && principal && response.status < 400 && !ctx.audit.skip) {
         // End-user IDs are pseudonymised; other path parameters name Pulso objects, never secrets.
         const target =
           ctx.audit.target ??

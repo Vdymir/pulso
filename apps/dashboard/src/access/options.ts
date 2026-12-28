@@ -54,19 +54,31 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
     ),
   },
   {
+    id: "releases",
+    label: tr("Register releases", "Registrar versiones"),
+    description: tr(
+      "Register and read the releases and deployments of the chosen apps, for example from CI. It cannot read reports, change settings or publish updates.",
+      "Registrar y leer las versiones y despliegues de las apps elegidas, por ejemplo desde CI. No permite leer informes, cambiar ajustes ni publicar actualizaciones.",
+    ),
+  },
+  {
     id: "manage",
     label: tr("Manage apps", "Gestionar apps"),
     description: tr(
-      "Create, rename and delete apps, rotate keys, publish OTA updates and erase user data.",
-      "Crear, renombrar y borrar apps, rotar claves, publicar actualizaciones OTA y borrar datos de usuarios.",
+      "Create, rename and delete apps, rotate keys, publish OTA updates, register releases and erase user data.",
+      "Crear, renombrar y borrar apps, rotar claves, publicar actualizaciones OTA, registrar versiones y borrar datos de usuarios.",
     ),
   },
 ];
+
+/** Scopes for one job in CI. The server only creates their tokens for chosen apps, never for all of them. */
+export const needsChosenApps = (scopes: TokenScope[]) => scopes.includes("ota") || scopes.includes("releases");
 
 export const PRESETS: { label: string; name: string; scopes: TokenScope[] }[] = [
   { label: tr("MCP (read only)", "MCP (solo lectura)"), name: "MCP", scopes: ["read"] },
   { label: tr("CI source maps", "Source maps en CI"), name: "CI source maps", scopes: ["sourcemaps"] },
   { label: tr("CI OTA updates", "OTA en CI"), name: "CI OTA updates", scopes: ["ota"] },
+  { label: tr("CI releases", "Versiones en CI"), name: "CI releases", scopes: ["releases"] },
 ];
 
 export const EXPIRY: { value: string; label: string }[] = [

@@ -1,6 +1,6 @@
 # Releases, deployments and environments
 
-English · [Español](deployment-context.es.md) · [Platform SDKs](platforms.md) · [Expo OTA updates](ota.md)
+English · [Español](deployment-context.es.md) · [Release registry](release-registry.md) · [Platform SDKs](platforms.md) · [Expo OTA updates](ota.md)
 
 Tell Pulso which release and deployment each copy of your app belongs to, and every event, error and performance sample keeps it. It is optional: without it everything works as before.
 
@@ -74,7 +74,7 @@ Values are trimmed and upper and lower case count, so `Production` and `producti
 
 ## What about the commit?
 
-Don't send it from the app. The commit and the hash of the built file belong to the release, and CI knows them. For now, keep a record in CI of the commit behind each `releaseId`. Pulso does not register releases yet.
+Don't send it from the app. The commit and the hash of the built file belong to the release, and CI knows them. Register them from there, with the same `releaseId` and `deploymentId`, in the [release registry](release-registry.md).
 
 ## Where you see it
 

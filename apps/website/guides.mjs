@@ -29,6 +29,14 @@ const sources = {
       "Registra la versión, el despliegue y el entorno de cada evento, error y muestra de rendimiento en web, iOS, Android, Flutter y Expo.",
     ],
   },
+  "release-registry": {
+    files: ["docs/release-registry.md", "docs/release-registry.es.md"],
+    titles: ["Register app releases and deployments from CI", "Registra versiones y despliegues desde CI"],
+    descriptions: [
+      "Record the commit, files and deployments behind each release of your app from CI, and find the code that any event ran on.",
+      "Registra desde CI el commit, los archivos y los despliegues de cada versión de tu app, y encuentra el código que ejecutó cualquier evento.",
+    ],
+  },
   ota: {
     files: ["docs/ota.md", "docs/ota.es.md"],
     titles: ["Self-hosted OTA updates for Expo apps", "Actualizaciones OTA para Expo en tu servidor"],

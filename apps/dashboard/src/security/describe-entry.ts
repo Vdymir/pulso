@@ -189,6 +189,17 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         ? tr(`Rolled back the OTA update of ${where}`, `Revirtió la actualización OTA de ${where}`)
         : tr(`Published an OTA update for ${where}`, `Publicó una actualización OTA para ${where}`);
     }
+    case "release.register":
+      return tr(`Registered release ${quote(target)}`, `Registró la versión ${quote(target)}`);
+    case "release.delete":
+      return tr(`Deleted release ${quote(target)} from the registry`, `Borró del registro la versión ${quote(target)}`);
+    case "deployment.register":
+    case "deployment.delete": {
+      const what = `${quote(target)} (${str(d.releaseId) ?? "?"}, ${str(d.environment) ?? "?"})`;
+      return entry.action === "deployment.register"
+        ? tr(`Registered deployment ${what}`, `Registró el despliegue ${what}`)
+        : tr(`Deleted deployment ${what} from the registry`, `Borró del registro el despliegue ${what}`);
+    }
     case "user.export":
       return tr(`Exported the data of user ${target}`, `Exportó los datos del usuario ${target}`);
     case "user.erase":

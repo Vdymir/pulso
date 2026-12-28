@@ -10,17 +10,19 @@ import { type DB, parse } from "./db.ts";
 import { nowMillis, safeEqual, sha256, shortId, token } from "./util.ts";
 
 /** What a principal may do. Routes declare the one they need. */
-export const PERMISSIONS = ["read", "write", "sourcemaps", "ota", "manage", "admin"] as const;
+export const PERMISSIONS = ["read", "write", "sourcemaps", "ota", "releases", "manage", "admin"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 /** Scopes an API token may carry. Tokens can never manage members or other tokens. */
-export const TOKEN_SCOPES = ["read", "write", "sourcemaps", "ota", "manage"] as const;
+export const TOKEN_SCOPES = ["read", "write", "sourcemaps", "ota", "releases", "manage"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
+/** Scopes for one job in CI. Their tokens must name the apps they reach, or they would also reach the ones created later. */
+export const PUBLISHING_SCOPES = ["ota", "releases"] as const satisfies readonly TokenScope[];
 /**
- * What the scopes of a token allow. Managing an app includes publishing its updates; publishing includes nothing
- * else, not even reading the app.
+ * What the scopes of a token allow. Managing an app includes publishing its updates and registering its releases; each
+ * of those includes nothing else, not even reading the app.
  */
 const scopePermissions = (scopes: readonly Permission[]): ReadonlySet<Permission> =>
-  new Set(scopes.includes("manage") ? [...scopes, "ota"] : scopes);
+  new Set(scopes.includes("manage") ? [...scopes, ...PUBLISHING_SCOPES] : scopes);
 export const ROLES = ["admin", "editor", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 

@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.8.0
+
+Added the release registry ([release-registry.md](release-registry.md)): admin routes where CI registers the commit and files behind a `releaseId`, and what each `deploymentId` put on each platform, and where anyone with access reads it back. New schemas: `release.json` and `deployment.json`. API tokens have a new permission, `releases`, limited to chosen apps. No SDK or wire change: clients keep sending the same `ctx`, and never call these routes.
+
 ## 1.7.0
 
 Added three optional `ctx` fields to every event, `releaseId`, `deploymentId` and `environment`, and defined what they and the existing build and OTA fields mean ([deployment-context.md](deployment-context.md)). A missing value is unknown and is never derived from another field. The document also maps commits, artifacts, services and traces, which clients do not send in `ctx`. Older servers ignore the new fields, so clients can send them unconditionally.

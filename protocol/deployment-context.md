@@ -33,7 +33,7 @@ Older servers ignore the new fields, so clients can send them unconditionally.
 
 ## Provenance from CI
 
-`commitSha` (the full commit) and `artifactId` (the SHA-256 of the file that was built) are facts about a release, not about an event. Clients never send them. CI knows them, and will register them once per release, with the same `releaseId` and `deploymentId` that the app declares. Pulso has no registry yet, so today CI only has to choose stable IDs and keep its own record of them.
+`commitSha` (the full commit) and `artifactId` (the SHA-256 of the file that was built) are facts about a release, not about an event. Clients never send them. CI knows them, and registers them in the [release registry](release-registry.md) with the same `releaseId` and `deploymentId` that the app declares.
 
 | Pulso          | Where CI finds it                                            | GitHub Actions                                     | OpenTelemetry                 |
 | -------------- | ------------------------------------------------------------ | -------------------------------------------------- | ----------------------------- |

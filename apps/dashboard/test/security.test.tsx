@@ -226,6 +226,12 @@ it.each<[string, AuditEntry["details"], string]>([
     { channel: "production", platforms: ["ios", "android"], rollback: false },
     "Published an OTA update for ios and android (production)",
   ],
+  ["release.register", { commitSha: "8f464cc", artifacts: [] }, "Registered release “t1”"],
+  [
+    "deployment.register",
+    { releaseId: "checkout-2.4.0", environment: "production", platforms: ["ios"] },
+    "Registered deployment “t1” (checkout-2.4.0, production)",
+  ],
   ["alert.create", rule, "Created alert rule “Crashes”: sent to slack and ops"],
   ["alert.update", { ...rule, enabled: false }, "Changed alert rule “Crashes”: paused, sent to slack and ops"],
   ["alert.delete", { kind: "new_issue", name: "Crashes" }, "Deleted alert rule “Crashes”"],

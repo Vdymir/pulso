@@ -39,12 +39,18 @@ export const CONTEXT_MARKS = CONTEXT_COLUMNS.map(() => "?").join(", ");
 /** Tables whose rows keep the context. A session keeps the one of its first event. */
 export const CONTEXT_TABLES = ["events", "sessions", "errors", "perf"] as const;
 
-/**
- * A value that identifies something, or null when it is unknown. Blank says nothing, and redaction leaves a marker in
- * square brackets such as "[email]", which would join unrelated releases under one name.
- */
+/** No square brackets, which redaction leaves in markers such as "[email]", and no control characters. */
 // eslint-disable-next-line no-control-regex -- control characters are what it rejects
-const known = (value: string | undefined) => (value && !/[[\]\x00-\x1f\x7f]/.test(value.trim()) ? value.trim() || null : null);
+export const IDENTIFIER = /^[^[\]\x00-\x1f\x7f]+$/;
+
+/**
+ * A value that identifies something, or null when it is unknown. Blank says nothing, and a redaction marker would join
+ * unrelated releases under one name.
+ */
+const known = (value: string | undefined) => {
+  const trimmed = value?.trim();
+  return trimmed && IDENTIFIER.test(trimmed) ? trimmed : null;
+};
 
 /** Values for {@link CONTEXT_SQL}, in the same order. */
 export const contextValues = (ctx: Context | undefined): (string | null)[] =>

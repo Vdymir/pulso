@@ -31,6 +31,7 @@ export default defineConfig({
             "docs/reference/sdk",
             "docs/platforms",
             "docs/reference/deployment-context",
+            "docs/reference/release-registry",
             "docs/reference/ota",
           ],
         },
