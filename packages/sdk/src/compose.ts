@@ -6,7 +6,7 @@ import { clipOptional, LIMITS, safeRecord } from "./sanitize.js";
 import type { Consent, Flags, PulsoClient, PulsoEvent, PulsoOptions } from "./types.js";
 import { noop, randomId, runtimeGlobals, within } from "./util.js";
 
-const SDK = { name: "pulso-js", version: "0.13.0", language: "typescript", protocol: 1 };
+const SDK = { name: "pulso-js", version: "0.14.0", language: "typescript", protocol: 1 };
 
 /** What a module may use, and what modules offer to each other. */
 export interface ModuleHost {

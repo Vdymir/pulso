@@ -1,5 +1,5 @@
 group = "dev.pulso.pulso_sdk"
-version = "0.13.0"
+version = "0.14.0"
 
 buildscript {
     val kotlinVersion = "2.4.20"
