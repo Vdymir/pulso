@@ -178,3 +178,18 @@ describe("session timeline", () => {
     expect(body.session).toMatchObject({ id: "s3", events: 2 });
   });
 });
+
+it("looks up session activity by user even when session IDs are indexed", async () => {
+  const prepare = db.prepare.bind(db);
+  const plans: string[] = [];
+  db.prepare = (sql: string) => {
+    if (sql.includes("SUM(n) items")) {
+      for (const row of prepare("EXPLAIN QUERY PLAN " + sql).all()) plans.push(String(row.detail));
+    }
+    return prepare(sql);
+  };
+  const { sessionTimelines } = await import("../src/session-timeline.ts");
+  sessionTimelines(db).list(created.id, "alice");
+  for (const table of ["events", "errors", "perf"])
+    expect(plans).toContainEqual(expect.stringContaining(table + "_app_user (app_id=? AND user_key=?)"));
+});

@@ -76,15 +76,16 @@ export const sessionTimelines = (db: DB) => {
   const list = (appId: string, userKey: string, limit = 30) => {
     const keys = keysOf(appId, userKey);
     const k = inList(keys.length);
+    // Unary + keeps SQLite from choosing a session index for IS NOT NULL over a selective user lookup.
     const n = Math.min(Math.max(Math.trunc(limit) || 30, 1), SESSION_LIST_MAX);
     const rows = all(
       `SELECT session_id, MIN(ts) started_at, MAX(ts) last_seen, SUM(n) items, SUM(crashes) crashes, MAX(platform) platform,
               MAX(app_version) app_version
        FROM (
-         SELECT session_id, ts, 1 n, 0 crashes, platform, app_version FROM events WHERE app_id = ? AND user_key IN (${k}) AND session_id IS NOT NULL
-         UNION ALL SELECT session_id, ts, 1, fatal, platform, app_version FROM errors WHERE app_id = ? AND user_key IN (${k}) AND session_id IS NOT NULL
-         UNION ALL SELECT session_id, ts, 1, 0, platform, app_version FROM perf WHERE app_id = ? AND user_key IN (${k}) AND session_id IS NOT NULL
-         UNION ALL SELECT session_id, created_at, 1, 0, platform, app_version FROM feedback WHERE app_id = ? AND user_key IN (${k}) AND session_id IS NOT NULL
+         SELECT session_id, ts, 1 n, 0 crashes, platform, app_version FROM events WHERE app_id = ? AND user_key IN (${k}) AND +session_id IS NOT NULL
+         UNION ALL SELECT session_id, ts, 1, fatal, platform, app_version FROM errors WHERE app_id = ? AND user_key IN (${k}) AND +session_id IS NOT NULL
+         UNION ALL SELECT session_id, ts, 1, 0, platform, app_version FROM perf WHERE app_id = ? AND user_key IN (${k}) AND +session_id IS NOT NULL
+         UNION ALL SELECT session_id, created_at, 1, 0, platform, app_version FROM feedback WHERE app_id = ? AND user_key IN (${k}) AND +session_id IS NOT NULL
        ) GROUP BY session_id ORDER BY started_at DESC, session_id LIMIT ?`,
       ...[appId, ...keys],
       ...[appId, ...keys],
