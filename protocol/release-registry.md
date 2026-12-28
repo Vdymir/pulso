@@ -4,18 +4,30 @@ An event says which release and deployment it ran on ([deployment-context.md](de
 
 ## Objects
 
-| Object     | ID                                        | Holds                                                                                                                      |
-| ---------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Release    | `releaseId`, as in `ctx`                  | `commitSha`, `repository` and its artifacts                                                                                |
-| Artifact   | `artifactId`, the SHA-256 of a built file | `platform`, `appVersion`, `buildNumber` and `runtimeVersion` of that file                                                  |
-| Deployment | `deploymentId`, as in `ctx`               | `releaseId`, `environment` and one target per platform                                                                     |
-| Target     | `platform`, within its deployment         | `artifactId`, `appVersion`, `buildNumber`, `runtimeVersion`, `channel` and `updateId`, each one only when it applies to it |
+| Object     | ID                                                                              | Holds                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Release    | `releaseId`, as in `ctx`                                                        | `commitSha`, `repository` and its artifacts                                                                                |
+| Artifact   | `artifactId`, the SHA-256 of a built file or of an [Expo export](#expo-exports) | `platform`, `appVersion`, `buildNumber` and `runtimeVersion` of that file                                                  |
+| Deployment | `deploymentId`, as in `ctx`                                                     | `releaseId`, `environment` and one target per platform                                                                     |
+| Target     | `platform`, within its deployment                                               | `artifactId`, `appVersion`, `buildNumber`, `runtimeVersion`, `channel` and `updateId`, each one only when it applies to it |
 
 - `releaseId`, `deploymentId`, `environment`, `platform`, `appVersion`, `buildNumber` and `channel` follow the rules of `ctx`: trimmed, up to 80 characters, compared with case, without square brackets or control characters. `platform` is the one that the SDK sends, such as `ios`.
 - `commitSha` is the full commit in lowercase hex, 40 or 64 characters. `artifactId` is 64 lowercase hex characters.
 - `repository` is an `https` URL without user, query or fragment, so it cannot carry a credential.
 - `runtimeVersion` has up to 128 printable ASCII characters and `updateId` is a lowercase UUID, as in the [update manifest](ota.md#manifest).
 - IDs belong to one app. The same ID in another app is another object.
+
+## Expo exports
+
+`expo export` writes a folder, not a file. Its `artifactId` is the SHA-256 of a list with `metadata.json` and every file that it names, the bundle and the assets of each platform. The list has one line per file, without repeated paths and sorted by the bytes of the path: the SHA-256 of the file in lowercase hex, two spaces, the path as `metadata.json` writes it and a line feed. That is the output of `shasum`:
+
+```sh
+cd dist
+{ echo metadata.json; jq -r '.fileMetadata[] | .bundle, .assets[].path' metadata.json; } |
+  LC_ALL=C sort -u | xargs shasum -a 256 | shasum -a 256
+```
+
+Those are the files that a published update takes from the export, so the ID is the same wherever it is copied and whatever channel it goes to. Source maps are not in it. Neither are the runtime version and the app config, which the manifest takes from the project.
 
 ## Rules
 

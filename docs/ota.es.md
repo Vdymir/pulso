@@ -80,6 +80,8 @@ De forma predeterminada, una app busca actualizaciones al arrancar, las descarga
 
 Si usas Pulso para los errores, exporta con `--source-maps` y sube cada mapa con el ID que `ota publish` mostró para su plataforma como versión: consulta [los source maps](integrations.es.md).
 
+Para revisar antes un export, sin publicarlo, ejecuta [`pulso ota validate`](ota-validate.es.md). Mira la firma, los archivos, la versión de runtime, el commit, a qué podrías volver y los resultados de tus pruebas.
+
 ## Deshaz una actualización
 
 ```sh
@@ -135,6 +137,8 @@ Guarda la clave privada y el token de API como secretos separados. Escribe la cl
     OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
     PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
 ```
+
+Para probar y [validar el export](ota-validate.es.md#en-ci) antes de este paso, parte del workflow de [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml).
 
 ## En producción
 

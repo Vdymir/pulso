@@ -1,10 +1,10 @@
 # @vdymirlabs/pulso-cli
 
-Command-line tool for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI so the server can symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`), Apple dSYMs (`upload-dsym`) and ELF symbols for Android NDK libraries and Flutter (`upload-symbols`).
+Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app analytics. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI so the server can symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`), Apple dSYMs (`upload-dsym`) and ELF symbols for Android NDK libraries and Flutter (`upload-symbols`).
 
 ## Prerequisites
 
-- **Node.js 22.13 or newer** (see `engines`). The CLI uses only Node built-ins; Bun 1.5+ also runs it.
+- **Node.js 22.13 or newer** (see `engines`). Bun 1.5+ also runs it.
 - **A running Pulso server** reachable over HTTPS, or over plain HTTP on `localhost`, `127.0.0.1` or `[::1]`. See [Run locally](https://github.com/Vdymir/pulso/blob/main/README.md#run-locally) or [Deploy](https://github.com/Vdymir/pulso/blob/main/README.md#deploy).
 - **Credentials**, depending on the command:
 
@@ -101,7 +101,7 @@ Sets up the JavaScript SDK in the current directory.
 | `--only LIST`    | Install only these modules, separated by commas: `errors`, `analytics`, `performance`, `flags`, `feedback`. Without it, the whole SDK.                                                                                                  |
 | `--test`         | After setup, send one `pulso_test` track event to `POST /v1/ingest` with the public key and fail unless the server accepts it. With `--only`, it sends what those modules allow: an error, or a flag request. Ignored with `--dry-run`. |
 | `--skip-install` | Write the client file without installing packages.                                                                                                                                                                                      |
-| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. Used to test unreleased builds.                                                                            |
+| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. For unreleased builds.                                                                                     |
 
 What it does:
 
@@ -141,7 +141,7 @@ The file is sent as text, up to 200 MB. Uploading the same version and build aga
 
 ### `pulso upload-dsym`
 
-Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS and macOS native frames (`image + offset {UUID}`) are resolved with `llvm-symbolizer` or `atos`. Files are matched by the Mach-O UUID of each frame's image, so no release flag is needed.
+Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS and macOS native frames (`image + offset {UUID}`) are resolved with `llvm-symbolizer` or `atos`. Files are matched by Mach-O UUID, so no release flag is needed.
 
 | Flag          | Required | Description                                                                                                             |
 | ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -152,7 +152,7 @@ The CLI uploads every file under each bundle's `Contents/Resources/DWARF`, one r
 
 ### `pulso upload-symbols`
 
-Uploads ELF symbol files to `PUT /api/apps/:appId/debug-files/elf`: the `.symbols` files of a Flutter build made with `--split-debug-info`, and unstripped Android NDK libraries (`.so`). Dart frames (`#NN abs … virt …` under a `build_id` line) and native frames (`at <library> + 0x<offset> {<build ID>}`) are resolved with `llvm-symbolizer`. Files are matched by their GNU build ID, so no release flag is needed.
+Uploads ELF symbol files to `PUT /api/apps/:appId/debug-files/elf`: the `.symbols` files of a Flutter build made with `--split-debug-info`, and unstripped Android NDK libraries (`.so`). Dart frames (`#NN abs … virt …` under a `build_id` line) and native frames (`at <library> + 0x<offset> {<build ID>}`) are resolved with `llvm-symbolizer`. Files are matched by GNU build ID, so no release flag is needed.
 
 | Flag          | Required | Description                                                                                        |
 | ------------- | -------- | -------------------------------------------------------------------------------------------------- |
@@ -167,6 +167,8 @@ Stored files are listed under **Settings → Native debug files** in the dashboa
 
 Publishes Expo exports as signed OTA updates: `enable`, `publish`, `list`, `rollback` and `disable`. It needs an API token with the `ota` scope; `enable` and `disable` need `manage`. See [Expo OTA updates](https://github.com/Vdymir/pulso/blob/main/docs/ota.md).
 
+`validate` checks an export before you publish it and changes nothing, and `artifact` prints its ID. See [the guide](https://github.com/Vdymir/pulso/blob/main/docs/ota-validate.md).
+
 ### Environment variables
 
 | Variable            | Description                                                                                               |
@@ -176,7 +178,7 @@ Publishes Expo exports as signed OTA updates: `enable`, `publish`, `list`, `roll
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |

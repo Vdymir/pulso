@@ -80,6 +80,8 @@ By default, an app looks for updates when it starts, downloads them in the backg
 
 If you use Pulso for errors, export with `--source-maps` and upload each map with the ID that `ota publish` printed for its platform as the release: see [source maps](integrations.md).
 
+To check an export first, without publishing it, run [`pulso ota validate`](ota-validate.md). It looks at the signature, the files, the runtime version, the commit, what you could roll back to and your test results.
+
 ## Undo an update
 
 ```sh
@@ -135,6 +137,8 @@ Store the private key and the API token as separate secrets. Write the key to a 
     OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
     PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
 ```
+
+To test and [validate the export](ota-validate.md#in-ci) before this step, start from the workflow in [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-validate.yml).
 
 ## Run it in production
 

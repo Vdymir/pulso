@@ -2,7 +2,7 @@
 
 ## 1.8.0
 
-Added the release registry ([release-registry.md](release-registry.md)): admin routes where CI registers the commit and files behind a `releaseId`, and what each `deploymentId` put on each platform, and where anyone with access reads it back. New schemas: `release.json` and `deployment.json`. API tokens have a new permission, `releases`, limited to chosen apps. No SDK or wire change: clients keep sending the same `ctx`, and never call these routes.
+Added the release registry ([release-registry.md](release-registry.md)): admin routes where CI registers the commit and files behind a `releaseId`, and what each `deploymentId` put on each platform, and where anyone with access reads it back. It also defines the `artifactId` of an Expo export, which is a folder. New schemas: `release.json` and `deployment.json`. API tokens have a new permission, `releases`, limited to chosen apps. No SDK or wire change: clients keep sending the same `ctx`, and never call these routes.
 
 ## 1.7.0
 

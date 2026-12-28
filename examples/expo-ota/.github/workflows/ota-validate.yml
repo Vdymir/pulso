@@ -1,0 +1,132 @@
+# Exports the app once, tests it and checks that this exact export can be published. It never publishes.
+# Guide: https://github.com/Vdymir/pulso/blob/main/docs/ota-validate.md
+#
+# Before using it:
+# - Set PULSO_ENDPOINT and PULSO_APP below.
+# - Add two secrets: PULSO_API_TOKEN, an API token with the `ota` and `releases` scopes limited to this app, and
+#   OTA_PRIVATE_KEY, the key that signs your updates.
+# - Have the scripts test:unit, test:integration and test:e2e in package.json. test:e2e gets PLATFORM (ios or android)
+#   and must run a build of your app with the export in dist, or its result says nothing about it.
+name: Validate OTA update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PULSO_ENDPOINT: https://example.invalid
+  PULSO_APP: APP_ID
+  CHANNEL: production
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.artifact.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - run: npx expo export --platform ios --platform android --source-maps
+      - id: artifact
+        name: Identify the export
+        run: |
+          ID=$(npx @vdymirlabs/pulso-cli ota artifact)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+      - name: Register the release
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          ARTIFACT_ID: ${{ steps.artifact.outputs.id }}
+        run: |
+          curl -fsS "$PULSO_ENDPOINT/api/apps/$PULSO_APP/releases" -H "Authorization: Bearer $PULSO_API_TOKEN" -d @- <<JSON
+          {
+            "releaseId": "ota-$GITHUB_SHA",
+            "commitSha": "$GITHUB_SHA",
+            "repository": "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY",
+            "artifacts": [{ "artifactId": "$ARTIFACT_ID" }]
+          }
+          JSON
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: export, path: dist, if-no-files-found: error }
+
+  test:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: unit, platforms: "ios,android", os: ubuntu-latest }
+          - { kind: integration, platforms: "ios,android", os: ubuntu-latest }
+          - { kind: e2e, platforms: ios, os: macos-latest }
+          - { kind: e2e, platforms: android, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    env:
+      KIND: ${{ matrix.kind }}
+      PLATFORMS: ${{ matrix.platforms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: export, path: dist }
+      - id: tests
+        run: PLATFORM="$PLATFORMS" npm run "test:$KIND"
+      - name: Record the result for this export
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+          ARTIFACT_ID: ${{ needs.export.outputs.artifact-id }}
+        run: |
+          mkdir -p evidence
+          jq -n '{
+            kind: env.KIND,
+            artifactId: env.ARTIFACT_ID,
+            commitSha: env.GITHUB_SHA,
+            status: (if env.OUTCOME == "success" then "passed" else "failed" end),
+            platforms: (env.PLATFORMS | split(",")),
+            url: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)/actions/runs/\(env.GITHUB_RUN_ID)"
+          }' > "evidence/$KIND-$PLATFORMS.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with: { name: "evidence-${{ matrix.kind }}-${{ matrix.platforms }}", path: evidence }
+
+  validate:
+    needs: [export, test]
+    # Also after failed tests, so the report says what failed.
+    if: ${{ !cancelled() && needs.export.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: export, path: dist }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { pattern: "evidence-*", path: evidence, merge-multiple: true }
+      - name: Validate
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+        # The readable report goes to the log. Exit codes 2 (a check failed) and 3 (evidence is missing) fail the job.
+        # Register your native builds, as the guide explains, or the check `build` has no evidence. The first update of a
+        # runtime version has nothing to roll back to: add --allow-missing rollback for it.
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/ota.pem"' EXIT
+          (umask 077 && printf '%s\n' "$OTA_PRIVATE_KEY" > "$RUNNER_TEMP/ota.pem")
+          mkdir -p evidence
+          npx @vdymirlabs/pulso-cli ota validate --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --channel "$CHANNEL" --private-key "$RUNNER_TEMP/ota.pem" --commit "$GITHUB_SHA" \
+            --release "ota-$GITHUB_SHA" --evidence evidence --json > ota-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with: { name: ota-report, path: ota-report.json }

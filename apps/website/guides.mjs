@@ -45,6 +45,14 @@ const sources = {
       "Publica actualizaciones OTA firmadas en apps de Expo desde tu servidor con expo-updates, canales, versiones de runtime y rollbacks.",
     ],
   },
+  "ota-validate": {
+    files: ["docs/ota-validate.md", "docs/ota-validate.es.md"],
+    titles: ["Validate Expo OTA updates in CI", "Valida actualizaciones OTA de Expo en CI"],
+    descriptions: [
+      "Check the signature, bundle, assets, runtime version, commit, rollback and test results of an Expo OTA update before you publish it.",
+      "Comprueba la firma, el bundle, los assets, el runtime, el commit, el rollback y las pruebas de una actualización OTA de Expo antes de publicarla.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

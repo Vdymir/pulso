@@ -1,9 +1,12 @@
 // pulso ota: publishes Expo exports to the app's own Pulso server for the stock expo-updates client.
 import { join } from "node:path";
-import { newIdentity, openProject, openSigner, readExport } from "./ota-build.js";
+import { createApi } from "./ota-api.js";
+import { manifestContents, newIdentity, openExport, openProject, openSigner, readExport } from "./ota-build.js";
+import { validate } from "./ota-validate.js";
 
-const COMMON = ["endpoint", "app", "lang", "project"];
-/** The flags each command takes. The ones in `needs` are required. */
+const COMMON = ["lang", "project"];
+const REMOTE = ["endpoint", "app"];
+/** The flags each command takes. The ones in `needs` are required, and so are REMOTE unless the command is `local`. */
 const COMMANDS = {
   enable: { needs: [], takes: ["certificate", "key-id"] },
   disable: { needs: [], takes: [] },
@@ -13,7 +16,18 @@ const COMMANDS = {
   },
   list: { needs: [], takes: ["channel", "platform", "runtime-version"] },
   rollback: { needs: ["to", "private-key"], takes: ["message", "certificate", "key-id", "dry-run"] },
+  validate: {
+    needs: ["channel"],
+    takes: [
+      ...["dir", "platform", "runtime-version", "certificate", "key-id", "private-key"],
+      ...["commit", "release", "evidence", "allow-missing", "json"],
+    ],
+  },
+  artifact: { local: true, needs: [], takes: ["dir"] },
 };
+
+/** Whether the command works without a server. */
+export const isLocalOta = (positionals) => COMMANDS[positionals[1]]?.local === true;
 
 export const otaUsage = (tr) =>
   [
@@ -22,53 +36,24 @@ export const otaUsage = (tr) =>
     "pulso ota list --endpoint URL --app ID [--channel production --platform ios|android --runtime-version VERSION]",
     "pulso ota rollback --endpoint URL --app ID --to UPDATE_ID --private-key ../keys/private-key.pem [--message TEXT --dry-run]",
     "pulso ota disable --endpoint URL --app ID",
+    "pulso ota validate --endpoint URL --app ID --channel production [--private-key ../keys/private-key.pem --release RELEASE_ID --commit SHA --evidence DIR --allow-missing CHECKS --json --dir dist --project . --platform ios|android --runtime-version VERSION]",
+    "pulso ota artifact [--dir dist --project .]",
     "  " +
       tr(
-        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list and roll back, and manage to enable and disable. The private key never leaves this machine.",
-        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar y volver atrás, y manage para activar y desactivar. La clave privada nunca sale de esta máquina.",
+        "Requires PULSO_API_TOKEN, limited to the app: the ota scope to publish, list, roll back and validate, releases too for the registry checks of validate, and manage to enable and disable. artifact needs no token. The private key never leaves this machine.",
+        "Requiere PULSO_API_TOKEN, limitado a la app: el alcance ota para publicar, listar, volver atrás y validar, también releases para las comprobaciones del registro de validate, y manage para activar y desactivar. artifact no necesita token. La clave privada nunca sale de esta máquina.",
       ),
   ].join("\n");
 
 /** Throws the usage unless the command and its flags are complete, before asking the server anything. */
 export const checkOta = (positionals, values, tr) => {
   const command = Object.hasOwn(COMMANDS, positionals[1] ?? "") ? COMMANDS[positionals[1]] : null;
-  if (!command || positionals.length !== 2 || ["endpoint", "app", ...command.needs].some((name) => !values[name]))
-    throw Error(otaUsage(tr));
-  const extra = Object.keys(values).find((name) => ![...COMMON, ...command.needs, ...command.takes].includes(name));
+  const needs = command && [...(command.local ? [] : REMOTE), ...command.needs];
+  if (!command || positionals.length !== 2 || needs.some((name) => !values[name])) throw Error(otaUsage(tr));
+  const extra = Object.keys(values).find((name) => ![...COMMON, ...needs, ...command.takes].includes(name));
   if (extra) throw Error(tr(`ota ${positionals[1]} does not take --${extra}`, `ota ${positionals[1]} no admite --${extra}`));
   if (values.platform && !["ios", "android"].includes(values.platform))
     throw Error(tr("Expected --platform ios or android", "Se espera --platform ios o android"));
-};
-
-const createApi = ({ endpoint, app, command, tr }) => {
-  const scope = ["enable", "disable"].includes(command) ? "manage" : "ota";
-  const token = process.env.PULSO_API_TOKEN?.trim();
-  if (!token) throw Error(tr("Set PULSO_API_TOKEN", "Define PULSO_API_TOKEN"));
-  return async (method, path, body) => {
-    const binary = body instanceof Uint8Array;
-    const response = await fetch(`${endpoint}/api/apps/${encodeURIComponent(app)}/ota${path}`, {
-      method,
-      redirect: "error",
-      headers: {
-        authorization: "Bearer " + token,
-        ...(body === undefined ? {} : { "content-type": binary ? "application/octet-stream" : "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: binary ? body : JSON.stringify(body) }),
-    });
-    const answer = await response.json().catch(() => null);
-    if (response.ok) return answer;
-    const reason =
-      {
-        401: tr("PULSO_API_TOKEN is wrong, expired or revoked", "PULSO_API_TOKEN es incorrecto, caducó o fue revocado"),
-        403: tr(`the token lacks the ${scope} scope`, `al token le falta el alcance ${scope}`),
-        413: tr("the file is too large", "el archivo es demasiado grande"),
-      }[response.status] ??
-      answer?.error ??
-      "";
-    throw Error(
-      tr("The server refused the request", "El servidor rechazó la petición") + ` (HTTP ${response.status}): ${reason}`,
-    );
-  };
 };
 
 /** Runs `work` over the items, four at a time, and stops starting new ones after a failure. */
@@ -89,7 +74,7 @@ const eachInParallel = async (items, work) => {
 
 const describe = (u) => `${u.platform} ${u.runtimeVersion} → ${u.channel}: ${u.id}`;
 
-const publish = async ({ api, values, project, settings, tr }) => {
+const publish = async ({ api, values, project, directory, settings, tr }) => {
   const signer = openSigner({ values, project, withKey: true, tr });
   const updatesUrl = project.updates().url;
   if (updatesUrl !== settings.manifestUrl)
@@ -99,21 +84,8 @@ const publish = async ({ api, values, project, settings, tr }) => {
         `Aviso: updates.url es ${updatesUrl ?? "indefinida"}, pero las actualizaciones de esta app están en ${settings.manifestUrl}. Las builds hechas con esta configuración no la verán.`,
       ),
     );
-  const { bundles, files } = readExport({
-    directory: values.dir ?? join(project.path, "dist"),
-    platform: values.platform,
-    settings,
-    tr,
-  });
-  const expoClient = project.publicConfig();
-  const contents = bundles.map(({ platform, launchAsset, assets }) => ({
-    runtimeVersion: values["runtime-version"] ?? project.runtimeVersion(platform),
-    launchAsset,
-    assets,
-    metadata: { channel: values.channel, platform },
-    // expo-constants reads the app config from here once the update runs.
-    extra: { expoClient },
-  }));
+  const { bundles, files } = readExport({ directory, platform: values.platform, settings, tr });
+  const contents = manifestContents({ bundles, project, values });
   const { missing } = await api("POST", "/assets/missing", { hashes: [...files.keys()] });
   if (values["dry-run"]) {
     for (const { metadata, runtimeVersion } of contents)
@@ -179,10 +151,22 @@ const rollback = async ({ api, values, project, settings, tr }) => {
 };
 
 export const ota = async ({ positionals, values, endpoint, tr }) => {
-  const api = createApi({ endpoint, app: values.app, command: positionals[1], tr });
+  const command = positionals[1];
   const project = openProject(values.project, tr);
-  const context = { api, values, project, tr };
-  switch (positionals[1]) {
+  const directory = values.dir ?? join(project.path, "dist");
+  if (command === "artifact") {
+    console.log(openExport(directory, tr).id());
+    return;
+  }
+  const scope = ["enable", "disable"].includes(command) ? "manage" : "ota";
+  const api = createApi({ endpoint, app: values.app, base: "/ota", scope, tr });
+  if (command === "validate") {
+    const registry = createApi({ endpoint, app: values.app, base: "", scope: "releases", tr });
+    process.exitCode = await validate({ api, registry, values, project, directory, tr });
+    return;
+  }
+  const context = { api, values, project, directory, tr };
+  switch (command) {
     case "enable": {
       const { certificate, keyId } = openSigner({ values, project, withKey: false, tr });
       // toString() is the certificate alone, even if the file also held a key.
@@ -227,7 +211,7 @@ export const ota = async ({ positionals, values, endpoint, tr }) => {
     default: {
       const settings = await api("GET", "");
       if (!settings.enabled) throw Error(tr("Run pulso ota enable first", "Ejecuta antes pulso ota enable"));
-      await (positionals[1] === "publish" ? publish : rollback)({ ...context, settings });
+      await (command === "publish" ? publish : rollback)({ ...context, settings });
     }
   }
 };

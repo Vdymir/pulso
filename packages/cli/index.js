@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { init } from "./init.js";
-import { checkOta, ota, otaUsage } from "./ota.js";
+import { checkOta, isLocalOta, ota, otaUsage } from "./ota.js";
 
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
@@ -33,6 +33,10 @@ const OPTIONS = {
   "key-id": { type: "string" },
   message: { type: "string" },
   to: { type: "string" },
+  commit: { type: "string" },
+  evidence: { type: "string" },
+  "allow-missing": { type: "string" },
+  json: { type: "boolean" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -123,18 +127,7 @@ if (values.help || !known) {
   process.exit(command && !known ? 1 : 0);
 }
 const rl = createInterface({ input: process.stdin, output: process.stdout });
-try {
-  if (
-    command === "plan" &&
-    (positionals.length !== 2 ||
-      positionals[1] !== "check" ||
-      !values.endpoint ||
-      !values.app ||
-      !values.file ||
-      Object.keys(values).some((key) => !["endpoint", "app", "file", "days", "strict", "lang"].includes(key)))
-  )
-    throw Error(USAGE.plan);
-  if (command === "ota") checkOta(positionals, values, tr);
+const readEndpoint = async () => {
   const url = new URL(values.endpoint ?? (await rl.question(tr("Pulso server URL: ", "URL del servidor Pulso: "))));
   if (
     url.username ||
@@ -149,7 +142,21 @@ try {
         "Usa HTTPS o localhost, sin credenciales ni parámetros",
       ),
     );
-  const endpoint = url.href.replace(/\/+$/, "");
+  return url.href.replace(/\/+$/, "");
+};
+try {
+  if (
+    command === "plan" &&
+    (positionals.length !== 2 ||
+      positionals[1] !== "check" ||
+      !values.endpoint ||
+      !values.app ||
+      !values.file ||
+      Object.keys(values).some((key) => !["endpoint", "app", "file", "days", "strict", "lang"].includes(key)))
+  )
+    throw Error(USAGE.plan);
+  if (command === "ota") checkOta(positionals, values, tr);
+  const endpoint = command === "ota" && isLocalOta(positionals) ? null : await readEndpoint();
   if (command === "plan") {
     const token = process.env.PULSO_API_TOKEN?.trim();
     if (!token) throw Error(USAGE.plan);

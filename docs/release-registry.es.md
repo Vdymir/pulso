@@ -38,8 +38,19 @@ JSON
 
 - `releaseId` y `commitSha` son obligatorios. Usa el `releaseId` que declara la app y el commit completo.
 - `artifacts` es opcional. Los trabajos que compilan otras plataformas envían la misma versión con su propio archivo, y Pulso lo añade.
-- Omite lo que un archivo no tenga. Un export de Expo para iOS y Android no lleva `platform`. Para calcular el hash de un export, empaquétalo antes en un solo archivo y conserva ese archivo.
+- Omite lo que un archivo no tenga. Un export de Expo para iOS y Android no lleva `platform`. Su ID [no es el de un archivo](#exports-de-expo).
 - En una pull request, usa el commit de la rama (`github.event.pull_request.head.sha`), porque `GITHUB_SHA` es una fusión temporal.
+
+### Exports de Expo
+
+Un export es una carpeta, así que la CLI le da un ID a partir de los archivos que envía. Úsalo como `artifactId`:
+
+```sh
+npx expo export --platform ios --platform android --source-maps
+EXPORT_ID=$(npx @vdymirlabs/pulso-cli ota artifact)
+```
+
+[`pulso ota validate`](ota-validate.es.md) compara el export que vas a publicar con el registrado, y busca una build nativa con su versión de runtime. Para eso, registra tus builds nativas con su `runtimeVersion`.
 
 ## Registra dónde lo desplegaste
 
