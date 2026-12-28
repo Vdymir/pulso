@@ -2,11 +2,14 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
 import { AppView } from "../src/AppView.tsx";
+import { forgetReports } from "../src/report-cache.ts";
 import type { AttributionReport } from "../src/tabs/Attribution.tsx";
 import type { ConversionLine, ConversionReport } from "../src/tabs/CampaignConversion.tsx";
 
 afterEach(() => {
   cleanup();
+  // The shared AppView can show a previous campaign with the same name but no conversion goal.
+  forgetReports();
   vi.unstubAllGlobals();
   localStorage.clear();
   vi.resetModules();
