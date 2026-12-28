@@ -120,9 +120,14 @@ const alerts = Layer.effectDiscard(
 );
 
 // Ask what to do with the updates that are being rolled out, once per check. Apart from the alerts above, which must
-// not wait for a slow report. It only queues notifications.
+// not wait for a slow report. First the policies, which pause a rollout only where somebody approved it, so that the
+// notifications tell what is already done.
+const automation = Effect.suspend(() => app.otaAutomation.tick()).pipe(
+  Effect.catchCause((cause) => Effect.logError("Rollout policy failed", cause)),
+);
 const releases = Layer.effectDiscard(
-  Effect.suspend(() => app.releaseAlerts.tick()).pipe(
+  automation.pipe(
+    Effect.andThen(Effect.suspend(() => app.releaseAlerts.tick())),
     Effect.catchCause((cause) => Effect.logError("Release recommendation failed", cause)),
     Effect.andThen(Effect.sleep("1 minute")),
     Effect.forever,

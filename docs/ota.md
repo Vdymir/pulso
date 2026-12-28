@@ -102,6 +102,7 @@ The bundle inside the native build is not in that list. To go back to it, check 
 
 - **What apps receive now**: the newest update for everyone in each channel, platform and runtime version. After a key rotation, builds with the old key have their own row.
 - **Gradual rollouts**: updates that only [part of the installations](ota-rollouts.md) are offered, with the controls to go on, pause or cancel.
+- **Automatic pauses**: off by default. Lets Pulso [pause](ota-policies.md) the rollouts of a channel when an update is proven to do worse, and shows what it decided.
 - **History**: everything published, with its message and rollbacks. The filters by platform, channel and runtime apply to both lists.
 - **Go back to this**: prepares the `ota rollback` command of an earlier update. You run it where your key is. The dashboard never asks for a private key, and Pulso has no way to sign or publish an update by itself.
 - **Seen running it**: the share of people who run each update, when Pulso can measure it.

@@ -11,6 +11,7 @@ import { Level } from "../level.tsx";
 import { decimal, tr } from "../locale.ts";
 import { modulesOf } from "../modules.ts";
 import { Facts, Loading, Section } from "../section.tsx";
+import { Automation, useAutomation } from "./ota/Automation.tsx";
 import { enableCommand, publishCommand } from "./ota/commands.ts";
 import { Rollback } from "./ota/Rollback.tsx";
 import { Rollouts, rolloutStatus, sameBuilds } from "./ota/Rollouts.tsx";
@@ -164,6 +165,7 @@ export const OtaTab = ({ app, days }: TabProps) => {
   const [filters, setFilters] = useState(NO_FILTERS);
   const history = useUpdates(app.id, filters);
   const [target, setTarget] = useState<OtaUpdate | null>(null);
+  const automation = useAutomation(app.id);
 
   const error = settings.error ?? active.error;
   if (error)
@@ -201,6 +203,7 @@ export const OtaTab = ({ app, days }: TabProps) => {
     settings.reload();
     active.reload();
     history.reload();
+    automation.reload();
   };
   return (
     <div className="stack">
@@ -284,6 +287,7 @@ export const OtaTab = ({ app, days }: TabProps) => {
           onChanged={refresh}
         />
       )}
+      {known.length > 0 && <Automation appId={app.id} channels={known.map((u) => u.channel)} automation={automation} />}
       {known.length > 0 && (
         <Section title={tr("History", "Historial")} note={tr("Newest first", "Primero las más recientes")}>
           {history.error && <Failure error={history.error} onRetry={history.retry} />}

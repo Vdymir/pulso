@@ -73,7 +73,7 @@ Si desde entonces el destino pasó a otra actualización, repetir un trabajo ant
 
 ## En CI
 
-[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) tiene un workflow de GitHub Actions que continúa el de [`ota validate`](ota-validate.es.md#en-ci). Toma el export de esa ejecución, lo publica en `preview`, espera la aprobación del entorno `production`, lo valida otra vez y lo promueve.
+[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) tiene un workflow de GitHub Actions que continúa el de [`ota validate`](ota-validate.es.md#en-ci). Toma el export de esa ejecución, lo publica en `preview`, espera la aprobación del entorno `production`, lo valida otra vez y lo promueve. Falla al empezar si ese entorno no tiene revisores obligatorios, porque GitHub no esperaría.
 
 Usa el ID de la ejecución como `--deployment`, sin el número de intento, para que un trabajo repetido conserve el mismo. Deja que se ejecute una sola promoción a la vez, con `concurrency`: el servidor no bloquea el canal entre la comprobación y la publicación.
 

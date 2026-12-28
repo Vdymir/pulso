@@ -2,7 +2,7 @@
 
 English · [Español](release-recommendations.es.md) · [Compare two releases](release-comparison.md) · [Gradual rollouts](ota-rollouts.md)
 
-While an OTA update reaches people, Pulso compares it with the one that everyone had before and recommends one of five things, with its reasons. **It never changes a rollout.** Pausing, raising or rolling back is always your decision.
+While an OTA update reaches people, Pulso compares it with the one that everyone had before and recommends one of five things, with its reasons. **A recommendation changes nothing.** Pausing, raising or rolling back is your decision, unless you approve [automatic pauses](ota-policies.md) for a channel.
 
 | Recommendation          | What it means                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Pulso does not detect these incidents yet. An empty list means that nobody wrote
 
 ## Alerts
 
-Create a [rule](alerts.md) of the kind **Release recommendation** and choose from which recommendation you want to know. You get one notification for each update and recommendation, and another one only if it becomes more urgent. There is none when things improve, so check the page before you raise the percentage.
+Create a [rule](alerts.md) of the kind **Release recommendation** and choose from which recommendation you want to know. You get one notification for each update and recommendation, and another one only if it becomes more urgent. There is none when things improve, so check the page before you raise the percentage. If a policy [pauses a rollout](ota-policies.md), you are told that instead, whatever the recommendation of the rule.
 
 ## API
 

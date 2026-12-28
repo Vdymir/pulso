@@ -102,6 +102,7 @@ El bundle incluido en la build nativa no está en esa lista. Para volver a él, 
 
 - **Qué reciben ahora las apps**: la actualización más reciente para todos en cada canal, plataforma y versión de runtime. Tras rotar la clave, las builds con la anterior tienen su propia fila.
 - **Distribución gradual**: las actualizaciones que solo se ofrecen a [parte de las instalaciones](ota-rollouts.es.md), con los controles para avanzar, pausar o cancelar.
+- **Pausas automáticas**: desactivadas de forma predeterminada. Permiten que Pulso [pause](ota-policies.es.md) las distribuciones de un canal si se demuestra que una actualización va peor, y muestran qué decidió.
 - **Historial**: todo lo publicado, con su mensaje y las vueltas atrás. Los filtros por plataforma, canal y runtime se aplican a las dos listas.
 - **Volver a esta**: prepara el comando `ota rollback` de una actualización anterior. Lo ejecutas tú donde esté tu clave. El dashboard nunca pide una clave privada, y Pulso no puede firmar ni publicar nada por su cuenta.
 - **Vistas usándola**: la parte de las personas que usa cada actualización, cuando Pulso puede medirlo.

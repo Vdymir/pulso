@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.12.0
+
+Added rollout policies ([ota-policies.md](ota-policies.md)): admin routes to approve and revoke automatic pauses of the gradual rollouts of a channel, and to read what Pulso decided after each check. Every channel is manual until somebody approves it, so nothing changes by default. A policy can only pause, once for each update, and never publishes or signs anything. New schema: `otaPolicy.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.11.0
 
 Added release recommendations ([release-recommendation.md](release-recommendation.md)): admin routes that say whether to continue, observe, investigate, pause or consider a rollback of a release, with the evidence, its doubts and the checks of the update to go back to. They never change a rollout. The thresholds belong to each app, and people can write down incidents outside the app. Alert rules have a new kind, `release`, with `minAction`. New schemas: `releaseRecommendation.json`, `recommendationSettings.json` and `externalIncident.json`. No SDK or wire change: clients never call these routes.

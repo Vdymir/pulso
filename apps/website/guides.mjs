@@ -85,6 +85,14 @@ const sources = {
       "Sabe si continuar, pausar o revertir una actualización OTA, con umbrales por app, incertidumbre clara y una vuelta atrás verificada.",
     ],
   },
+  "ota-policies": {
+    files: ["docs/ota-policies.md", "docs/ota-policies.es.md"],
+    titles: ["Automatic pauses of an OTA rollout", "Pausas automáticas de una distribución OTA"],
+    descriptions: [
+      "Let Pulso pause an Expo OTA rollout that is proven to do worse, with an approval you can revoke, and approve every other step in CI.",
+      "Permite que Pulso pause una distribución OTA de Expo si se demuestra que va peor, con una aprobación revocable, y aprueba en CI lo demás.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

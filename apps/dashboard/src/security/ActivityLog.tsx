@@ -19,8 +19,8 @@ const ACTOR_KINDS: Record<string, string> = {
 
 const Who = ({ entry }: { entry: AuditEntry }) => {
   const actor = entry.actor;
-  // Deliveries fail in the background: nobody asked for them.
-  if (!actor && entry.action === "alert.failed") return <strong>Pulso</strong>;
+  // Pulso does these by itself: deliveries that fail, and the pauses that a policy allows.
+  if (!actor && ["alert.failed", "ota.rollout.auto_pause"].includes(entry.action)) return <strong>Pulso</strong>;
   if (!actor) return <span>{tr("Unknown", "Desconocido")}</span>;
   const kind = word(ACTOR_KINDS, actor.kind);
   const name = actor.kind === "owner" ? tr("Owner", "Propietario") : (actor.name ?? actor.id ?? kind);

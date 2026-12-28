@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
+import { otaPolicySchema } from "./ota-policy-schemas.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
 import { releaseComparisonSchema } from "./release-comparison-schemas.ts";
@@ -40,6 +41,8 @@ export const contracts = {
   otaPublish: otaPublishSchema,
   /** The body of the admin route PUT /api/apps/:appId/ota/updates/:id/rollout. */
   otaRollout: otaRolloutSchema,
+  /** The body of the admin route PUT /api/apps/:appId/ota/policies/:channel. */
+  otaPolicy: otaPolicySchema,
   /** The bodies of the admin routes POST /api/apps/:appId/releases and POST /api/apps/:appId/deployments. */
   release: releaseSchema,
   deployment: deploymentSchema,

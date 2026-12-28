@@ -2,7 +2,7 @@
 
 What to do with a release that is reaching people: `continue`, `observe`, `investigate`, `pause` or `consider_rollback`, with the evidence behind it. Only the server and the dashboard take part: SDKs never call these routes, and nothing changes in what they send. See the [guide](../docs/release-recommendations.md).
 
-A recommendation **never changes a rollout**. It reads a [release comparison](release-comparison.md), the [rollout](ota.md#rollouts) of the update and the incidents that people wrote down. The same data and settings always give the same answer. It describes a difference between two groups of people, never its cause.
+A recommendation **never changes a rollout**. Pausing one because of it takes a [policy](ota-policies.md) that somebody approved. It reads a [release comparison](release-comparison.md), the [rollout](ota.md#rollouts) of the update and the incidents that people wrote down. The same data and settings always give the same answer. It describes a difference between two groups of people, never its cause.
 
 ## Actions
 

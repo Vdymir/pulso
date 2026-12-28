@@ -82,32 +82,36 @@ export const createRollouts = (db: DB, now: () => number) => {
 
   /**
    * Applies a change that was decided on one revision, or says why not. Asking for what already is changes nothing, so
-   * a request can be repeated.
+   * a request can be repeated. Call it inside a transaction.
    */
-  const change = (appId: string, updateId: string, input: OtaRolloutChange) =>
-    tx(db, (): OtaProblem | { changed: boolean; before: RolloutRow } => {
-      const refuse = (status: OtaProblem["status"], error: string) => new OtaProblem({ status, error });
-      const row = find(appId, updateId);
-      if (!row) return refuse(409, `Update ${updateId} has no gradual rollout: everyone was offered it at once`);
-      const percentage = input.percentage ?? row.percentage;
-      const asked = input.status ?? row.status;
-      const status = asked === "active" && percentage === 100 ? "completed" : asked;
-      // A percentage on its own asks for that share to be offered the update, which only these two states do.
-      const isServed = input.status !== undefined || row.status === "active" || row.status === "completed";
-      if (isServed && status === row.status && percentage === row.percentage) return { changed: false, before: row };
-      if (!isOpen(row.status)) return refuse(409, `The rollout is already ${row.status}, which is final`);
-      if (input.revision !== row.revision)
-        return refuse(
-          409,
-          `The rollout changed meanwhile: it is ${row.status} at ${row.percentage}%, revision ${row.revision}. Look at it again`,
-        );
-      if (percentage < row.percentage)
-        return refuse(409, `The rollout is at ${row.percentage}% and can only grow. Pause or cancel it to stop it`);
-      if (status === "paused" && input.percentage !== undefined)
-        return refuse(409, "The rollout is paused. Resume it to change its percentage");
-      update.run(status, percentage, now(), appId, updateId);
-      return { changed: true, before: row };
-    });
+  const apply = (
+    appId: string,
+    updateId: string,
+    input: OtaRolloutChange,
+  ): OtaProblem | { changed: boolean; before: RolloutRow } => {
+    const refuse = (status: OtaProblem["status"], error: string) => new OtaProblem({ status, error });
+    const row = find(appId, updateId);
+    if (!row) return refuse(409, `Update ${updateId} has no gradual rollout: everyone was offered it at once`);
+    const percentage = input.percentage ?? row.percentage;
+    const asked = input.status ?? row.status;
+    const status = asked === "active" && percentage === 100 ? "completed" : asked;
+    // A percentage on its own asks for that share to be offered the update, which only these two states do.
+    const isServed = input.status !== undefined || row.status === "active" || row.status === "completed";
+    if (isServed && status === row.status && percentage === row.percentage) return { changed: false, before: row };
+    if (!isOpen(row.status)) return refuse(409, `The rollout is already ${row.status}, which is final`);
+    if (input.revision !== row.revision)
+      return refuse(
+        409,
+        `The rollout changed meanwhile: it is ${row.status} at ${row.percentage}%, revision ${row.revision}. Look at it again`,
+      );
+    if (percentage < row.percentage)
+      return refuse(409, `The rollout is at ${row.percentage}% and can only grow. Pause or cancel it to stop it`);
+    if (status === "paused" && input.percentage !== undefined)
+      return refuse(409, "The rollout is paused. Resume it to change its percentage");
+    update.run(status, percentage, now(), appId, updateId);
+    return { changed: true, before: row };
+  };
+  const change = (...input: Parameters<typeof apply>) => tx(db, () => apply(...input));
 
-  return { find, open, start, supersede, change };
+  return { find, open, start, supersede, apply, change };
 };

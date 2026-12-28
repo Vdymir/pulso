@@ -2,7 +2,7 @@
 
 [English](release-recommendations.md) · Español · [Compara dos versiones](release-comparison.es.md) · [Distribución gradual](ota-rollouts.es.md)
 
-Mientras una actualización OTA llega a las personas, Pulso la compara con la que todos tenían antes y recomienda una de cinco cosas, con sus motivos. **Nunca cambia una distribución.** Pausar, subir el porcentaje o volver atrás siempre es decisión tuya.
+Mientras una actualización OTA llega a las personas, Pulso la compara con la que todos tenían antes y recomienda una de cinco cosas, con sus motivos. **Una recomendación no cambia nada.** Pausar, subir el porcentaje o volver atrás es decisión tuya, salvo que apruebes las [pausas automáticas](ota-policies.es.md) en un canal.
 
 | Recomendación               | Qué significa                                                                                                                 |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Pulso todavía no detecta estas incidencias. Una lista vacía significa que nadi
 
 ## Alertas
 
-Crea una [regla](alerts.es.md) del tipo **Recomendación sobre una versión** y elige a partir de qué recomendación quieres enterarte. Recibes un aviso por cada actualización y recomendación, y otro solo si se vuelve más urgente. No hay aviso cuando la situación mejora, así que mira la página antes de subir el porcentaje.
+Crea una [regla](alerts.es.md) del tipo **Recomendación sobre una versión** y elige a partir de qué recomendación quieres enterarte. Recibes un aviso por cada actualización y recomendación, y otro solo si se vuelve más urgente. No hay aviso cuando la situación mejora, así que mira la página antes de subir el porcentaje. Si una política [pausa una distribución](ota-policies.es.md), el aviso te dice eso, sea cual sea la recomendación de la regla.
 
 ## API
 

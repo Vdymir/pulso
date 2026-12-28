@@ -73,7 +73,7 @@ If the destination has moved on to another update since then, repeating an old j
 
 ## In CI
 
-[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) has a GitHub Actions workflow that continues the one of [`ota validate`](ota-validate.md#in-ci). It takes the export of that run, publishes it in `preview`, waits for the approval of the `production` environment, validates it again and promotes it.
+[examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) has a GitHub Actions workflow that continues the one of [`ota validate`](ota-validate.md#in-ci). It takes the export of that run, publishes it in `preview`, waits for the approval of the `production` environment, validates it again and promotes it. It fails at the start if that environment has no required reviewers, because GitHub would not wait.
 
 Use the run ID as `--deployment`, without the attempt, so a repeated job keeps the same one. Let only one promotion run at a time, with `concurrency`: the server does not lock the channel between the check and the publication.
 

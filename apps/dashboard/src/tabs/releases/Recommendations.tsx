@@ -1,4 +1,4 @@
-// What to do with the releases that are reaching people now. It only recommends: nothing here changes a rollout.
+// What to do with the releases that are reaching people now. It only recommends: nothing on this page changes a rollout.
 import "../../styles/explore.css";
 import "../../styles/setup.css";
 import "./compare.css";
@@ -180,8 +180,8 @@ export const Recommendations = ({ app }: { app: AppInfo }) => {
     <>
       <p className="sub explore-prose">
         {tr(
-          "Each OTA update is compared with the one that everyone had before, every 6 hours. This describes a difference, not its cause, and Pulso never changes a rollout by itself.",
-          "Cada actualización OTA se compara cada 6 horas con la que todos tenían antes. Esto describe una diferencia, no su causa, y Pulso nunca cambia una distribución por su cuenta.",
+          "Each OTA update is compared with the one that everyone had before, every 6 hours. This describes a difference, not its cause. Pulso changes no rollout by itself, unless you allow automatic pauses in OTA updates.",
+          "Cada actualización OTA se compara cada 6 horas con la que todos tenían antes. Esto describe una diferencia, no su causa. Pulso no cambia ninguna distribución por su cuenta, salvo que permitas las pausas automáticas en Actualizaciones OTA.",
         )}
       </p>
       {can("manage") && (

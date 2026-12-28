@@ -11,9 +11,9 @@ import { type DB, parse, tx } from "./db.ts";
 import { type Action, severity } from "./release-recommendation-decision.ts";
 import type { Finding, MetricEvidence } from "./release-recommendation-evidence.ts";
 import { CHECK_DELAY_MS } from "./release-recommendation-checks.ts";
+import type { ReleaseReader } from "./release-reader.ts";
 import type { Recommendation, ReleaseRecommendations } from "./release-recommendation.ts";
 
-const LIST = "/api/apps/:appId/release-recommendations";
 /** After a report that failed, the app waits this long, so a broken one is not repeated every minute. */
 const RETRY_MS = 15 * 60_000;
 
@@ -61,12 +61,14 @@ export const createReleaseAlerts = (
   {
     alerts,
     recommendations,
+    reader,
     config,
     now,
   }: {
     alerts: Alerts;
     recommendations: ReleaseRecommendations;
-    config: Pick<Config, "publicUrl" | "queries">;
+    reader: ReleaseReader;
+    config: Pick<Config, "publicUrl">;
     now: () => number;
   },
 ) => {
@@ -78,39 +80,23 @@ export const createReleaseAlerts = (
   const notified = db.prepare("SELECT 1 FROM alert_deliveries WHERE rule_id = ? AND dedup_key = ? LIMIT 1");
   const waiting = new Map<string, number>();
 
-  const read = Effect.fn("releases.read")(function* (appId: string) {
-    const { queries, publicUrl } = config;
-    if (!queries) return (yield* recommendations.list(appId)).recommendations;
-    const path = LIST.replace(":appId", encodeURIComponent(appId));
-    const answer = yield* Effect.promise((signal) =>
-      queries.run(
-        {
-          method: "GET",
-          route: LIST,
-          url: new URL(path, publicUrl).href,
-          params: { appId },
-          principal: null,
-          body: new Uint8Array(),
-        },
-        signal,
-      ),
-    );
-    if (answer.status !== 200) return yield* Effect.die(new Error(`The recommendations answered ${answer.status}`));
-    const body = parse<{ recommendations: Recommendation[] }>(new TextDecoder().decode(answer.body));
-    return body?.recommendations ?? [];
-  });
-
   const keyOf = (updateId: string, action: Action) => `release:${updateId}:${action}`;
+  /** The notification of an automatic pause also gives the recommendation that led to it. */
+  const pauseKeyOf = (updateId: string, action: Action) => `${keyOf(updateId, action)}:auto_pause`;
   /** Whether the rule already said this about the update, or something more urgent. */
   const alreadyTold = (ruleId: string, updateId: string, action: AlertAction) =>
-    ALERT_ACTIONS.some((x) => severity(x) >= severity(action) && notified.get(ruleId, `${ruleId}:${keyOf(updateId, x)}`));
-
-  /** While the report ran, somebody may have changed the rollout, and then it speaks of something else. */
-  const isCurrent = (appId: string, { update }: Recommendation) => {
-    if (!update) return false;
-    const stored = recommendations.update(appId, update.id);
-    return (stored?.revision ?? null) === (update.rollout?.revision ?? null);
-  };
+    ALERT_ACTIONS.some(
+      (x) =>
+        severity(x) >= severity(action) &&
+        [keyOf, pauseKeyOf].some((key) => notified.get(ruleId, `${ruleId}:${key(updateId, x)}`)),
+    );
+  const notificationOf = (appId: string, facts: Record<string, string | number | null>): Notification => ({
+    kind: "release",
+    app: alerts.appOf(appId),
+    facts,
+    url: `${config.publicUrl.replace(/\/+$/, "")}/#/apps/${encodeURIComponent(appId)}/releases/recommendations`,
+    at: now(),
+  });
 
   const settle = (appId: string, ruleIds: string[], answers: Recommendation[]) =>
     tx(db, () => {
@@ -124,16 +110,10 @@ export const createReleaseAlerts = (
         let sent = false;
         for (const answer of answers) {
           const { action, update, plan } = answer;
-          if (!update || !isAlert(action) || severity(action) < least || plan.over || !isCurrent(appId, answer)) continue;
+          if (!update || !isAlert(action) || severity(action) < least || plan.over || !reader.isCurrent(appId, answer)) continue;
           firing = true;
           if (alreadyTold(id, update.id, action)) continue;
-          const n: Notification = {
-            kind: "release",
-            app: alerts.appOf(appId),
-            facts: factsOf(answer),
-            url: `${config.publicUrl.replace(/\/+$/, "")}/#/apps/${encodeURIComponent(appId)}/releases/recommendations`,
-            at,
-          };
+          const n = notificationOf(appId, factsOf(answer));
           sent = alerts.enqueue(appId, id, parse<string[]>(row.destinations) ?? [], keyOf(update.id, action), n) > 0 || sent;
         }
         evaluated.run(at, firing ? "firing" : "ok", sent ? at : null, id);
@@ -148,13 +128,13 @@ export const createReleaseAlerts = (
       if ((waiting.get(appId) ?? 0) > now()) continue;
       const newest = Math.max(
         0,
-        ...recommendations.plans(appId).flatMap((plan) => (plan.check > 0 ? [plan.readUntil + CHECK_DELAY_MS] : [])),
+        ...recommendations.reviewed(appId).flatMap(({ plan }) => (plan.check > 0 ? [plan.readUntil + CHECK_DELAY_MS] : [])),
       );
       const due = own.filter((r) => (r.last_evaluated_at ?? 0) < newest);
       if (due.length === 0) continue;
       // Until it ends well. A failure is logged by whoever calls, and the other apps wait for the next minute.
       waiting.set(appId, now() + RETRY_MS);
-      const answers = yield* read(appId);
+      const { recommendations: answers } = yield* reader.read(appId);
       settle(
         appId,
         due.map((r) => r.id),
@@ -164,5 +144,19 @@ export const createReleaseAlerts = (
     }
   });
 
-  return { tick };
+  /**
+   * Tells every rule of the app that a policy paused a rollout, whatever their least urgent action: it is something that
+   * Pulso did. Call it inside the transaction that pauses it.
+   */
+  const announcePause = (appId: string, answer: Recommendation) => {
+    if (!answer.update) return;
+    const n = notificationOf(appId, { ...factsOf(answer), rolloutStatus: "paused", automatic: 1 });
+    const key = pauseKeyOf(answer.update.id, answer.action);
+    for (const row of rules.all() as RuleRow[])
+      if (row.app_id === appId && alerts.enqueue(appId, row.id, parse<string[]>(row.destinations) ?? [], key, n) > 0)
+        db.prepare("UPDATE alert_rules SET last_fired_at = ? WHERE id = ?").run(n.at, row.id);
+  };
+
+  return { tick, announcePause };
 };
+export type ReleaseAlerts = ReturnType<typeof createReleaseAlerts>;

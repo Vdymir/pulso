@@ -210,6 +210,19 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
             : tr(`Raised the OTA rollout for ${which} to ${share}%`, `Subió la distribución OTA de ${which} al ${share} %`);
       }
     }
+    case "ota.rollout.auto_pause": {
+      const which = `${str(d.platform) ?? "?"} (${str(d.channel) ?? "?"})`;
+      const share = str(d.percentage) ?? "?";
+      const by = str(d.approvedBy) ?? "?";
+      return tr(
+        `Paused the OTA rollout for ${which} at ${share}% by itself, as ${by} approved`,
+        `Pausó por su cuenta la distribución OTA de ${which} al ${share} %, como aprobó ${by}`,
+      );
+    }
+    case "ota.policy.approve":
+      return tr(`Allowed automatic pauses in the channel ${target}`, `Permitió las pausas automáticas en el canal ${target}`);
+    case "ota.policy.revoke":
+      return tr(`Revoked automatic pauses in the channel ${target}`, `Revocó las pausas automáticas en el canal ${target}`);
     case "release.register":
       return tr(`Registered release ${quote(target)}`, `Registró la versión ${quote(target)}`);
     case "release.delete":

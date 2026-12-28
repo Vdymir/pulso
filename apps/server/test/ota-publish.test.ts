@@ -79,6 +79,8 @@ describe("a token that can only publish", () => {
       if (status !== 403) allowed.push(`${method} ${path}`);
     }
     expect(allowed.sort()).toEqual([
+      // It can already pause and resume, so it can also stop Pulso from pausing. Approving that takes `manage`.
+      "DELETE /api/apps/:appId/ota/policies/:channel",
       "GET /api/apps/:appId/ota",
       "GET /api/apps/:appId/ota/active",
       "GET /api/apps/:appId/ota/updates",

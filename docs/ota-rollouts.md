@@ -2,7 +2,7 @@
 
 English · [Español](ota-rollouts.es.md) · [Expo OTA updates](ota.md) · [Promote an update](ota-promote.md)
 
-By default, an update is offered to every installation as soon as you publish it. With `--rollout` you offer it to a percentage first, look at how it goes, and decide each step yourself. Pulso never moves a rollout on its own.
+By default, an update is offered to every installation as soon as you publish it. With `--rollout` you offer it to a percentage first, look at how it goes, and decide each step yourself. Pulso never moves a rollout on its own. If you want, you can let it [pause](ota-policies.md) one that is proven to do worse.
 
 It works with the stock `expo-updates` library, with nothing to add to the app, no Pulso SDK and no analytics.
 
@@ -79,10 +79,10 @@ Changes need the `ota` or `manage` scope, or the owner or an admin in the dashbo
 
 ## In CI
 
-The workflow of [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) asks for the first percentage when you run it. Take the next steps from the dashboard, or from a job with an approval.
+The workflow of [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) asks for the first percentage when you run it. Take the next steps from the dashboard, or with [ota-next-step.yml](ota-policies.md#in-ci-with-an-approval-for-each-step), which asks for an approval each time.
 
 ## Limits
 
-- Steps are manual. Pulso does not schedule them or stop a rollout when errors grow. [Compare the update](release-comparison.md) with the stable one, among the people seen running each, or see what Pulso [recommends](release-recommendations.md).
+- Steps are manual. Pulso does not schedule them, and only stops a rollout by itself if you [approve automatic pauses](ota-policies.md). [Compare the update](release-comparison.md) with the stable one, among the people seen running each, or see what Pulso [recommends](release-recommendations.md).
 - You cannot choose who gets it, by country, version or person. Use another [channel](ota.md#channels) for testers.
 - **Do not go back to an earlier version of Pulso with an open rollout**: it does not know about percentages and would offer the update to everyone. Finish or cancel it first, and roll back if you cancelled.

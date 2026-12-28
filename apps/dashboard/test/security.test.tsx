@@ -246,6 +246,13 @@ it.each<[string, AuditEntry["details"], string]>([
     { channel: "production", platform: "ios", status: "paused", percentage: 25, previousPercentage: 25 },
     "Paused the OTA rollout for ios (production) at 25%",
   ],
+  [
+    "ota.rollout.auto_pause",
+    { channel: "production", platform: "ios", percentage: 25, metric: "crashes", approvedBy: "Ana" },
+    "Paused the OTA rollout for ios (production) at 25% by itself, as Ana approved",
+  ],
+  ["ota.policy.approve", { mode: "auto_pause", revision: 1 }, "Allowed automatic pauses in the channel t1"],
+  ["ota.policy.revoke", { mode: "manual", revision: 2 }, "Revoked automatic pauses in the channel t1"],
   ["release.register", { commitSha: "8f464cc", artifacts: [] }, "Registered release “t1”"],
   [
     "deployment.register",

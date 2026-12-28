@@ -1,0 +1,120 @@
+# Takes the next step of a gradual rollout: raises its percentage, or goes back to the earlier update with your signature.
+# It only does what Pulso recommends, and only after somebody approves it. Nothing here starts by itself.
+# Guide: https://github.com/Vdymir/pulso/blob/main/docs/ota-policies.md
+#
+# Before using it, set up ota-promote.yml, and:
+# - Set PULSO_ENDPOINT and PULSO_APP below.
+# - Copy scripts/ota-review.mjs to your repository.
+# - Add the secret PULSO_READ_TOKEN, an API token with only the `read` scope for this app.
+# - Keep required reviewers in the environment `production`. The first job fails without them.
+name: Next step of an OTA rollout
+
+on:
+  workflow_dispatch:
+    inputs:
+      update:
+        description: ID of the update that is being rolled out
+        required: true
+      percentage:
+        description: New percentage, if Pulso recommends to continue. 100 offers it to everyone
+        required: true
+        default: "25"
+
+permissions:
+  actions: read
+  contents: read
+
+# One at a time, and never cancelled halfway.
+concurrency:
+  group: ota-next-step
+  cancel-in-progress: false
+
+env:
+  PULSO_ENDPOINT: https://example.invalid
+  PULSO_APP: APP_ID
+  UPDATE: ${{ inputs.update }}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    outputs:
+      step: ${{ steps.review.outputs.step }}
+    steps:
+      # GitHub does not wait in an environment without reviewers, so this makes sure that somebody will be asked.
+      - name: Check that production needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REVIEWERS=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+          test "$REVIEWERS" -gt 0 || { echo "::error::Add required reviewers to the environment production"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - id: review
+        name: Read what Pulso recommends
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_READ_TOKEN }}
+        run: |
+          node scripts/ota-review.mjs "$UPDATE" > review.json 2>> "$GITHUB_STEP_SUMMARY"
+          echo "step=$(jq -r .step review.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: review, path: review.json }
+
+  raise:
+    needs: review
+    if: ${{ needs.review.outputs.step == 'raise' }}
+    # Waits here until somebody reads the summary of the first job and approves it.
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: review }
+      - name: Check that it is still what was approved
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_READ_TOKEN }}
+        run: node scripts/ota-review.mjs "$UPDATE" review.json
+      # With the revision that was approved: Pulso answers 409 if anybody, or a policy, changed the rollout since.
+      - name: Raise the percentage
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          PERCENTAGE: ${{ inputs.percentage }}
+        run: |
+          jq '{ revision, percentage: (env.PERCENTAGE | tonumber) }' review.json |
+            curl -sS --fail-with-body -X PUT "$PULSO_ENDPOINT/api/apps/$PULSO_APP/ota/updates/$UPDATE/rollout" \
+              -H "Authorization: Bearer $PULSO_API_TOKEN" -d @-
+
+  rollback:
+    needs: review
+    if: ${{ needs.review.outputs.step == 'rollback' }}
+    # Waits here too. The approval covers one signature, of the update that the summary names.
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: review }
+      - name: Check that it is still what was approved
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_READ_TOKEN }}
+        run: node scripts/ota-review.mjs "$UPDATE" review.json
+      # The key signs here, in the runner, and never reaches Pulso.
+      - name: Sign and publish the rollback
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/ota.pem"' EXIT
+          (umask 077 && printf '%s\n' "$OTA_PRIVATE_KEY" > "$RUNNER_TEMP/ota.pem")
+          npx @vdymirlabs/pulso-cli ota rollback --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+            --to "$(jq -r .rollbackTo review.json)" --private-key "$RUNNER_TEMP/ota.pem" \
+            --message "Back from $UPDATE, run $GITHUB_RUN_ID"

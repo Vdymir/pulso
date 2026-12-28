@@ -2,7 +2,7 @@
 
 [English](ota-rollouts.md) · Español · [Actualizaciones OTA de Expo](ota.es.md) · [Promueve una actualización](ota-promote.es.md)
 
-De forma predeterminada, una actualización se ofrece a todas las instalaciones en cuanto la publicas. Con `--rollout` la ofreces primero a un porcentaje, miras cómo va y decides tú cada paso. Pulso nunca avanza una distribución por su cuenta.
+De forma predeterminada, una actualización se ofrece a todas las instalaciones en cuanto la publicas. Con `--rollout` la ofreces primero a un porcentaje, miras cómo va y decides tú cada paso. Pulso nunca avanza una distribución por su cuenta. Si quieres, puedes permitir que [pause](ota-policies.es.md) la que se demuestre que va peor.
 
 Funciona con la biblioteca `expo-updates` tal cual, sin añadir nada a la app, sin el SDK de Pulso y sin analíticas.
 
@@ -79,10 +79,10 @@ Los cambios necesitan el alcance `ota` o `manage`, o ser propietario o administr
 
 ## En CI
 
-El workflow de [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) pide el primer porcentaje al ejecutarlo. Da los pasos siguientes desde el dashboard, o desde un trabajo con aprobación.
+El workflow de [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-promote.yml) pide el primer porcentaje al ejecutarlo. Da los pasos siguientes desde el dashboard, o con [ota-next-step.yml](ota-policies.es.md#en-ci-con-una-aprobación-para-cada-paso), que pide una aprobación cada vez.
 
 ## Límites
 
-- Los pasos son manuales. Pulso no los programa ni detiene una distribución si aumentan los errores. [Compara la actualización](release-comparison.es.md) con la estable, entre las personas vistas con cada una, o mira qué [recomienda](release-recommendations.es.md) Pulso.
+- Los pasos son manuales. Pulso no los programa, y solo detiene una distribución por su cuenta si [apruebas las pausas automáticas](ota-policies.es.md). [Compara la actualización](release-comparison.es.md) con la estable, entre las personas vistas con cada una, o mira qué [recomienda](release-recommendations.es.md) Pulso.
 - No puedes elegir quién la recibe, por país, versión o persona. Usa otro [canal](ota.es.md#canales) para quienes prueban la app.
 - **No vuelvas a una versión anterior de Pulso con una distribución abierta**: no conoce los porcentajes y ofrecería la actualización a todos. Complétala o cancélala antes, y haz un rollback si la cancelaste.

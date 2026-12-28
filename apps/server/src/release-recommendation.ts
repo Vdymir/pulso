@@ -194,25 +194,23 @@ export const createReleaseRecommendations = (
       update,
     };
   };
-  /** The updates that are being evaluated now, newest first. */
+  /** The updates that are being evaluated now, newest first, with their checks and without reading any event. */
   const reviewed = (appId: string) => {
     const { evaluationDays } = settingsOf(appId);
-    return updates.recent(appId, now() - evaluationDays * DAY);
+    return updates
+      .recent(appId, now() - evaluationDays * DAY)
+      .map((update) => ({ update, plan: planOf(update.published_at, evaluationDays, now()) }));
   };
 
   return {
     settings: settingsOf,
     saveSettings,
     incidents,
-    /** The checks that these updates have had, without reading any event. */
-    plans: (appId: string) => {
-      const { evaluationDays } = settingsOf(appId);
-      return reviewed(appId).map((u) => planOf(u.published_at, evaluationDays, now()));
-    },
+    reviewed,
     update: updates.get,
     /** One recommendation for each OTA update that is being rolled out, against what everyone had before. */
     list: Effect.fn("releases.recommendations")(function* (appId: string) {
-      const recommendations = yield* Effect.forEach(reviewed(appId), (update) => evaluate(appId, ofUpdate(appId, update)));
+      const recommendations = yield* Effect.forEach(reviewed(appId), ({ update }) => evaluate(appId, ofUpdate(appId, update)));
       return { settings: settingsOf(appId), recommendations };
     }),
     /** One recommendation for two chosen releases, or why it cannot be made. */
@@ -228,4 +226,6 @@ export const createReleaseRecommendations = (
   };
 };
 export type ReleaseRecommendations = ReturnType<typeof createReleaseRecommendations>;
-export type Recommendation = Effect.Success<ReturnType<ReleaseRecommendations["list"]>>["recommendations"][number];
+export type RecommendationList = Effect.Success<ReturnType<ReleaseRecommendations["list"]>>;
+export type Recommendation = RecommendationList["recommendations"][number];
+export type Reviewed = ReturnType<ReleaseRecommendations["reviewed"]>[number];

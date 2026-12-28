@@ -117,7 +117,7 @@ paths["/v1/updates/{appId}/assets/{name}"] = {
 };
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.11.0" },
+  info: { title: "Pulso client protocol", version: "1.12.0" },
   paths,
   components: {
     securitySchemes: {

@@ -18,6 +18,7 @@ const TEXT = {
       consider_rollback: "Consider a rollback",
     } satisfies Record<AlertAction, string>,
     paused: "Keep this rollout paused",
+    automatic: "Pulso paused this rollout",
     update: (platform: string, id: string, channel: string, runtime: string) =>
       `${platform} update ${id} (${channel}, runtime ${runtime})`,
     offered: (percentage: number) => `offered to ${percentage}% of installations`,
@@ -48,6 +49,8 @@ const TEXT = {
     } satisfies Partial<Record<Hold, (incident: string) => string>>,
     rollback: (id: string) => `Verified update to go back to: ${id}`,
     footer: "This is a difference, not its cause. Pulso changed nothing: the decision is yours.",
+    automaticFooter:
+      "This is a difference, not its cause. The policy of the channel allows this pause. Whether to resume, cancel or roll back is your decision.",
   },
   es: {
     action: {
@@ -56,6 +59,7 @@ const TEXT = {
       consider_rollback: "Considera volver atrás",
     } satisfies Record<AlertAction, string>,
     paused: "Mantén esta distribución en pausa",
+    automatic: "Pulso pausó esta distribución",
     update: (platform: string, id: string, channel: string, runtime: string) =>
       `Actualización de ${platform} ${id} (${channel}, runtime ${runtime})`,
     offered: (percentage: number) => `se ofrece al ${percentage}\u00a0% de las instalaciones`,
@@ -86,6 +90,8 @@ const TEXT = {
     } satisfies Partial<Record<Hold, (incident: string) => string>>,
     rollback: (id: string) => `Actualización verificada a la que volver: ${id}`,
     footer: "Es una diferencia, no su causa. Pulso no ha cambiado nada: la decisión es tuya.",
+    automaticFooter:
+      "Es una diferencia, no su causa. La política del canal permite esta pausa. Reanudar, cancelar o volver atrás es decisión tuya.",
   },
 } as const;
 
@@ -104,7 +110,9 @@ export const describeRelease = (app: string, f: Facts, locale: Locale) => {
   const count = (key: string) => decimals(locale, 0).format(Number(f[key] ?? 0));
 
   const action = f.action as AlertAction;
-  const heading = action === "pause" && f.rolloutStatus === "paused" ? t.paused : t.action[action];
+  // Older notifications have no `automatic`.
+  const isAutomatic = Boolean(f.automatic);
+  const heading = isAutomatic ? t.automatic : action === "pause" && f.rolloutStatus === "paused" ? t.paused : t.action[action];
   const platform = PLATFORM[text("platform")] ?? text("platform");
   const offered = f.percentage === null ? t.everyone : t.offered(Number(f.percentage));
   const lines = [`${t.update(platform, text("updateId"), text("channel"), text("runtimeVersion"))}, ${offered}`];
@@ -130,6 +138,6 @@ export const describeRelease = (app: string, f: Facts, locale: Locale) => {
   if (f.incident !== null && !String(f.holds ?? "").includes("external_incident"))
     lines.push(t.hold.external_incident(text("incident")));
   if (f.rollbackTo !== null && action === "consider_rollback") lines.push(t.rollback(text("rollbackTo")));
-  lines.push(t.footer);
+  lines.push(isAutomatic ? t.automaticFooter : t.footer);
   return { title: `[${app}] ${heading}`, lines };
 };

@@ -1,11 +1,13 @@
 # Takes the export of a "Validate OTA update" run to preview and, after an approval, the same files to production.
 # It never exports again. Guide: https://github.com/Vdymir/pulso/blob/main/docs/ota-promote.md
-# With a rollout, take the next steps in the dashboard: https://github.com/Vdymir/pulso/blob/main/docs/ota-rollouts.md
+# With a rollout, take the next steps in the dashboard or with ota-next-step.yml:
+# https://github.com/Vdymir/pulso/blob/main/docs/ota-policies.md
 #
 # Before using it, set up ota-validate.yml, and:
 # - Set PULSO_ENDPOINT and PULSO_APP below.
-# - Create the environment `production` in the repository settings, with required reviewers. Without them it does not
-#   wait. Its secrets can hold another PULSO_API_TOKEN, which only this workflow uses.
+# - Create the environment `production` in the repository settings, with required reviewers. The first job
+#   fails without them, because GitHub would not wait. Its secrets can hold another PULSO_API_TOKEN, which only this
+#   workflow uses.
 # - Register your native builds, as the guide explains.
 name: Promote OTA update
 
@@ -39,6 +41,13 @@ jobs:
     outputs:
       commit: ${{ steps.run.outputs.commit }}
     steps:
+      - name: Check that production needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REVIEWERS=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+          test "$REVIEWERS" -gt 0 || { echo "::error::Add required reviewers to the environment production"; exit 1; }
       - id: run
         name: Find the commit of the export
         env:
