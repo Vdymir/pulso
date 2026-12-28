@@ -20,6 +20,7 @@ const all = [
 // Unknown paths run everything. Classify generated documentation before generic Markdown.
 export function select(paths, full = false) {
   const jobs = new Set(full ? all : []);
+  const testJobs = new Set();
   for (const path of paths) {
     if (/^(Dockerfile|\.dockerignore|docker-compose\.yml|compose\.secrets\.yml|\.github\/ci\/container\.sh)$/.test(path)) {
       jobs.add("container");
@@ -31,6 +32,12 @@ export function select(paths, full = false) {
       )
     )
       jobs.add("dependencies");
+    // Neither test directory enters the Docker build. Server fixtures do not change the API used by MCP or the SDKs.
+    const tests = /^apps\/(dashboard|server)\/test\/.*\.tsx?$/.exec(path);
+    if (tests) {
+      testJobs.add(tests[1]);
+      continue;
+    }
     // A dashboard test compares its design tokens with the ones of the website.
     if (path === "apps/website/src/tokens.css") jobs.add("dashboard");
     // Another one checks that the activity log has a sentence for every action the server records.
@@ -63,8 +70,10 @@ export function select(paths, full = false) {
     } else if (/^(packages\/|examples\/(expo|react-web)\/|\.github\/ci\/release(\.test)?\.mjs$)/.test(path)) jobs.add("sdk");
     else return new Set(all);
   }
+  const container = jobs.has("dashboard") || jobs.has("server");
+  for (const job of testJobs) jobs.add(job);
   if (["dashboard", "server", "website", "sdk", "mcp"].some((key) => jobs.has(key))) jobs.add("quality");
-  if (jobs.has("dashboard") || jobs.has("server")) jobs.add("container");
+  if (container) jobs.add("container");
   return jobs;
 }
 

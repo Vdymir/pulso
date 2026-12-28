@@ -14,6 +14,8 @@ test.each([
   ["docs/mcp-tools.es.md", ["website", "quality"]],
   ["docs/privacy.es.md", ["website", "quality"]],
   ["docs/security-center.md", ["website", "quality"]],
+  ["apps/dashboard/test/overview.test.tsx", ["dashboard", "quality"]],
+  ["apps/server/test/queries.test.ts", ["server", "quality"]],
   ["apps/dashboard/src/App.tsx", ["dashboard", "quality", "container"]],
   ["apps/website/src/Home.astro", ["website", "quality"]],
   ["apps/website/src/tokens.css", ["dashboard", "website", "quality", "container"]],
@@ -27,6 +29,10 @@ test.each([
   ["examples/flutter/lib/main.dart", ["flutter"]],
   ["examples/react-web/src/main.tsx", ["sdk", "quality"]],
 ])("%s selects only related jobs", (path, expected) => expect([...select([path])]).toEqual(expected));
+test("test files never suppress builds selected by source files", () => {
+  const source = "apps/server/src/metrics.ts";
+  expect(select([source, "apps/server/test/queries.test.ts"])).toEqual(select([source]));
+});
 test("changes across components accumulate", () =>
   expect(select(["sdks/swift/A.swift", "sdks/flutter/a.dart"])).toEqual(new Set(["swift", "flutter"])));
 test.each(["protocol/events.json", "apps/server/src/protocol.ts", "bun.lock", ".github/workflows/platforms.yml", "unknown"])(
