@@ -158,7 +158,7 @@ Errors, releases and performance:
 | `pulso_list_traces`             | `appId`, `name?`, `sort?`, `days?`                                        | Up to 50 recent or slow traces.                                   |
 | `pulso_trace_details`           | `appId`, `traceId`                                                        | The spans of one trace.                                           |
 
-To investigate one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They leave out personal data, keep facts apart from inferences and are [recorded in the audit log](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists its [fix attempts](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md).
+For one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They omit personal data and are [audited](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists [its fixes](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md) and `pulso_fix_verification`, [if one worked](https://github.com/Vdymir/pulso/blob/main/docs/issue-verification.md).
 
 Surveys, experiments and attribution, also read-only:
 

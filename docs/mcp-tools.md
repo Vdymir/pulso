@@ -79,7 +79,7 @@ With `appId`, `issueId` and `occurrenceId?`, without personal data and with fact
 | `pulso_issue_timeline`, `pulso_issue_traces`                           | A part of `/diagnostic`                                         |
 | `pulso_issue_release`                                                  | A part of `/diagnostic`, `GET /releases/:id` and `/deployments` |
 
-`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`.
+`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`. `pulso_fix_verification` (the same, with `fixId`) says [whether one worked](issue-verification.md), from `/fixes/:fixId/verification`.
 
 Prefer them to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
 

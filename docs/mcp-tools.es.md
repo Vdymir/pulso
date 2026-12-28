@@ -66,7 +66,7 @@ Son de solo lectura y solo se registran con un token. `days?` siempre va de 1 a 
 
 Las trazas de error son legibles si están subidos los source maps, mappings de R8, dSYM o símbolos ELF de la app, igual que en el panel. Las horas son milisegundos epoch y los días son UTC.
 
-Algunos datos se quedan en el panel a propósito: la ficha de cada persona, los miembros de una cohorte, las compras individuales y los correos y capturas de los comentarios. Los resultados se recortan; si falta algo, el resultado dice cuánto (`omittedNodes`, `omittedSpans`).
+No dan la ficha de cada persona, los miembros de una cohorte, las compras individuales ni los correos y capturas de los comentarios. Si algo se recorta, dice cuánto falta.
 
 ### Investigar una incidencia
 
@@ -79,7 +79,7 @@ Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos 
 | `pulso_issue_timeline`, `pulso_issue_traces`                          | Una parte de `/diagnostic`                                       |
 | `pulso_issue_release`                                                 | Una parte de `/diagnostic`, `GET /releases/:id` y `/deployments` |
 
-`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`.
+`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`. `pulso_fix_verification` dice [si uno funcionó](issue-verification.es.md), de `/fixes/:fixId/verification`.
 
 Mejor que `pulso_issue_details` y `pulso_trace_details`, que devuelven el texto tal como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
 

@@ -55,7 +55,7 @@ npx @vdymirlabs/pulso-cli fix report --endpoint https://pulso.example.invalid --
   --id pr-412 --release checkout-2.4.1
 ```
 
-And having the fix deployed does not prove that the error stopped. Check the new occurrences before you resolve the issue.
+And having the fix deployed does not prove that the error stopped. [See whether it worked](issue-verification.md) before you resolve the issue.
 
 ### Which commit is the fix
 

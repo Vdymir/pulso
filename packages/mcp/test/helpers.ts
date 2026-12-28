@@ -20,6 +20,7 @@ export const DATA_TOOLS = [
   "pulso_check_tracking_plan",
   "pulso_event_details",
   "pulso_experiment_results",
+  "pulso_fix_verification",
   "pulso_funnel",
   "pulso_issue_details",
   "pulso_issue_diagnostic",

@@ -18,3 +18,31 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.fix h5 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fix-reasons {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+.fix-successors {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.fix-successors li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.fix-successors li > div {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

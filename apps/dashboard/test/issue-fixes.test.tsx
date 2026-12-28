@@ -23,7 +23,8 @@ const NOTHING: IssueFix = {
 };
 const said = <T,>(value: T) => ({ value, reportedAt: 1 });
 const show = (answer: () => Response) => {
-  vi.stubGlobal("fetch", async () => answer());
+  // The verdict has its own test.
+  vi.stubGlobal("fetch", async (url: string) => (String(url).endsWith("/verification") ? new Promise(() => {}) : answer()));
   return render(<Fixes appId="demo" issueId="i1" />);
 };
 const showFixes = (...fixes: IssueFix[]) => show(() => Response.json({ issueId: "i1", fixes }));

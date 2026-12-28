@@ -25,6 +25,8 @@ for (const name of [
   "issueOccurrences",
   "issueFix",
   "issueFixes",
+  "issueFixReview",
+  "issueFixVerification",
 ] as const) {
   it("checks shared " + name + " examples", async () => {
     expect(contracts[name].safeParse(await fixture("valid", name)).success).toBe(true);

@@ -44,6 +44,7 @@ export default defineConfig({
             "docs/reference/issue-reproduction",
             "docs/reference/issue-regression",
             "docs/reference/issue-fixes",
+            "docs/reference/issue-verification",
           ],
         },
         {

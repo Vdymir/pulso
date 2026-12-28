@@ -13,6 +13,7 @@ import {
   shop,
   token,
 } from "../../../apps/server/test/helpers/issue-diagnostic.ts";
+import * as sim from "../../../apps/server/test/helpers/issue-verification.ts";
 import { connect } from "./helpers.ts";
 
 // The tools of fix attempts against the real server, in memory.
@@ -63,6 +64,19 @@ it("links a fix, says where it is, and leaves the issue as it was", async () => 
     { actor_name: "Agent", target: issueId() },
     { actor_name: "Agent", target: issueId() },
   ]);
+});
+
+it("says whether a fix worked, with its sample and the text of devices as data", async () => {
+  await sim.start();
+  sim.use({ ctx: sim.NEW, from: 10, to: 0 });
+  const reader = await open(["read"]);
+  const { body } = await reader("pulso_fix_verification", { fixId: sim.FIX });
+  expect(body.trust.telemetry).toBe("untrusted");
+  expect(body.platforms[0]).toMatchObject({ state: "verified", basis: "commit", withFix: { people: 200, errorDays: 0 } });
+
+  expect((await reader("pulso_fix_verification", { fixId: "missing" })).text).toContain("HTTP 404");
+  expect((await reader("pulso_fix_verification", { fixId: ".." })).isError).toBe(true);
+  expect((await reader("pulso_fix_verification", { fixId: sim.FIX, appId: other.id })).text).toContain("HTTP 404");
 });
 
 it("replaces a value only with the revision that it read", async () => {

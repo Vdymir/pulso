@@ -17,9 +17,9 @@ let app: ReturnType<typeof createApp>;
 let mcp: Awaited<ReturnType<typeof connect>>;
 let appId: string;
 
-const admin = async (path: string, body: unknown) => {
+const admin = async (path: string, body: unknown, method = "POST") => {
   const headers = { authorization: `Bearer ${ADMIN}`, "content-type": "application/json" };
-  const res = await app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+  const res = await app.request(path, { method, headers, body: JSON.stringify(body) });
   expect(res.status).toBeLessThan(300);
   return (await res.json()) as any;
 };
@@ -91,6 +91,9 @@ describe("MCP data tools against the server", () => {
     for (const name of ["pulso_issue_diagnostic", "pulso_issue_timeline", "pulso_issue_traces", "pulso_issue_release"])
       expect((await run(name, { issueId: issue.id, occurrenceId })).facts.occurrence.id).toBe(occurrenceId);
     expect(await run("pulso_issue_fixes", { issueId: issue.id })).toEqual({ issueId: issue.id, fixes: [] });
+    await admin(`/api/apps/${appId}/issues/${issue.id}/fixes/pr-1`, { fixCommit: "b".repeat(40) }, "PATCH");
+    const verification = await run("pulso_fix_verification", { issueId: issue.id, fixId: "pr-1" });
+    expect(verification.platforms[0]).toMatchObject({ state: "not_observed", reasons: ["no_deployment"] });
     await run("pulso_issues_affecting_payers");
     expect((await run("pulso_release_health")).platforms.length).toBeGreaterThan(0);
 

@@ -133,6 +133,14 @@ const sources = {
       "Guarda la prueba de regresión, el pull request, el commit, el resultado de CI y los despliegues junto al error que corrigen.",
     ],
   },
+  "issue-verification": {
+    files: ["docs/issue-verification.md", "docs/issue-verification.es.md"],
+    titles: ["Check whether an app fix worked", "Comprueba si una corrección funcionó"],
+    descriptions: [
+      "See with production data whether an error stopped in the versions that have its fix, how much use that takes and its limits.",
+      "Comprueba con datos de producción si un error dejó de ocurrir en las versiones corregidas, cuánto uso hace falta y sus límites.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

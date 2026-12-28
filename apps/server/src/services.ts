@@ -13,6 +13,7 @@ import { createIngestLimits } from "./ingest-limits.ts";
 import { createIngest } from "./ingest.ts";
 import { createIssueDiagnostics } from "./issue-diagnostic.ts";
 import { createIssueFixes } from "./issue-fix.ts";
+import { createIssueVerification } from "./issue-verification.ts";
 import { createIssueOccurrences } from "./issue-occurrences.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
@@ -77,6 +78,12 @@ export const createServices = (db: DB, config: Config) => {
   const releaseHealth = createReleaseHealth(db);
   const releaseComparison = createReleaseComparison(db, now);
   const releaseRecommendations = createReleaseRecommendations(db, { comparison: releaseComparison, otaDir: config.otaDir, now });
+  const issueVerification = createIssueVerification(db, {
+    fixes: issueFixes,
+    privacy,
+    recommendations: releaseRecommendations,
+    now,
+  });
   const reader = createReleaseReader(releaseRecommendations, config);
   const releaseAlerts = createReleaseAlerts(db, { alerts, recommendations: releaseRecommendations, reader, config, now });
   const otaPolicies = createPolicies(db, { recommendations: releaseRecommendations, now });
@@ -137,6 +144,7 @@ export const createServices = (db: DB, config: Config) => {
     issueDiagnostics,
     issueOccurrences,
     issueFixes,
+    issueVerification,
     releaseHealth,
     releaseComparison,
     releaseRecommendations,

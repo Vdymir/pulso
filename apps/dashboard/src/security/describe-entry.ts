@@ -304,6 +304,11 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
         `Deleted the fix attempt ${str(d.fixId) ?? "?"} of issue ${target}`,
         `Borró el intento de corrección ${str(d.fixId) ?? "?"} de la incidencia ${target}`,
       );
+    case "issue.fix.review":
+      return tr(
+        `Corrected the check of the fix ${str(d.fixId) ?? "?"} of issue ${target}`,
+        `Corrigió la comprobación de la corrección ${str(d.fixId) ?? "?"} de la incidencia ${target}`,
+      );
     case "feedback.update":
       return tr(
         `Marked feedback ${target} as ${word(FEEDBACK_STATUS, d.status)}`,

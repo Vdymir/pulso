@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.16.0
+
+Added the verification of a fix ([issue-verification.md](issue-verification.md)): the read-only admin route `GET /api/apps/:appId/issues/:issueId/fixes/:fixId/verification` says, for each platform, whether an issue happens less in code with the fix, among the people who reached the same flow, and what is missing to say more. `PATCH` on the same path corrects that flow and dismisses possible successors of the issue. Nothing of it changes the status of the issue or the attempt. New schemas: `issueFixReview.json` and `issueFixVerification.json`. No SDK or wire change: the answer comes from the `ctx`, screens and events that clients already send.
+
 ## 1.15.0
 
 Added the fix attempts of an issue ([issue-fix.md](issue-fix.md)): admin routes where CI, a person or an agent reports the reproduction, regression test, pull request, commit and CI result of a fix, and where Pulso says which registered releases and deployments have that exact commit. What clients report is kept apart from what Pulso checked, and an attempt never changes the status of the issue. New schemas: `issueFix.json` and `issueFixes.json`. No SDK or wire change: clients never call these routes.

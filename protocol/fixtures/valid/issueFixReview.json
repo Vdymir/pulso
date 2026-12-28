@@ -1,0 +1,16 @@
+{
+  "revision": 0,
+  "flows": [
+    {
+      "platform": "ios",
+      "kind": "screen",
+      "name": "Checkout"
+    },
+    {
+      "platform": "android",
+      "kind": "operation",
+      "name": "checkout_pay"
+    }
+  ],
+  "dismissed": ["b81n2kQ0sTza"]
+}

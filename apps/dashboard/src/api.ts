@@ -9,6 +9,7 @@ export type * from "./api/cohorts.ts";
 export type * from "./api/errors.ts";
 export type * from "./api/experiments.ts";
 export type * from "./api/issue-fix.ts";
+export type * from "./api/issue-verification.ts";
 export type * from "./api/metrics.ts";
 export type * from "./api/ota.ts";
 export type * from "./api/ota-policy.ts";

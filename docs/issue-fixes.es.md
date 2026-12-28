@@ -55,7 +55,7 @@ npx @vdymirlabs/pulso-cli fix report --endpoint https://pulso.example.invalid --
   --id pr-412 --release checkout-2.4.1 --lang es
 ```
 
-Tener la corrección desplegada tampoco demuestra que el error dejó de ocurrir. Revisa los casos nuevos antes de resolver la incidencia.
+Tener la corrección desplegada tampoco demuestra que el error dejó de ocurrir. [Mira si ha funcionado](issue-verification.es.md) antes de resolver la incidencia.
 
 ### Qué commit es la corrección
 

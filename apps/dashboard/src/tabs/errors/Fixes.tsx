@@ -6,6 +6,7 @@ import { date, platformName } from "../../format.ts";
 import { useApi } from "../../hooks.ts";
 import { tr } from "../../locale.ts";
 import { Facts, Loading, Section } from "../../section.tsx";
+import { Verification } from "./Verification.tsx";
 import "./fixes.css";
 
 const NONE = tr("Not reported", "Sin declarar");
@@ -107,7 +108,7 @@ const checkedOf = ({ checked, contains }: IssueFix) => {
   ];
 };
 
-const Attempt = ({ appId, fix }: { appId: string; fix: IssueFix }) => {
+const Attempt = ({ appId, issueId, fix, isNewest }: { appId: string; issueId: string; fix: IssueFix; isNewest: boolean }) => {
   const { deployments, more } = fix.contains;
   const columns: Column<FixDeployment>[] = [
     {
@@ -140,6 +141,7 @@ const Attempt = ({ appId, fix }: { appId: string; fix: IssueFix }) => {
     <article className="fix" aria-label={tr(`Attempt ${fix.fixId}`, `Intento ${fix.fixId}`)}>
       <h3>{fix.fixId}</h3>
       <p className="muted">{tr(`Updated ${date(fix.updatedAt)}`, `Actualizado: ${date(fix.updatedAt)}`)}</p>
+      <Verification appId={appId} issueId={issueId} fixId={fix.fixId} isNewest={isNewest} />
       <h4>{tr("Reported, not verified by Pulso", "Declarado, sin verificar por Pulso")}</h4>
       <Facts items={reportedOf(fix)} />
       <h4>{tr("Checked by Pulso", "Comprobado por Pulso")}</h4>
@@ -182,7 +184,7 @@ export const Fixes = ({ appId, issueId }: { appId: string; issueId: string }) =>
           )}
         </p>
       );
-    return data.fixes.map((fix) => <Attempt key={fix.fixId} appId={appId} fix={fix} />);
+    return data.fixes.map((fix, i) => <Attempt key={fix.fixId} appId={appId} issueId={issueId} fix={fix} isNewest={i === 0} />);
   };
   return (
     <Section

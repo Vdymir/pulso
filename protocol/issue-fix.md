@@ -2,6 +2,8 @@
 
 What was done to fix an issue: its reproduction, regression test, pull request, commit and CI result, and the releases and deployments that have the fix. CI, a person or an agent reports it, and Pulso compares it with the [release registry](release-registry.md). SDKs never call these routes. See the [guide](../docs/issue-fixes.md) and the schemas of the [request](schemas/issueFix.json) and the [answer](schemas/issueFixes.json).
 
+Whether the fix worked in production is in its [verification](issue-verification.md).
+
 **An attempt never changes the issue.** No route here resolves, reopens or ignores it, whatever the attempt says. Pulso runs no code, asks nothing to GitHub or to CI, and never opens the URLs it is given.
 
 ## Routes

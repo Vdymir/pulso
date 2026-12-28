@@ -60,6 +60,15 @@ describe("query workers", () => {
     const window = { mode: "concurrent", range };
     const comparison = { platform: "ios", baseline, candidate, window, conversion: "paywall_viewed", funnel: { steps } };
     const issue = `${app}/issues/${value("SELECT id FROM issues WHERE app_id = ? ORDER BY count DESC")}`;
+    const targets = [{ platform: "ios", appVersion: candidate!.appVersion }];
+    const deployment = { deploymentId: "d1", releaseId: "r1", environment: "production", targets };
+    const commit = (digit: string) => digit.repeat(40);
+    for (const [method, path, body] of [
+      ["POST", `${app}/releases`, { releaseId: "r1", commitSha: commit("b") }],
+      ["POST", `${app}/deployments`, deployment],
+      ["PATCH", `${issue}/fixes/pr-1`, { affectedCommit: commit("a"), fixCommit: commit("b") }],
+    ] as const)
+      expect((await here.request(path, { method, headers: auth, body: JSON.stringify(body) })).status).toBeLessThan(300);
     const requests: [path: string, body?: unknown][] = [
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
@@ -72,6 +81,8 @@ describe("query workers", () => {
       [`${issue}/diagnostic`],
       [`${issue}/diagnostic?occurrence=missing`],
       [`${issue}/occurrences?limit=10`],
+      [`${issue}/fixes/pr-1/verification`],
+      [`${issue}/fixes/missing/verification`],
       [`${app}/issues/missing/diagnostic`],
       [`${app}/performance`],
       [`${app}/attribution`],
@@ -108,7 +119,8 @@ describe("query workers", () => {
       const init = body ? { method: "POST", headers: auth, body: JSON.stringify(body) } : { headers: auth };
       const response = await server.request(path, init);
       // When the report was made is the only thing that may differ.
-      const text = (await response.text()).replace(/"(computedAt|exportedAt|generatedAt|deleteAfter)":[^,}]+/g, "");
+      const moments = /"((computedAt|exportedAt|generatedAt|deleteAfter)":[^,}]+|to":\d{13})/g;
+      const text = (await response.text()).replace(moments, "");
       const headers = Object.fromEntries(response.headers);
       return { path, status: response.status, headers, text };
     };
