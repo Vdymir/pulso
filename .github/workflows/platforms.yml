@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: read
       # To find out whether a merged pull request already passed the same checks.
@@ -369,7 +369,7 @@ jobs:
         kmp,
       ]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Require all selected checks to pass
         env:
