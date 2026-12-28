@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, setSystemTime } from "bun:test";
 import { connect, DATA_TOOLS } from "./helpers.ts";
 import { createApp } from "../../../apps/server/src/app.ts";
 import { type DB, openDb } from "../../../apps/server/src/db.ts";
@@ -31,6 +31,8 @@ const read = async (name: string, args: Record<string, unknown> = {}) => {
 };
 
 beforeAll(async () => {
+  // The demo ends now: on a Thursday or Friday, its current retention week can still be empty.
+  setSystemTime(Date.UTC(2026, 11, 28, 12));
   db = openDb(":memory:");
   const demo = seedDemo(db, { scale: 0.1 })[0]!;
   appId = demo.appId!;
@@ -47,7 +49,10 @@ beforeAll(async () => {
     fetch: ((url: string, init: RequestInit) => app.request(url, init)) as unknown as typeof fetch,
   });
 }, 30_000);
-afterAll(() => db.close());
+afterAll(() => {
+  setSystemTime();
+  db.close();
+});
 
 describe("MCP data tools against the server", () => {
   it("answers every tool with a read-only token", async () => {
