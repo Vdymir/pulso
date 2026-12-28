@@ -34,7 +34,7 @@ Pulso usa el ID de la app, que está en **Ajustes** en el dashboard. Añade a la
 ```json
 {
   "expo": {
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://pulso.example.invalid/v1/updates/APP_ID",
       "requestHeaders": { "expo-channel-name": "production" },
@@ -108,6 +108,8 @@ Una build solo recibe actualizaciones de su canal, y todas deben indicar uno. Us
 ## Versiones de runtime
 
 Una build solo recibe actualizaciones con exactamente su versión de runtime. Elige una política que cambie cada vez que cambie el código nativo:
+
+Si conservas las carpetas nativas, usa un valor explícito como `"1.0.0"` en la configuración de Expo y en los proyectos nativos. Cámbialo con cada cambio nativo. Expo puede rechazar las políticas automáticas en proyectos bare.
 
 - `{ "policy": "appVersion" }` usa `version`. Súbela con cada cambio nativo.
 - `{ "policy": "fingerprint" }` la calcula a partir de las dependencias y la configuración nativas, así que no se te puede olvidar.

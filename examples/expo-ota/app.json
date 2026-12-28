@@ -6,7 +6,7 @@
     "platforms": ["ios", "android"],
     "ios": { "bundleIdentifier": "com.example.pulsoota" },
     "android": { "package": "com.example.pulsoota" },
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://example.invalid/v1/updates/APP_ID",
       "requestHeaders": { "expo-channel-name": "production" },

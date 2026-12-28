@@ -34,7 +34,7 @@ Pulso uses the app ID from **Settings** in the dashboard. Add the update URL, th
 ```json
 {
   "expo": {
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://pulso.example.invalid/v1/updates/APP_ID",
       "requestHeaders": { "expo-channel-name": "production" },
@@ -108,6 +108,8 @@ A build only receives updates of its channel, and every build must name one. Use
 ## Runtime versions
 
 A build only receives updates with exactly its runtime version. Choose a policy that changes whenever native code does:
+
+If you keep native folders, use an explicit value such as `"1.0.0"` in the app config and native projects. Change it with every native change. Expo can reject automatic policies in bare projects.
 
 - `{ "policy": "appVersion" }` uses `version`. Raise it with every native change.
 - `{ "policy": "fingerprint" }` computes it from the native dependencies and config, so you cannot forget.
