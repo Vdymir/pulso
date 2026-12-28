@@ -179,14 +179,7 @@ jobs:
     steps:
       - *checkout
       - *bun
-      - run: swift test --disable-index-store --package-path sdks/swift
-      # Validate native captures against the server schema and JavaScript SDK.
-      - &conformance
-        run: |
-          bun install --frozen-lockfile --filter @vdymirlabs/pulso --filter @vdymirlabs/pulso-server
-          bun run --filter @vdymirlabs/pulso build
-          bun protocol/conformance/check.mjs "$PULSO_CAPTURE"
-          bun protocol/conformance/parity.mjs "$PULSO_CAPTURE.parity"
+      - run: bash .github/ci/conformance.sh swift test --disable-index-store --package-path sdks/swift
 
   # Build both entry points in parallel. CI needs no editor index.
   swift-builds:
@@ -219,7 +212,7 @@ jobs:
       - run: |
           sdks/kotlin/gradlew -p sdks/kotlin test jar --rerun-tasks
       - *bun
-      - *conformance
+      - run: bash .github/ci/conformance.sh
 
   # The survey UI and the sample need the Android build tools, which the SDK's own tests do not.
   kotlin-android:
@@ -294,7 +287,7 @@ jobs:
             ~/.pub-cache
           key: flutter-${{ steps.flutter.outputs.version }}
       - *bun
-      - *conformance
+      - run: bash .github/ci/conformance.sh
 
   # Builds the sample as an Android app, which also compiles the plugin's Kotlin code.
   flutter-android:
@@ -350,7 +343,7 @@ jobs:
           cp examples/generated/SharedEvents.kt sdks/kotlin-multiplatform/src/commonMain/kotlin/
           sdks/kotlin/gradlew -p sdks/kotlin-multiplatform jvmTest --rerun compileKotlinIosArm64 compileKotlinIosSimulatorArm64
       - *bun
-      - *conformance
+      - run: bash .github/ci/conformance.sh
 
   # Required even on documentation-only PRs. A failed prerequisite must never skip this gate.
   verify:
