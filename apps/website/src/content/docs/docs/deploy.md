@@ -55,23 +55,23 @@ Pulso updates the database when it starts. To go back to the previous version, r
 
 ### Choose a version
 
-Set `PULSO_IMAGE` in `.env` to stay on a version until you change it. These tags exist for each release, here `0.14.0`:
+Set `PULSO_IMAGE` in `.env` to stay on a version until you change it. These tags exist for each release, here `0.14.1`:
 
 | Tag        | Contents                                                                                                                      |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `latest`   | The newest release. The default                                                                                               |
 | `0.13`     | The newest fix of 0.13                                                                                                        |
-| `0.14.0`   | That release                                                                                                                  |
+| `0.14.1`   | That release                                                                                                                  |
 | `…-native` | Any of the above with the tools for [native crashes](https://github.com/Vdymir/pulso/blob/main/docs/symbolication.md). Larger |
 
 ```sh
-echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.14.0' >> .env
+echo 'PULSO_IMAGE=ghcr.io/vdymir/pulso:0.14.1' >> .env
 ```
 
 GitHub signs where each image comes from. Check it with the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify oci://ghcr.io/vdymir/pulso:0.14.0 --repo Vdymir/pulso
+gh attestation verify oci://ghcr.io/vdymir/pulso:0.14.1 --repo Vdymir/pulso
 ```
 
 ### Build from source
