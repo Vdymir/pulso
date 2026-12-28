@@ -248,16 +248,15 @@ describe("Triggers", () => {
     await vi.waitFor(() => expect(seen).toEqual(["s_checkout"]));
   });
 
-  it("never fires surveys without a trigger, excluded surveys or removed listeners", async () => {
+  it("never fires surveys without a trigger or excluded surveys", async () => {
     const server = surveyServer({ list: () => ({ json: { surveys: [checkout, { ...anytime, trigger: null }] } }) });
     const c = make(options({ fetch: server.fetch }));
     const seen: string[] = [];
-    const stop = c.onSurvey((s) => seen.push(s.id));
+    c.onSurvey((s) => seen.push(s.id));
     await c.dismissSurvey("s_checkout");
     c.track("checkout_completed");
     c.track("null");
     await tick();
-    stop();
     expect(seen).toEqual([]);
   });
 

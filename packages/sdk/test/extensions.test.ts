@@ -113,6 +113,7 @@ it("persists crashes immediately with MMKV and gates inspection on debug mode", 
   c.close();
 });
 
+// Good test: #225 fixed startup when React Native provides window without browser listeners.
 it("starts and sends events in React Native, where window has no addEventListener", async () => {
   vi.stubGlobal("window", {});
   try {

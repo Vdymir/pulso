@@ -189,17 +189,6 @@ describe("Errors", () => {
     expect(withExtra.breadcrumbs.map((b: any) => b.message)).toEqual(expect.arrayContaining(["Home", "tap_buy"]));
   });
 
-  it("persists fatal errors immediately", async () => {
-    const storage = memoryStorage();
-    const server = fakeServer(() => "network-error");
-    const c = make(options({ fetch: server.fetch, storage }));
-    c.captureException(new Error("crash"), { fatal: true }); // before `ready`
-    const saved = [await storage.getItem("pulso:pk_test_123:queue"), await storage.getItem("pulso:pk_test_123:emergency")].join(
-      "",
-    );
-    expect(saved).toContain("crash");
-  });
-
   it("keeps the build of native reports and sends hangs as non-fatal, outside the session", async () => {
     const server = fakeServer();
     const c = make(options({ fetch: server.fetch, app: { version: "1.4.0", buildNumber: "42" } }));

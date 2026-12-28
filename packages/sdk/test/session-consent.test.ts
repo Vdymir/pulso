@@ -14,6 +14,7 @@ afterEach(() => {
   for (const c of clients.splice(0)) c.close();
 });
 
+// Good tests: #235 fixed phantom sessions and incorrect crash-free rates after opt-out.
 it("reports errors without a session while analytics is off, and with one after opting in", async () => {
   const server = fakeServer();
   const c = make({ fetch: server.fetch, consent: { analytics: false } });

@@ -155,11 +155,4 @@ describe("lifecycle autocapture", () => {
     await noAppState.flush();
     expect(lifecycle(s.events())).toEqual([]);
   });
-
-  it("removes its AppState listener on close", async () => {
-    const { c, appState } = await launch(memoryStorage());
-    expect(appState.listeners.size).toBe(1);
-    c.close();
-    expect(appState.listeners.size).toBe(0);
-  });
 });

@@ -19,13 +19,9 @@ describe("toCsv", () => {
   });
 
   it("quotes commas, quotes and line breaks, doubling the quotes", () => {
-    expect(one("a,b")).toBe('"a,b"');
+    expect(one("ñandú,東京")).toBe('"ñandú,東京"');
     expect(one('say "hi"')).toBe('"say ""hi"""');
     expect(toCsv([{ label: "v", value: () => "two\nlines\r\nhere" }], [0])).toBe('\uFEFFv\r\n"two\nlines\r\nhere"\r\n');
-  });
-
-  it("keeps accents and other scripts as they are", () => {
-    expect(one("Instalación ñandú 東京")).toBe("Instalación ñandú 東京");
   });
 
   it.each(["=1+1", "+34 600", "-2+3", "@SUM(A1)", "\tcmd", "\rcmd"])("disarms text a spreadsheet would run: %j", (text) => {

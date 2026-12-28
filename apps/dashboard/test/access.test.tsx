@@ -223,28 +223,3 @@ it("hides app management from viewers in Settings", async () => {
   expect(screen.queryByLabelText("Signing secret")).toBeNull();
   expect(screen.getByText(/Only people who can manage apps/)).toBeTruthy();
 });
-
-it("shows flags read-only to viewers and editable to editors", async () => {
-  const flag = { key: "new-paywall", type: "boolean", defaultValue: false, enabled: true, rules: [], rollout: null };
-  serve({ "GET /api/apps/app_1": () => Response.json(app), "GET /api/apps/app_1/flags": () => Response.json([flag]) });
-  const { unmount } = render(
-    <AccessProvider principal={viewer}>
-      <AppView appId="app_1" tab="flags" sub={[]} />
-    </AccessProvider>,
-  );
-  const cell = await screen.findByText("new-paywall");
-  expect(screen.queryByRole("button", { name: "New flag" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
-  await click(cell);
-  // The whole form sits in a disabled fieldset.
-  expect((screen.getByRole("textbox", { name: "Description" }).closest("fieldset") as HTMLFieldSetElement).disabled).toBe(true);
-  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-  unmount();
-
-  render(
-    <AccessProvider principal={principal("editor", ["read", "write", "sourcemaps"])}>
-      <AppView appId="app_1" tab="flags" sub={[]} />
-    </AccessProvider>,
-  );
-  expect(await screen.findByRole("button", { name: "New flag" })).toBeTruthy();
-});

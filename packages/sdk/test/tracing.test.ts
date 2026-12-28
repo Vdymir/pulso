@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { createPulso } from "../src/index.js";
 import { instrumentFetch } from "../src/perf.js";
 import { allowsPropagation, formatTraceparent, hexId, parseTraceparent } from "../src/trace.js";
@@ -185,10 +185,11 @@ describe("network requests", () => {
     const g = globalThis as { fetch: typeof fetch };
     const original = g.fetch;
     let sent: Headers | undefined;
-    g.fetch = (async (_input: string, init?: RequestInit) => {
+    const network = (async (_input: string, init?: RequestInit) => {
       sent = new Headers(init?.headers);
       return new Response("{}", { status: 200 });
     }) as typeof fetch;
+    g.fetch = network;
     try {
       const c = make(
         options({
@@ -196,7 +197,8 @@ describe("network requests", () => {
           performance: { instrumentFetch: true, webVitals: false, tracePropagationTargets: ["https://api.example.invalid"] },
         }),
       );
-      await new Promise((r) => setTimeout(r, 10));
+      // The instrumentation loads in the background and then wraps fetch.
+      await vi.waitFor(() => expect(g.fetch).not.toBe(network));
       await fetch("https://api.example.invalid/users/42?q=secret");
       await c.flush();
       const request = spans(server).find((e: any) => e.name === "http.request");

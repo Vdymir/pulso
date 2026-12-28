@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { normalizePath } from "../src/autocapture.js";
 import { createPulso } from "../src/index.js";
 import { fakeServer, options } from "./helpers.js";
@@ -11,11 +11,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const c of clients.splice(0)) c.close();
+  vi.restoreAllMocks();
 });
 
 const server = () => fakeServer((path) => (path === "/v1/flags" ? { json: { flags: {} } } : { json: { accepted: 1 } }));
-/** Autocapture loads its browser module in the background. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Autocapture imports its browser module in the background. This file already loaded it, so one turn is enough. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const start = async (extra: Record<string, unknown>) => {
   const s = server();
   const c = createPulso(options({ fetch: s.fetch, app: { version: "1.2.0" }, ...extra }));
@@ -94,16 +95,16 @@ describe("web screen autocapture", () => {
   });
 
   it("removes its history patches and listeners on close", async () => {
-    const { c, s } = await start({ autocapture: true });
+    const { c } = await start({ autocapture: true });
     expect(isNative("pushState")).toBe(false);
+    // A closed client drops every event, so a listener left behind would only show here.
+    const fromWindow = vi.spyOn(window, "removeEventListener");
+    const fromDocument = vi.spyOn(document, "removeEventListener");
     c.close();
     expect(isNative("pushState")).toBe(true);
     expect(isNative("replaceState")).toBe(true);
-    history.pushState(null, "", "/after-close");
-    document.body.innerHTML = '<button id="late">Late</button>';
-    click("#late");
-    expect(screens(s.events())).toEqual([]);
-    expect(clicks(s.events())).toEqual([]);
+    expect(fromWindow).toHaveBeenCalledWith("popstate", expect.any(Function));
+    expect(fromDocument).toHaveBeenCalledWith("click", expect.any(Function), true);
   });
 
   it("stays off by default", async () => {

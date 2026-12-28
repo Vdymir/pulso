@@ -121,13 +121,15 @@ describe("PulsoSurvey", () => {
     const server = surveyServer();
     const client = createPulso(options({ fetch: server.fetch }));
     const completed: string[] = [];
-    render(
+    const view = (thanksMs: number) => (
       <StrictMode>
         <PulsoProvider client={client}>
-          <PulsoSurvey thanksMs={10} onComplete={(s, status) => completed.push(`${s.id}:${status}`)} />
+          <PulsoSurvey thanksMs={thanksMs} onComplete={(s, status) => completed.push(`${s.id}:${status}`)} />
         </PulsoProvider>
-      </StrictMode>,
+      </StrictMode>
     );
+    // The thanks stay until the test has read them, however slow the machine is.
+    const { rerender } = render(view(60_000));
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => client.track("checkout_completed"));
     await screen.findByRole("dialog", { name: "Checkout feedback" });
@@ -135,8 +137,9 @@ describe("PulsoSurvey", () => {
     fireEvent.click(screen.getByLabelText("10 of 10"));
     fireEvent.click(screen.getByLabelText("Free"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Submit" })));
+    expect((await screen.findByRole("status")).textContent).toBe("Thanks for your feedback!");
     expect(completed).toEqual(["s1:sent"]);
-    expect(screen.getByRole("status").textContent).toBe("Thanks for your feedback!");
+    rerender(view(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     // Shown once and never offered again on this device.

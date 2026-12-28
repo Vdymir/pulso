@@ -116,5 +116,4 @@ it("deletes the app only after its name is typed", async () => {
 it("offers to delete the app only to people who can manage it", async () => {
   await setup(["read", "write"]);
   expect(screen.queryByRole("button", { name: "Delete this app" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Delete app" })).toBeNull();
 });

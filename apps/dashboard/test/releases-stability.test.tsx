@@ -71,8 +71,8 @@ it("draws crash-free and crashed sessions of every platform", async () => {
 
 it("leaves the chart out when it cannot be loaded, and keeps the releases", async () => {
   show(health([release("2.0.0")]), null);
+  expect(within(await screen.findByRole("region", { name: "ios" })).getByText("2.0.0")).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Stability per day" })).toBeNull());
-  expect(within(screen.getByRole("region", { name: "ios" })).getByText("2.0.0")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
