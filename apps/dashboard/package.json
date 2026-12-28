@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "bench:sdk": "node sdk-size.mjs",
-    "test": "bun test",
+    "test": "bun test --parallel=3",
     "build": "bun check && vite build",
     "typecheck": "bun check",
     "preview": "vite preview"
