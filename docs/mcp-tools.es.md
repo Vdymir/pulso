@@ -2,7 +2,7 @@
 
 [English](mcp-tools.md) · Español · [Servidor MCP de Pulso](mcp.es.md) · [Planes de seguimiento](../protocol/README.md)
 
-Todas las herramientas del [servidor MCP de Pulso](mcp.es.md), con sus argumentos y su ruta de la API. Con ellas, un agente de IA puede integrar Pulso en una app y responder preguntas sobre tus apps.
+Todas las herramientas del [servidor MCP de Pulso](mcp.es.md), con sus argumentos y su ruta de la API. Con ellas, un agente de IA puede integrar Pulso y responder preguntas sobre tus apps.
 
 Pregunta con tus palabras y el agente elige las herramientas. Por ejemplo:
 
@@ -66,7 +66,7 @@ Son de solo lectura y solo se registran con un token. `days?` siempre va de 1 a 
 
 Las trazas de error son legibles si están subidos los source maps, mappings de R8, dSYM o símbolos ELF de la app, igual que en el panel. Las horas son milisegundos epoch y los días son UTC.
 
-Algunos datos se quedan en el panel a propósito: la ficha de cada persona, los miembros de una cohorte, las compras individuales y los correos y capturas de los comentarios. Los resultados se recortan a un tamaño que un agente pueda leer; si falta algo, el resultado dice cuánto (`omittedNodes`, `omittedSpans`).
+Algunos datos se quedan en el panel a propósito: la ficha de cada persona, los miembros de una cohorte, las compras individuales y los correos y capturas de los comentarios. Los resultados se recortan; si falta algo, el resultado dice cuánto (`omittedNodes`, `omittedSpans`).
 
 ### Investigar una incidencia
 
@@ -78,6 +78,8 @@ Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos 
 | `pulso_issue_occurrences` (`limit?`, 1–10, en vez de `occurrenceId?`) | `GET /issues/:issueId/occurrences`                               |
 | `pulso_issue_timeline`, `pulso_issue_traces`                          | Una parte de `/diagnostic`                                       |
 | `pulso_issue_release`                                                 | Una parte de `/diagnostic`, `GET /releases/:id` y `/deployments` |
+
+`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`.
 
 Mejor que `pulso_issue_details` y `pulso_trace_details`, que devuelven el texto tal como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
 
@@ -97,31 +99,33 @@ Consulta [Encuestas](surveys.es.md), [Experimentos](experiments.es.md) y [Atribu
 
 ### Comprobación del plan de seguimiento
 
-`pulso_check_tracking_plan` valida el plan con las mismas reglas que `pulso_validate_tracking_plan` y con los límites de tamaño del servidor (como mucho 200 eventos de 50 propiedades cada uno, en un cuerpo de como mucho 256.000 bytes) antes de enviar nada, así que un plan no válido nunca llega al servidor. La respuesta es la comparación del servidor tal cual: `summary`, una entrada por evento del plan con `status` `ok`, `drift` o `missing`, y los eventos `unexpected` fuera del plan. Necesita un servidor de Pulso con la ruta de comprobación del plan; uno anterior responde 404.
+`pulso_check_tracking_plan` valida antes el plan como `pulso_validate_tracking_plan` y con los límites del servidor (200 eventos de 50 propiedades y 256.000 bytes). La respuesta es la comparación del servidor tal cual: `summary`, una entrada por evento del plan con `status` `ok`, `drift` o `missing`, y los eventos `unexpected`.
 
 ## Herramientas de escritura
 
-Se registran solo con `PULSO_API_TOKEN` y `PULSO_MCP_WRITES=1`. Ambas exigen `confirm: true`:
+Se registran solo con `PULSO_API_TOKEN` y `PULSO_MCP_WRITES=1`. Todas exigen `confirm: true`:
 
 | Herramienta                 | Argumentos                                            | Ruta de la API del panel                                                             |
 | --------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | `POST /api/apps/:appId/surveys`. Devuelve el borrador nuevo; inícialo desde el panel |
 | `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | `POST /api/apps/:appId/surveys/:surveyId/stop`. 409 si la encuesta no está activa    |
 
-`questions` y `targeting` siguen la [definición de encuesta](surveys.es.md#api): de 1 a 10 preguntas de tipo `rating`, `nps`, `single`, `multiple` o `text` con ID únicos, y `event`, `platforms`, `minAppVersion` y `sample` opcionales. Por ejemplo:
+`questions` y `targeting` siguen la [definición de encuesta](surveys.es.md#api): de 1 a 10 preguntas y una segmentación opcional. Por ejemplo:
 
 ```json
 {
   "appId": "APP_ID",
   "name": "Checkout feedback",
-  "questions": [
-    { "id": "nps", "type": "nps", "prompt": "How likely are you to recommend us?", "required": true },
-    { "id": "why", "type": "text", "prompt": "Anything else?" }
-  ],
+  "questions": [{ "id": "nps", "type": "nps", "prompt": "How likely are you to recommend us?", "required": true }],
   "targeting": { "event": "checkout_completed", "sample": 50 },
   "confirm": true
 }
 ```
+
+Otras dos [vinculan una corrección a su incidencia](issue-fixes.es.md) con `PATCH /api/apps/:appId/issues/:issueId/fixes/:fixId`. Ninguna herramienta cambia el estado de una incidencia.
+
+- `pulso_link_issue_fix`: `appId`, `issueId`, `fixId`, `affectedCommit?`, `repository?`, `pullRequestUrl?`, `fixCommit?`, `ci?`, `revision?`, `confirm`. 409 si sustituiría un valor sin `revision`.
+- `pulso_declare_fix_release`: `appId`, `issueId`, `fixId`, `releaseIds?`, `deploymentIds?`, `confirm`. Solo añade.
 
 ## Recursos y sesión típica
 

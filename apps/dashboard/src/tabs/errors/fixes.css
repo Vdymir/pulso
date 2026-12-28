@@ -1,0 +1,20 @@
+.fix + .fix {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-soft);
+}
+.fix h3 {
+  overflow-wrap: anywhere;
+}
+.fix h4 {
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fix .facts {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.fix .facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

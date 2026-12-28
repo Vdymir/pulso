@@ -23,6 +23,7 @@ export const DATA_TOOLS = [
   "pulso_funnel",
   "pulso_issue_details",
   "pulso_issue_diagnostic",
+  "pulso_issue_fixes",
   "pulso_issue_occurrences",
   "pulso_issue_release",
   "pulso_issue_timeline",
@@ -53,7 +54,12 @@ export const DATA_TOOLS = [
   "pulso_top_events",
   "pulso_trace_details",
 ];
-export const WRITE_TOOLS = ["pulso_create_draft_survey", "pulso_stop_survey"];
+export const WRITE_TOOLS = [
+  "pulso_create_draft_survey",
+  "pulso_declare_fix_release",
+  "pulso_link_issue_fix",
+  "pulso_stop_survey",
+];
 
 export type Call = { url: string; init: RequestInit };
 export function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {

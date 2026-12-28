@@ -1,0 +1,28 @@
+{
+  "affectedCommit": "8f464ccac3c332167104310e84ac399df933edea",
+  "repository": "https://example.invalid/shop/checkout",
+  "reproduction": {
+    "outcome": "reproduced",
+    "confirmed": true,
+    "commitSha": "8f464ccac3c332167104310e84ac399df933edea",
+    "platform": "ios",
+    "diagnosticSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "recordSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "regression": {
+    "proven": true,
+    "affectedCommit": "8f464ccac3c332167104310e84ac399df933edea",
+    "fixedCommit": "1260a06000000000000000000000000000000000",
+    "platform": "ios",
+    "testSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "recordSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "pullRequestUrl": "https://user:password@example.invalid/pull/412",
+  "fixCommit": "1260a06000000000000000000000000000000000",
+  "ci": {
+    "status": "passed",
+    "commitSha": "1260a06000000000000000000000000000000000",
+    "url": "https://example.invalid/shop/checkout/actions/runs/9001"
+  },
+  "declaredDeployments": ["checkout-2.4.2-production"]
+}

@@ -11,6 +11,7 @@ Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app 
   | Command                                                         | Credential                                                                                                    |
   | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
   | `plan check`, `checkout prepare`                                | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                                          |
+  | `fix report`, `fix list`                                        | The same with the `write` scope.                                                                              |
   | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
   | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
 
@@ -29,9 +30,7 @@ npx @vdymirlabs/pulso-cli init
 Or install it, which provides the `pulso` binary:
 
 ```sh
-npm install --save-dev @vdymirlabs/pulso-cli   # per project, e.g. for CI uploads
-npm install --global @vdymirlabs/pulso-cli     # global
-pulso init
+npm install --save-dev @vdymirlabs/pulso-cli
 ```
 
 ## Step-by-step setup
@@ -124,7 +123,7 @@ Uploads one flat v3 JavaScript source map to `PUT /api/apps/:appId/maps`, so err
 | `--file NAME`         | Yes      | Bundle file name exactly as it appears in stack traces, without a path, for example `main.jsbundle`. |
 | `--map PATH`          | Yes      | Local path to the source map JSON. Compose Hermes maps before uploading.                             |
 
-The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`. With `--dry-run` it only parses the map.
+The server keeps one map per app, release, platform and file name, and replaces it on re-upload. It strips `sourcesContent`. Requests are limited to 25 MB. On success it prints `Source map saved`.
 
 ### `pulso upload-mapping`
 
@@ -137,7 +136,7 @@ Uploads an Android R8 or ProGuard `mapping.txt` to `PUT /api/apps/:appId/debug-f
 | `--build NUMBER`    | Yes      | Build number the SDK reports, usually `versionCode`.                                |
 | `--file PATH`       | Yes      | Path to `mapping.txt`, for example `app/build/outputs/mapping/release/mapping.txt`. |
 
-The file is sent as text, up to 200 MB. Uploading the same version and build again replaces the mapping. On success it prints `R8 mapping saved for <release> (<build>)` and the start of the mapping's `pg_map_id`. With `--dry-run` it reads the file and prints `Would upload <file> for <release> (<build>)` without sending it.
+The file is sent as text, up to 200 MB. Uploading the same version and build again replaces the mapping. On success it prints `R8 mapping saved for <release> (<build>)`.
 
 ### `pulso upload-dsym`
 
@@ -148,7 +147,7 @@ Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS a
 | `--app ID`    | Yes      | App ID from the dashboard.                                                                                              |
 | `--file PATH` | Yes      | A `.dSYM` bundle, a folder that directly contains `.dSYM` bundles (such as `MyApp.xcarchive/dSYMs`), or one DWARF file. |
 
-It uploads every file under each bundle's `Contents/Resources/DWARF`, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. Universal files are split by architecture, and uploading the same UUID again replaces it. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. `--dry-run` only prints what it would upload.
+It uploads every file under each bundle's `Contents/Resources/DWARF`, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. Uploading the same UUID again replaces it. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file.
 
 ### `pulso upload-symbols`
 
@@ -159,7 +158,7 @@ Uploads ELF symbol files to `PUT /api/apps/:appId/debug-files/elf`: the `.symbol
 | `--app ID`    | Yes      | App ID from the dashboard.                                                                         |
 | `--file PATH` | Yes      | One ELF file, or a folder searched recursively, such as the `--split-debug-info` output directory. |
 
-Files are recognized by the ELF magic number and others are skipped. Each one can weigh up to 500 MB. It fails with `No ELF symbol file found in <path>` when there is none. The server rejects ELF files without a GNU build ID, and re-uploading the same build ID replaces the file. On success it prints `Symbols saved: <name> (<arch> <build ID>)` per file, with `, no debug info` when the file is stripped and cannot resolve lines. `--dry-run` prints `Would upload <path>` per file and sends nothing.
+Files are recognized by the ELF magic number and others are skipped. Each one can weigh up to 500 MB. It fails with `No ELF symbol file found in <path>` when there is none. The server rejects ELF files without a GNU build ID, and re-uploading the same build ID replaces the file. On success it prints `Symbols saved: <name> (<arch> <build ID>)` per file, with `, no debug info` when the file is stripped and cannot resolve lines.
 
 Stored files are listed under **Settings → Native debug files** in the dashboard, where members with the `sourcemaps` permission can delete them.
 
@@ -169,42 +168,39 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 `validate` checks an export, `artifact` prints its ID and [`promote`](https://github.com/Vdymir/pulso/blob/main/docs/ota-promote.md) takes a validated one to another channel.
 
-### `pulso checkout`
+### Fix an issue
 
-`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust. `verify` compares it and `remove` deletes it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
+Four commands, each with its guide. `checkout`, `reproduce` and `regression` keep their files on your machine.
 
-### `pulso reproduce`
-
-`plan` prints how to run that checkout of an Expo app, and `record` keeps whether the error happened again, with cleaned evidence. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-reproduction.md).
-
-### `pulso regression`
-
-`create` turns that record into an E2E test, and `record` checks that it fails without the fix and passes with it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-regression.md).
+- [`pulso checkout`](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md): `prepare` copies the exact commit of an issue to a disposable folder, `verify` compares it and `remove` deletes it.
+- [`pulso reproduce`](https://github.com/Vdymir/pulso/blob/main/docs/issue-reproduction.md): `plan` says how to run it in Expo, and `record` keeps whether the error happened again.
+- [`pulso regression`](https://github.com/Vdymir/pulso/blob/main/docs/issue-regression.md): `create` turns that into an E2E test, and `record` checks that it fails without the fix and passes with it.
+- [`pulso fix`](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md): `report` links those results, the pull request, the commit, CI and releases to the issue, and `list` reads them. `--dry-run` shows [all that is sent](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md#what-is-sent). It never resolves the issue.
 
 ### Environment variables
 
 | Variable            | Description                                                                                               |
 | ------------------- | --------------------------------------------------------------------------------------------------------- |
-| `PULSO_API_TOKEN`   | API token (`pat_…`) with the `sourcemaps` scope. Sent only as an `Authorization: Bearer` header.          |
+| `PULSO_API_TOKEN`   | API token (`pat_…`) with the scope of the command. Sent only as an `Authorization: Bearer` header.        |
 | `PULSO_ADMIN_TOKEN` | Deprecated fallback used when `PULSO_API_TOKEN` is unset. Prints a warning because it grants full access. |
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), and `reproduce` and `regression` add `2` (refused) and `3` (not confirmed or proven). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), `fix` adds `2` (refused), and `reproduce` and `regression` add `2` (refused) and `3` (not confirmed or proven). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | The server's reason, for example a file that is not a flat v3 source map, an R8 mapping, a DWARF file or an ELF file with a build ID. |
 | 401    | The token is wrong, expired or revoked.                                                                                               |
-| 403    | The token lacks the `sourcemaps` scope.                                                                                               |
+| 403    | The token lacks the scope of the command.                                                                                             |
 | 404    | Unknown app ID, or the token is limited to other apps.                                                                                |
 | 413    | The file is too large.                                                                                                                |
 
 ## Security
 
 - **Apps only get the public key.** `init` writes the `pk_…` key into your source; never put an API token or the admin token there.
-- **Never use the admin token in the CLI.** It grants full access, and `PULSO_ADMIN_TOKEN` is deprecated. Create an API token with only the `sourcemaps` scope, limited to the app, and revoke it under **Access** if it leaks. Tokens expire (90 days by default).
-- **Keep the token out of source control.** Pass it through the environment from your CI secret store, never as a flag. For example, in GitHub Actions after the release build:
+- **Never use the admin token in the CLI.** It grants full access, and `PULSO_ADMIN_TOKEN` is deprecated. Create an API token with only the scope you need, limited to the app, and revoke it under **Access** if it leaks. Tokens expire (90 days by default).
+- **Keep the token out of source control.** Pass it through the environment from your CI secret store, never as a flag. In GitHub Actions, after the release build:
 
   ```yaml
   - name: Upload R8 mapping
@@ -232,10 +228,10 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 
 ## Compare a plan with stored events
 
-Run this from the repository root with a server that supports `POST /api/apps/:appId/plan-check`. Set `PULSO_API_TOKEN` through your CI secret store and replace `APP_ID` with the app ID.
+Run this from the repository root with a server that supports `POST /api/apps/:appId/plan-check`.
 
 ```sh
 pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
 ```
 
-It prints a JSON report. The window is 30 days by default (1–90). Property checks sample the newest 1,000 records per event. A missing event may simply be infrequent. When the server rejects the plan, stderr has its reason. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. Nothing is changed.
+It prints a JSON report. The window is 30 days by default (1–90). Property checks sample the newest 1,000 records per event. A missing event may be infrequent. When the server rejects the plan, stderr has its reason. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. Nothing is changed.

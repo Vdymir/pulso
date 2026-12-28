@@ -18,7 +18,7 @@ export const largest = <T>(items: T[], max: number, value: (item: T) => number) 
 /**
  * Client of the dashboard API. Read tools issue GET to a fixed allowlist of routes, plus the POSTs that only read
  * because their definition travels in the body: the tracking plan check, funnels and paths. Write tools exist only with an explicit opt-in (allowWrites +
- * an API token) and reach exactly two routes: create a draft survey and stop a survey.
+ * an API token) and reach exactly three routes: create a draft survey, stop a survey and report an attempt to fix an issue.
  */
 export const createApi = ({
   base,
@@ -46,7 +46,7 @@ export const createApi = ({
   type Answer = { data?: unknown; failure?: CallToolResult };
   const request = async (
     scope: Scope,
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PATCH",
     path: string,
     query: Query = {},
     body?: unknown,

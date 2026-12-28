@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "affectedCommit": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "repository": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https:\\/\\/[^\\s@?#]+$"
+    },
+    "reproduction": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "reproduced",
+            "not-reproduced",
+            "blocked"
+          ]
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "commitSha": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "diagnosticSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "recordSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "outcome",
+        "confirmed",
+        "commitSha",
+        "platform",
+        "diagnosticSha256",
+        "recordSha256"
+      ],
+      "additionalProperties": false
+    },
+    "regression": {
+      "type": "object",
+      "properties": {
+        "proven": {
+          "type": "boolean"
+        },
+        "affectedCommit": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "fixedCommit": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "testSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "recordSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "proven",
+        "affectedCommit",
+        "fixedCommit",
+        "platform",
+        "testSha256",
+        "recordSha256"
+      ],
+      "additionalProperties": false
+    },
+    "pullRequestUrl": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https:\\/\\/[^\\s@?#\\\\]+$"
+    },
+    "fixCommit": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "ci": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "commitSha": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^https:\\/\\/[^\\s@?#\\\\]+$"
+        }
+      },
+      "required": [
+        "status",
+        "commitSha"
+      ],
+      "additionalProperties": false
+    },
+    "declaredReleases": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+      }
+    },
+    "declaredDeployments": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+      }
+    }
+  },
+  "additionalProperties": false
+}

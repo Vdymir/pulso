@@ -71,6 +71,7 @@ const serve = (routes: Record<string, () => Response>) => {
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const key = `${init.method ?? "GET"} ${String(url).split("?")[0]}`;
     calls.push(key);
+    if (key.endsWith("/fixes")) return Response.json({ issueId: "i1", fixes: [] });
     return routes[key]?.() ?? Response.json(app);
   });
   return calls;

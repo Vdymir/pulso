@@ -122,7 +122,7 @@ Los pasos escritos a mano son `{ "text": "…" }`. Nunca faltan pasos: un escena
 - **Léelo.** Guarda hasta 40 líneas del registro alrededor del error y 8000 caracteres de la pantalla, limpios con los mismos patrones que un [diagnóstico](issue-diagnostics.es.md#antes-de-compartirlo) y sin la ruta del checkout. Los patrones no reconocen todos los nombres ni secretos, aquí no se aplican las claves extra de tu app, y un snapshot de Android también tiene tus notificaciones.
 - **Las capturas se quedan contigo.** Nadie puede limpiar una imagen automáticamente, así que solo se guardan su SHA-256, tamaño y tipo.
 - **Los archivos que pasas no se limpian.** Borra `metro.log`, `screen.txt`, `steps.ad` y la captura cuando termines.
-- **Pulso no lo recibe.** La página de la incidencia y el diagnóstico no cambian. `deleteAfter` dice cuándo borrar tu copia.
+- **Pulso no lo recibe** por sí solo. Puedes [vincular su resultado a la incidencia](issue-fixes.es.md), sin las pruebas. `deleteAfter` dice cuándo borrar tu copia.
 - **Agent Device tiene sus propios datos.** Guarda sesiones y registros en tu carpeta personal y puede consultar a npm si hay versiones nuevas. Consulta su [página de seguridad](https://agent-device.dev/docs/security-trust).
 
 Para comprobar una corrección, convierte una reproducción confirmada en una [prueba de regresión](issue-regression.es.md). Necesita este checkout.

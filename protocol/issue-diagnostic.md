@@ -16,11 +16,11 @@ One JSON document with what an engineer or an agent needs to investigate an issu
 
 ## What is known, what is deduced and what was proven
 
-| Part           | Contents                                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `facts`        | What was recorded, without conclusions                                                                                                                  |
-| `inferences`   | Readings of the facts that may be wrong. Each has `basis`, JSON pointers to the facts it comes from, and `caveat`, why it may be wrong                  |
-| `reproduction` | Whether somebody made it happen again. `confirmed` is `false` and `evidence` empty until the server can receive one. It is never deduced from telemetry |
+| Part           | Contents                                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facts`        | What was recorded, without conclusions                                                                                                                   |
+| `inferences`   | Readings of the facts that may be wrong. Each has `basis`, JSON pointers to the facts it comes from, and `caveat`, why it may be wrong                   |
+| `reproduction` | Whether somebody made it happen again. For now `confirmed` is `false` and `evidence` empty: what a client reports is in the [fix attempts](issue-fix.md) |
 
 | `inferences[].kind`           | `value`                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |

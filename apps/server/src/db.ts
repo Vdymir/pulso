@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { ISSUE_FIX_SCHEMA } from "./issue-fix-table.ts";
 import { OTA_POLICY_SCHEMA } from "./ota-policy-tables.ts";
 import { OTA_SCHEMA } from "./ota-schema.ts";
 import { REGISTRY_SCHEMA } from "./registry-schema.ts";
@@ -85,6 +86,7 @@ export const openDb = (path: string): DB => {
   db.exec(OTA_POLICY_SCHEMA);
   db.exec(REGISTRY_SCHEMA);
   db.exec(RECOMMENDATION_SCHEMA);
+  db.exec(ISSUE_FIX_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowNewRuleKinds(db);

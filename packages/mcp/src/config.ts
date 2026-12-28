@@ -8,7 +8,7 @@ export interface ServerOptions {
   /** @deprecated Use apiToken with a read-scoped token. ADMIN_TOKEN still works but grants full access. */
   adminToken?: string;
   /**
-   * Registers the write tools (create a draft survey, stop a survey). Off by default. Needs apiToken with the write
+   * Registers the write tools (surveys and fix attempts of issues). Off by default. Needs apiToken with the write
    * scope: writes are never offered with the deprecated admin token.
    */
   allowWrites?: boolean;

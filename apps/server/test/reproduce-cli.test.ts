@@ -192,6 +192,10 @@ describe("pulso reproduce record", () => {
     for (const secret of ["ana@", "tok_123", "hunter2", "\\u001b", repo.base]) expect(text).not.toContain(secret);
     expect(statSync(path).mode & 0o077).toBe(0);
     expect(readdirSync(repo.trap)).toEqual([]);
+    // `pulso fix` understands this record.
+    const send = { app: shop.id, issue, id: "pr-1", reproduction: path };
+    const sent = await cli.pulso(["fix", "report", ...flags(send), "--dry-run", "--json"], repo);
+    expect(JSON.parse(sent.out)).toMatchObject({ affectedCommit: repo.released, reproduction: { confirmed: true } });
   });
 
   it("works by hand, with written steps and the text that the error screen copies", async () => {

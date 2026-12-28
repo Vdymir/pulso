@@ -12,6 +12,7 @@ import { sdkHealth } from "./health.ts";
 import { createIngestLimits } from "./ingest-limits.ts";
 import { createIngest } from "./ingest.ts";
 import { createIssueDiagnostics } from "./issue-diagnostic.ts";
+import { createIssueFixes } from "./issue-fix.ts";
 import { createIssueOccurrences } from "./issue-occurrences.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
@@ -72,6 +73,7 @@ export const createServices = (db: DB, config: Config) => {
   });
   const issueDiagnostics = createIssueDiagnostics(db, { privacy, symbols, now });
   const issueOccurrences = createIssueOccurrences(db, { privacy, now });
+  const issueFixes = createIssueFixes(db, now);
   const releaseHealth = createReleaseHealth(db);
   const releaseComparison = createReleaseComparison(db, now);
   const releaseRecommendations = createReleaseRecommendations(db, { comparison: releaseComparison, otaDir: config.otaDir, now });
@@ -134,6 +136,7 @@ export const createServices = (db: DB, config: Config) => {
     symbols,
     issueDiagnostics,
     issueOccurrences,
+    issueFixes,
     releaseHealth,
     releaseComparison,
     releaseRecommendations,

@@ -2,14 +2,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { type Api, app, appId, surveyId } from "./api.ts";
 
+/** Every write tool asks for it. */
+export const confirm = z
+  .literal(true)
+  .describe("Must be true. Set it only when the user explicitly asked for this change in the conversation");
+
 /**
- * Tools that change an app. The schema mirrors the server's surveySchema so mistakes are caught before the request;
+ * Tools that change the surveys of an app. The schema mirrors the server's surveySchema so mistakes are caught before the request;
  * the server still validates everything, creates surveys only as drafts and records each change in the audit log.
  */
 export function registerWriteTools(server: McpServer, { call }: Api): void {
-  const confirm = z
-    .literal(true)
-    .describe("Must be true. Set it only when the user explicitly asked for this change in the conversation");
   const question = z.string().regex(/^[a-z0-9_-]{1,40}$/, "use 1-40 lowercase letters, digits, _ or -");
   const prompt = z.string().trim().min(1).max(300);
   const scaleLabel = z.string().trim().min(1).max(60).optional();

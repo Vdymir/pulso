@@ -36,8 +36,8 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
     id: "write",
     label: tr("Write", "Escritura"),
     description: tr(
-      "Change flags and the status of issues and feedback.",
-      "Cambiar flags y el estado de incidencias y feedback.",
+      "Change flags and the status of issues and feedback, and link fixes to issues.",
+      "Cambiar flags y el estado de incidencias y feedback, y vincular correcciones.",
     ),
   },
   {

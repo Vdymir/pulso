@@ -1,0 +1,545 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "issueId": {
+      "type": "string"
+    },
+    "fixes": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fixId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "number"
+          },
+          "reported": {
+            "type": "object",
+            "properties": {
+              "affectedCommit": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "repository": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^https:\\/\\/[^\\s@?#]+$"
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reproduction": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "reproduced",
+                              "not-reproduced",
+                              "blocked"
+                            ]
+                          },
+                          "confirmed": {
+                            "type": "boolean"
+                          },
+                          "commitSha": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                          },
+                          "platform": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+                          },
+                          "diagnosticSha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "recordSha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "outcome",
+                          "confirmed",
+                          "commitSha",
+                          "platform",
+                          "diagnosticSha256",
+                          "recordSha256"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "regression": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "proven": {
+                            "type": "boolean"
+                          },
+                          "affectedCommit": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                          },
+                          "fixedCommit": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                          },
+                          "platform": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+                          },
+                          "testSha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "recordSha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "proven",
+                          "affectedCommit",
+                          "fixedCommit",
+                          "platform",
+                          "testSha256",
+                          "recordSha256"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pullRequestUrl": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^https:\\/\\/[^\\s@?#\\\\]+$"
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fixCommit": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ci": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "passed",
+                              "failed"
+                            ]
+                          },
+                          "commitSha": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^https:\\/\\/[^\\s@?#\\\\]+$"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "commitSha"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "declaredReleases": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+                        }
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "declaredDeployments": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+                        }
+                      },
+                      "reportedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "reportedAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "affectedCommit",
+              "repository",
+              "reproduction",
+              "regression",
+              "pullRequestUrl",
+              "fixCommit",
+              "ci",
+              "declaredReleases",
+              "declaredDeployments"
+            ]
+          },
+          "checked": {
+            "type": "object",
+            "properties": {
+              "affectedCommit": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "unregistered",
+                  "unknown"
+                ]
+              },
+              "fixCommit": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "unregistered",
+                  "unknown"
+                ]
+              },
+              "reproduction": {
+                "type": "string",
+                "enum": [
+                  "same_commit",
+                  "other_commit",
+                  "unknown"
+                ]
+              },
+              "regression": {
+                "type": "string",
+                "enum": [
+                  "same_commit",
+                  "other_commit",
+                  "unknown"
+                ]
+              },
+              "ci": {
+                "type": "string",
+                "enum": [
+                  "same_commit",
+                  "other_commit",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "affectedCommit",
+              "fixCommit",
+              "reproduction",
+              "regression",
+              "ci"
+            ]
+          },
+          "contains": {
+            "type": "object",
+            "properties": {
+              "releases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "releaseId": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "commit",
+                        "declared"
+                      ]
+                    },
+                    "registered": {
+                      "type": "boolean"
+                    },
+                    "commitSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "registeredAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "releaseId",
+                    "basis",
+                    "registered",
+                    "commitSha",
+                    "registeredAt"
+                  ]
+                }
+              },
+              "deployments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "deploymentId": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "commit",
+                        "declared"
+                      ]
+                    },
+                    "registered": {
+                      "type": "boolean"
+                    },
+                    "commitSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "releaseId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "environment": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "platforms": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "registeredAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "deploymentId",
+                    "basis",
+                    "registered",
+                    "commitSha",
+                    "releaseId",
+                    "environment",
+                    "platforms",
+                    "registeredAt"
+                  ]
+                }
+              },
+              "more": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "releases",
+              "deployments",
+              "more"
+            ]
+          }
+        },
+        "required": [
+          "fixId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "reported",
+          "checked",
+          "contains"
+        ]
+      }
+    }
+  },
+  "required": [
+    "issueId",
+    "fixes"
+  ]
+}

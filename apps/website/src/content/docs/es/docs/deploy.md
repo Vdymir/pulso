@@ -102,11 +102,11 @@ Como referencia, con 2 millones de eventos en una app, el **Resumen** de los úl
 
 Un administrador invita a otras personas en **Acceso** con un email, un nombre, un rol y, si quiere, las apps que pueden ver. Pulso muestra un enlace de invitación de un solo uso válido durante 7 días. Envíalo por un canal privado. La persona lo abre, elige una contraseña de al menos 12 caracteres y después entra con su email y contraseña. Una nueva invitación también sirve para restablecer la contraseña: la anterior deja de funcionar.
 
-| Rol      | Acceso                                                                                                                       |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `viewer` | Consulta métricas, eventos, incidencias, comentarios y flags                                                                 |
-| `editor` | Lo mismo que `viewer`, y además edita flags, cambia el estado de incidencias y comentarios y sube source maps                |
-| `admin`  | Todo, incluidas apps, claves, borrado de datos de usuarios, miembros y tokens de API. Los administradores ven todas las apps |
+| Rol      | Acceso                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `viewer` | Consulta métricas, eventos, incidencias, comentarios y flags                                                                        |
+| `editor` | Lo mismo que `viewer`, y además edita flags, cambia el estado de incidencias y comentarios, vincula correcciones y sube source maps |
+| `admin`  | Todo, incluidas apps, claves, borrado de datos de usuarios, miembros y tokens de API. Los administradores ven todas las apps        |
 
 La sesión del panel es una cookie `HttpOnly` y `SameSite=Strict`. Termina tras 12 horas sin actividad, a los 7 días del inicio de sesión como máximo y en cuanto un administrador cambia el rol o las apps del miembro, restablece su contraseña o lo elimina. Tras 5 intentos fallidos para una cuenta, o 30 desde un mismo cliente, en 15 minutos, Pulso rechaza nuevos intentos durante un tiempo. Al rotar `ADMIN_TOKEN` se cierran todas las sesiones abiertas con él.
 

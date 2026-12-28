@@ -1,0 +1,71 @@
+# Links the pull request that fixes an issue of Pulso to that issue: its tests on each push, and the commit when it is merged.
+# It never resolves the issue. Guide: https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md
+#
+# Before using it:
+# - Set PULSO_ENDPOINT and PULSO_APP below, and your tests in the job `test`.
+# - Add the secret PULSO_API_TOKEN, an API token with only the `write` scope, limited to this app.
+# - Name the branch of the fix `pulso/ISSUE_ID`.
+# - Register your releases with their commit, so that Pulso finds the ones that have the fix.
+name: Link the fix of an issue
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+env:
+  PULSO_ENDPOINT: https://example.invalid
+  PULSO_APP: APP_ID
+
+jobs:
+  # It runs the code of the pull request, so it never gets the token of Pulso.
+  test:
+    if: ${{ github.event.action != 'closed' && startsWith(github.head_ref, 'pulso/') }}
+    runs-on: ubuntu-latest
+    steps:
+      # The last commit of the branch, which is the one that is reported, and not GitHub's test merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { ref: "${{ github.event.pull_request.head.sha }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - run: npm test
+
+  report:
+    needs: test
+    # Also when the tests fail or when it is merged, but not from a fork, which has no secrets.
+    if: >-
+      ${{ !cancelled() && startsWith(github.head_ref, 'pulso/')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (contains(fromJSON('["success", "failure"]'), needs.test.result) || github.event.pull_request.merged) }}
+    runs-on: ubuntu-latest
+    # One at a time for each pull request, so that an older result does not arrive last.
+    concurrency: { group: "issue-fix-${{ github.event.pull_request.number }}" }
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: "24" }
+      - name: Report
+        env:
+          PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
+          # As variables, so nobody can write commands in the name of a branch.
+          BRANCH: ${{ github.head_ref }}
+          ATTEMPT: pr-${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          TESTS: ${{ needs.test.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          report() {
+            npx @vdymirlabs/pulso-cli fix report --endpoint "$PULSO_ENDPOINT" --app "$PULSO_APP" \
+              --issue "${BRANCH#pulso/}" --id "$ATTEMPT" --pr "$PR_URL" "$@"
+          }
+          case "$TESTS" in
+            # Each push has a new result, which replaces the one before.
+            success) report --ci passed --ci-commit "$HEAD_SHA" --ci-url "$RUN_URL" --replace ;;
+            failure) report --ci failed --ci-commit "$HEAD_SHA" --ci-url "$RUN_URL" --replace ;;
+            # Merged: with a squash, the commit of main is a new one, and it is the one that you release.
+            *) report --commit "$MERGE_SHA" ;;
+          esac

@@ -23,6 +23,8 @@ for (const name of [
   "otaPolicy",
   "issueDiagnostic",
   "issueOccurrences",
+  "issueFix",
+  "issueFixes",
 ] as const) {
   it("checks shared " + name + " examples", async () => {
     expect(contracts[name].safeParse(await fixture("valid", name)).success).toBe(true);

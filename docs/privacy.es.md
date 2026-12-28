@@ -72,7 +72,7 @@ Por defecto no caduca nada. En la sección **Privacidad** de la app, elige cuán
 | Ajuste           | Borra                                                                                                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `analyticsDays`  | Eventos, muestras de rendimiento y respuestas a encuestas por su fecha, y sesiones, perfiles de usuario y vínculos de IDs anónimos por su última actividad              |
-| `errorsDays`     | Las ocurrencias de errores y crashes. Una incidencia se elimina cuando no le queda ninguna ocurrencia                                                                   |
+| `errorsDays`     | Las ocurrencias de errores y crashes. Una incidencia, con sus intentos de corrección, se elimina cuando no le queda ninguna                                             |
 | `feedbackDays`   | Los reportes de feedback, incluidos el mensaje, el email de contacto y la captura                                                                                       |
 | `screenshotDays` | Solo la captura de cada reporte de feedback. El reporte se conserva                                                                                                     |
 | `revenueDays`    | Los eventos de RevenueCat y los vínculos entre usuarios de RevenueCat y de Pulso. Cambia el histórico de ingresos, el MRR y los pagadores afectados por cada incidencia |

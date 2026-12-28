@@ -79,6 +79,8 @@ With `appId`, `issueId` and `occurrenceId?`, without personal data and with fact
 | `pulso_issue_timeline`, `pulso_issue_traces`                           | A part of `/diagnostic`                                         |
 | `pulso_issue_release`                                                  | A part of `/diagnostic`, `GET /releases/:id` and `/deployments` |
 
+`pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`.
+
 Prefer them to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
 
 ### Surveys, experiments and attribution
@@ -101,27 +103,29 @@ See [Surveys](surveys.md), [Experiments](experiments.md) and [Campaign attributi
 
 ## Write tools
 
-Registered only with `PULSO_API_TOKEN` and `PULSO_MCP_WRITES=1`. Both require `confirm: true`:
+Registered only with `PULSO_API_TOKEN` and `PULSO_MCP_WRITES=1`. All require `confirm: true`:
 
 | Tool                        | Arguments                                             | Dashboard API route                                                               |
 | --------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | `POST /api/apps/:appId/surveys`. Returns the new draft; start it in the dashboard |
 | `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | `POST /api/apps/:appId/surveys/:surveyId/stop`. 409 unless the survey is active   |
 
-`questions` and `targeting` use the [survey definition](surveys.md#api): 1 to 10 questions of type `rating`, `nps`, `single`, `multiple` or `text` with unique IDs, and optional `event`, `platforms`, `minAppVersion` and `sample`. For example:
+`questions` and `targeting` use the [survey definition](surveys.md#api): 1 to 10 questions and optional targeting. For example:
 
 ```json
 {
   "appId": "APP_ID",
   "name": "Checkout feedback",
-  "questions": [
-    { "id": "nps", "type": "nps", "prompt": "How likely are you to recommend us?", "required": true },
-    { "id": "why", "type": "text", "prompt": "Anything else?" }
-  ],
+  "questions": [{ "id": "nps", "type": "nps", "prompt": "How likely are you to recommend us?", "required": true }],
   "targeting": { "event": "checkout_completed", "sample": 50 },
   "confirm": true
 }
 ```
+
+Two more [link a fix to its issue](issue-fixes.md) with `PATCH /api/apps/:appId/issues/:issueId/fixes/:fixId`. No tool changes the status of an issue.
+
+- `pulso_link_issue_fix`: `appId`, `issueId`, `fixId`, `affectedCommit?`, `repository?`, `pullRequestUrl?`, `fixCommit?`, `ci?`, `revision?`, `confirm`. 409 if it would replace a value without `revision`.
+- `pulso_declare_fix_release`: `appId`, `issueId`, `fixId`, `releaseIds?`, `deploymentIds?`, `confirm`. It only adds.
 
 ## Resources and typical session
 

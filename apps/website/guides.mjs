@@ -125,6 +125,14 @@ const sources = {
       "Convierte un error confirmado de tu app de Expo en una prueba de E2E y demuestra que falla sin la corrección y pasa con ella.",
     ],
   },
+  "issue-fixes": {
+    files: ["docs/issue-fixes.md", "docs/issue-fixes.es.md"],
+    titles: ["Link an app error to its fix", "Vincula un error de tu app con su corrección"],
+    descriptions: [
+      "Keep the regression test, pull request, commit, CI result and deployments of a fix next to the app error that it fixes.",
+      "Guarda la prueba de regresión, el pull request, el commit, el resultado de CI y los despliegues junto al error que corrigen.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

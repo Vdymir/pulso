@@ -1,6 +1,6 @@
 # Prueba de regresión de una incidencia
 
-[English](issue-regression.md) · Español · [Reproduce una incidencia](issue-reproduction.es.md) · [Código de una incidencia](issue-checkout.es.md)
+[English](issue-regression.md) · Español · [Reproduce una incidencia](issue-reproduction.es.md) · [Código de una incidencia](issue-checkout.es.md) · [Vincula la corrección](issue-fixes.es.md)
 
 `pulso regression` convierte una [reproducción confirmada](issue-reproduction.es.md) de una app de Expo en una prueba para [E2E](https://e2e.com/), y comprueba que esa prueba **falla sin la corrección y pasa con ella**. E2E lo instalas tú, y tú ejecutas la prueba: el comando solo **escribe y lee archivos**, y no necesita servidor.
 
@@ -129,7 +129,7 @@ Las ejecuciones omitidas, inestables, reintentadas, interrumpidas o parciales, l
 
 Sus textos se recortan y se limpian como en una [reproducción](issue-reproduction.es.md#antes-de-compartirlo), pero **léelo antes de compartirlo**. La prueba también tiene textos de tu app, así que léela antes de subirla. Las capturas, pantallas y trazas de E2E se quedan en `before` y `after`: no están limpias, y el `.gitignore` de la carpeta las excluye.
 
-Para conservar la prueba, copia la carpeta a tu repositorio, sin `node_modules`. [`examples/issue-regression`](../examples/issue-regression) tiene una para la app de ejemplo.
+Para conservar la prueba, copia la carpeta a tu repositorio, sin `node_modules`. [`examples/issue-regression`](../examples/issue-regression) tiene una para la app de ejemplo. Para ver el resultado en la página de la incidencia, [vincúlalo con su pull request](issue-fixes.es.md).
 
 ## Límites
 

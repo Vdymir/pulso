@@ -235,6 +235,14 @@ describe("pulso regression record", () => {
     expect(`pulso-regression-${saved.test.sha256}`).toBe(await hashOf(kit));
     expect(await Bun.file(path).text()).not.toContain(repo.base);
     expect(statSync(path).mode & 0o077).toBe(0);
+    // `pulso fix` understands this record.
+    const send = { app: shop.id, issue: evidence.issueId, id: "pr-1", regression: path };
+    const sent = await cli.pulso(["fix", "report", ...flags(send), "--dry-run", "--json"], repo);
+    expect(JSON.parse(sent.out).regression).toMatchObject({
+      proven: true,
+      fixedCommit: repo.latest,
+      testSha256: saved.test.sha256,
+    });
   });
 
   it.each<[string, { before?: RunOptions; after?: RunOptions }, Record<string, string>]>([

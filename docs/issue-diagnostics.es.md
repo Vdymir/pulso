@@ -54,12 +54,12 @@ Una petición que falla justo antes del error es una pista, no la causa. El agen
 
 ## Qué contiene
 
-| Parte          | Contenido                                                                                                                                                                                             |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `facts`        | Lo registrado sobre el último caso: traza, pasos previos, dispositivo, versión, peticiones y trazas de rendimiento. También el impacto y el historial de toda la incidencia                           |
-| `inferences`   | Lo que Pulso deduce y puede estar mal, como el frame que parece culpable. Cada una dice en qué se basa y por qué dudar                                                                                |
-| `reproduction` | Si alguien consiguió que el error volviera a ocurrir. Por ahora siempre dice que no, porque el resultado de [`pulso reproduce`](issue-reproduction.es.md) se queda en tu máquina y Pulso no lo recibe |
-| `handling`     | Qué se dejó fuera o se recortó, y cuándo borrar el archivo                                                                                                                                            |
+| Parte          | Contenido                                                                                                                                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facts`        | Lo registrado sobre el último caso: traza, pasos previos, dispositivo, versión, peticiones y trazas de rendimiento. También el impacto y el historial de toda la incidencia                                                                   |
+| `inferences`   | Lo que Pulso deduce y puede estar mal, como el frame que parece culpable. Cada una dice en qué se basa y por qué dudar                                                                                                                        |
+| `reproduction` | Si alguien consiguió que el error volviera a ocurrir. Por ahora siempre dice que no: el resultado de [`pulso reproduce`](issue-reproduction.es.md) se puede vincular a la incidencia como [intento de corrección](issue-fixes.es.md), no aquí |
+| `handling`     | Qué se dejó fuera o se recortó, y cuándo borrar el archivo                                                                                                                                                                                    |
 
 Las peticiones y las trazas de rendimiento son de la misma persona y sesión, en los 5 minutos anteriores al error. Que estén ahí no las convierte en su causa.
 

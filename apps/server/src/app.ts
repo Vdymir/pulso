@@ -12,6 +12,7 @@ import { experimentRoutes } from "./routes/experiments.ts";
 import { feedbackRoutes } from "./routes/feedback.ts";
 import { flagRoutes } from "./routes/flags.ts";
 import { issueDiagnosticRoutes } from "./routes/issue-diagnostic.ts";
+import { issueFixRoutes } from "./routes/issue-fix.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { otaPolicyRoutes } from "./routes/ota-policies.ts";
 import { otaRoutes } from "./routes/ota.ts";
@@ -36,6 +37,7 @@ const routeGroups = [
   debugFileRoutes,
   analyticsRoutes,
   issueDiagnosticRoutes,
+  issueFixRoutes,
   userRoutes,
   feedbackRoutes,
   flagRoutes,

@@ -1,0 +1,105 @@
+{
+  "issueId": "Qm3v0YyQ2s1k",
+  "fixes": [
+    {
+      "fixId": "pr-412",
+      "revision": 3,
+      "createdAt": 1797000000000,
+      "updatedAt": 1797000060000,
+      "reported": {
+        "affectedCommit": {
+          "value": "8f464ccac3c332167104310e84ac399df933edea",
+          "reportedAt": 1797000000000
+        },
+        "repository": {
+          "value": "https://example.invalid/shop/checkout",
+          "reportedAt": 1797000000000
+        },
+        "reproduction": {
+          "value": {
+            "outcome": "reproduced",
+            "confirmed": true,
+            "commitSha": "8f464ccac3c332167104310e84ac399df933edea",
+            "platform": "ios",
+            "diagnosticSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "recordSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "reportedAt": 1797000000000
+        },
+        "regression": {
+          "value": {
+            "proven": true,
+            "affectedCommit": "8f464ccac3c332167104310e84ac399df933edea",
+            "fixedCommit": "1260a06000000000000000000000000000000000",
+            "platform": "ios",
+            "testSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "recordSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          "reportedAt": 1797000000000
+        },
+        "pullRequestUrl": {
+          "value": "https://example.invalid/shop/checkout/pull/412",
+          "reportedAt": 1797000000000
+        },
+        "fixCommit": {
+          "value": "1260a06000000000000000000000000000000000",
+          "reportedAt": 1797000000000
+        },
+        "ci": {
+          "value": {
+            "status": "passed",
+            "commitSha": "1260a06000000000000000000000000000000000",
+            "url": "https://example.invalid/shop/checkout/actions/runs/9001"
+          },
+          "reportedAt": 1797000000000
+        },
+        "declaredReleases": null,
+        "declaredDeployments": {
+          "value": ["checkout-2.4.2-production"],
+          "reportedAt": 1797000000000
+        }
+      },
+      "checked": {
+        "affectedCommit": "registered",
+        "fixCommit": "registered",
+        "reproduction": "same_commit",
+        "regression": "same_commit",
+        "ci": "same_commit"
+      },
+      "contains": {
+        "releases": [
+          {
+            "releaseId": "checkout-2.4.1",
+            "basis": "date",
+            "registered": true,
+            "commitSha": "1260a06000000000000000000000000000000000",
+            "registeredAt": 1797000000000
+          }
+        ],
+        "deployments": [
+          {
+            "deploymentId": "checkout-2.4.1-production",
+            "basis": "commit",
+            "registered": true,
+            "commitSha": "1260a06000000000000000000000000000000000",
+            "releaseId": "checkout-2.4.1",
+            "environment": "production",
+            "platforms": ["ios"],
+            "registeredAt": 1797000000000
+          },
+          {
+            "deploymentId": "checkout-2.4.2-production",
+            "basis": "declared",
+            "registered": false,
+            "commitSha": null,
+            "releaseId": null,
+            "environment": null,
+            "platforms": [],
+            "registeredAt": null
+          }
+        ],
+        "more": false
+      }
+    }
+  ]
+}

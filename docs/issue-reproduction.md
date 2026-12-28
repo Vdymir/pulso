@@ -122,7 +122,7 @@ Steps written by hand are `{ "text": "…" }`. Each one is whole: a scenario of 
 - **Read it.** It keeps up to 40 lines of the log around the error and 8,000 characters of the screen, cleaned with the same patterns as a [diagnostic](issue-diagnostics.md#before-you-share-it), and without the path of the checkout. Patterns do not recognize every name or secret, the extra keys of your app do not apply here, and an Android snapshot also has your notifications.
 - **Screenshots stay with you.** Nobody can clean an image automatically, so the record only has its SHA-256, size and type.
 - **The files that you pass are not cleaned.** Delete `metro.log`, `screen.txt`, `steps.ad` and the screenshot when you finish.
-- **Pulso does not receive it.** The page of the issue and the diagnostic do not change. `deleteAfter` says when to delete your copy.
+- **Pulso does not receive it** by itself. You can [link its result to the issue](issue-fixes.md), without the evidence. `deleteAfter` says when to delete your copy.
 - **Agent Device has its own data.** It keeps sessions and logs in your home folder and may ask npm for new versions. See its [security page](https://agent-device.dev/docs/security-trust).
 
 To check a fix, turn a confirmed reproduction into a [regression test](issue-regression.md). It needs this checkout.

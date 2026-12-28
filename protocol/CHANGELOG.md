@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.15.0
+
+Added the fix attempts of an issue ([issue-fix.md](issue-fix.md)): admin routes where CI, a person or an agent reports the reproduction, regression test, pull request, commit and CI result of a fix, and where Pulso says which registered releases and deployments have that exact commit. What clients report is kept apart from what Pulso checked, and an attempt never changes the status of the issue. New schemas: `issueFix.json` and `issueFixes.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.14.0
 
 Extended [issue diagnostics](issue-diagnostic.md) for agents that read them through the MCP server. `GET /api/apps/:appId/issues/:issueId/diagnostic` takes `occurrence`, to describe another occurrence than the latest, and `maxBytes`, to ask for a smaller package. The new read-only admin route `GET /api/apps/:appId/issues/:issueId/occurrences` lists a few occurrences that stand for the rest, with the same cleaning and audit entry. New schema: `issueOccurrences.json`. Without the new parameters, packages are the same as before. No SDK or wire change: clients never call these routes.

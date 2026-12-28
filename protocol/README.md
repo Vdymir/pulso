@@ -40,7 +40,7 @@ Clients must avoid false values:
 
 ## Execution and deployment context
 
-The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared, and [release-recommendation.md](release-recommendation.md) what is recommended from that. [ota-policies.md](ota-policies.md) defines what Pulso may do by itself with it, once somebody approves it. [issue-diagnostic.md](issue-diagnostic.md) defines the package that describes an issue.
+The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared, and [release-recommendation.md](release-recommendation.md) what is recommended from that. [ota-policies.md](ota-policies.md) defines what Pulso may do by itself with it, once somebody approves it. [issue-diagnostic.md](issue-diagnostic.md) defines the package that describes an issue, and [issue-fix.md](issue-fix.md) what is known of its fixes.
 
 ## Reserved property diagnostics
 

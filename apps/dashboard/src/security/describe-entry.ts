@@ -292,6 +292,18 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
       );
     case "issue.export":
       return tr(`Took the diagnostic of issue ${target}`, `Obtuvo el diagnóstico de la incidencia ${target}`);
+    case "issue.fix.report": {
+      const what = `${str(d.fixId) ?? "?"}: ${Array.isArray(d.reported) ? d.reported.join(", ") : "?"}`;
+      return tr(
+        `Reported on a fix of issue ${target}, ${what}`,
+        `Declaró sobre una corrección de la incidencia ${target}, ${what}`,
+      );
+    }
+    case "issue.fix.delete":
+      return tr(
+        `Deleted the fix attempt ${str(d.fixId) ?? "?"} of issue ${target}`,
+        `Borró el intento de corrección ${str(d.fixId) ?? "?"} de la incidencia ${target}`,
+      );
     case "feedback.update":
       return tr(
         `Marked feedback ${target} as ${word(FEEDBACK_STATUS, d.status)}`,

@@ -72,7 +72,7 @@ By default nothing expires. In the app's **Privacy** section, choose how long to
 | Setting          | Deletes                                                                                                                                  |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `analyticsDays`  | Events, performance samples and survey responses by time, and sessions, user profiles and anonymous ID links by their last activity      |
-| `errorsDays`     | Error and crash occurrences. An issue is removed once none of its occurrences remain                                                     |
+| `errorsDays`     | Error and crash occurrences. An issue, with its fix attempts, is removed once none remain                                                |
 | `feedbackDays`   | Feedback reports, including the message, contact email and screenshot                                                                    |
 | `screenshotDays` | Only the screenshot of each feedback report. The report stays                                                                            |
 | `revenueDays`    | RevenueCat events and the links between RevenueCat and Pulso users. This changes revenue history, MRR and the paying users behind issues |

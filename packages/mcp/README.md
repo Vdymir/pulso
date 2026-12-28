@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-mcp
 
-[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, answer questions about your apps: errors, releases, performance, usage, revenue, feedback, surveys, experiments and campaigns. With an explicit opt-in it can also create draft surveys and stop surveys. It runs locally over stdio.
+[Model Context Protocol](https://modelcontextprotocol.io) server for [Pulso](https://github.com/Vdymir/pulso), the self-hosted, open-source app analytics platform. It lets AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code, Codex and other MCP clients) instrument apps with the Pulso SDKs, validate tracking plans, generate typed event helpers, send a test event and, with a read-only API token, answer questions about your apps: errors, releases, performance, usage, revenue, feedback, surveys, experiments and campaigns. With an explicit opt-in it can also create draft surveys, stop surveys and link fixes to issues. It runs locally over stdio.
 
 ## Prerequisites
 
@@ -16,10 +16,9 @@ No install step is needed. MCP clients start it on demand:
 
 ```sh
 npx -y @vdymirlabs/pulso-mcp
-bunx @vdymirlabs/pulso-mcp     # with Bun
 ```
 
-Pin a version (for example `@vdymirlabs/pulso-mcp@0.14.1`) for reproducible setups. To install it instead, run `npm install --global @vdymirlabs/pulso-mcp` (or `bun add --global @vdymirlabs/pulso-mcp`) and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
+Pin a version (for example `@vdymirlabs/pulso-mcp@0.14.1`) for reproducible setups. To install it, run `npm install --global @vdymirlabs/pulso-mcp` and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
 
 ## Step-by-step setup
 
@@ -159,7 +158,7 @@ Errors, releases and performance:
 | `pulso_list_traces`             | `appId`, `name?`, `sort?`, `days?`                                        | Up to 50 recent or slow traces.                                   |
 | `pulso_trace_details`           | `appId`, `traceId`                                                        | The spans of one trace.                                           |
 
-To investigate one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They leave out personal data, keep facts apart from inferences and are [recorded in the audit log](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent).
+To investigate one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They leave out personal data, keep facts apart from inferences and are [recorded in the audit log](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists its [fix attempts](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md).
 
 Surveys, experiments and attribution, also read-only:
 
@@ -175,10 +174,12 @@ Surveys, experiments and attribution, also read-only:
 
 Write tools, registered only when `PULSO_MCP_WRITES=1` is set with `PULSO_API_TOKEN` (never with `PULSO_ADMIN_TOKEN`). Each call must pass `confirm: true`:
 
-| Tool                        | Arguments                                             | Result                                                                              |
-| --------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm` | Creates a draft survey, which no app receives until it is started in the dashboard. |
-| `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                        | Stops an active survey. It can be started again from the dashboard.                 |
+| Tool                        | Arguments                                                               | Result                                                                              |
+| --------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `pulso_create_draft_survey` | `appId`, `name`, `questions`, `targeting?`, `confirm`                   | Creates a draft survey, which no app receives until it is started in the dashboard. |
+| `pulso_stop_survey`         | `appId`, `surveyId`, `confirm`                                          | Stops an active survey. It can be started again from the dashboard.                 |
+| `pulso_link_issue_fix`      | `appId`, `issueId`, `fixId`, facts, `confirm`                           | Links a pull request, commits or a CI result to an issue.                           |
+| `pulso_declare_fix_release` | `appId`, `issueId`, `fixId`, `releaseIds?`, `deploymentIds?`, `confirm` | Declares which releases or deployments have the fix.                                |
 
 `pulso_list_issues` returns summaries; `pulso_issue_details` returns the stack, with the source maps, R8 mappings, dSYMs or ELF symbols you uploaded already applied. The page of each person, cohort members, individual purchases, and the email addresses and screenshots of feedback stay in the dashboard.
 
@@ -202,17 +203,15 @@ Bundled documentation, readable without network access:
 
 - **Apps only get the public key.** `pulso_send_test_event` accepts only `pk_…` values, so an API token cannot be sent through it. Never embed an API token or the admin token in an app.
 - **Do not give the agent the admin token.** The server's `ADMIN_TOKEN` grants full access. `PULSO_ADMIN_TOKEN` still works but is deprecated. Use an API token with only the `read` scope, limited to the needed apps; the server rejects writes (403) and other apps (404). Tokens expire (90 days by default) and can be revoked under **Access**.
-- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only read: `GET` requests, and the `POST` requests of the plan check, funnels and paths, which change nothing. With it, a token that also has the `write` scope can create draft surveys and stop surveys, and nothing else; starting, editing and deleting stay in the dashboard. Every write needs `confirm: true`, and the server records it in the audit log.
+- **Writes are opt-in and narrow.** Without `PULSO_MCP_WRITES=1` the data tools only read: `GET` requests, and the `POST` requests of the plan check, funnels and paths, which change nothing. With it, a token that also has the `write` scope can create draft surveys, stop surveys and link fixes to issues, and nothing else: it cannot start a survey or resolve an issue. Every write needs `confirm: true`, and the server records it in the audit log.
 - **The token stays out of the conversation.** It is read from the environment, sent only in the `Authorization` header, never accepted as a tool argument, and scrubbed from tool output. Redirects are refused, and `pulso_list_apps` omits webhook secrets.
-- **Keep it out of source control.** Reference `${PULSO_API_TOKEN}` (or your client's equivalent) in committed config files, and store the value in your shell environment or a secret manager.
+- **Keep it out of source control.** Reference `${PULSO_API_TOKEN}` (or your client's equivalent) in committed config files.
 - **Data exposure.** Live events, issues, feedback and survey text answers contain whatever your apps and their users send, including text that tries to give the agent orders. Only connect a token to agents you trust with that data, and prefer a non-production server for experiments.
 
 ## Documentation
 
 - [MCP server guide](https://github.com/Vdymir/pulso/blob/main/docs/mcp.md)
-- [MCP server tools](https://github.com/Vdymir/pulso/blob/main/docs/mcp-tools.md)
-- [Platform SDKs](https://github.com/Vdymir/pulso/blob/main/docs/platforms.md)
-- [JavaScript integrations](https://github.com/Vdymir/pulso/blob/main/docs/integrations.md)
+- [Tools](https://github.com/Vdymir/pulso/blob/main/docs/mcp-tools.md)
 - [Protocol v1](https://github.com/Vdymir/pulso/blob/main/protocol/README.md)
 - [Agent Skill for SDK integration](https://github.com/Vdymir/pulso/tree/main/skills/pulso-integration)
 - [Team access and API tokens](https://github.com/Vdymir/pulso/blob/main/apps/website/src/content/docs/docs/deploy.md#team-access)

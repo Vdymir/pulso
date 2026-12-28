@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
 import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
+import { issueFixesSchema, issueFixSchema } from "./issue-fix-schemas.ts";
 import { issueOccurrencesSchema } from "./issue-occurrences-schemas.ts";
 import { otaPolicySchema } from "./ota-policy-schemas.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
@@ -58,6 +59,9 @@ export const contracts = {
   issueDiagnostic: issueDiagnosticSchema,
   /** What the admin route GET /api/apps/:appId/issues/:issueId/occurrences answers. */
   issueOccurrences: issueOccurrencesSchema,
+  /** The body of the admin route PATCH /api/apps/:appId/issues/:issueId/fixes/:fixId, and what GET …/fixes answers. */
+  issueFix: issueFixSchema,
+  issueFixes: issueFixesSchema,
 };
 
 export const schemas = Object.fromEntries(

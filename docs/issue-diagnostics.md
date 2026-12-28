@@ -54,12 +54,12 @@ A failed request right before the error is a clue, not the cause. The agent only
 
 ## What it has
 
-| Part           | Contents                                                                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `facts`        | What was recorded about the latest occurrence: stack, previous steps, device, release, requests and traces. Also the impact and history of the whole issue                          |
-| `inferences`   | What Pulso deduces and may be wrong, such as the frame that looks guilty. Each one says what it is based on and why to doubt it                                                     |
-| `reproduction` | Whether somebody made the error happen again. For now it always says no: [`pulso reproduce`](issue-reproduction.md) keeps its result on your machine, and Pulso does not receive it |
-| `handling`     | What was left out or cut, and when to delete the file                                                                                                                               |
+| Part           | Contents                                                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facts`        | What was recorded about the latest occurrence: stack, previous steps, device, release, requests and traces. Also the impact and history of the whole issue                                                |
+| `inferences`   | What Pulso deduces and may be wrong, such as the frame that looks guilty. Each one says what it is based on and why to doubt it                                                                           |
+| `reproduction` | Whether somebody made the error happen again. For now it always says no: the result of [`pulso reproduce`](issue-reproduction.md) can be linked to the issue as a [fix attempt](issue-fixes.md), not here |
+| `handling`     | What was left out or cut, and when to delete the file                                                                                                                                                     |
 
 Requests and traces come from the same person and session, in the 5 minutes before the error. Being there does not make them its cause.
 

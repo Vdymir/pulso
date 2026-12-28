@@ -1,6 +1,6 @@
 # Regression test for an issue
 
-English · [Español](issue-regression.es.md) · [Reproduce an issue](issue-reproduction.md) · [Code of an issue](issue-checkout.md)
+English · [Español](issue-regression.es.md) · [Reproduce an issue](issue-reproduction.md) · [Code of an issue](issue-checkout.md) · [Link the fix](issue-fixes.md)
 
 `pulso regression` turns a [confirmed reproduction](issue-reproduction.md) of an Expo app into a test for [E2E](https://e2e.com/), and checks that this test **fails without the fix and passes with it**. You install E2E and run the test: the command only **writes and reads files**, and needs no server.
 
@@ -129,7 +129,7 @@ Skipped, flaky, retried, interrupted or partial runs, those with a model and tho
 
 Its texts are cut and cleaned as in a [reproduction](issue-reproduction.md#before-you-share-it), but **read it before you share it**. The test has texts of your app too, so read it before you commit it. The screenshots, screens and traces of E2E stay in `before` and `after`: they are not cleaned, and the `.gitignore` of the folder leaves them out.
 
-To keep the test, copy the folder to your repository, without `node_modules`. [`examples/issue-regression`](../examples/issue-regression) has one for the sample app.
+To keep the test, copy the folder to your repository, without `node_modules`. [`examples/issue-regression`](../examples/issue-regression) has one for the sample app. To see the result on the page of the issue, [link it with its pull request](issue-fixes.md).
 
 ## Limits
 

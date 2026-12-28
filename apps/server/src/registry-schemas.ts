@@ -4,14 +4,19 @@ import { IDENTIFIER } from "./execution-context.ts";
 import { runtimeVersionSchema, updateIdSchema } from "./ota-schemas.ts";
 
 /** The same values that events may carry in `ctx`, so a registered one can always be matched. */
-const identifier = z.string().trim().min(1).max(80).regex(IDENTIFIER, "Square brackets and control characters are not allowed");
+export const identifier = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(IDENTIFIER, "Square brackets and control characters are not allowed");
 
-const commitSchema = z
+export const commitSchema = z
   .string()
   .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, "Expected a full commit SHA in lowercase hex (40 or 64 characters)");
 const artifactIdSchema = z.string().regex(/^[0-9a-f]{64}$/, "Expected a SHA-256 in lowercase hex (64 characters)");
 /** Without user, query or fragment, so it can never hold a credential. */
-const repositorySchema = z
+export const repositorySchema = z
   .string()
   .max(300)
   .regex(/^https:\/\/[^\s@?#]+$/, "Expected an https URL without user, query or fragment");

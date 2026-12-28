@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { checkCheckout, checkout, checkoutUsage, isLocalCheckout } from "./checkout.js";
+import { checkFix, fix, fixUsage, isLocalFix } from "./fix.js";
 import { init } from "./init.js";
 import { checkOta, isLocalOta, ota, otaUsage } from "./ota.js";
 import { checkRegression, regression, regressionUsage } from "./regression.js";
@@ -70,6 +71,15 @@ const OPTIONS = {
   before: { type: "string" },
   after: { type: "string" },
   fixed: { type: "string" },
+  id: { type: "string" },
+  reproduction: { type: "string" },
+  regression: { type: "string" },
+  pr: { type: "string" },
+  "affected-commit": { type: "string" },
+  ci: { type: "string" },
+  "ci-commit": { type: "string" },
+  "ci-url": { type: "string" },
+  replace: { type: "boolean" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -120,6 +130,7 @@ const USAGE = {
   checkout: checkoutUsage(tr),
   reproduce: reproduceUsage(tr),
   regression: regressionUsage(tr),
+  fix: fixUsage(tr),
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -195,9 +206,11 @@ try {
   if (command === "checkout") checkCheckout(positionals, values, tr);
   if (command === "reproduce") checkReproduce(positionals, values, tr);
   if (command === "regression") checkRegression(positionals, values, tr);
+  if (command === "fix") checkFix(positionals, values, tr);
   const isLocal =
     command === "reproduce" ||
     command === "regression" ||
+    (command === "fix" && isLocalFix(positionals, values)) ||
     (command === "ota" && isLocalOta(positionals)) ||
     (command === "checkout" && isLocalCheckout(positionals));
   const endpoint = isLocal ? null : await readEndpoint();
@@ -250,6 +263,8 @@ try {
     await reproduce({ positionals, values, tr });
   } else if (command === "regression") {
     await regression({ positionals, values, tr });
+  } else if (command === "fix") {
+    await fix({ positionals, values, endpoint, tr });
   } else if (UPLOADS.includes(positionals[0])) {
     const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.
