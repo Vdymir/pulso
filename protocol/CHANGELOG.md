@@ -1,5 +1,11 @@
 # Protocol changelog
 
+## 1.7.0
+
+Added three optional `ctx` fields to every event, `releaseId`, `deploymentId` and `environment`, and defined what they and the existing build and OTA fields mean ([deployment-context.md](deployment-context.md)). A missing value is unknown and is never derived from another field. The document also maps commits, artifacts, services and traces, which clients do not send in `ctx`. Older servers ignore the new fields, so clients can send them unconditionally.
+
+Servers now also store `buildNumber`, `runtimeVersion`, `updateId` and `channel` with events, sessions, errors and performance. Clients already sent them, but most were not kept.
+
 ## 1.6.0
 
 Added over-the-air updates for Expo apps with the Expo Updates v1 protocol ([ota.md](ota.md)): `GET /v1/updates/:appId`, its immutable assets and the admin routes that publish signed manifests. New schemas: `otaManifest.json` and `otaPublish.json`. Off by default for every app. API tokens for publishing have their own permission, `ota`, limited to chosen apps. No SDK change: the client is the stock `expo-updates` library.

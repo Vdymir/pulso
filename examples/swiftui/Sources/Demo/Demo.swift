@@ -1,7 +1,9 @@
 import SwiftUI
 import Pulso
 @main struct Demo: App {
-  let client = try! Pulso(publicKey: "pk_demo", endpoint: URL(string:"https://example.invalid")!)
+  let client = try! Pulso(
+    publicKey: "pk_demo", endpoint: URL(string:"https://example.invalid")!,
+    deployment: PulsoDeployment(releaseId: "demo-1.0.0", environment: "development"))
   @Environment(\.scenePhase) var phase
   @State var survey: PulsoSurvey?
   var body: some Scene {

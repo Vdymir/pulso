@@ -83,6 +83,8 @@ useEffect(() => pulso.screen(pathname), [pathname]);
 pulso.markAppReady();
 ```
 
+Añade `deployment` para registrar la [versión lógica, el despliegue y el entorno](deployment-context.es.md) de cada evento. En Expo, no escribas el entorno en el JavaScript de una actualización que promueves entre canales.
+
 Los crashes de JS (`ErrorUtils`) y las promesas rechazadas en Hermes se capturan solos. Un crash
 fatal intenta persistirse de inmediato. AsyncStorage puede perder la escritura si el proceso termina antes de completarla. Usa un adaptador síncrono como MMKV para reducir ese riesgo.
 

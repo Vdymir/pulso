@@ -17,6 +17,7 @@ async function reference() {
     refreshIntervalMs: 0,
     debug: true,
     launch: { processAgeMs: 1500 },
+    deployment: { releaseId: " checkout-2.1.0 ", deploymentId: "deploy-7", environment: "preview" },
     fetch: async (url, init) => {
       if (new URL(url).pathname === "/v1/flags") return Response.json({ flags: { test: "A" }, etag: "v1" });
       const batch = JSON.parse(init.body);
@@ -85,6 +86,12 @@ function check(raw) {
   assert.equal(crash.handled, false);
   assert.equal(crash.tags.source, "native");
   for (const key of ["anonymousId", "sessionId", "userId"]) assert.equal(crash[key], undefined);
+  // The crash comes from an earlier process, whose deployment is unknown. Everything else has the current one.
+  for (const { ctx, id } of events) {
+    const { releaseId, deploymentId, environment } = ctx;
+    const expected = id === crash.id ? [undefined, undefined, undefined] : ["checkout-2.1.0", "deploy-7", "preview"];
+    assert.deepEqual([releaseId, deploymentId, environment], expected, sdk.name + " deployment context");
+  }
   const error = events.find((e) => e.kind === "error" && !e.fatal);
   assert.equal(error.message, "oops");
   assert.ok(error.breadcrumbs.some((c) => c.category === "ui" && c.message === "tap"));

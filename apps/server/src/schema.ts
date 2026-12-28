@@ -1,4 +1,5 @@
 // The database schema. openDb (db.ts) runs it on every start, so each statement must be safe to repeat.
+import { CONTEXT_COLUMNS, CONTEXT_TABLES } from "./execution-context.ts";
 
 export const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -153,8 +154,7 @@ CREATE TABLE IF NOT EXISTS perf (
   trace_id TEXT,
   span_id TEXT,
   parent_span_id TEXT,
-  status TEXT,
-  update_id TEXT
+  status TEXT
 );
 CREATE INDEX IF NOT EXISTS perf_app_name_ts ON perf(app_id, name, ts);
 
@@ -531,7 +531,7 @@ export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["perf", "span_id", "TEXT"],
   ["perf", "parent_span_id", "TEXT"],
   ["perf", "status", "TEXT"],
-  ["perf", "update_id", "TEXT"],
+  ...CONTEXT_TABLES.flatMap((table) => CONTEXT_COLUMNS.map((column): [string, string, string] => [table, column, "TEXT"])),
   ["alert_rules", "metric", "TEXT"],
   ["alert_rules", "event_name", "TEXT"],
   ["alert_rules", "condition", "TEXT"],

@@ -68,6 +68,8 @@ export const pulso = createPulso({
 });
 ```
 
+Add `deployment` to record the [release, deployment and environment](deployment-context.md) of each event. In Expo, don't write the environment into the JavaScript of an update that you promote between channels.
+
 Call `pulso.screen("Home")` on navigation and `pulso.markAppReady()` when the first useful screen is ready. Use template routes to avoid including personal information.
 
 Pulso captures unhandled JavaScript errors through ErrorUtils and supports unhandled promise rejections in Hermes. AsyncStorage may lose a pending write if the process exits immediately. A synchronous adapter such as `mmkvStorage(store)` reduces that risk.

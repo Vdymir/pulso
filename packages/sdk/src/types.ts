@@ -1,4 +1,6 @@
 import type { Campaign } from "./campaign.js";
+import type { Deployment, EventContext } from "./deployment.js";
+export type { Deployment, EventContext };
 
 // ───────────────────────── Flags ─────────────────────────
 
@@ -80,15 +82,6 @@ export interface Breadcrumb {
   category: string;
   message: string;
   data?: Props;
-}
-
-export interface EventContext {
-  appVersion?: string;
-  platform?: string;
-  buildNumber?: string;
-  updateId?: string;
-  runtimeVersion?: string;
-  channel?: string;
 }
 
 interface BaseEvent {
@@ -215,6 +208,8 @@ export interface PulsoOptions<F extends Flags = RegisteredFlags> {
   /** Set to false to disable the client in tests or local builds. */
   enabled?: boolean;
   app?: AppInfo;
+  /** The release, deployment and environment of this copy of the app. */
+  deployment?: Deployment | null;
   user?: { id?: string | null };
   /** Device model and OS. Avoid personal data. */
   device?: Props;

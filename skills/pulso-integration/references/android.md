@@ -51,10 +51,14 @@ Register `android:name=".App"` on `<application>`. Constructor:
 `Pulso(publicKey: String, endpoint: String, directory: File? = null, platform: String = "android",
 version: String? = null, debug: Boolean = false, excludeScreens: Set<String> = emptySet(),
 eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JSONObject) -> Boolean = { true }, buildNumber: String? = null,
-modules: Set<PulsoModule> = all, send: Sender = ::postJson)`.
+modules: Set<PulsoModule> = all, deployment: PulsoDeployment = PulsoDeployment(), send: Sender = ::postJson)`.
 It throws `IllegalArgumentException` unless the key starts with `pk_` and the endpoint is https
 (http only for `localhost`, `127.0.0.1`, `10.0.2.2`). Without `directory` nothing is persisted.
 `BuildConfig` requires `buildFeatures { buildConfig = true }`; otherwise pass the version string.
+
+To record the release and environment of each event, pass
+`deployment = PulsoDeployment(releaseId = "checkout-2.4.0", environment = "production")`.
+Leave out what the app cannot know, such as the `deploymentId` of a store binary. Never guess it.
 
 For an app that only wants part of Pulso, pass `modules`, for example `modules = setOf(PulsoModule.ERRORS)`:
 the rest records and requests nothing. Values: `ERRORS`, `ANALYTICS`, `PERFORMANCE`, `FLAGS`, `FEEDBACK` and

@@ -9,6 +9,8 @@ final class ClientTests: XCTestCase {
     let endpoint = URL(string: "https://example.invalid")!
     let client = try Pulso(
       publicKey: "pk_demo", endpoint: endpoint, suite: suite, debug: true,
+      deployment: PulsoDeployment(
+        releaseId: " checkout-2.1.0 ", deploymentId: "deploy-7", environment: "preview"),
       transport: {
         request in
         if request.url!.path == "/v1/flags" { return Data(#"{"flags":{"test":"A"}}"#.utf8) }

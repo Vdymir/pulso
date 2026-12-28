@@ -26,6 +26,7 @@ class Pulso(
     internal val buildNumber: String? = null,
     /** The parts of Pulso the app uses. All of them by default. */
     modules: Set<PulsoModule> = PulsoModule.entries.toSet(),
+    internal val deployment: PulsoDeployment = PulsoDeployment(),
     internal val post: (String, String) -> String,
 ) {
     constructor(
@@ -214,11 +215,7 @@ class Pulso(
                 user?.let { put("userId", it) }
                 if (kind == "error") put("breadcrumbs", JsonArray(crumbs.toList()))
             }
-            putJsonObject("ctx") {
-                put("platform", platform)
-                appVersion?.let { put("appVersion", it) }
-                buildNumber?.let { put("buildNumber", it) }
-            }
+            put("ctx", context())
             fields.forEach { (key, value) -> put(key, value) }
         }
         if (!runCatching { beforeSend(raw) }.getOrDefault(false)) return

@@ -14,7 +14,7 @@ pulso.track("demo_tap")
 while (pulso.pending > 0 && pulso.flush()) { /* drain acknowledged batches */ }
 ```
 
-The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. The shared client covers tracking, screens, identity, consent, flags, experiments, feedback, surveys, performance, errors and RevenueCat identity. An app that only needs some of that passes them, for example `modules = setOf(PulsoModule.ERRORS)`. See [Modules](../../docs/modules.md#install-only-what-you-use).
+The host schedules flushing and retries. The queue holds the latest 1,000 events. Calling setConsent(false) erases queued events and identity. The shared client covers tracking, screens, identity, consent, flags, experiments, feedback, surveys, performance, errors and RevenueCat identity. An app that only needs some of that passes them, for example `modules = setOf(PulsoModule.ERRORS)`. See [Modules](../../docs/modules.md#install-only-what-you-use). Pass `deployment = PulsoDeployment(releaseId = "checkout-2.4.0")` to record the [release and deployment](../../docs/deployment-context.md) of each event.
 
 ## Surveys
 

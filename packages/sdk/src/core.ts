@@ -1,5 +1,6 @@
 // What every feature of the client shares: the configuration, the app context, identity and consent, the event queue and
 // the sessions. `compose.ts` creates one core and passes it to each module.
+import { deploymentContext } from "./deployment.js";
 import { createBreadcrumbs } from "./errors.js";
 import { redact } from "./privacy.js";
 import { PersistentQueue } from "./queue.js";
@@ -79,7 +80,7 @@ export const createCore = (options: PulsoOptions<Flags>, sdk: Record<string, str
 
   // ───────── Context ─────────
   const app = options.app ?? {};
-  const ctx: EventContext = {};
+  const ctx: EventContext = deploymentContext(options.deployment);
   const platform = clipOptional(app.platform, LIMITS.context) ?? detectPlatform();
   ctx.platform = platform;
   const ctxFields = {

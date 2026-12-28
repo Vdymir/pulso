@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 part 'src/campaign.dart';
 part 'src/commerce.dart';
 part 'src/delivery.dart';
+part 'src/deployment.dart';
 part 'src/errors.dart';
 part 'src/feedback.dart';
 part 'src/app_start.dart';
@@ -43,6 +44,7 @@ class Pulso with WidgetsBindingObserver {
 
   /// The build number (CFBundleVersion or versionCode) sent with every event.
   final String? buildNumber;
+  final PulsoDeployment deployment;
   final String platform = kIsWeb ? 'web' : defaultTargetPlatform.name;
   late String _anonymous;
   String? _user;
@@ -71,6 +73,7 @@ class Pulso with WidgetsBindingObserver {
       required String endpoint,
       String? appVersion,
       String? buildNumber,
+      PulsoDeployment deployment = const PulsoDeployment(),
       http.Client? client,
       bool? consent,
       bool debug = false,
@@ -93,6 +96,7 @@ class Pulso with WidgetsBindingObserver {
     final p = Pulso._(publicKey, endpoint.replaceFirst(RegExp(r'/+$'), ''),
         appVersion, client ?? http.Client(), prefs,
         buildNumber: buildNumber,
+        deployment: deployment,
         modules: modules ?? PulsoModule.values.toSet());
     p._debug = debug;
     p._excluded = excludeScreens;
@@ -113,7 +117,9 @@ class Pulso with WidgetsBindingObserver {
 
   Pulso._(this.publicKey, this.endpoint, this.appVersion, this._http,
       this._storage,
-      {this.buildNumber, required Set<PulsoModule> modules})
+      {this.buildNumber,
+      required this.deployment,
+      required Set<PulsoModule> modules})
       : _access = _Access(modules) {
     _launch = _readLaunch();
     _preexisting = _storage.containsKey('$_key.anon');
@@ -202,12 +208,6 @@ class Pulso with WidgetsBindingObserver {
     }
     if (!_closed) _changes.add(null);
   }
-
-  Data get _context => {
-        'platform': platform,
-        if (appVersion != null) 'appVersion': appVersion,
-        if (buildNumber != null) 'buildNumber': buildNumber
-      };
 
   // The pause a `Retry-After` asked for, in memory only and measured with a monotonic clock.
   Duration _pausedUntil = Duration.zero;

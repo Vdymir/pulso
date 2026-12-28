@@ -54,6 +54,18 @@
             "channel": {
               "type": "string",
               "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
+              "type": "string",
+              "maxLength": 80
             }
           }
         },
@@ -132,6 +144,18 @@
               "maxLength": 80
             },
             "channel": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
               "type": "string",
               "maxLength": 80
             }
@@ -214,6 +238,18 @@
             "channel": {
               "type": "string",
               "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
+              "type": "string",
+              "maxLength": 80
             }
           }
         },
@@ -279,6 +315,18 @@
               "maxLength": 80
             },
             "channel": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
               "type": "string",
               "maxLength": 80
             }
@@ -351,6 +399,18 @@
               "maxLength": 80
             },
             "channel": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
               "type": "string",
               "maxLength": 80
             }
@@ -470,6 +530,18 @@
               "maxLength": 80
             },
             "channel": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
               "type": "string",
               "maxLength": 80
             }
@@ -613,6 +685,18 @@
             "channel": {
               "type": "string",
               "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
+              "type": "string",
+              "maxLength": 80
             }
           }
         },
@@ -685,6 +769,18 @@
               "maxLength": 80
             },
             "channel": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "releaseId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "deploymentId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "environment": {
               "type": "string",
               "maxLength": 80
             }

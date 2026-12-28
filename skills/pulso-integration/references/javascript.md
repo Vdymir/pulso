@@ -43,6 +43,13 @@ returns a disabled client (no requests, flags return local defaults) — useful 
 errors are captured by default (`captureUnhandled` defaults to on). For separate environments register one Pulso app per
 environment and use `forEnvironment(env, { dev: "pk_demo", staging: "pk_demo", prod: "pk_demo" }, { endpoint })`.
 
+## Release, deployment and environment
+
+Every client takes `deployment: { releaseId, deploymentId, environment }`, all optional. Pass values from CI, leave out
+what the app cannot know and never guess. Do not send the commit. In Expo, an update can be promoted between channels
+as the same export, so do not write `environment` into the JavaScript: use `Updates.channel` when channels are named
+after environments, and leave `deploymentId` out because `updateId` already names the update.
+
 ## Only some modules
 
 Ask what the app wants to track. If it is not everything, install only that. `pulso.track` and the

@@ -12,6 +12,10 @@ Future<void> main() async {
     // This release's version and build (Flutter's default 1.0.0+1 here).
     appVersion: '1.0.0',
     buildNumber: '1',
+    deployment: const PulsoDeployment(
+      releaseId: 'demo-1.0.0',
+      environment: 'development',
+    ),
     captureUnhandled: true,
   );
   // Crashes and ANRs (Android), crashes and hangs (iOS) of earlier runs.

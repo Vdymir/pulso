@@ -67,6 +67,9 @@ export interface IssueDetail {
     user_key: string | null;
     platform: string | null;
     app_version: string | null;
+    release_id?: string | null;
+    deployment_id?: string | null;
+    environment?: string | null;
     session_id: string | null;
     tags: Record<string, string> | null;
     extra: Record<string, unknown> | null;

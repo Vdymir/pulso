@@ -10,7 +10,7 @@ class PulsoTest {
     fun parity() {
         val dir = Files.createTempDirectory("pulso").toFile()
         fun create(offline: Boolean) =
-            Pulso("pk_demo", "https://example.invalid", dir, debug = true) { url, body ->
+            Pulso("pk_demo", "https://example.invalid", dir, debug = true, deployment = PARITY_DEPLOYMENT) { url, body ->
                 when (url.path) {
                     "/v1/flags" -> """{"flags":{"test":"A"}}"""
                     "/v1/feedback" -> if (offline) error("offline") else body

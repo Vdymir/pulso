@@ -49,7 +49,11 @@ Full signature: `Pulso(endpoint: String, publicKey: String, platform: String, re
 persist: (String?) -> Unit = {}, debug: Boolean = false, excludeScreens: Set<String> = emptySet(),
 eventSampleRates: Map<String, Double> = emptyMap(), beforeSend: (JsonObject) -> Boolean = { true },
 appVersion: String? = null, buildNumber: String? = null, modules: Set<PulsoModule> = all,
-post: (String, String) -> String)`.
+deployment: PulsoDeployment = PulsoDeployment(), post: (String, String) -> String)`.
+
+To record the release and environment of each event, pass
+`deployment = PulsoDeployment(releaseId = "checkout-2.4.0", environment = "production")`.
+Leave out what the app cannot know, such as the `deploymentId` of a store binary. Never guess it.
 
 For an app that only wants part of Pulso, pass `modules`, for example `modules = setOf(PulsoModule.ERRORS)`:
 the rest records and requests nothing. Values: `ERRORS`, `ANALYTICS`, `PERFORMANCE`, `FLAGS`, `FEEDBACK` and

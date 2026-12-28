@@ -21,6 +21,14 @@ const sources = {
       "Configura el SDK de JavaScript de Pulso para React, React Native, Expo y Node.js. Consulta la API, el consentimiento y el muestreo.",
     ],
   },
+  "deployment-context": {
+    files: ["docs/deployment-context.md", "docs/deployment-context.es.md"],
+    titles: ["Track app releases and environments", "Versiones, despliegues y entornos de tu app"],
+    descriptions: [
+      "Record the release, deployment and environment of every event, error and performance sample in web, iOS, Android, Flutter and Expo.",
+      "Registra la versión, el despliegue y el entorno de cada evento, error y muestra de rendimiento en web, iOS, Android, Flutter y Expo.",
+    ],
+  },
   ota: {
     files: ["docs/ota.md", "docs/ota.es.md"],
     titles: ["Self-hosted OTA updates for Expo apps", "Actualizaciones OTA para Expo en tu servidor"],

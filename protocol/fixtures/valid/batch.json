@@ -6,7 +6,15 @@
       "name": "purchase_completed",
       "props": { "product": "premium", "price": 9.99 },
       "id": "ev1",
-      "ts": 1700000000000
+      "ts": 1700000000000,
+      "ctx": {
+        "platform": "ios",
+        "appVersion": "2.1.0",
+        "buildNumber": "42",
+        "releaseId": "checkout-2.1.0",
+        "deploymentId": "deploy-7",
+        "environment": "production"
+      }
     },
     { "kind": "screen", "name": "Home", "id": "ev2", "ts": 1700000000001 },
     { "kind": "session_start", "id": "ev3", "ts": 1700000000002 },

@@ -38,6 +38,10 @@ Clients must avoid false values:
 - **Background launches.** When the system starts the app for a push, a job or a location change, send no `app.start`, even if the person opens the app later. On iOS the task role tells it; on Android, the process importance when the client is created. `UIApplication.applicationState` does not help: it is `background` during a normal launch with scenes.
 - **Three minutes at most.** Send nothing when a `process` or `sdk_init` value is higher or is not a finite number.
 
+## Execution and deployment context
+
+The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means.
+
 ## Reserved property diagnostics
 
 The dashboard endpoint `GET /api/apps/:appId/sdk-health` includes `dropped_props` per SDK version and platform. It counts top-level properties removed by the autocapture and campaign filters on valid track events, including retries. A trimmed or shortened value still counts as retained. The counter starts at zero on upgrade and stores neither keys nor values. The client ingest response remains unchanged.

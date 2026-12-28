@@ -14,6 +14,8 @@ Todos los clientes usan el [Protocolo v1](../protocol/README.md). Empieza con un
 
 Los clientes de Kotlin, Flutter y Kotlin Multiplatform se integran desde el código fuente. Consulta los [ejemplos](../examples/README.md) para ver la inicialización y las llamadas del ciclo de vida. Swift, Android, Flutter y Kotlin Multiplatform tienen las mismas funciones que JavaScript: sesiones, identidad, consentimiento granular, filtrado, normalización de rutas, muestreo, flags y experimentos con valores forzados para depurar, un inspector de eventos, breadcrumbs y errores, spans de rendimiento, comentarios sin conexión, encuestas headless, identidad de RevenueCat, cambios de suscripción y envoltorios de compra. Envía los ingresos con el webhook del servidor. El panel visual de depuración de JavaScript solo existe en web y React Native; los demás clientes dan los mismos datos con inspect. Obtén el consentimiento necesario antes de iniciar el seguimiento. Usa reset al cerrar sesión. Evita las propiedades sensibles.
 
+Pasa `deployment` a cualquier cliente para registrar la [versión lógica, el despliegue y el entorno](deployment-context.es.md) de cada evento.
+
 Una app que solo necesita una parte de Pulso, como los errores, pasa [`modules`](modules.es.md#instala-solo-lo-que-usas) al crear el cliente.
 
 ## Reintentos y límites de peticiones

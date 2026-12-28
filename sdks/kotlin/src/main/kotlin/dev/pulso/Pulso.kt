@@ -34,6 +34,7 @@ class Pulso(
     internal val buildNumber: String? = null,
     /** The parts of Pulso the app uses. All of them by default. */
     modules: Set<PulsoModule> = PulsoModule.entries.toSet(),
+    internal val deployment: PulsoDeployment = PulsoDeployment(),
     internal val send: Sender = ::postJson,
 ) : AutoCloseable {
     constructor(
@@ -138,9 +139,6 @@ class Pulso(
         recordSavedCrash()
         worker.scheduleWithFixedDelay({ drain() }, 5, 15, TimeUnit.SECONDS)
     }
-
-    internal fun context() =
-        JSONObject().put("platform", platform).put("appVersion", version).put("buildNumber", buildNumber)
 
     internal fun record(kind: String, fields: JSONObject, native: Boolean = false) {
         if (!access.allows(kind)) return

@@ -5,6 +5,7 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { type DB, parse, snapshot } from "./db.ts";
+import { CONTEXT_SQL } from "./execution-context.ts";
 import { userKeys } from "./erase.ts";
 import { nowMillis, DAY } from "./util.ts";
 
@@ -282,25 +283,25 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
           null,
         anonymousIds: rows("SELECT anonymous_id, updated_at FROM identities WHERE app_id = ? AND user_id = ?", appId, userId),
         sessions: rows(
-          `SELECT id, user_id, anonymous_id, platform, app_version, started_at, last_seen, duration_ms, events, crashed
+          `SELECT id, user_id, anonymous_id, platform, app_version, started_at, last_seen, duration_ms, events, crashed, ${CONTEXT_SQL}
            FROM sessions WHERE app_id = ? AND user_key IN (${marks}) ORDER BY started_at`,
           appId,
           ...keys,
         ),
         events: rows(
-          `SELECT id, kind, name, ts, session_id, user_id, anonymous_id, platform, app_version, props
+          `SELECT id, kind, name, ts, session_id, user_id, anonymous_id, platform, app_version, props, ${CONTEXT_SQL}
            FROM events WHERE app_id = ? AND user_key IN (${marks}) ORDER BY ts`,
           appId,
           ...keys,
         ),
         errors: rows(
-          `SELECT id, issue_id, ts, type, message, stack, fatal, handled, session_id, platform, app_version, tags, extra, breadcrumbs, device
+          `SELECT id, issue_id, ts, type, message, stack, fatal, handled, session_id, platform, app_version, tags, extra, breadcrumbs, device, ${CONTEXT_SQL}
            FROM errors WHERE app_id = ? AND user_key IN (${marks}) ORDER BY ts`,
           appId,
           ...keys,
         ),
         performance: rows(
-          `SELECT id, ts, name, value, unit, session_id, platform, app_version, update_id, attrs
+          `SELECT id, ts, name, value, unit, session_id, platform, app_version, attrs, ${CONTEXT_SQL}
            FROM perf WHERE app_id = ? AND user_key IN (${marks}) ORDER BY ts`,
           appId,
           ...keys,

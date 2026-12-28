@@ -15,6 +15,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     Future<Pulso> create(bool offline) => Pulso.create(
         publicKey: 'pk_demo',
+        deployment: const PulsoDeployment(
+            releaseId: ' checkout-2.1.0 ',
+            deploymentId: 'deploy-7',
+            environment: 'preview'),
         debug: true,
         endpoint: 'https://example.invalid',
         client: MockClient((request) async {

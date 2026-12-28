@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.pulso.Pulso
 import dev.pulso.PulsoCampaign
+import dev.pulso.PulsoDeployment
 import dev.pulso.PulsoSurvey
 import dev.pulso.collectNativeCrashes
 import dev.pulso.compose.PulsoSurveyDialog
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
             filesDir,
             version = BuildConfig.VERSION_NAME,
             buildNumber = BuildConfig.VERSION_CODE.toString(),
+            deployment = PulsoDeployment(releaseId = "demo-1.0.0", environment = "development"),
         )
     }
     private var uninstall: () -> Unit = {}

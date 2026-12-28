@@ -34,6 +34,7 @@ public actor Pulso {
   var appLaunch = AppLaunch.current()
   private var observers: [UUID: @Sendable () -> Void] = [:]
   let debug: Bool, excludeScreens: Set<String>, eventSampleRates: [String: Double]
+  private let deployment: PulsoDeployment
   private let beforeSend: @Sendable (Properties) throws -> Bool
   private var exposures: [String: String] = [:]
   var propagationTargets: Set<String> = []
@@ -54,6 +55,7 @@ public actor Pulso {
     publicKey: String, endpoint: URL, platform: String = Pulso.system, suite: String? = nil,
     debug: Bool = false, excludeScreens: Set<String> = [], eventSampleRates: [String: Double] = [:],
     modules: Set<PulsoModule> = Set(PulsoModule.allCases),
+    deployment: PulsoDeployment = PulsoDeployment(),
     beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
     transport: Transport? = nil
   ) throws {
@@ -65,6 +67,7 @@ public actor Pulso {
     self.excludeScreens = excludeScreens
     self.eventSampleRates = eventSampleRates
     self.beforeSend = beforeSend
+    self.deployment = deployment
     key = publicKey
     self.endpoint = endpoint
     self.platform = platform
@@ -126,7 +129,8 @@ public actor Pulso {
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
   }
   private var context: Properties {
-    var c: Properties = ["platform": platform]
+    var c = deployment.context
+    c["platform"] = platform
     c["appVersion"] = appVersion
     c["buildNumber"] = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
     return c

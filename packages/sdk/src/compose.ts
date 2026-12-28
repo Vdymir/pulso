@@ -60,6 +60,7 @@ export type ClientOptions = Pick<
   | "endpoint"
   | "enabled"
   | "app"
+  | "deployment"
   | "user"
   | "device"
   | "storage"

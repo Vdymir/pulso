@@ -15,6 +15,7 @@ class DeliveryTest {
                 state,
                 { state = it },
                 debug = true,
+                deployment = PARITY_DEPLOYMENT,
             ) { url, body ->
                 when {
                     "/flags?" in url -> """{"flags":{"test":"A"}}"""

@@ -35,9 +35,13 @@ let pulso = try Pulso(
 
 Full signature: `init(publicKey: String, endpoint: URL, platform: String = Pulso.system,
 suite: String? = nil, debug: Bool = false, excludeScreens: Set<String> = [],
-eventSampleRates: [String: Double] = [:], modules: Set<PulsoModule> = all, beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
+eventSampleRates: [String: Double] = [:], modules: Set<PulsoModule> = all, deployment: PulsoDeployment = PulsoDeployment(), beforeSend: @escaping @Sendable (Properties) throws -> Bool = { _ in true },
 transport: Transport? = nil) throws`. State (anonymous ID, queue, consent) persists in
 `UserDefaults` (`suite` selects an app-group suite). App version comes from `CFBundleShortVersionString`.
+
+To record the release and environment of each event, pass
+`deployment: PulsoDeployment(releaseId: "checkout-2.4.0", environment: "production")`.
+Leave out what the app cannot know, such as the `deploymentId` of a store binary. Never guess it.
 
 For an app that only wants part of Pulso, pass `modules`, for example `modules: [.errors]`: the rest
 records and requests nothing. Cases: `.errors`, `.analytics`, `.performance`, `.flags`, `.feedback` and

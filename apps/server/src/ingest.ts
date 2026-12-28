@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type DB, json, parse, tx } from "./db.ts";
 import { CAMPAIGN_EVENT, sanitizeCampaign } from "./attribution.ts";
 import { isAutocaptureEvent, sanitizeAutocapture } from "./autocapture.ts";
+import { CONTEXT_MARKS, CONTEXT_SQL, contextSchema, contextValues } from "./execution-context.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import { nowMillis, DAY, shortId } from "./util.ts";
 
@@ -11,24 +12,13 @@ const id = z.string().min(1).max(100);
 const str = (max: number) => z.string().max(max);
 const record = z.record(z.string(), z.unknown());
 
-const ctxSchema = z
-  .object({
-    appVersion: str(80),
-    platform: str(80),
-    buildNumber: str(80),
-    updateId: str(80),
-    runtimeVersion: str(80),
-    channel: str(80),
-  })
-  .partial();
-
 const base = {
   id,
   ts: z.number().int().positive(),
   sessionId: id.optional(),
   userId: str(200).optional(),
   anonymousId: id.optional(),
-  ctx: ctxSchema.optional(),
+  ctx: contextSchema.optional(),
 };
 
 /** W3C trace context identifiers: lowercase hex, never all zeros. */
@@ -155,12 +145,12 @@ export const createIngest = (
          last_seen = MAX(users.last_seen, excluded.last_seen)`,
     ),
     insertEvent: db.prepare(
-      `INSERT OR IGNORE INTO events (id, app_id, kind, name, ts, received_at, session_id, user_key, user_id, anonymous_id, platform, app_version, props)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO events (id, app_id, kind, name, ts, received_at, session_id, user_key, user_id, anonymous_id, platform, app_version, props, ${CONTEXT_SQL})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS})`,
     ),
     touchSession: db.prepare(
-      `INSERT INTO sessions (app_id, id, user_key, user_id, anonymous_id, platform, app_version, started_at, last_seen, events)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      `INSERT INTO sessions (app_id, id, user_key, user_id, anonymous_id, platform, app_version, started_at, last_seen, ${CONTEXT_SQL}, events)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS}, 0)
        ON CONFLICT (app_id, id) DO UPDATE SET
          started_at = MIN(sessions.started_at, excluded.started_at),
          last_seen = MAX(sessions.last_seen, excluded.last_seen),
@@ -177,8 +167,8 @@ export const createIngest = (
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
     ),
     insertError: db.prepare(
-      `INSERT OR IGNORE INTO errors (id, app_id, issue_id, ts, type, message, stack, fatal, handled, session_id, user_key, platform, app_version, tags, extra, breadcrumbs, device)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO errors (id, app_id, issue_id, ts, type, message, stack, fatal, handled, session_id, user_key, platform, app_version, tags, extra, breadcrumbs, device, ${CONTEXT_SQL})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS})`,
     ),
     // Batches can arrive out of order (offline queues, retries), so each bound only moves outward.
     // SET expressions read the row as it was before the update.
@@ -191,8 +181,8 @@ export const createIngest = (
        WHERE id = ?4`,
     ),
     insertPerf: db.prepare(
-      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status, update_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status, ${CONTEXT_SQL})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS})`,
     ),
     upsertAlias: db.prepare(
       `INSERT INTO rc_aliases (app_id, rc_app_user_id, user_key, updated_at) VALUES (?, ?, ?, ?)
@@ -260,8 +250,20 @@ export const createIngest = (
         const userKey = userKeyOf(appId, e);
         const platform = e.ctx?.platform ?? null;
         const version = e.ctx?.appVersion ?? null;
+        const context = contextValues(e.ctx);
         if (e.sessionId && e.kind !== "alias") {
-          q.touchSession.run(appId, e.sessionId, userKey, e.userId ?? null, e.anonymousId ?? null, platform, version, ts, ts);
+          q.touchSession.run(
+            appId,
+            e.sessionId,
+            userKey,
+            e.userId ?? null,
+            e.anonymousId ?? null,
+            platform,
+            version,
+            ts,
+            ts,
+            ...context,
+          );
         }
         switch (e.kind) {
           case "track":
@@ -285,6 +287,7 @@ export const createIngest = (
               platform,
               version,
               json(props),
+              ...context,
             );
             if (inserted.changes > 0 && e.sessionId) q.countSessionEvent.run(appId, e.sessionId);
             break;
@@ -311,7 +314,7 @@ export const createIngest = (
               e.traceId && e.spanId ? e.spanId : null,
               e.traceId && e.spanId ? (e.parentSpanId ?? null) : null,
               e.status ?? null,
-              e.ctx?.updateId || null,
+              ...context,
             );
             break;
           case "identify":
@@ -349,6 +352,7 @@ export const createIngest = (
               json(e.extra),
               json(e.breadcrumbs),
               json(deviceInfo),
+              ...context,
             );
             if (inserted.changes > 0) {
               q.bumpIssue.run(e.fatal ? 1 : 0, ts, version, issue.id);
