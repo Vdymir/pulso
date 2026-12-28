@@ -21,6 +21,14 @@ const sources = {
       "Configura el SDK de JavaScript de Pulso para React, React Native, Expo y Node.js. Consulta la API, el consentimiento y el muestreo.",
     ],
   },
+  ota: {
+    files: ["docs/ota.md", "docs/ota.es.md"],
+    titles: ["Self-hosted OTA updates for Expo apps", "Actualizaciones OTA para Expo en tu servidor"],
+    descriptions: [
+      "Publish signed over-the-air updates to Expo apps from your own server with expo-updates, channels, runtime versions and rollbacks.",
+      "Publica actualizaciones OTA firmadas en apps de Expo desde tu servidor con expo-updates, canales, versiones de runtime y rollbacks.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

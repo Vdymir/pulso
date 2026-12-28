@@ -1,0 +1,7 @@
+{
+  "updates": [
+    {
+      "manifest": "{\"id\":\"6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10\",\"createdAt\":\"2026-12-27T10:00:00.000Z\",\"runtimeVersion\":\"1.0.0\",\"launchAsset\":{\"hash\":\"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg\",\"key\":\"098f6bcd4621d373cade4e832627b4f6\",\"contentType\":\"application/javascript\",\"url\":\"https://pulso.example.invalid/v1/updates/Hq3v0YyQ2s1k/assets/n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg.js\"},\"assets\":[{\"hash\":\"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg\",\"key\":\"cb975bba2216ce10a60e6c0ffe9941a2\",\"contentType\":\"image/png\",\"fileExtension\":\".png\",\"url\":\"https://pulso.example.invalid/v1/updates/Hq3v0YyQ2s1k/assets/n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg.png\"}],\"metadata\":{\"channel\":\"production\",\"platform\":\"ios\"},\"extra\":{\"expoClient\":{\"name\":\"Demo\",\"slug\":\"demo\"}}}"
+    }
+  ]
+}

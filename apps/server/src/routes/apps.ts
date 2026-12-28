@@ -15,7 +15,7 @@ import type { Router } from "./router.ts";
 /** The portfolio, apps and their settings. */
 export const appRoutes = (
   { add, get, requireApp, scoped }: Router,
-  { db, config, privacy, now, limits, metrics, moduleActivity, appById }: Services,
+  { db, config, privacy, now, limits, metrics, moduleActivity, appById, ota }: Services,
 ) => {
   /** App settings. The RevenueCat webhook secret is only shown to principals that can manage apps. */
   const publicApp = (a: AppRow, principal: Principal | null) => ({
@@ -142,6 +142,7 @@ export const appRoutes = (
         const a = requireApp(c);
         if (!a) return json({ error: "not found" }, 404);
         yield* eraseApp(db, a.id);
+        yield* ota.removeFiles(a.id);
         c.audit.details = { name: a.name };
         return noContent();
       }),

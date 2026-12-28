@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Pulso OTA demo",
+    "slug": "pulso-ota-demo",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "ios": { "bundleIdentifier": "com.example.pulsoota" },
+    "android": { "package": "com.example.pulsoota" },
+    "runtimeVersion": { "policy": "appVersion" },
+    "updates": {
+      "url": "https://example.invalid/v1/updates/APP_ID",
+      "requestHeaders": { "expo-channel-name": "production" },
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": { "keyid": "main", "alg": "rsa-v1_5-sha256" }
+    }
+  }
+}

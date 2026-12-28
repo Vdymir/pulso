@@ -12,6 +12,7 @@ import { experimentRoutes } from "./routes/experiments.ts";
 import { feedbackRoutes } from "./routes/feedback.ts";
 import { flagRoutes } from "./routes/flags.ts";
 import { memberRoutes } from "./routes/members.ts";
+import { otaRoutes } from "./routes/ota.ts";
 import { reportRoutes } from "./routes/reports.ts";
 import { sdkRoutes } from "./routes/sdk.ts";
 import { surveyRoutes } from "./routes/surveys.ts";
@@ -38,6 +39,7 @@ const routeGroups = [
   experimentRoutes,
   surveyRoutes,
   systemRoutes,
+  otaRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {

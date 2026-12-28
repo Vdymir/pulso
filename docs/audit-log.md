@@ -49,6 +49,8 @@ Pulso records every state-changing dashboard and API action that succeeds, plus 
 | `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | A scheduled digest is created, changed or deleted, or sent with "Send now". Details hold its name, frequency and destination IDs, never its numbers   |
 | `sourcemap.upload`                                                | A source map is uploaded                                                                                                                              |
 | `debugfile.upload`, `debugfile.delete`                            | A debug file (R8 mapping, dSYM or ELF symbols) is uploaded or deleted                                                                                 |
+| `ota.settings`                                                    | [Expo OTA updates](ota.md) are turned on or off, or get a certificate. Details hold its key ID                                                        |
+| `ota.publish`                                                     | Someone publishes an OTA update. The target is its ID, and details hold the channel, platforms and runtime versions                                   |
 
 Pulso never records:
 

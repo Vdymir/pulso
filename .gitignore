@@ -17,3 +17,4 @@ local.properties
 /secrets/
 *.sqlite
 *.sqlite-*
+/apps/server/ota/

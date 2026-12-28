@@ -141,6 +141,8 @@ Cada copia es una base de datos completa con su hora UTC en el nombre, como `pul
 
 **Lleva las copias a otra máquina.** `/data/backups` está en el mismo volumen que la base, así que sirve tras un error o una mala actualización, pero no si pierdes el disco o el volumen. Monta un directorio de otro disco o sincroniza los archivos con un almacenamiento externo. Si montas uno, el UID 1000 debe poder escribir en él.
 
+Las copias no incluyen los archivos de las [actualizaciones OTA de Expo](/es/docs/reference/ota/#en-producción). Copia también la carpeta `ota` del volumen si las usas.
+
 Una copia contiene lo mismo que la base: datos de usuarios, hashes de contraseñas y tokens, y secretos de webhooks. Pulso crea los archivos de forma que solo su usuario pueda leerlos. Mantén las copias externas privadas y cifradas.
 
 ### Haz una copia antes de actualizar

@@ -9,6 +9,7 @@ import { createBackups, parseBackupConfig } from "./backup.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
+import { defaultOtaDir } from "./ota.ts";
 import { createQueryPool } from "./queries.ts";
 import { token } from "./util.ts";
 
@@ -65,6 +66,7 @@ const app = createApp(db, {
   queries: createQueryPool({ dbPath, publicUrl }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
+  otaDir: process.env.PULSO_OTA_DIR?.trim() || defaultOtaDir(dbPath),
   adminToken,
   adminTokenSource,
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),

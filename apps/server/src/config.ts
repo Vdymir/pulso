@@ -24,6 +24,8 @@ export interface Config {
   toolchain?: Toolchain;
   /** Private directory for the debug files the tools read (PULSO_SYMBOL_CACHE_DIR). Defaults to a temporary one. */
   symbolCacheDir?: string;
+  /** Directory of the published OTA assets (PULSO_OTA_DIR). Apps cannot use OTA updates without it. */
+  otaDir?: string;
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */

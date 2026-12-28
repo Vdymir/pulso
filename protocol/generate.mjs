@@ -65,9 +65,58 @@ for (const [route, key, operationId = route] of [
     },
   };
 }
+/** Expo OTA updates follow the Expo Updates v1 protocol, so clients are the stock expo-updates library. */
+const pathParameter = (name) => ({ name, in: "path", required: true, schema: { type: "string" } });
+const header = (name, required, description, schema = { type: "string" }) => ({
+  name,
+  in: "header",
+  required,
+  description,
+  schema,
+});
+const manifestBody = { schema: { $ref: "./schemas/otaManifest.json" } };
+paths["/v1/updates/{appId}"] = {
+  get: {
+    operationId: "otaUpdate",
+    security: [],
+    parameters: [
+      pathParameter("appId"),
+      header("expo-protocol-version", true, "Protocol version", { const: "1" }),
+      header("expo-platform", true, "Platform of the build", { enum: ["ios", "android"] }),
+      header("expo-runtime-version", true, "Runtime version of the build"),
+      header("expo-channel-name", true, "Channel of the build, set in updates.requestHeaders"),
+      header("expo-expect-signature", false, "Asks for the signature of one key ID"),
+    ],
+    responses: {
+      200: {
+        description: "The newest update of the channel, platform and runtime version",
+        content: {
+          "multipart/mixed": { schema: { type: "string" } },
+          "application/expo+json": manifestBody,
+          "application/json": manifestBody,
+        },
+      },
+      204: { description: "No update" },
+      400: { description: "Missing or invalid header" },
+      404: { description: "Unknown app, or OTA updates are off" },
+      406: { description: "Unsupported protocol version, format or signature algorithm, or no update for a JSON-only client" },
+    },
+  },
+};
+paths["/v1/updates/{appId}/assets/{name}"] = {
+  get: {
+    operationId: "otaAsset",
+    security: [],
+    parameters: [pathParameter("appId"), { ...pathParameter("name"), description: "<base64url SHA-256>.<extension>" }],
+    responses: {
+      200: { description: "The file, which never changes", content: { "*/*": {} } },
+      404: { description: "Not part of a published update, or OTA updates are off" },
+    },
+  },
+};
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.5.0" },
+  info: { title: "Pulso client protocol", version: "1.6.0" },
   paths,
   components: {
     securitySchemes: {

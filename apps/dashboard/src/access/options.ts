@@ -49,8 +49,8 @@ export const SCOPES: { id: TokenScope; label: string; description: string }[] = 
     id: "manage",
     label: tr("Manage apps", "Gestionar apps"),
     description: tr(
-      "Create, rename and delete apps, rotate keys and erase user data.",
-      "Crear, renombrar y borrar apps, rotar claves y borrar datos de usuarios.",
+      "Create, rename and delete apps, rotate keys, publish OTA updates and erase user data.",
+      "Crear, renombrar y borrar apps, rotar claves, publicar actualizaciones OTA y borrar datos de usuarios.",
     ),
   },
 ];

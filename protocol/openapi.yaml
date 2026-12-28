@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pulso client protocol",
-    "version": "1.5.0"
+    "version": "1.6.0"
   },
   "paths": {
     "/v1/ingest": {
@@ -583,6 +583,140 @@
           },
           "default": {
             "description": "Invalid request or server error"
+          }
+        }
+      }
+    },
+    "/v1/updates/{appId}": {
+      "get": {
+        "operationId": "otaUpdate",
+        "security": [],
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-protocol-version",
+            "in": "header",
+            "required": true,
+            "description": "Protocol version",
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "name": "expo-platform",
+            "in": "header",
+            "required": true,
+            "description": "Platform of the build",
+            "schema": {
+              "enum": [
+                "ios",
+                "android"
+              ]
+            }
+          },
+          {
+            "name": "expo-runtime-version",
+            "in": "header",
+            "required": true,
+            "description": "Runtime version of the build",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-channel-name",
+            "in": "header",
+            "required": true,
+            "description": "Channel of the build, set in updates.requestHeaders",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expo-expect-signature",
+            "in": "header",
+            "required": false,
+            "description": "Asks for the signature of one key ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest update of the channel, platform and runtime version",
+            "content": {
+              "multipart/mixed": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/expo+json": {
+                "schema": {
+                  "$ref": "./schemas/otaManifest.json"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/otaManifest.json"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No update"
+          },
+          "400": {
+            "description": "Missing or invalid header"
+          },
+          "404": {
+            "description": "Unknown app, or OTA updates are off"
+          },
+          "406": {
+            "description": "Unsupported protocol version, format or signature algorithm, or no update for a JSON-only client"
+          }
+        }
+      }
+    },
+    "/v1/updates/{appId}/assets/{name}": {
+      "get": {
+        "operationId": "otaAsset",
+        "security": [],
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "<base64url SHA-256>.<extension>"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, which never changes",
+            "content": {
+              "*/*": {}
+            }
+          },
+          "404": {
+            "description": "Not part of a published update, or OTA updates are off"
           }
         }
       }

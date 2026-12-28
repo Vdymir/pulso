@@ -163,9 +163,11 @@ The CLI recognizes files by the ELF magic number, so other files in the folder a
 
 Stored files are listed under **Settings → Native debug files** in the dashboard, where members with the `sourcemaps` permission can delete them.
 
-### Environment variables
+### `pulso ota`
 
-Both are read only by the upload commands.
+Publishes Expo exports as signed OTA updates: `enable`, `publish`, `list`, `rollback` and `disable`. It needs a `PULSO_API_TOKEN` with the `manage` scope. See [Expo OTA updates](https://github.com/Vdymir/pulso/blob/main/docs/ota.md).
+
+### Environment variables
 
 | Variable            | Description                                                                                               |
 | ------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -195,11 +197,6 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
     run: >-
       npx @vdymirlabs/pulso-cli upload-mapping --endpoint https://pulso.example.invalid --app APP_ID
       --release "$VERSION_NAME" --build "$VERSION_CODE" --file app/build/outputs/mapping/release/mapping.txt
-    env:
-      PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
-
-  - name: Upload dSYMs
-    run: npx @vdymirlabs/pulso-cli upload-dsym --endpoint https://pulso.example.invalid --app APP_ID --file build/MyApp.xcarchive/dSYMs
     env:
       PULSO_API_TOKEN: ${{ secrets.PULSO_API_TOKEN }}
   ```

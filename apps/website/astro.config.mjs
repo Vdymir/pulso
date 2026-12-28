@@ -26,7 +26,7 @@ export default defineConfig({
         {
           label: "Development",
           translations: { es: "Desarrollo" },
-          items: ["docs/reference/integrations", "docs/reference/sdk", "docs/platforms"],
+          items: ["docs/reference/integrations", "docs/reference/sdk", "docs/platforms", "docs/reference/ota"],
         },
         {
           label: "AI agents",

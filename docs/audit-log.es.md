@@ -49,6 +49,8 @@ Pulso registra cada acción del panel o de la API que cambia algo y termina bien
 | `digest.create`, `digest.update`, `digest.delete`, `digest.test`  | Se crea, cambia o borra un resumen programado, o se envía con «Enviar ahora». Los detalles guardan su nombre, frecuencia e IDs de destino, nunca sus cifras      |
 | `sourcemap.upload`                                                | Se sube un source map                                                                                                                                            |
 | `debugfile.upload`, `debugfile.delete`                            | Se sube o se borra un archivo de depuración (mapping de R8, dSYM o símbolos ELF)                                                                                 |
+| `ota.settings`                                                    | Se activan o desactivan las [actualizaciones OTA](ota.es.md), o se añade un certificado. Los detalles guardan su ID de clave                                     |
+| `ota.publish`                                                     | Se publica una actualización OTA. El destino es su ID, y los detalles guardan el canal, las plataformas y las versiones de runtime                               |
 
 Pulso nunca registra:
 

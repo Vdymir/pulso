@@ -15,6 +15,7 @@ import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
 import { createModuleActivity } from "./modules.ts";
+import { createOta } from "./ota.ts";
 import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
 import { createReleaseHealth } from "./release-health.ts";
@@ -75,6 +76,7 @@ export const createServices = (db: DB, config: Config) => {
   const trackingPlan = createTrackingPlan(db, { now });
   const access = createAccess(db, config.adminToken, now);
   const system = createSystem(db, now);
+  const ota = createOta(db, { dir: config.otaDir, publicUrl: config.publicUrl, now });
 
   const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
   const appById = db.prepare("SELECT * FROM apps WHERE id = ?");
@@ -117,6 +119,7 @@ export const createServices = (db: DB, config: Config) => {
     trackingPlan,
     access,
     system,
+    ota,
     appByKey,
     appById,
     loadFlags,

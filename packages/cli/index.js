@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { init } from "./init.js";
+import { checkOta, ota, otaUsage } from "./ota.js";
 
 const OPTIONS = {
   help: { type: "boolean", short: "h" },
@@ -23,6 +24,15 @@ const OPTIONS = {
   map: { type: "string" },
   days: { type: "string" },
   strict: { type: "boolean" },
+  project: { type: "string" },
+  dir: { type: "string" },
+  channel: { type: "string" },
+  "runtime-version": { type: "string" },
+  certificate: { type: "string" },
+  "private-key": { type: "string" },
+  "key-id": { type: "string" },
+  message: { type: "string" },
+  to: { type: "string" },
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -69,6 +79,7 @@ const USAGE = {
     "pulso upload-mapping --endpoint URL --app ID --release 1.4.0 --build 42 --file app/build/outputs/mapping/release/mapping.txt",
   "upload-dsym": "pulso upload-dsym --endpoint URL --app ID --file MyApp.app.dSYM",
   "upload-symbols": "pulso upload-symbols --endpoint URL --app ID --file build/symbols",
+  ota: otaUsage(tr),
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -123,6 +134,7 @@ try {
       Object.keys(values).some((key) => !["endpoint", "app", "file", "days", "strict", "lang"].includes(key)))
   )
     throw Error(USAGE.plan);
+  if (command === "ota") checkOta(positionals, values, tr);
   const url = new URL(values.endpoint ?? (await rl.question(tr("Pulso server URL: ", "URL del servidor Pulso: "))));
   if (
     url.username ||
@@ -179,6 +191,8 @@ try {
       throw Error(tr("Invalid plan report", "Informe del plan inválido"));
     console.log(JSON.stringify(report));
     if (values.strict && counts.some((n) => n > 0)) process.exitCode = 2;
+  } else if (command === "ota") {
+    await ota({ positionals, values, endpoint, tr });
   } else if (UPLOADS.includes(positionals[0])) {
     const { app, release, platform, file, map, build } = values;
     // PULSO_ADMIN_TOKEN is the deprecated fallback: it grants full access to the server.

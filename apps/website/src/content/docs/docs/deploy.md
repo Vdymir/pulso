@@ -141,6 +141,8 @@ Each backup is a complete database named after its UTC time, such as `pulso-2026
 
 **Copy the backups to another machine.** `/data/backups` is in the same volume as the database, so it helps after a mistake or a bad upgrade, but not if you lose the disk or the volume. Mount a directory from another disk, or sync the files to external storage. If you mount one, UID 1000 must be able to write to it.
 
+Backups do not include the files of [Expo OTA updates](/docs/reference/ota/#run-it-in-production). Copy the `ota` folder of the volume too if you use them.
+
 A backup holds everything the database does: user data, password and token hashes, and webhook secrets. Pulso makes the files readable only by its own user. Keep the external copies private and encrypted.
 
 ### Back up before an upgrade
