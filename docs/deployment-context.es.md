@@ -78,7 +78,7 @@ No lo envíes desde la app. El commit y el hash del archivo compilado pertenecen
 
 ## Dónde se ve
 
-El último caso de un error en `GET /api/apps/:appId/issues/:issueId`, y la herramienta MCP que lo lee, incluyen `release_id`, `deployment_id` y `environment`. También la [exportación de los datos de una persona](privacy.es.md). El panel sigue agrupando por versión de la app y todavía no filtra por estos campos.
+El último caso de un error en `GET /api/apps/:appId/issues/:issueId`, y la herramienta MCP que lo lee, incluyen `release_id`, `deployment_id` y `environment`. También la [exportación de los datos de una persona](privacy.es.md). En el panel puedes [comparar dos versiones o despliegues](release-comparison.es.md) y acotar ambos por `environment`. Sus otras vistas siguen agrupando por versión de la app.
 
 ## Límites
 

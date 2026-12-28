@@ -21,7 +21,7 @@ import { OverviewTab } from "./tabs/Overview.tsx";
 import { PerformanceTab } from "./tabs/Performance.tsx";
 import { PrivacyTab } from "./tabs/Privacy.tsx";
 import { RetentionTab } from "./tabs/Retention.tsx";
-import { ReleasesTab } from "./tabs/Releases.tsx";
+import { ReleaseViews } from "./tabs/releases/ReleaseViews.tsx";
 import { ReportsTab } from "./tabs/Reports.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
@@ -88,7 +88,7 @@ const groups: { label: string | null; sections: AppSection[] }[] = [
     label: tr("Stability", "Estabilidad"),
     sections: [
       { id: "errors", en: "Errors", es: "Errores", ranged: true, needs: ["errors"], Component: ErrorsTab },
-      { id: "releases", en: "Releases", es: "Versiones", ranged: true, needs: ["errors"], Component: ReleasesTab },
+      { id: "releases", en: "Releases", es: "Versiones", ranged: true, needs: ["errors"], Component: ReleaseViews },
       {
         id: "performance",
         en: "Performance",

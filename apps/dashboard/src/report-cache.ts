@@ -7,9 +7,9 @@ const MOST = 60;
 
 /** Figures nobody edits. Settings, lists with actions and data about one person always wait for the server. */
 const REPORTS =
-  /^\/api\/(portfolio(\/incidents)?|apps\/[^/]+\/(overview|events(\/[^/]+)?|retention|payer-alerts|issues|performance(\/releases)?|attribution(\/conversion)?|traces|release-health|revenue(\/ltv)?|reports\/preview))$/;
+  /^\/api\/(portfolio(\/incidents)?|apps\/[^/]+\/(overview|events(\/[^/]+)?|retention|payer-alerts|issues|performance(\/releases)?|attribution(\/conversion)?|traces|release-health|release-comparison(\/options)?|revenue(\/ltv)?|reports\/preview))$/;
 /** Questions that travel as a POST and change nothing. */
-const QUESTIONS = /^\/api\/apps\/[^/]+\/(funnel(\/breakdown)?|paths|(cohorts|reports)\/preview)$/;
+const QUESTIONS = /^\/api\/apps\/[^/]+\/(funnel(\/breakdown)?|paths|release-comparison|(cohorts|reports)\/preview)$/;
 
 const pathname = (path: string) => path.split("?")[0] ?? path;
 const kept = new Map<string, { data: unknown; askedAt: number }>();

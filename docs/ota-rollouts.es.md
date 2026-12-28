@@ -83,6 +83,6 @@ El workflow de [examples/expo-ota](../examples/expo-ota/.github/workflows/ota-pr
 
 ## Límites
 
-- Los pasos son manuales. Pulso no los programa ni detiene una distribución si aumentan los errores. Compara los errores de la actualización en **Errores**, cuyo [updateId](deployment-context.es.md) dice cuál se estaba usando.
+- Los pasos son manuales. Pulso no los programa ni detiene una distribución si aumentan los errores. [Compara la actualización](release-comparison.es.md) con la estable, entre las personas vistas con cada una.
 - No puedes elegir quién la recibe, por país, versión o persona. Usa otro [canal](ota.es.md#canales) para quienes prueban la app.
 - **No vuelvas a una versión anterior de Pulso con una distribución abierta**: no conoce los porcentajes y ofrecería la actualización a todos. Complétala o cancélala antes, y haz un rollback si la cancelaste.

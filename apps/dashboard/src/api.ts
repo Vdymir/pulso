@@ -10,6 +10,7 @@ export type * from "./api/errors.ts";
 export type * from "./api/experiments.ts";
 export type * from "./api/metrics.ts";
 export type * from "./api/ota.ts";
+export type * from "./api/release-comparison.ts";
 export type * from "./api/reports.ts";
 export type * from "./api/surveys.ts";
 
@@ -52,6 +53,10 @@ const messages: Record<string, string> = {
   "Invalid key (letters, numbers, _ . : -)": tr(
     "Invalid key (letters, numbers, _ . : -)",
     "Clave no válida (letras, números, _ . : -)",
+  ),
+  "Invalid release comparison": tr(
+    "Check the two releases, their dates and the events",
+    "Revisa las dos versiones, sus fechas y los eventos",
   ),
   "Confirm the user ID": tr("Confirm the user ID", "Confirma el identificador del usuario"),
   "not found": tr("Not found", "No encontrado"),

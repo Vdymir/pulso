@@ -69,6 +69,14 @@ const sources = {
       "Ofrece una actualización de Expo al 5, 25, 50 o 100 % de las instalaciones desde tu servidor, con pausa, reanudación y rollback, sin rastreo.",
     ],
   },
+  "release-comparison": {
+    files: ["docs/release-comparison.md", "docs/release-comparison.es.md"],
+    titles: ["Compare two releases or OTA updates", "Compara dos versiones o actualizaciones OTA"],
+    descriptions: [
+      "See what was different between two app versions or OTA updates: crashes, speed, conversion and purchases, with samples and intervals.",
+      "Mira qué fue distinto entre dos versiones o actualizaciones OTA: cierres, velocidad, conversión y compras, con muestras e intervalos.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "buildNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "updateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "releaseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "deploymentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "candidate": {
+      "type": "object",
+      "properties": {
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "buildNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "updateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "releaseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "deploymentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Must differ from the baseline in a field that both name"
+    },
+    "window": {
+      "default": {
+        "mode": "concurrent",
+        "days": 30
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "concurrent"
+            },
+            "days": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366
+            },
+            "range": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "historical"
+            },
+            "baseline": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "candidate": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "mode",
+            "baseline",
+            "candidate"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "segment": {
+      "default": {
+        "users": "all"
+      },
+      "type": "object",
+      "properties": {
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "runtimeVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+        },
+        "users": {
+          "default": "all",
+          "type": "string",
+          "enum": [
+            "all",
+            "new",
+            "returning"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "followUpHours": {
+      "default": 24,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 720
+    },
+    "conversion": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "where": {
+              "default": [],
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "op": {
+                    "default": "eq",
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "contains",
+                      "gt",
+                      "lt",
+                      "exists",
+                      "not_exists"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "property"
+                ]
+              }
+            }
+          },
+          "required": [
+            "event"
+          ]
+        }
+      ]
+    },
+    "activation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "where": {
+              "default": [],
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "property": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "op": {
+                    "default": "eq",
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "contains",
+                      "gt",
+                      "lt",
+                      "exists",
+                      "not_exists"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "property"
+                ]
+              }
+            }
+          },
+          "required": [
+            "event"
+          ]
+        }
+      ]
+    },
+    "funnel": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "minItems": 2,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "where": {
+                    "default": [],
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "property": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "op": {
+                          "default": "eq",
+                          "type": "string",
+                          "enum": [
+                            "eq",
+                            "neq",
+                            "contains",
+                            "gt",
+                            "lt",
+                            "exists",
+                            "not_exists"
+                          ]
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "property"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "event"
+                ]
+              }
+            ]
+          }
+        },
+        "windowHours": {
+          "default": 24,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2160
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "platform",
+    "baseline",
+    "candidate"
+  ],
+  "additionalProperties": false
+}

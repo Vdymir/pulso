@@ -19,6 +19,7 @@ import { createOta } from "./ota.ts";
 import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
 import { createRegistry } from "./registry.ts";
+import { createReleaseComparison } from "./release-comparison.ts";
 import { createReleaseHealth } from "./release-health.ts";
 import { createReports } from "./reports.ts";
 import { createRevenueCat } from "./revenuecat.ts";
@@ -63,6 +64,7 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const releaseHealth = createReleaseHealth(db);
+  const releaseComparison = createReleaseComparison(db, now);
   const moduleActivity = createModuleActivity(db);
   const performanceReleases = createPerformanceReleases(db);
   const cohorts = createCohorts(db, now);
@@ -110,6 +112,7 @@ export const createServices = (db: DB, config: Config) => {
     explore,
     symbols,
     releaseHealth,
+    releaseComparison,
     moduleActivity,
     performanceReleases,
     cohorts,

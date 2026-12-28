@@ -15,12 +15,12 @@ export type ExperimentOptions = {
   control?: string | undefined;
 };
 
-/** Wilson score interval for a proportion. */
-export const wilson = (converted: number, n: number) => {
+/** Wilson score interval for a proportion, at 95% unless `z` is another critical value. */
+export const wilson = (converted: number, n: number, z = Z) => {
   const rate = converted / n;
-  const d = 1 + (Z * Z) / n;
-  const center = (rate + (Z * Z) / (2 * n)) / d;
-  const radius = (Z * Math.sqrt((rate * (1 - rate)) / n + (Z * Z) / (4 * n * n))) / d;
+  const d = 1 + (z * z) / n;
+  const center = (rate + (z * z) / (2 * n)) / d;
+  const radius = (z * Math.sqrt((rate * (1 - rate)) / n + (z * z) / (4 * n * n))) / d;
   return { rate, low: Math.max(0, center - radius), high: Math.min(1, center + radius) };
 };
 

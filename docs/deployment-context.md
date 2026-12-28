@@ -78,7 +78,7 @@ Don't send it from the app. The commit and the hash of the built file belong to 
 
 ## Where you see it
 
-The latest occurrence of an error in `GET /api/apps/:appId/issues/:issueId`, and the MCP tool that reads it, include `release_id`, `deployment_id` and `environment`. So does the [export of a person's data](privacy.md). The dashboard still groups by app version and does not filter by these fields yet.
+The latest occurrence of an error in `GET /api/apps/:appId/issues/:issueId`, and the MCP tool that reads it, include `release_id`, `deployment_id` and `environment`. So does the [export of a person's data](privacy.md). In the dashboard, [compare two releases or deployments](release-comparison.md), and narrow both by `environment`. Its other views still group by app version.
 
 ## Limits
 

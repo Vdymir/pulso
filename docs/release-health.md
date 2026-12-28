@@ -2,7 +2,7 @@
 
 [Español](release-health.es.md)
 
-Under **Stability → Releases** the dashboard compares the versions of each app per platform: adoption, crash-free sessions and users, the change against the previous version, new issues and the buyers a release hurt. The same data is available to members and API tokens with the `read` permission:
+Under **Stability → Releases** the dashboard compares the versions of each app per platform: adoption, crash-free sessions and users, the change against the previous version, new issues and the buyers a release hurt. To see two of them side by side, with speed, conversion and purchases, [compare them](release-comparison.md). The same data is available to members and API tokens with the `read` permission:
 
 ```sh
 curl -H "Authorization: Bearer $PULSO_TOKEN" "https://pulso.example.invalid/api/apps/$APP_ID/release-health?days=30"

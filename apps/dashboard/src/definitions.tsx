@@ -155,6 +155,27 @@ const DEFINITIONS = {
       "Un usuario cuenta en Dn solo cuando han pasado n + 1 días completos desde su primera sesión. Una celda rayada cubre solo a esos usuarios y muestra cuántos son del grupo. Los valores nunca se extrapolan.",
     ),
   ],
+  comparisonSides: () => [
+    tr("Who is in each release", "Quién está en cada versión"),
+    tr(
+      "People with a session, event or measurement that says it ran that release. While both were in use, each side covers the same dates: from when the later one was first seen to when the first of them was last seen. Being offered an update does not count, and records that do not say their release are on neither side.",
+      "Personas con una sesión, un evento o una medición que dice que usaba esa versión. Mientras las dos estaban en uso, ambos lados cubren las mismas fechas: desde que se vio por primera vez la más tardía hasta que se vio por última vez la primera en desaparecer. Que se ofrezca una actualización no cuenta, y los registros que no dicen su versión no están en ningún lado.",
+    ),
+  ],
+  comparisonEvidence: () => [
+    tr("Worse, better and not enough evidence", "Peor, mejor y evidencia insuficiente"),
+    tr(
+      "Ranges are 95% intervals, wider when several figures are read together. A release is worse or better only when the whole interval of the difference is on one side of zero and, for times, the change is at least 5%. No clear difference does not mean equal: read the interval. Shares need 100 people on each side and times 30. Even without real changes, some comparison will look clear now and then.",
+      "Los rangos son intervalos del 95 %, más amplios cuando varias cifras se leen juntas. Una versión es peor o mejor solo si todo el intervalo de la diferencia queda a un lado del cero y, en los tiempos, el cambio es de al menos el 5 %. Sin diferencia clara no significa iguales: mira el intervalo. Los porcentajes necesitan 100 personas por lado y los tiempos, 30. Aunque nada cambie de verdad, alguna comparación parecerá clara de vez en cuando.",
+    ),
+  ],
+  comparisonFollowUp: () => [
+    tr("Following each person", "Seguimiento de cada persona"),
+    tr(
+      "Conversion and purchases count from each person's first record on that release, and activation from the first session of new people. Only people whose whole follow-up time has passed are in the percentage, and only what they did on the same release counts.",
+      "La conversión y las compras cuentan desde el primer registro de cada persona en esa versión, y la activación desde la primera sesión de las personas nuevas. En el porcentaje solo están quienes ya completaron su tiempo de seguimiento, y solo cuenta lo que hicieron en la misma versión.",
+    ),
+  ],
 } satisfies Record<string, () => [string, string]>;
 
 export type MetricId = keyof typeof DEFINITIONS;

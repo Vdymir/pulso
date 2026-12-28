@@ -14,6 +14,7 @@ import { flagRoutes } from "./routes/flags.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { otaRoutes } from "./routes/ota.ts";
 import { registryRoutes } from "./routes/registry.ts";
+import { releaseComparisonRoutes } from "./routes/release-comparison.ts";
 import { reportRoutes } from "./routes/reports.ts";
 import { sdkRoutes } from "./routes/sdk.ts";
 import { surveyRoutes } from "./routes/surveys.ts";
@@ -42,6 +43,7 @@ const routeGroups = [
   systemRoutes,
   otaRoutes,
   registryRoutes,
+  releaseComparisonRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {

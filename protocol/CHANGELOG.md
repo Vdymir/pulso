@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.10.0
+
+Added release comparisons ([release-comparison.md](release-comparison.md)): the read-only admin routes `POST /api/apps/:appId/release-comparison` and `GET /api/apps/:appId/release-comparison/options`. They compare two versions, builds, OTA updates, releases or deployments by the `ctx` of the events that were already stored. New schema: `releaseComparison.json`. No SDK or wire change: clients send the same events and never call these routes.
+
 ## 1.9.0
 
 Added gradual rollouts of Expo OTA updates ([ota.md](ota.md#rollouts)). `POST /api/apps/:appId/ota/updates` takes an optional `rollout`, and `PUT /api/apps/:appId/ota/updates/:id/rollout` raises, pauses, resumes or cancels it. New schema: `otaRollout.json`. The server reads the `EAS-Client-ID` header that stock `expo-updates` clients already send, only to choose the group, and stores nothing about it. Updates in admin answers have `rollout`, null when they were for everyone, and `current` and `/ota/active` now mean what everyone receives, which is the same as before without rollouts. Servers that support them answer `rollouts: true` in `GET /api/apps/:appId/ota`: older ones ignore the field and would offer the update to everyone. No SDK or wire change.

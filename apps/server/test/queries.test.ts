@@ -47,6 +47,18 @@ describe("query workers", () => {
     const session = value("SELECT id FROM sessions WHERE app_id = ? AND user_key IS NOT NULL");
     const app = `/api/apps/${id}`;
     const steps = ["app_opened", "paywall_viewed"];
+    const [candidate, baseline] = (
+      db
+        .prepare(
+          `SELECT app_version v FROM sessions WHERE app_id = ? AND platform = 'ios' GROUP BY app_version
+           ORDER BY MAX(started_at) DESC, COUNT(*) DESC LIMIT 2`,
+        )
+        .all(id) as { v: string }[]
+    ).map(({ v }) => ({ appVersion: v }));
+    // Fixed days: the answer has the period that was read, and the default one ends right now.
+    const range = db.prepare("SELECT date('now', '-31 days') \"from\", date('now', '-2 days') \"to\"").get();
+    const window = { mode: "concurrent", range };
+    const comparison = { platform: "ios", baseline, candidate, window, conversion: "paywall_viewed", funnel: { steps } };
     const requests: [path: string, body?: unknown][] = [
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
@@ -78,6 +90,9 @@ describe("query workers", () => {
       [`${app}/funnel`, { steps: [] }],
       [`${app}/funnel/breakdown`, { steps, by: "platform" }],
       [`${app}/paths`, { event: "app_opened" }],
+      [`${app}/release-comparison/options`],
+      [`${app}/release-comparison`, comparison],
+      [`${app}/release-comparison`, { ...comparison, candidate: comparison.baseline }],
       [`${app}/cohorts/preview`, { definition: "wrong" }],
       [`${app}/reports/preview`, {}],
     ];

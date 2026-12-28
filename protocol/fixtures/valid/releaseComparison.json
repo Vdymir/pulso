@@ -1,0 +1,11 @@
+{
+  "platform": "ios",
+  "baseline": { "updateId": "6f1c1d5e-3b1a-4c5e-9a53-0d6f7f2b8a10" },
+  "candidate": { "updateId": "0b0f4f0e-6a51-4d0c-8f5e-2f9f0a3f7c11" },
+  "window": { "mode": "concurrent", "days": 14 },
+  "segment": { "environment": "production", "users": "returning" },
+  "followUpHours": 48,
+  "conversion": { "event": "checkout_completed", "where": [{ "property": "plan", "op": "eq", "value": "pro" }] },
+  "activation": "workout_completed",
+  "funnel": { "steps": ["paywall_viewed", "checkout_completed"], "windowHours": 24 }
+}
