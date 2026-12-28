@@ -109,6 +109,14 @@ const sources = {
       "Copia el commit exacto que ejecutaba un error de tu app a una carpeta desechable, en tu máquina o en CI, sin ejecutar su código.",
     ],
   },
+  "issue-reproduction": {
+    files: ["docs/issue-reproduction.md", "docs/issue-reproduction.es.md"],
+    titles: ["Reproduce an app error in Expo", "Reproduce un error de tu app en Expo"],
+    descriptions: [
+      "Make an error of your Expo app happen again on a simulator or phone, by hand or with Agent Device, and record whether it is confirmed.",
+      "Repite un error de tu app de Expo en un simulador o teléfono, a mano o con Agent Device, y anota si quedó confirmado.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

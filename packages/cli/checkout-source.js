@@ -16,7 +16,7 @@ export const refuse = (message) => Object.assign(Error(message), { exitCode: 2 }
 const isId = (value) => typeof value === "string" && value !== "" && value.length <= 100;
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readFile = (path, tr) => {
+export const readDiagnostic = (path, tr) => {
   const stat = statSync(path);
   if (!stat.isFile() || stat.size > MAX_DIAGNOSTIC_BYTES)
     throw refuse(tr("The diagnostic is not a file of up to 1 MB", "El diagnóstico no es un archivo de hasta 1 MB"));
@@ -35,7 +35,7 @@ const fetchDiagnostic = (api, { issue, occurrence }, tr) => {
 };
 
 /** What a diagnostic says about its code, once its shape is right and it claims a single commit. */
-const claimOf = (diagnostic, app, tr) => {
+export const claimOf = (diagnostic, app, tr) => {
   if (!isObject(diagnostic) || diagnostic.format !== "pulso.issue-diagnostic" || diagnostic.version !== 1)
     throw refuse(
       tr(
@@ -118,7 +118,7 @@ const lookUp = async (api, declared, tr) => {
 
 /** The commit and repository of an occurrence, confirmed by the registry. It throws instead of choosing one. */
 export const resolveSource = async ({ api, values, tr }) => {
-  const diagnostic = values.file ? readFile(values.file, tr) : await fetchDiagnostic(api, values, tr);
+  const diagnostic = values.file ? readDiagnostic(values.file, tr) : await fetchDiagnostic(api, values, tr);
   const { declared, ...claim } = claimOf(diagnostic, values.app, tr);
   const registered = await lookUp(api, declared, tr);
   if (registered.length === 0)

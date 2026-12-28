@@ -41,6 +41,7 @@ export default defineConfig({
             "docs/reference/ota-policies",
             "docs/reference/issue-diagnostics",
             "docs/reference/issue-checkout",
+            "docs/reference/issue-reproduction",
           ],
         },
         {

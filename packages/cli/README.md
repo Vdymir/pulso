@@ -1,6 +1,6 @@
 # @vdymirlabs/pulso-cli
 
-Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app analytics. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI so the server can symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`), Apple dSYMs (`upload-dsym`) and ELF symbols for Android NDK libraries and Flutter (`upload-symbols`).
+Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app analytics. `pulso init` adds the Pulso JavaScript SDK to a web, React, React Native or Expo Router project and writes a ready-to-import client file. The upload commands send debug files from CI to symbolicate error stacks: JavaScript source maps (`upload-map`), Android R8/ProGuard mappings (`upload-mapping`), Apple dSYMs (`upload-dsym`) and ELF symbols for Android NDK libraries and Flutter (`upload-symbols`).
 
 ## Prerequisites
 
@@ -148,7 +148,7 @@ Uploads Apple debug symbols to `PUT /api/apps/:appId/debug-files/dsym`, so iOS a
 | `--app ID`    | Yes      | App ID from the dashboard.                                                                                              |
 | `--file PATH` | Yes      | A `.dSYM` bundle, a folder that directly contains `.dSYM` bundles (such as `MyApp.xcarchive/dSYMs`), or one DWARF file. |
 
-The CLI uploads every file under each bundle's `Contents/Resources/DWARF`, one request per file, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. The server splits universal files by architecture, and re-uploading the same UUID replaces that slice. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. With `--dry-run` it only prints what it would upload.
+It uploads every file under each bundle's `Contents/Resources/DWARF`, up to 500 MB each. It fails with `No dSYM found in <path>` when a folder contains no bundles. Universal files are split by architecture, and uploading the same UUID again replaces it. On success it prints `dSYM saved: <name> (<arch> <uuid>, …)` per file. `--dry-run` only prints what it would upload.
 
 ### `pulso upload-symbols`
 
@@ -159,7 +159,7 @@ Uploads ELF symbol files to `PUT /api/apps/:appId/debug-files/elf`: the `.symbol
 | `--app ID`    | Yes      | App ID from the dashboard.                                                                         |
 | `--file PATH` | Yes      | One ELF file, or a folder searched recursively, such as the `--split-debug-info` output directory. |
 
-The CLI recognizes files by the ELF magic number, so other files in the folder are skipped, and sends one request per file, up to 500 MB each. It fails with `No ELF symbol file found in <path>` when there is none. The server rejects ELF files without a GNU build ID, and re-uploading the same build ID replaces the file. On success it prints `Symbols saved: <name> (<arch> <build ID>)` per file, with `, no debug info` when the file is stripped and cannot resolve lines. With `--dry-run` it prints `Would upload <path>` per file without sending anything.
+Files are recognized by the ELF magic number and others are skipped. Each one can weigh up to 500 MB. It fails with `No ELF symbol file found in <path>` when there is none. The server rejects ELF files without a GNU build ID, and re-uploading the same build ID replaces the file. On success it prints `Symbols saved: <name> (<arch> <build ID>)` per file, with `, no debug info` when the file is stripped and cannot resolve lines. `--dry-run` prints `Would upload <path>` per file and sends nothing.
 
 Stored files are listed under **Settings → Native debug files** in the dashboard, where members with the `sourcemaps` permission can delete them.
 
@@ -171,7 +171,11 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 ### `pulso checkout`
 
-`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust, and runs nothing of it. `verify` compares it with the commit and `remove` deletes it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
+`prepare` copies the exact commit behind an issue to a disposable folder, from a local clone that you trust. `verify` compares it and `remove` deletes it. It runs nothing. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-checkout.md).
+
+### `pulso reproduce`
+
+`plan` prints how to run that checkout of an Expo app, and `record` keeps whether the error happened again, with cleaned evidence. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/issue-reproduction.md).
 
 ### Environment variables
 
@@ -182,7 +186,7 @@ Signed Expo OTA updates: `enable`, `publish`, `rollout`, `list`, `rollback` and 
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), and `checkout` adds `2` (refused or changed). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), and `reproduce` adds `2` (refused) and `3` (not confirmed). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -230,4 +234,4 @@ Run this from the repository root with a server that supports `POST /api/apps/:a
 pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
 ```
 
-The command prints the JSON report to stdout. The window defaults to 30 days (1–90). Property checks sample up to the newest 1,000 records per planned event. An event missing in this window may simply be infrequent. When the server rejects the plan, the error on stderr includes its reason, such as the name that breaks the naming rule. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. The comparison does not change the plan or any stored events.
+It prints a JSON report. The window is 30 days by default (1–90). Property checks sample the newest 1,000 records per event. A missing event may simply be infrequent. When the server rejects the plan, stderr has its reason. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. Nothing is changed.

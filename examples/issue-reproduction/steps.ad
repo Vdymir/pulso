@@ -1,0 +1,13 @@
+context platform=ios device="iPhone 18 Pro" kind=simulator theme=unknown
+open "com.example.shop" --relaunch --platform ios
+# agent-device:target-v1 {"role":"button","label":"Pay","ancestry":[{"role":"application","label":"Shop"}],"sibling":2,"viewportOrder":0,"rect":{"x":178.6666717529297,"y":445,"width":45,"height":37.66666793823242},"verification":"verified"}
+wait "label=\"Pay\"" 60000
+# agent-device:target-v1 {"role":"button","label":"Remove discount","ancestry":[{"role":"application","label":"Shop"}],"sibling":1,"viewportOrder":0,"rect":{"x":123.66666412353516,"y":391.3333435058594,"width":154.6666717529297,"height":37.66666793823242},"verification":"verified"}
+press "role=\"button\" label=\"Remove discount\" || label=\"Remove discount\""
+# agent-device:target-v1 {"role":"statictext","label":"No discount","ancestry":[{"role":"application","label":"Shop"}],"sibling":0,"viewportOrder":0,"rect":{"x":162,"y":358.3333435058594,"width":78,"height":17},"verification":"verified"}
+wait "label=\"No discount\"" 5000
+# agent-device:target-v1 {"role":"button","label":"Pay","ancestry":[{"role":"application","label":"Shop"}],"sibling":2,"viewportOrder":0,"rect":{"x":178.6666717529297,"y":445,"width":45,"height":37.66666793823242},"verification":"verified"}
+press "role=\"button\" label=\"Pay\" || label=\"Pay\""
+# agent-device:target-v1 {"role":"statictext","label":"Cannot read property 'percent' of undefined","ancestry":[{"role":"application","label":"Shop"}],"sibling":2,"viewportOrder":0,"rect":{"x":0,"y":149.33333206176758,"width":402,"height":30.33333396911621},"verification":"verified"}
+wait "label=\"Cannot read property 'percent' of undefined\"" 5000
+close

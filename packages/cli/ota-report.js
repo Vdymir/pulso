@@ -33,6 +33,19 @@ export const createCleaner = (env) => {
       .trim();
 };
 
+/** Runs a command that prints text of a project, a server or a file, and cleans it and the message of its error. */
+export const runCleanly = async (command) => {
+  const clean = createCleaner(process.env);
+  const print = (lines) => {
+    for (const line of lines) console.log((line.startsWith("  ") ? "  " : "") + clean(line));
+  };
+  try {
+    await command(print);
+  } catch (error) {
+    throw Object.assign(Error(clean(error.message)), { exitCode: error.exitCode });
+  }
+};
+
 export const resultOf = (checks) => {
   if (checks.some((check) => check.status === "fail")) return "fail";
   return checks.some((check) => check.status === "missing" && !check.allowed) ? "incomplete" : "pass";

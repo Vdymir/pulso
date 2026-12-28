@@ -1,6 +1,6 @@
 # Check out the code of an issue
 
-English · [Español](issue-checkout.es.md) · [Issue diagnostics](issue-diagnostics.md) · [Release registry](release-registry.md)
+English · [Español](issue-checkout.es.md) · [Issue diagnostics](issue-diagnostics.md) · [Reproduce an issue](issue-reproduction.md) · [Release registry](release-registry.md)
 
 `pulso checkout` gives you the exact code that an error ran on, in a separate folder that you can delete afterwards. Use it to investigate an issue or to prepare a reproduction, on your machine or in CI, without touching the branch you are working on.
 
@@ -57,7 +57,7 @@ If a step fails, it says why, leaves nothing behind and exits with 2. It never t
 
 ## Evidence
 
-Next to `source`, `pulso-checkout.json` says which code it is. It has no local paths, so you can keep it with the results of a reproduction:
+Next to `source`, `pulso-checkout.json` says which code it is. It has no local paths, so you can keep it with the results of a [reproduction](issue-reproduction.md):
 
 ```json
 {

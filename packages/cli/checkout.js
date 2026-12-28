@@ -18,7 +18,7 @@ import { compare, copyCommit, leaves, openTrusted, withGit } from "./checkout-gi
 import { refuse, resolveSource } from "./checkout-source.js";
 import { createApi } from "./ota-api.js";
 import { COMMIT } from "./ota-evidence.js";
-import { createCleaner } from "./ota-report.js";
+import { runCleanly } from "./ota-report.js";
 
 const FORMAT = "pulso.source-checkout";
 const VERSION = 1;
@@ -91,7 +91,7 @@ const save = (root, evidence) =>
   writeFileSync(join(root, EVIDENCE), JSON.stringify({ format: FORMAT, version: VERSION, ...evidence }, null, 2) + "\n");
 
 /** The folder of a checkout and its evidence. It throws for anything that `prepare` did not make. */
-const open = (dir, tr) => {
+export const openCheckout = (dir, tr) => {
   const path = resolve(dir);
   let evidence;
   try {
@@ -193,7 +193,7 @@ const review = ({ source, evidence }, tr) =>
   });
 
 const verify = async ({ values, print, tr }) => {
-  const checkout = open(values.dir, tr);
+  const checkout = openCheckout(values.dir, tr);
   if (checkout.evidence.status !== "ready")
     throw refuse(tr("The checkout was not finished. Remove it", "El checkout no se terminó. Bórralo"));
   const { unchanged, atCommit, changes, ignored } = await review(checkout, tr);
@@ -220,7 +220,7 @@ const verify = async ({ values, print, tr }) => {
 };
 
 const remove = async ({ values, print, tr }) => {
-  const checkout = open(values.dir, tr);
+  const checkout = openCheckout(values.dir, tr);
   const { root, source, evidence } = checkout;
   const other = readdirSync(root).find((name) => ![EVIDENCE, SOURCE].includes(name));
   if (other !== undefined)
@@ -243,15 +243,5 @@ const remove = async ({ values, print, tr }) => {
   print([tr(`Deleted ${root}`, `Se borró ${root}`)]);
 };
 
-export const checkout = async ({ positionals, values, endpoint, tr }) => {
-  // File names, remotes and the server write part of the text.
-  const clean = createCleaner(process.env);
-  const print = (lines) => {
-    for (const line of lines) console.log((line.startsWith("  ") ? "  " : "") + clean(line));
-  };
-  try {
-    await { prepare, verify, remove }[positionals[1]]({ values, endpoint, print, tr });
-  } catch (error) {
-    throw Object.assign(Error(clean(error.message)), { exitCode: error.exitCode });
-  }
-};
+export const checkout = ({ positionals, values, endpoint, tr }) =>
+  runCleanly((print) => ({ prepare, verify, remove })[positionals[1]]({ values, endpoint, print, tr }));

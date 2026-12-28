@@ -50,16 +50,16 @@ En una cronología, `link` distingue lo que la app envió dentro del error (`rep
 }
 ```
 
-Una petición que falla justo antes del error es una pista, no la causa. El agente solo lee: no puede cambiar la incidencia, y Pulso no abre tu repositorio. Para tener en tu máquina el código exacto de esa versión, usa [`pulso checkout`](issue-checkout.es.md).
+Una petición que falla justo antes del error es una pista, no la causa. El agente solo lee: no puede cambiar la incidencia, y Pulso no abre tu repositorio. Para tener en tu máquina el código exacto de esa versión, usa [`pulso checkout`](issue-checkout.es.md), y después [`pulso reproduce`](issue-reproduction.es.md) para volver a ver el error.
 
 ## Qué contiene
 
-| Parte          | Contenido                                                                                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `facts`        | Lo registrado sobre el último caso: traza, pasos previos, dispositivo, versión, peticiones y trazas de rendimiento. También el impacto y el historial de toda la incidencia |
-| `inferences`   | Lo que Pulso deduce y puede estar mal, como el frame que parece culpable. Cada una dice en qué se basa y por qué dudar                                                      |
-| `reproduction` | Si alguien consiguió que el error volviera a ocurrir. Por ahora siempre dice que no, porque Pulso todavía no registra reproducciones                                        |
-| `handling`     | Qué se dejó fuera o se recortó, y cuándo borrar el archivo                                                                                                                  |
+| Parte          | Contenido                                                                                                                                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facts`        | Lo registrado sobre el último caso: traza, pasos previos, dispositivo, versión, peticiones y trazas de rendimiento. También el impacto y el historial de toda la incidencia                           |
+| `inferences`   | Lo que Pulso deduce y puede estar mal, como el frame que parece culpable. Cada una dice en qué se basa y por qué dudar                                                                                |
+| `reproduction` | Si alguien consiguió que el error volviera a ocurrir. Por ahora siempre dice que no, porque el resultado de [`pulso reproduce`](issue-reproduction.es.md) se queda en tu máquina y Pulso no lo recibe |
+| `handling`     | Qué se dejó fuera o se recortó, y cuándo borrar el archivo                                                                                                                                            |
 
 Las peticiones y las trazas de rendimiento son de la misma persona y sesión, en los 5 minutos anteriores al error. Que estén ahí no las convierte en su causa.
 

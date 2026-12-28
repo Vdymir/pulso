@@ -99,8 +99,8 @@ export const startCheckout = async () => {
     const { body } = await call(`/api/apps/${shop.id}/issues?days=30`);
     return (body.issues ?? body).find((found: { type: string }) => found.type === fingerprint).id as string;
   };
-  const run = async (args: string[], repository: Repository) => {
-    const proc = Bun.spawn(["bun", CLI, "checkout", ...args], {
+  const pulso = async (args: string[], repository: Repository) => {
+    const proc = Bun.spawn(["bun", CLI, ...args], {
       cwd: repository.dir,
       env: { ...process.env, HOME: repository.home, TMPDIR: repository.base, PULSO_API_TOKEN: read },
       stdin: "ignore",
@@ -110,6 +110,7 @@ export const startCheckout = async () => {
     const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
     return { code, out, err };
   };
+  const run = (args: string[], repository: Repository) => pulso(["checkout", ...args], repository);
   const target = (repository: Repository) => [
     ...["prepare", "--endpoint", `http://127.0.0.1:${http.port}`],
     ...["--app", shop.id, "--repository", repository.dir],
@@ -120,5 +121,5 @@ export const startCheckout = async () => {
     await http.stop(true);
     await Bun.$`rm -rf ${bases}`.quiet();
   };
-  return { register, fail, run, target, prepare, stop };
+  return { register, fail, pulso, run, target, prepare, stop };
 };

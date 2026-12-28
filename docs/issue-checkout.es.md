@@ -1,6 +1,6 @@
 # Obtén el código de una incidencia
 
-[English](issue-checkout.md) · Español · [Diagnóstico de incidencias](issue-diagnostics.es.md) · [Registro de versiones](release-registry.es.md)
+[English](issue-checkout.md) · Español · [Diagnóstico de incidencias](issue-diagnostics.es.md) · [Reproducir una incidencia](issue-reproduction.es.md) · [Registro de versiones](release-registry.es.md)
 
 `pulso checkout` te da el código exacto que ejecutaba un error, en una carpeta aparte que puedes borrar después. Úsalo para investigar una incidencia o preparar una reproducción, en tu máquina o en CI, sin tocar la rama en la que trabajas.
 
@@ -57,7 +57,7 @@ Si un paso falla, dice por qué, no deja nada y termina con el código 2. Nunca 
 
 ## Evidencia
 
-Junto a `source`, `pulso-checkout.json` dice qué código es. No contiene rutas locales, así que puedes guardarlo con los resultados de una reproducción:
+Junto a `source`, `pulso-checkout.json` dice qué código es. No contiene rutas locales, así que puedes guardarlo con los resultados de una [reproducción](issue-reproduction.es.md):
 
 ```json
 {

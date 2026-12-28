@@ -215,9 +215,14 @@ export const compare = ({ git, scratch, source, commit }) => {
     /** Whether HEAD is still the commit. */
     atCommit: head.trim() === commit,
     changes: status.filter((line) => !line.startsWith("!!")).map((line) => line.slice(3)),
+    /** Those of `changes` that the commit does not have. */
+    untracked: status.filter((line) => line.startsWith("??")).map((line) => line.slice(3)),
     /** Files and folders that .gitignore leaves out, such as dependencies. */
     ignored: status.filter((line) => line.startsWith("!!")).length,
     files: entries.length - withMode("160000").length,
+    paths: entries.map(({ path }) => path),
+    /** A file as it is in the commit. */
+    read: (path) => inside(["cat-file", "blob", `${commit}:${path}`]),
     links: withMode("120000"),
     submodules: withMode("160000").length,
     lfsFiles: inside(["grep", "--cached", "-lz", "-e", LFS_POINTER], [0, 1]).split("\0").filter(Boolean).length,
