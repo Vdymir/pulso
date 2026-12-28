@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS apps (
   created_at INTEGER NOT NULL
 );
 
--- Analytics: track and screen.
+
 CREATE TABLE IF NOT EXISTS sdk_health (
  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
  name TEXT, version TEXT, language TEXT, platform TEXT, compatibility TEXT, last_seen INTEGER,
@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS perf (
 );
 CREATE INDEX IF NOT EXISTS perf_app_name_ts ON perf(app_id, name, ts);
 
--- Profiles (identify) and the link from anonymous to user.
+-- Profiles.
 CREATE TABLE IF NOT EXISTS users (
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL,
@@ -182,6 +182,8 @@ CREATE TABLE IF NOT EXISTS rc_aliases (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (app_id, rc_app_user_id)
 );
+
+CREATE INDEX IF NOT EXISTS rc_aliases_app_user ON rc_aliases(app_id,user_key);
 
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY,

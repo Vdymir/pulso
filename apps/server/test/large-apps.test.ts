@@ -123,6 +123,7 @@ describe("large apps", () => {
       ["sessions", "sessions_app_user"],
       ["errors", "errors_app_user"],
       ["perf", "perf_app_user"],
+      ["rc_aliases", "rc_aliases_app_user"],
     ])
       expect(plan(`UPDATE ${table} SET user_key = 'u' WHERE app_id = 'a' AND user_key = 'anon'`)).toContainEqual(
         expect.stringContaining(`${index} (app_id=? AND user_key=?)`),
