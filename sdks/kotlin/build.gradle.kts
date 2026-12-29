@@ -3,7 +3,7 @@ plugins {
     `maven-publish`
 }
 group = "dev.pulso"
-version = "0.14.1"
+version = "0.15.0"
 repositories { mavenCentral() }
 dependencies {
     compileOnly("org.json:json:20261213")

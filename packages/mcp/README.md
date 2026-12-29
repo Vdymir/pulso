@@ -18,7 +18,7 @@ No install step is needed. MCP clients start it on demand:
 npx -y @vdymirlabs/pulso-mcp
 ```
 
-Pin a version (for example `@vdymirlabs/pulso-mcp@0.14.1`) for reproducible setups. To install it, run `npm install --global @vdymirlabs/pulso-mcp` and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
+Pin a version (for example `@vdymirlabs/pulso-mcp@0.15.0`) for reproducible setups. To install it, run `npm install --global @vdymirlabs/pulso-mcp` and use the `pulso-mcp` command. The examples below use `npx -y`; with Bun, replace it with `bunx`.
 
 ## Step-by-step setup
 
