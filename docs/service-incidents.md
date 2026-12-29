@@ -91,7 +91,7 @@ A rule warns 14, 7, 3 and 1 days before a certificate expires, when it expires, 
 
 ## What Pulso cannot tell
 
-**Pulso cannot tell you that its own machine or network is down**, because it is the one that sends the messages. Watch `GET /health` from somewhere else. When it comes back:
+**Pulso cannot tell you that its own machine or network is down**, because it is the one that sends the messages. An [external probe](external-probes.md), on another machine, can. When it comes back:
 
 - Every monitor is checked within a minute, and what is down is told then.
 - An incident that was open goes on, or ends with the first success. The time in between shows as not observed.

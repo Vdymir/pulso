@@ -88,6 +88,8 @@ The image already carries the dashboard compressed with Brotli and gzip and sets
 
 `GET /health` needs no credential. It reads from the database and answers 200 `{"ok":true}`, or 503 `{"ok":false}` when that fails, so point your load balancer or uptime monitor at it. The image has a `HEALTHCHECK` that calls it every 30 seconds, and `docker compose ps` shows the result. Docker doesn't restart an unhealthy container by itself.
 
+With `GET /health?background=1`, the 200 also says whether Pulso goes on with its alerts and monitors: `"background"` is `ok` or `stalled`. To be told when this server is down, run an [external probe](/docs/reference/external-probes/) on another machine.
+
 Admins open **Security**, then **System**, to see the Pulso and Bun versions, the size of the database and its WAL, the reusable space inside it, the free space of its volume and the events each app received in the last 24 hours and 7 days. It warns when less than 20% of the volume is free or the WAL is larger than 1 GiB, and reports a risk below 5% or when the WAL no longer fits in the free space. Scripts call `GET /api/system` with `ADMIN_TOKEN`.
 
 ## Large apps
@@ -202,7 +204,7 @@ An app can have [monitors](/docs/reference/service-monitors/) that check the URL
 | `PULSO_MONITOR_ALLOW`        | Unset   | Private hosts, `host:port`, addresses and networks that monitors may reach, separated by commas. Everyone who manages an app can use them                                                |
 | `PULSO_MONITOR_HISTORY_DAYS` | `365`   | Days of [history](/docs/reference/service-history/) and [incidents](/docs/reference/service-incidents/) of monitors, from 7 to 1,095. About 75 MiB a year with 300 monitors every minute |
 
-Monitors run on this machine, so they cannot tell when it is down. Watch `/health` from somewhere else.
+Monitors run on this machine, so they cannot tell when it is down. Use an [external probe](/docs/reference/external-probes/) for that.
 
 ## Data retention
 

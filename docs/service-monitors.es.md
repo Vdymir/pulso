@@ -6,7 +6,7 @@ Dile a Pulso qué servicios de backend usa tu app en cada entorno y deja que com
 
 Cuando uno se cae, Pulso anota un [incidente y puede avisarte](service-incidents.es.md).
 
-**Lo que no puede ver.** Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, vigila el propio Pulso (`GET /health`) desde otro sitio.
+**Lo que no puede ver.** Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, ejecuta una [sonda](external-probes.es.md) en otra máquina.
 
 Sin monitores, Pulso no envía ninguna petición.
 

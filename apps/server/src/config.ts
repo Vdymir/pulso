@@ -10,6 +10,8 @@ export interface Config {
   publicUrl: string;
   /** Clock for sessions, invites and tokens. Injected by tests. */
   now?: () => number;
+  /** Milliseconds that never go back, for the work in the background. Injected by tests. */
+  elapsed?: () => number;
   /** Where ADMIN_TOKEN came from, for the Security Center. */
   adminTokenSource?: "env" | "file" | "temporary";
   /**

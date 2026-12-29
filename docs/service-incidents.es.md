@@ -91,7 +91,7 @@ Una regla avisa 14, 7, 3 y 1 días antes de que caduque un certificado, cuando c
 
 ## Lo que Pulso no puede decirte
 
-**Pulso no puede avisarte de que su propia máquina o su red se ha caído**, porque es quien envía los mensajes. Vigila `GET /health` desde otro sitio. Cuando vuelve:
+**Pulso no puede avisarte de que su propia máquina o su red se ha caído**, porque es quien envía los mensajes. Una [sonda externa](external-probes.es.md), en otra máquina, sí puede. Cuando vuelve:
 
 - Todos los monitores se comprueban en menos de un minuto, y entonces se avisa de lo que está caído.
 - Un incidente abierto sigue, o termina con el primer acierto. El tiempo entre medias aparece como sin observar.

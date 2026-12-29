@@ -90,7 +90,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
   }
 
   const { metricValue, sendingSince } = createMetricValues(db);
-  const dispatch = createDispatcher(db, opts, now);
+  const { dispatch, sendOnce } = createDispatcher(db, opts, now);
 
   const appOf = (appId: string) => ({
     id: appId,
@@ -397,6 +397,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     onIssue,
     evaluate,
     dispatch,
+    /** For the notifications that are about the server (probe-alerts.ts). */
+    sendOnce,
     listRules,
     getRule,
     saveRule,

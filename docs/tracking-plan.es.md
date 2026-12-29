@@ -24,6 +24,16 @@ curl -X POST "https://example.invalid/api/apps/$APP_ID/plan-check" \
 
 Los nombres de eventos y propiedades empiezan por una letra ASCII minúscula y solo contienen minúsculas, dígitos y guiones bajos, hasta 120 caracteres. Los tipos son `string`, `number` o `boolean`. Son las reglas de `bun protocol/events.mjs`, así que cualquier plan que genere helpers dentro de los límites de tamaño se puede comprobar. El cuerpo ocupa como máximo 256.000 bytes. Los JSON Schemas son [trackingPlan.json](../protocol/schemas/trackingPlan.json) y [planCheck.json](../protocol/schemas/planCheck.json).
 
+## Desde la CLI
+
+[`pulso`](../packages/cli/README.md) hace la misma petición e imprime la respuesta JSON. Necesita un token con el alcance `read` en `PULSO_API_TOKEN`:
+
+```sh
+pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
+```
+
+Cuando el servidor rechaza el plan, su motivo sale por stderr. Termina con 0 si todo va bien, con 1 si fallan los datos o el servidor y, con `--strict`, con 2 si faltan eventos, difieren propiedades o hay eventos inesperados. Un evento que falta puede ser solo poco frecuente.
+
 ## Respuesta
 
 ```json

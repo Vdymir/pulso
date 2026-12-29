@@ -5,7 +5,7 @@ import { json, noStore } from "./http.ts";
 import type { Router } from "./router.ts";
 
 /** Audit log, Security Center and server status (admins only), and the public health check. */
-export const systemRoutes = ({ add, get }: Router, { db, config, now, audit, limits, system }: Services) => {
+export const systemRoutes = ({ add, get }: Router, { db, config, now, audit, limits, system, background }: Services) => {
   get(
     "/api/audit",
     (c) =>
@@ -42,11 +42,14 @@ export const systemRoutes = ({ add, get }: Router, { db, config, now, audit, lim
 
   get("/api/system", () => json(system()).pipe(HttpServerResponse.setHeaders(noStore)), { guard: "admin" });
 
-  // Public, for load balancers and the container HEALTHCHECK: says nothing but whether the database answers.
-  get("/health", () => {
+  // Public, for load balancers and the container HEALTHCHECK: says nothing but whether the database answers. Probes also
+  // ask, with ?background=1, whether alerts and monitors go on. It is still a 200, or something could restart the server.
+  get("/health", (c) => {
     try {
       db.prepare("SELECT 1 FROM apps LIMIT 1").get();
-      return json({ ok: true });
+      return json({ ok: true, ...(c.query("background") === "1" ? { background: background.state() } : {}) }).pipe(
+        HttpServerResponse.setHeaders(noStore),
+      );
     } catch {
       return json({ ok: false }, 503);
     }

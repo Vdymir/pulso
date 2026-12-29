@@ -88,6 +88,8 @@ La imagen ya incluye el panel comprimido con Brotli y gzip, y define sus cabecer
 
 `GET /health` no necesita credenciales. Lee la base de datos y responde 200 `{"ok":true}`, o 503 `{"ok":false}` si la lectura falla, así que puedes apuntar ahí tu balanceador o monitor de disponibilidad. La imagen incluye un `HEALTHCHECK` que la consulta cada 30 segundos, y `docker compose ps` muestra el resultado. Docker no reinicia por sí solo un contenedor no saludable.
 
+Con `GET /health?background=1`, el 200 dice además si Pulso sigue con sus alertas y monitores: `"background"` es `ok` o `stalled`. Para enterarte de que este servidor se cae, ejecuta una [sonda externa](/es/docs/reference/external-probes/) en otra máquina.
+
 Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de la base y de su WAL, el espacio reutilizable dentro de ella, el espacio libre de su volumen y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Avisa cuando queda libre menos del 20 % del volumen o el WAL supera 1 GiB, y marca un riesgo por debajo del 5 % o cuando el WAL ya no cabe en el espacio libre. Los scripts llaman a `GET /api/system` con `ADMIN_TOKEN`.
 
 ## Apps grandes
@@ -202,7 +204,7 @@ Una app puede tener [monitores](/es/docs/reference/service-monitors/) que compru
 | `PULSO_MONITOR_ALLOW`        | Sin definir | Hosts privados, `host:puerto`, direcciones y redes a los que pueden llegar, separados por comas. Puede usarlos cualquiera que gestione una app                                                  |
 | `PULSO_MONITOR_HISTORY_DAYS` | `365`       | Días de [historial](/es/docs/reference/service-history/) e [incidentes](/es/docs/reference/service-incidents/) de los monitores, de 7 a 1.095. Unos 75 MiB al año con 300 monitores cada minuto |
 
-Los monitores corren en esta máquina, así que no pueden saber si se cae. Vigila `/health` desde otro sitio.
+Los monitores corren en esta máquina, así que no pueden saber si se cae. Para eso usa una [sonda externa](/es/docs/reference/external-probes/).
 
 ## Conservación de datos
 

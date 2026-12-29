@@ -5,6 +5,7 @@ import { ISSUE_FIX_REVIEW_SCHEMA } from "./issue-verification-table.ts";
 import { MONITOR_SCHEMA } from "./monitor-tables.ts";
 import { OTA_POLICY_SCHEMA } from "./ota-policy-tables.ts";
 import { OTA_SCHEMA } from "./ota-schema.ts";
+import { PROBE_SCHEMA } from "./probe-tables.ts";
 import { REGISTRY_SCHEMA } from "./registry-schema.ts";
 import { RECOMMENDATION_SCHEMA } from "./release-recommendation-tables.ts";
 import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES } from "./schema-changes.ts";
@@ -96,6 +97,7 @@ export const openDb = (path: string): DB => {
   db.exec(MONITOR_SCHEMA);
   db.exec(SERVICE_INCIDENT_SCHEMA);
   db.exec(SERVICE_TELEMETRY_SCHEMA);
+  db.exec(PROBE_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowNewRuleKinds(db);

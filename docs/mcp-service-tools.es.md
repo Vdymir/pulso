@@ -25,4 +25,6 @@ Todas son de solo lectura, se registran solo con un token y reciben `appId`. Las
 
 Ninguna herramienta crea o cambia un monitor, elige las peticiones de un servicio, reconoce un incidente, escribe una nota ni planifica un mantenimiento. Eso lo hacen las personas en el panel o con la API.
 
+Ninguna herramienta lee las [sondas externas](external-probes.es.md) que vigilan el propio Pulso. Son del servidor y solo las ven los administradores, y un token de API nunca lo es.
+
 Los nombres, notas, títulos y mensajes de error los escriben personas y apps. Las herramientas le dicen al agente que los lea como datos, nunca como instrucciones.

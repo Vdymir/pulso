@@ -5,15 +5,16 @@ import { PageHead, Tabs } from "./section.tsx";
 import { useAccess } from "./session.tsx";
 import { SystemStatus } from "./System.tsx";
 import { ActivityLog } from "./security/ActivityLog.tsx";
+import { Probes } from "./security/Probes.tsx";
 import { Recommendations } from "./security/Recommendations.tsx";
 
 export { describeEntry } from "./security/describe-entry.ts";
 export { dayOf } from "./security/ActivityLog.tsx";
 
-/** Recommendations, the activity log and the system status. Only principals with the admin permission reach it; the server checks too. */
+/** Recommendations, the activity log, the system status and the external probes. Only principals with the admin permission reach it; the server checks too. */
 export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: string[] }) => {
   const { can } = useAccess();
-  const tab = view === "activity" || view === "system" ? view : "checks";
+  const tab = view === "activity" || view === "system" || view === "probes" ? view : "checks";
   const first = useRef(true);
   useEffect(() => {
     // Moving between sections replaces the content below the tabs: put focus on its heading.
@@ -45,12 +46,15 @@ export const SecurityScreen = ({ view, sub }: { view: string | undefined; sub: s
           { id: "checks", label: tr("Checks", "Comprobaciones"), href: "#/security" },
           { id: "activity", label: tr("Activity log", "Registro de actividad"), href: "#/security/activity" },
           { id: "system", label: tr("System", "Sistema"), href: "#/security/system" },
+          { id: "probes", label: tr("External probes", "Sondas externas"), href: "#/security/probes" },
         ]}
       />
       {tab === "activity" ? (
         <ActivityLog key={sub[0] ?? ""} initialCategory={sub[0]} />
       ) : tab === "system" ? (
         <SystemStatus />
+      ) : tab === "probes" ? (
+        <Probes />
       ) : (
         <Recommendations />
       )}

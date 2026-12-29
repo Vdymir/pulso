@@ -62,6 +62,7 @@ export default defineConfig({
             "docs/reference/service-history",
             "docs/reference/service-incidents",
             "docs/reference/incident-impact",
+            "docs/reference/external-probes",
             "docs/reference/alerts",
             "docs/reference/alert-destinations",
             "docs/reference/digests",

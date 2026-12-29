@@ -7,6 +7,7 @@ import { checkCheckout, checkout, checkoutUsage, isLocalCheckout } from "./check
 import { checkFix, fix, fixUsage, isLocalFix } from "./fix.js";
 import { init } from "./init.js";
 import { checkOta, isLocalOta, ota, otaUsage } from "./ota.js";
+import { probe, PROBE_OPTIONS, probeUsage } from "./probe.js";
 import { checkRegression, regression, regressionUsage } from "./regression.js";
 import { checkReproduce, reproduce, reproduceUsage } from "./reproduce.js";
 
@@ -80,6 +81,7 @@ const OPTIONS = {
   "ci-commit": { type: "string" },
   "ci-url": { type: "string" },
   replace: { type: "boolean" },
+  ...PROBE_OPTIONS,
 };
 // App IDs are base64url, so about one in 64 starts with "-", and parseArgs would read `--app -x…` as a missing
 // value. A string option therefore takes the next argument as its value unless that argument is one of our flags.
@@ -131,6 +133,7 @@ const USAGE = {
   reproduce: reproduceUsage(tr),
   regression: regressionUsage(tr),
   fix: fixUsage(tr),
+  probe: probeUsage(tr),
 };
 const command = positionals[0];
 const known = Object.hasOwn(USAGE, command ?? "");
@@ -173,9 +176,8 @@ if (values.help || !known) {
   // Asking for help succeeds; an unknown command fails even with --help.
   process.exit(command && !known ? 1 : 0);
 }
-const rl = createInterface({ input: process.stdin, output: process.stdout });
-const readEndpoint = async () => {
-  const url = new URL(values.endpoint ?? (await rl.question(tr("Pulso server URL: ", "URL del servidor Pulso: "))));
+const checkEndpoint = (given) => {
+  const url = new URL(given);
   if (
     url.username ||
     url.password ||
@@ -191,6 +193,17 @@ const readEndpoint = async () => {
     );
   return url.href.replace(/\/+$/, "");
 };
+// Before readline, which would take Ctrl+C from it.
+if (command === "probe") {
+  const code = await probe({ positionals, values, endpointOf: checkEndpoint, tr }).catch((error) => {
+    console.error(error.message);
+    return 1;
+  });
+  process.exit(code);
+}
+const rl = createInterface({ input: process.stdin, output: process.stdout });
+const readEndpoint = async () =>
+  checkEndpoint(values.endpoint ?? (await rl.question(tr("Pulso server URL: ", "URL del servidor Pulso: "))));
 try {
   if (
     command === "plan" &&

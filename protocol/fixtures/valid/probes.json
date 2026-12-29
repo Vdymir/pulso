@@ -1,0 +1,36 @@
+{
+  "probes": [
+    {
+      "id": "prb_1",
+      "name": "Office",
+      "prefix": "prb_abcdefgh",
+      "destinations": ["phone"],
+      "createdAt": 1798455600000,
+      "createdBy": "Owner",
+      "state": "reporting",
+      "lastReportAt": 1798459200000,
+      "everySeconds": 300,
+      "pausedUntil": null,
+      "clockOffsetMs": -1200,
+      "outages": [
+        {
+          "id": "2f1c1f0e-6a51-4c39-9a53-0d3f4f1f7a10",
+          "kind": "down",
+          "reason": "timeout",
+          "startedAt": 1798458300000,
+          "lastFailureAt": 1798459080000,
+          "endedAt": 1798459140000,
+          "upMs": 0,
+          "receivedAt": 1798459200000
+        }
+      ]
+    }
+  ],
+  "destinations": [
+    {
+      "id": "phone",
+      "name": "My phone",
+      "type": "telegram"
+    }
+  ]
+}

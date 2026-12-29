@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "sentAt": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8640000000000000
+    },
+    "everySeconds": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 604800
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "stalled"
+      ]
+    },
+    "pausedForSeconds": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1209600
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outages": {
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "down",
+              "stalled"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "connection",
+              "dns",
+              "tls",
+              "http_error",
+              "redirect",
+              "not_pulso",
+              "database",
+              "background"
+            ]
+          },
+          "startedAgoMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 34560000000
+          },
+          "lastFailureAgoMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 34560000000
+          },
+          "endedAgoMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 34560000000
+          },
+          "upMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 34560000000
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "startedAgoMs",
+          "lastFailureAgoMs",
+          "endedAgoMs",
+          "upMs"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "sentAt",
+    "everySeconds",
+    "state",
+    "pausedForSeconds",
+    "outages"
+  ]
+}

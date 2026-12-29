@@ -6,7 +6,7 @@ Tell Pulso which backend services your app uses in each environment, and let it 
 
 When one is down, Pulso writes down an [incident, and can notify you](service-incidents.md).
 
-**What it cannot see.** It checks from the machine where Pulso runs, so it cannot tell when that machine, or its network, is down. For that, watch Pulso itself (`GET /health`) from somewhere else.
+**What it cannot see.** It checks from the machine where Pulso runs, so it cannot tell when that machine, or its network, is down. For that, run a [probe](external-probes.md) on another machine.
 
 Without monitors, Pulso sends no requests.
 

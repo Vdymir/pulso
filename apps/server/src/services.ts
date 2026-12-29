@@ -3,6 +3,7 @@ import { createAlerts } from "./alerts.ts";
 import { createAudit } from "./audit.ts";
 import { createCohorts } from "./cohorts.ts";
 import type { Config } from "./config.ts";
+import { createBackground } from "./background.ts";
 import { type DB, parse, tx } from "./db.ts";
 import { createDigests } from "./digests.ts";
 import { createExperiments } from "./experiments.ts";
@@ -33,6 +34,8 @@ import { createPolicies } from "./ota-policies.ts";
 import { createOta } from "./ota.ts";
 import { createPerformanceReleases } from "./performance-releases.ts";
 import { createPrivacy } from "./privacy.ts";
+import { createProbeAlerts } from "./probe-alerts.ts";
+import { createProbes } from "./probes.ts";
 import { createRegistry } from "./registry.ts";
 import { createReleaseAlerts } from "./release-alerts.ts";
 import { createReleaseComparison } from "./release-comparison.ts";
@@ -160,6 +163,9 @@ export const createServices = (db: DB, config: Config) => {
     publicUrl: config.publicUrl,
     now,
   });
+  const probes = createProbes(db, now);
+  const probeAlerts = createProbeAlerts(db, { probes, alerts, audit, publicUrl: config.publicUrl, now });
+  const background = createBackground(config.elapsed);
   const monitorRunner = createMonitorRunner(db, {
     monitors,
     destinations,
@@ -168,6 +174,7 @@ export const createServices = (db: DB, config: Config) => {
     inspect: inspectCertificate,
     hasNetwork,
     now,
+    onLook: () => background.beat("monitors"),
     ...config.monitors?.inject,
   });
 
@@ -232,6 +239,9 @@ export const createServices = (db: DB, config: Config) => {
     serviceTelemetry,
     incidentImpact,
     serviceAlerts,
+    probes,
+    probeAlerts,
+    background,
     appByKey,
     appById,
     loadFlags,

@@ -19,6 +19,7 @@ import { memberRoutes } from "./routes/members.ts";
 import { monitorRoutes } from "./routes/monitors.ts";
 import { otaPolicyRoutes } from "./routes/ota-policies.ts";
 import { otaRoutes } from "./routes/ota.ts";
+import { probeRoutes } from "./routes/probes.ts";
 import { registryRoutes } from "./routes/registry.ts";
 import { releaseComparisonRoutes } from "./routes/release-comparison.ts";
 import { releaseRecommendationRoutes } from "./routes/release-recommendation.ts";
@@ -30,6 +31,7 @@ import { systemRoutes } from "./routes/system.ts";
 import { userRoutes } from "./routes/users.ts";
 import { createRouter } from "./routes/router.ts";
 import { createServices } from "./services.ts";
+import { DAY } from "./util.ts";
 
 export type { Config } from "./config.ts";
 
@@ -60,6 +62,7 @@ const routeGroups = [
   monitorRoutes,
   serviceIncidentRoutes,
   incidentImpactRoutes,
+  probeRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {
@@ -74,7 +77,7 @@ export const createApp = (db: DB, config: Config) => {
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner, monitorHistory, now } = services;
-  const { serviceAlerts, serviceIncidents } = services;
+  const { serviceAlerts, serviceIncidents, probes, probeAlerts, background } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -91,9 +94,13 @@ export const createApp = (db: DB, config: Config) => {
     otaAutomation,
     monitorRunner,
     serviceAlerts,
-    /** Deletes the history and the incidents of the monitors that are older than this server keeps. */
+    probeAlerts,
+    background,
+    /** Deletes the history and the incidents of the monitors, and the reports of the probes, that are older than this server keeps. */
     pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())).pipe(
-      Effect.map((deleted) => deleted + tx(db, () => serviceIncidents.prune(now()))),
+      Effect.map(
+        (deleted) => deleted + tx(db, () => serviceIncidents.prune(now()) + probes.prune(now() - monitorHistory.days * DAY)),
+      ),
     ),
   };
 };

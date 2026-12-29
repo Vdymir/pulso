@@ -9,6 +9,7 @@ import { monitorHistorySchema } from "./monitor-history-schemas.ts";
 import { monitorSchema, monitorStatusSchema, serviceSchema, servicesSchema } from "./monitor-schemas.ts";
 import { otaPolicySchema } from "./ota-policy-schemas.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
+import { probeInputSchema, probeReportSchema, probesSchema } from "./probe-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
 import { releaseComparisonSchema } from "./release-comparison-schemas.ts";
 import {
@@ -101,6 +102,11 @@ export const contracts = {
   /** What the admin routes GET …/service-incidents/:id/impact and GET …/issues/:issueId/service-incidents answer. */
   incidentImpact: incidentImpactSchema,
   issueServiceIncidents: issueServiceIncidentsSchema,
+  /** The body of POST /v1/probe/report, which only external probes send. */
+  probeReport: probeReportSchema,
+  /** The body of the admin routes POST /api/probes and PUT /api/probes/:id, and what GET /api/probes answers. */
+  probe: probeInputSchema,
+  probes: probesSchema,
 };
 
 export const schemas = Object.fromEntries(

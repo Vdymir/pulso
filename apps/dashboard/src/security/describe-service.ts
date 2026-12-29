@@ -1,4 +1,4 @@
-// What the activity log says about monitored services, their incidents and their maintenance.
+// What the activity log says about monitored services, their incidents, their maintenance and the external probes.
 import type { AuditEntry } from "../api.ts";
 import { tr } from "../locale.ts";
 import { quote } from "./text.ts";
@@ -49,6 +49,14 @@ export const describeService = ({ action, details, target }: AuditEntry): string
     }
     case "maintenance.end":
       return tr(`Ended or cancelled the maintenance of ${name}`, `Terminó o canceló el mantenimiento de ${name}`);
+    case "probe.create":
+      return tr(`Created probe ${name}`, `Creó la sonda ${name}`);
+    case "probe.update":
+      return tr(`Changed probe ${name}`, `Cambió la sonda ${name}`);
+    case "probe.rotate":
+      return tr(`Replaced the credential of probe ${name}`, `Reemplazó la credencial de la sonda ${name}`);
+    case "probe.delete":
+      return tr(`Deleted probe ${name}`, `Borró la sonda ${name}`);
     default:
       return null;
   }

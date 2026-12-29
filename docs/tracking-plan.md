@@ -24,6 +24,16 @@ curl -X POST "https://example.invalid/api/apps/$APP_ID/plan-check" \
 
 Event and prop names start with a lowercase ASCII letter and contain only lowercase letters, digits and underscores, up to 120 characters. Prop types are `string`, `number` or `boolean`. These are the rules of `bun protocol/events.mjs`, so any plan that generates helpers within the size limits can be checked. The body is at most 256,000 bytes. The JSON Schemas are [trackingPlan.json](../protocol/schemas/trackingPlan.json) and [planCheck.json](../protocol/schemas/planCheck.json).
 
+## From the CLI
+
+[`pulso`](../packages/cli/README.md) makes the same request and prints the JSON answer. It needs a token with the `read` scope in `PULSO_API_TOKEN`:
+
+```sh
+pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
+```
+
+When the server rejects the plan, stderr has its reason. It exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. A missing event may just be infrequent.
+
 ## Response
 
 ```json

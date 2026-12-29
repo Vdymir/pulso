@@ -14,6 +14,7 @@ export type * from "./api/metrics.ts";
 export type * from "./api/monitors.ts";
 export type * from "./api/ota.ts";
 export type * from "./api/ota-policy.ts";
+export type * from "./api/probes.ts";
 export type * from "./api/release-comparison.ts";
 export type * from "./api/release-recommendation.ts";
 export type * from "./api/reports.ts";

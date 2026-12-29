@@ -165,6 +165,14 @@ const sources = {
       "Compara peticiones, errores y conversión durante una caída de tu backend con los días anteriores, y mira qué fuerza tienen los indicios.",
     ],
   },
+  "external-probes": {
+    files: ["docs/external-probes.md", "docs/external-probes.es.md"],
+    titles: ["Know when your Pulso server itself is down", "Entérate si se cae tu propio servidor de Pulso"],
+    descriptions: [
+      "Run a small probe on another machine that watches your Pulso server and tells you by itself: setup, cron, CI, security and limits.",
+      "Ejecuta una sonda pequeña en otra máquina que vigila tu servidor de Pulso y te avisa por su cuenta: puesta en marcha, cron, CI y límites.",
+    ],
+  },
   "service-monitors": {
     files: ["docs/service-monitors.md", "docs/service-monitors.es.md"],
     titles: ["Monitor the backend of your app over HTTP", "Monitoriza por HTTP el backend de tu app"],

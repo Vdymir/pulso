@@ -22,9 +22,11 @@ export interface RunnerOptions extends Omit<CheckDeps, "onRequest" | "onCertific
   readonly monitors: Monitors;
   /** From 0 to 1, for the jitter. Injected by tests. */
   readonly random?: () => number;
+  /** Called after each look at what is due. */
+  readonly onLook?: () => void;
 }
 
-export const createMonitorRunner = (db: DB, { monitors, random = Math.random, ...deps }: RunnerOptions) => {
+export const createMonitorRunner = (db: DB, { monitors, random = Math.random, onLook, ...deps }: RunnerOptions) => {
   const { now } = deps;
   /** The app of each check that runs now, by claim. */
   const running = new Map<string, string>();
@@ -137,6 +139,7 @@ export const createMonitorRunner = (db: DB, { monitors, random = Math.random, ..
     Effect.gen(function* () {
       const fibers = yield* FiberSet.make();
       return yield* Effect.suspend(() => Effect.forEach(due(), (one) => FiberSet.run(fibers, one))).pipe(
+        Effect.andThen(Effect.sync(() => onLook?.())),
         Effect.catchCause((cause) => Effect.logError("Monitors failed", cause)),
         Effect.andThen(Effect.sleep("1 second")),
         Effect.forever,

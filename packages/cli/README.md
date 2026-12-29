@@ -8,12 +8,13 @@ Command-line tool for [Pulso](https://github.com/Vdymir/pulso), self-hosted app 
 - **A running Pulso server** reachable over HTTPS, or over plain HTTP on `localhost`, `127.0.0.1` or `[::1]`. See [Run locally](https://github.com/Vdymir/pulso/blob/main/README.md#run-locally) or [Deploy](https://github.com/Vdymir/pulso/blob/main/README.md#deploy).
 - **Credentials**, depending on the command:
 
-  | Command                                                         | Credential                                                                                                    |
-  | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-  | `plan check`, `checkout prepare`                                | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                                          |
-  | `fix report`, `fix list`                                        | The same with the `write` scope.                                                                              |
-  | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.                 |
-  | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope for the app. |
+  | Command                                                         | Credential                                                                                        |
+  | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+  | `plan check`, `checkout prepare`                                | An API token in `PULSO_API_TOKEN` with the `read` scope for the app.                              |
+  | `fix report`, `fix list`                                        | The same with the `write` scope.                                                                  |
+  | `probe`                                                         | None. To report to Pulso, its own (`prb_…`) in `PULSO_PROBE_TOKEN`.                               |
+  | `init`                                                          | The app's **public key** (`pk_…`) from **Settings** in the dashboard. Safe to ship in an app.     |
+  | `upload-map`, `upload-mapping`, `upload-dsym`, `upload-symbols` | An **API token** in `PULSO_API_TOKEN`, created under **Access** with only the `sourcemaps` scope. |
 
   No command needs the server's admin token.
 
@@ -94,13 +95,13 @@ Run `pulso`, `pulso --help` or `pulso -h` to print the usage of every command, o
 
 Sets up the JavaScript SDK in the current directory.
 
-| Flag             | Description                                                                                                                                                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--key pk_…`     | App public key. Prompted for when omitted. Must match `pk_` followed by letters, digits, `_` or `-`.                                                                                                                                    |
-| `--only LIST`    | Install only these modules, separated by commas: `errors`, `analytics`, `performance`, `flags`, `feedback`. Without it, the whole SDK.                                                                                                  |
-| `--test`         | After setup, send one `pulso_test` track event to `POST /v1/ingest` with the public key and fail unless the server accepts it. With `--only`, it sends what those modules allow: an error, or a flag request. Ignored with `--dry-run`. |
-| `--skip-install` | Write the client file without installing packages.                                                                                                                                                                                      |
-| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. For unreleased builds.                                                                                     |
+| Flag             | Description                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--key pk_…`     | App public key. Prompted for when omitted. Must match `pk_` followed by letters, digits, `_` or `-`.                                                                                                         |
+| `--only LIST`    | Install only these modules, separated by commas: `errors`, `analytics`, `performance`, `flags`, `feedback`. Without it, the whole SDK.                                                                       |
+| `--test`         | After setup, send one `pulso_test` event with the public key and fail unless the server accepts it. With `--only`, it sends what those modules allow: an error, or a flag request. Ignored with `--dry-run`. |
+| `--skip-install` | Write the client file without installing packages.                                                                                                                                                           |
+| `--local DIR`    | Install packed tarballs from `DIR` (`vdymirlabs-pulso-<version>.tgz`, matching the CLI version) instead of the npm registry. For unreleased builds.                                                          |
 
 What it does:
 
@@ -177,16 +178,25 @@ Four commands, each with its guide. `checkout`, `reproduce` and `regression` kee
 - [`pulso regression`](https://github.com/Vdymir/pulso/blob/main/docs/issue-regression.md): `create` turns that into an E2E test, and `record` checks that it fails without the fix and passes with it.
 - [`pulso fix`](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md): `report` links those results, the pull request, the commit, CI and releases to the issue, and `list` reads them. `--dry-run` shows [all that is sent](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md#what-is-sent). It never resolves the issue.
 
+### `pulso plan check`
+
+Compares a [tracking plan](https://github.com/Vdymir/pulso/blob/main/docs/tracking-plan.md#from-the-cli) with the events that the server stored.
+
+### `pulso probe`
+
+Runs on another machine and tells you when Pulso itself is down. `--once` looks once, for cron or CI, and `test`, `pause`, `resume` and `status` go with it. See the [guide](https://github.com/Vdymir/pulso/blob/main/docs/external-probes.md).
+
 ### Environment variables
 
-| Variable            | Description                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| `PULSO_API_TOKEN`   | API token (`pat_…`) with the scope of the command. Sent only as an `Authorization: Bearer` header.        |
-| `PULSO_ADMIN_TOKEN` | Deprecated fallback used when `PULSO_API_TOKEN` is unset. Prints a warning because it grants full access. |
+| Variable            | Description                                                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `PULSO_API_TOKEN`   | API token (`pat_…`) with the scope of the command. Sent only as an `Authorization: Bearer` header.                                       |
+| `PULSO_ADMIN_TOKEN` | Deprecated fallback used when `PULSO_API_TOKEN` is unset. Prints a warning because it grants full access.                                |
+| `PULSO_PROBE_*`     | What `probe` uses, and no other command. See [its settings](https://github.com/Vdymir/pulso/blob/main/docs/external-probes.md#settings). |
 
 ### Exit codes and errors
 
-The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), `fix` adds `2` (refused), and `reproduce` and `regression` add `2` (refused) and `3` (not confirmed or proven). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
+The CLI exits with `0` on success and `1` on any error, printing the reason to stderr. `ota validate` adds `2` (a check failed) and `3` (evidence is missing), `checkout` adds `2` (refused or changed), `fix` adds `2` (refused), `probe --once` adds `2` (Pulso is down) and `3` (it cannot tell), and `reproduce` and `regression` add `2` (refused) and `3` (not confirmed or proven). A rejected upload prints the status (for example `Mapping rejected: 403`) with a hint:
 
 | Status | Meaning                                                                                                                               |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -225,13 +235,3 @@ The CLI exits with `0` on success and `1` on any error, printing the reason to s
 ## License
 
 [MIT](https://github.com/Vdymir/pulso/blob/main/packages/cli/LICENSE)
-
-## Compare a plan with stored events
-
-Run this from the repository root with a server that supports `POST /api/apps/:appId/plan-check`.
-
-```sh
-pulso plan check --endpoint https://example.invalid --app APP_ID --file protocol/events.json --days 30 --strict
-```
-
-It prints a JSON report. The window is 30 days by default (1–90). Property checks sample the newest 1,000 records per event. A missing event may be infrequent. When the server rejects the plan, stderr has its reason. The command exits with 0 on success, 1 for input or server errors and, with `--strict`, 2 for missing events, property differences or unexpected events. Nothing is changed.

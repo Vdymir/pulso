@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.21.0
+
+Added external probes ([probes.md](probes.md)), which watch the server itself from another machine. `POST /v1/probe/report` takes, with the credential of one probe, that it is alive and the outages of Pulso that it saw. Admin routes under `/api/probes` add, change and delete probes. `GET /health?background=1` also says whether alerts and monitors go on; without the parameter the answer is the same as before. New schemas: `probeReport.json`, `probe.json` and `probes.json`. No SDK change: clients never call these routes.
+
 ## 1.20.0
 
 Added the impact of a service incident on the apps ([incident-impact.md](incident-impact.md)): the read-only admin route `GET /api/apps/:appId/service-incidents/:id/impact` compares requests, errors, crashes and flows with the same hours of the days before, and says how strong the evidence is, what is against it and what is missing. `GET` and `PUT /api/apps/:appId/services/:id/telemetry` keep which requests go to a service, and `GET /api/apps/:appId/issues/:issueId/service-incidents` lists the incidents in which an issue happened. `GET /service-incidents` takes `from` and `to`. New schemas: `incidentImpact.json`, `serviceTelemetry.json`, `serviceTelemetryChange.json` and `issueServiceIncidents.json`. No SDK or wire change: the answer comes from the `http.request` spans, errors, sessions and events that clients already send.

@@ -1,6 +1,6 @@
 {
   "name": "@vdymirlabs/pulso-cli",
-  "description": "Set up Pulso and upload JavaScript source maps, R8 mappings and dSYMs, validate, publish and promote Expo OTA updates, check out the exact code behind an issue, record its reproduction prove its fix with a regression test and link it to the pull request, CI and deployment.",
+  "description": "Set up Pulso and upload JavaScript source maps, R8 mappings and dSYMs, validate, publish and promote Expo OTA updates, check out the exact code behind an issue, record its reproduction, prove its fix with a regression test and link it to the pull request, CI and deployment, and watch Pulso from another machine.",
   "version": "0.14.1",
   "license": "MIT",
   "repository": {
@@ -33,6 +33,15 @@
     "ota-report.js",
     "ota-rollout.js",
     "ota-validate.js",
+    "probe.js",
+    "probe-check.js",
+    "probe-config.js",
+    "probe-http.js",
+    "probe-message.js",
+    "probe-report.js",
+    "probe-run.js",
+    "probe-state.js",
+    "probe-tracker.js",
     "regression.js",
     "regression-record.js",
     "regression-report.js",

@@ -25,4 +25,6 @@ All are read-only, registered only with a token, and take `appId`. The routes ar
 
 No tool creates or changes a monitor, chooses the requests of a service, acknowledges an incident, writes a note or plans maintenance. People do that in the dashboard, or with the API.
 
+No tool reads the [external probes](external-probes.md) that watch Pulso itself. They belong to the server, and only admins see them, which an API token never is.
+
 Names, notes, titles and error messages are written by people and apps. The tools tell the agent to read them as data, and never as instructions.

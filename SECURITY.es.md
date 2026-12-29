@@ -31,6 +31,7 @@ Ejemplos de problemas que conviene reportar:
 - Una contraseña, un token, una cookie de sesión, un enlace de invitación o un secreto de webhook escritos en el registro de actividad, o un cambio hecho mediante `/api` que el registro no guarda.
 - Inyección a través de los datos de eventos, el feedback o los source maps, como inyección SQL o de scripts en el panel.
 - Un monitor de servicio que se conecta a una dirección que el operador no permitió, como una privada o de metadatos de la nube, o que revela una respuesta, una cabecera o una dirección resuelta.
+- Una credencial de sonda (`prb_...`) que hace algo más que enviar los informes de su propia sonda, o una sonda que muestra sus secretos o los envía a otro sitio.
 - Un SDK que envía datos después de que el usuario retire su consentimiento, o que envía el token de administración o un token de API.
 
 Fuera de alcance:
@@ -48,6 +49,7 @@ Fuera de alcance:
 - Activa la firma de los webhooks de RevenueCat y guarda el signing secret en Pulso.
 - Rota la clave pública de una app en **Ajustes** si se usa de forma indebida.
 - Deja `PULSO_MONITOR_ALLOW` vacío salvo que monitorices servicios privados, y entonces escribe hosts exactos: cualquiera que gestione una app puede hacer que el servidor les envíe peticiones. Si puedes, limita también con un cortafuegos adónde se conecta el servidor. Consulta [Monitoriza tus servicios de backend](docs/service-monitors.es.md#seguridad).
+- Si usas una [sonda externa](docs/external-probes.es.md), guarda sus destinos y su credencial en archivos que solo pueda leer ella, en otra máquina que la de Pulso.
 - Mantén activada la limpieza en el servidor y elige plazos de conservación en la sección **Privacidad** de cada app. Define también un plazo para tus copias de seguridad: conservan los datos borrados después de hacerlas. Consulta [Privacidad y protección de datos](docs/privacy.es.md).
 - Abre **Seguridad** en el panel con regularidad. Corrige las recomendaciones que muestra y revisa en el registro de actividad los inicios de sesión fallidos y los accesos denegados. Consulta [Registro de actividad y Centro de seguridad](#registro-de-actividad-y-centro-de-seguridad).
 - Instala Pulso a partir de una versión que hayas verificado. Consulta [Verifica las versiones de Pulso](#verifica-las-versiones-de-pulso).

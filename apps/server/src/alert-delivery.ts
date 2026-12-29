@@ -203,5 +203,13 @@ export const createDispatcher = (db: DB, opts: AlertsOptions, now: () => number)
     return outcomes;
   });
 
-  return dispatch;
+  /** Sends something that is not of an app, and so is not in the outbox. The caller keeps the result and tries again. */
+  const sendOnce = (id: string, n: Notification, deliveryId: string) => {
+    const destination = byId.get(id);
+    return destination
+      ? send(destination, render(destination, n, deliveryId, now()))
+      : Effect.succeed<SendResult>({ ok: false, error: "destination not configured", retry: false, wait: 0, pause: false });
+  };
+
+  return { dispatch, sendOnce };
 };

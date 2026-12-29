@@ -118,18 +118,26 @@ const retention = Layer.effectDiscard(
 // Check crash-free thresholds, queue a due digest, tell what happened to the monitored services and send pending alerts
 // every 30 seconds. Retries wait in the outbox. What fails to compute is logged without holding back the rest.
 const digests = Effect.sync(() => app.digests.tick()).pipe(Effect.catchCause((cause) => Effect.logError("Digest failed", cause)));
-const serviceAlerts = Effect.sync(() => app.serviceAlerts.tick()).pipe(
-  Effect.catchCause((cause) => Effect.logError("Service alerts failed", cause)),
+// Each task that finishes a round says so, for the probes that ask GET /health whether alerts and monitors go on.
+app.background.expect("alerts", "service_alerts", ...(monitors.enabled ? (["monitors"] as const) : []));
+const serviceAlerts = Effect.sync(() => {
+  app.serviceAlerts.tick();
+  app.background.beat("service_alerts");
+}).pipe(Effect.catchCause((cause) => Effect.logError("Service alerts failed", cause)));
+const probeAlerts = Effect.suspend(() => app.probeAlerts.tick()).pipe(
+  Effect.catchCause((cause) => Effect.logError("Probe alerts failed", cause)),
 );
 const alerts = Layer.effectDiscard(
   digests.pipe(
     Effect.andThen(serviceAlerts),
+    Effect.andThen(probeAlerts),
     Effect.andThen(
       Effect.suspend(() => {
         app.alerts.evaluate();
         return app.alerts.dispatch();
       }),
     ),
+    Effect.andThen(Effect.sync(() => app.background.beat("alerts"))),
     Effect.catchCause((cause) => Effect.logError("Alert dispatch failed", cause)),
     Effect.andThen(Effect.sleep("30 seconds")),
     Effect.forever,

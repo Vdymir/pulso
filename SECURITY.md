@@ -31,6 +31,7 @@ Examples of issues to report:
 - A password, token, session cookie, invite link or webhook secret written to the audit log, or a change made through `/api` that the audit log doesn't record.
 - Injection through event data, feedback or source maps, such as SQL injection or script injection in the dashboard.
 - A service monitor that connects to an address the operator did not allow, such as a private or cloud metadata one, or that reveals an answer, a header or a resolved address.
+- A probe credential (`prb_...`) that does anything except send the reports of its own probe, or a probe that shows or sends its secrets to anyone else.
 - An SDK that sends data after the user withdraws consent, or that sends the admin token or an API token.
 
 Out of scope:
@@ -48,6 +49,7 @@ Out of scope:
 - Enable RevenueCat webhook signing and save the signing secret in Pulso.
 - Rotate an app's public key in **Settings** if it is abused.
 - Leave `PULSO_MONITOR_ALLOW` empty unless you monitor private services, and then list exact hosts: everyone who manages an app can make the server request them. If you can, also limit where the server may connect with a firewall. See [Monitor your backend services](docs/service-monitors.md#security).
+- If you run an [external probe](docs/external-probes.md), keep its destinations and its credential in files that only it can read, on a machine other than the one of Pulso.
 - Keep server-side scrubbing on and choose retention periods in each app's **Privacy** section. Give your backups a retention period too: they keep data deleted after they were made. See [Privacy and data protection](docs/privacy.md).
 - Open **Security** in the dashboard regularly. Fix the recommendations it shows and review the activity log for failed sign-ins and denied requests. See [Audit log and Security Center](#audit-log-and-security-center).
 - Install Pulso from a release you have verified. See [Verify Pulso releases](#verify-pulso-releases).

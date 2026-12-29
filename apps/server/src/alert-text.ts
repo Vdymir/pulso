@@ -1,12 +1,13 @@
 // What a notification says, in English and Spanish.
 
+import { describeProbe, type ProbeKind } from "./probe-alert-text.ts";
 import { describeRelease } from "./release-alert-text.ts";
 import type { AlertCondition, AlertKind, AlertMetric } from "./alert-rules.ts";
 import { describeService, type ServiceFacts, type ServiceKind } from "./service-alert-text.ts";
 
 /** A `service` rule sends notifications of several kinds, and none with its own name. */
 export type NotificationKind =
-  Exclude<AlertKind, "service"> | ServiceKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
+  Exclude<AlertKind, "service"> | ServiceKind | ProbeKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
 
 /**
  * A number of a digest and the same one for the previous period. `null` means there is no data, never zero.
@@ -208,6 +209,8 @@ export const describe = (n: Notification, locale: "en" | "es" = "en") => {
   if (isAboutServices(n)) return { ...describeService(n.app.name, n.kind, n.facts, locale), open: t.open };
   const f = n.facts;
   if (n.kind === "release") return { ...describeRelease(n.app.name, f, locale), open: t.open };
+  if (n.kind === "probe_silent" || n.kind === "probe_silent_recovered")
+    return { ...describeProbe(n.kind, f, locale), open: t.open };
   const title = `[${n.app.name}] ${t[n.kind]}`;
   const lines: string[] = [];
   if (n.kind === "new_issue" || n.kind === "regression") {
