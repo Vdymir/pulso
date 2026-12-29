@@ -9,7 +9,8 @@ private val secret =
         "password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card",
         RegexOption.IGNORE_CASE,
     )
-private val emailPattern = Regex("""[\w.+-]+@[\w.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
+/** The end is optional, so that a long word without it is read once and not again from each of its characters. */
+private val emailPattern = Regex("""[\w.+-]+(@[\w.-]+\.[a-z]{2,})?""", RegexOption.IGNORE_CASE)
 private val bearer = Regex("""Bearer\s+\S+""", RegexOption.IGNORE_CASE)
 private val querySecret =
     Regex("""([?&](?:token|key|password|secret)=)[^&\s]+""", RegexOption.IGNORE_CASE)
@@ -25,10 +26,12 @@ internal fun Pulso.route(name: String): String? {
     return normalized.takeIf { it.isNotBlank() && it !in excludeScreens }
 }
 
+private fun redactEmails(value: String) =
+    if ('@' !in value) value
+    else emailPattern.replace(value) { if (it.groupValues[1].isEmpty()) it.value else "[email]" }
+
 private fun redactText(value: String) =
-    querySecret.replace(
-        bearer.replace(emailPattern.replace(value, "[email]"), "Bearer [redacted]")
-    ) {
+    querySecret.replace(bearer.replace(redactEmails(value), "Bearer [redacted]")) {
         it.groupValues[1] + "[redacted]"
     }
 

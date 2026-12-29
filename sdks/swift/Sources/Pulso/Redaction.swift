@@ -24,8 +24,10 @@ extension Pulso {
     guard let text = value as? String,
       !["id", "userId", "sessionId", "anonymousId", "externalId"].contains(key)
     else { return value }
+    // Only from the start of a word, or where the email before ended. Otherwise a long word without an email is
+    // read again from each of its characters.
     return text.replacingOccurrences(
-      of: #"(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}"#, with: "[email]", options: .regularExpression
+      of: #"(?i)(?:(?<![\w.+-])|\G)[\w.+-]++@[\w.-]+\.[a-z]{2,}"#, with: "[email]", options: .regularExpression
     )
     .replacingOccurrences(
       of: #"(?i)Bearer\s+\S+"#, with: "Bearer [redacted]", options: .regularExpression

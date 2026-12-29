@@ -6,6 +6,11 @@ extension _Redaction on Pulso {
       r'password|passwd|token|authorization|cookie|secret|api[_-]?key|email|phone|credit[_-]?card',
       caseSensitive: false);
 
+  /// The end is optional, so that a long word without it is read once and not
+  /// again from each of its characters.
+  static final _email =
+      RegExp(r'[\w.+-]+(@[\w.-]+\.[a-z]{2,})?', caseSensitive: false);
+
   static final _routeId = RegExp(r'^(?:[0-9]+|[a-fA-F0-9-]{32,36})$');
 
   String? _route(String name) {
@@ -30,9 +35,7 @@ extension _Redaction on Pulso {
         ['id', 'userId', 'sessionId', 'anonymousId', 'externalId']
             .contains(key)) return value;
     return value
-        .replaceAll(
-            RegExp(r'[\w.+-]+@[\w.-]+\.[a-z]{2,}', caseSensitive: false),
-            '[email]')
+        .replaceAllMapped(_email, (m) => m[1] == null ? m[0]! : '[email]')
         .replaceAll(
             RegExp(r'Bearer\s+\S+', caseSensitive: false), 'Bearer [redacted]')
         .replaceAllMapped(
