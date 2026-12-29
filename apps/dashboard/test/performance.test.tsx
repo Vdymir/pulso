@@ -111,7 +111,7 @@ it("renders the performance view in Spanish", async () => {
 });
 
 it("orders spans depth-first and treats orphans as roots", async () => {
-  const { spanTree } = await import("../src/tabs/Traces.tsx");
+  const { spanTree } = await import("../src/tabs/waterfall.tsx");
   const tree = spanTree([
     span({ spanId: "c", parentSpanId: "b", offsetMs: 20 }),
     span({ spanId: "a", offsetMs: 0 }),

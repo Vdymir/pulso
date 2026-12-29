@@ -1,0 +1,21 @@
+{
+  "from": 1798455600000,
+  "to": 1798542000000,
+  "onlyFrom": null,
+  "omittedOperations": 0,
+  "operations": [
+    {
+      "service": "checkout",
+      "environment": "production",
+      "operation": "POST /orders/:id",
+      "kind": "server",
+      "received": 2950,
+      "errors": 4,
+      "estimated": 11800,
+      "sampling": "maybe",
+      "p50": 61.3,
+      "p95": 140.8,
+      "p99": 402
+    }
+  ]
+}

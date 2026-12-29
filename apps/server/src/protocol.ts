@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  backendCredentialInputSchema,
+  backendCredentialsSchema,
+  backendOperationsSchema,
+  backendRotationSchema,
+  backendTelemetrySchema,
+  backendTraceSchema,
+  backendTracesSchema,
+} from "./backend-trace-schemas.ts";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
 import { incidentImpactSchema, issueServiceIncidentsSchema } from "./incident-impact-schemas.ts";
 import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
@@ -107,6 +116,15 @@ export const contracts = {
   /** The body of the admin routes POST /api/probes and PUT /api/probes/:id, and what GET /api/probes answers. */
   probe: probeInputSchema,
   probes: probesSchema,
+  /** The bodies of the admin routes under /api/apps/:appId/backend-credentials, and what GET answers there. */
+  backendCredential: backendCredentialInputSchema,
+  backendRotation: backendRotationSchema,
+  backendCredentials: backendCredentialsSchema,
+  /** What the admin routes GET …/backend-telemetry, …/backend-traces, …/backend-traces/:traceId and …/backend-operations answer. */
+  backendTelemetry: backendTelemetrySchema,
+  backendTraces: backendTracesSchema,
+  backendTrace: backendTraceSchema,
+  backendOperations: backendOperationsSchema,
 };
 
 export const schemas = Object.fromEntries(

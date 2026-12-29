@@ -23,6 +23,11 @@ services:
       PULSO_MONITOR_ALLOW: ${PULSO_MONITOR_ALLOW:-}
       # Days of history and incidents that monitors keep, from 7 to 1095. 365 without it.
       PULSO_MONITOR_HISTORY_DAYS: ${PULSO_MONITOR_HISTORY_DAYS:-}
+      # off takes no traces of backends. The others are the spans per minute, the days that they are kept and their space.
+      PULSO_TRACES: ${PULSO_TRACES:-on}
+      PULSO_TRACE_SPANS_PER_MINUTE: ${PULSO_TRACE_SPANS_PER_MINUTE:-}
+      PULSO_TRACE_DAYS: ${PULSO_TRACE_DAYS:-}
+      PULSO_TRACE_MAX_MB: ${PULSO_TRACE_MAX_MB:-}
       # Scheduled backups, off while the directory is empty. /data/backups works, but copy it to another machine.
       PULSO_BACKUP_DIR: ${PULSO_BACKUP_DIR:-}
       PULSO_BACKUP_INTERVAL_HOURS: ${PULSO_BACKUP_INTERVAL_HOURS:-}

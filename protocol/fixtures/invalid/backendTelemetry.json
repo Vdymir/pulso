@@ -1,0 +1,47 @@
+{
+  "enabled": true,
+  "credentials": 1,
+  "retentionDays": 7,
+  "limits": {
+    "spansPerMinute": {
+      "server": 600000,
+      "app": 300000,
+      "credential": 150000
+    },
+    "spansPerRequest": 20000,
+    "bodyBytes": 8388608,
+    "decompressedBytes": 16777216,
+    "services": 50,
+    "operationsPerService": 1000
+  },
+  "storage": {
+    "state": "broken",
+    "bytes": 2100000,
+    "serverBytes": 2100000,
+    "maxBytes": 2048000000
+  },
+  "lastAcceptedAt": 1798455690000,
+  "lastProblemAt": 1798455630000,
+  "week": {
+    "requests": 120,
+    "accepted": 11800,
+    "repeated": 12,
+    "rejected": {
+      "other_environment": 40
+    },
+    "refused": {
+      "rate_limited": 3
+    }
+  },
+  "sources": [
+    {
+      "environment": "production",
+      "service": "checkout",
+      "serviceId": null,
+      "spans": 11788,
+      "operations": 9,
+      "firstSeenAt": 1798455600000,
+      "lastSeenAt": 1798455690000
+    }
+  ]
+}

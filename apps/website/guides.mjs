@@ -165,6 +165,22 @@ const sources = {
       "Compara peticiones, errores y conversión durante una caída de tu backend con los días anteriores, y mira qué fuerza tienen los indicios.",
     ],
   },
+  "backend-traces": {
+    files: ["docs/backend-traces.md", "docs/backend-traces.es.md"],
+    titles: ["OpenTelemetry traces of your backend", "Trazas de OpenTelemetry de tu backend"],
+    descriptions: [
+      "Send the traces of your backend to your own server with OpenTelemetry: Node.js, the Collector, sampling, privacy and limits.",
+      "Envía las trazas de tu backend a tu propio servidor con OpenTelemetry: Node.js, el Collector, muestreo, privacidad y límites.",
+    ],
+  },
+  configuration: {
+    files: ["docs/configuration.md", "docs/configuration.es.md"],
+    titles: ["Settings of the server", "Ajustes del servidor"],
+    descriptions: [
+      "Every environment variable of a Pulso server, with its default value and what it changes.",
+      "Todas las variables de entorno de un servidor de Pulso, con su valor por defecto y lo que cambian.",
+    ],
+  },
   "external-probes": {
     files: ["docs/external-probes.md", "docs/external-probes.es.md"],
     titles: ["Know when your Pulso server itself is down", "Entérate si se cae tu propio servidor de Pulso"],

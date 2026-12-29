@@ -57,11 +57,13 @@ export default defineConfig({
           translations: { es: "Operación" },
           items: [
             "docs/deploy",
+            "docs/reference/configuration",
             "docs/reference/modules",
             "docs/reference/service-monitors",
             "docs/reference/service-history",
             "docs/reference/service-incidents",
             "docs/reference/incident-impact",
+            "docs/reference/backend-traces",
             "docs/reference/external-probes",
             "docs/reference/alerts",
             "docs/reference/alert-destinations",

@@ -8,6 +8,8 @@ import { useApi } from "../hooks.ts";
 import { tr } from "../locale.ts";
 import { Loading, PageAction, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
+import { BackendTraces } from "./services/BackendTraces.tsx";
+import { tracesLink } from "./services/backend-text.ts";
 import { MonitorForm, ServiceForm } from "./services/forms.tsx";
 import { IncidentDetail } from "./services/IncidentDetail.tsx";
 import { Incidents } from "./services/Incidents.tsx";
@@ -28,6 +30,7 @@ interface Target {
 export const ServicesTab = ({ app, sub }: Pick<TabProps, "app"> & Partial<Pick<TabProps, "sub">>) => {
   const base = `/api/apps/${encodeURIComponent(app.id)}`;
   const [view, id] = sub ?? [];
+  if (view === "traces") return <BackendTraces appId={app.id} base={base} query={id ?? ""} />;
   return view === "incidents" && id ? (
     <IncidentDetail key={id} appId={app.id} base={base} id={id} />
   ) : (
@@ -106,7 +109,8 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
           "Pulso asks these URLs from its own server, so it cannot tell when that server is down. To be notified, create a rule for services in ",
           "Pulso consulta estas URL desde su propio servidor, así que no puede saber si ese servidor se cae. Para recibir avisos, crea una regla de servicios en ",
         )}
-        <a href={`#/apps/${encodeURIComponent(appId)}/alerts`}>{tr("Alerts", "Alertas")}</a>.
+        <a href={`#/apps/${encodeURIComponent(appId)}/alerts`}>{tr("Alerts", "Alertas")}</a>.{" "}
+        <a href={tracesLink(appId)}>{tr("Traces of your backends", "Trazas de tus backends")}</a>
       </p>
       {data && !data.monitoring.enabled && (
         <div className="notice" role="status">
@@ -155,44 +159,52 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
                   note={service.environment}
                   label={`${service.name}, ${service.environment}`}
                   tools={
-                    canManage && (
-                      <>
-                        <button
-                          type="button"
-                          aria-label={tr(`Add a monitor to ${service.name}`, `Añadir un monitor a ${service.name}`)}
-                          onClick={() => edit({ service, monitor: null })}
-                        >
-                          {tr("Add monitor", "Añadir monitor")}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={tr(`Link ${service.name} to the app`, `Unir ${service.name} con la app`)}
-                          onClick={() => edit({ service, telemetry: true })}
-                        >
-                          {tr("Link to the app", "Unir con la app")}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={tr(`Edit service ${service.name}`, `Editar el servicio ${service.name}`)}
-                          onClick={() => edit({ service })}
-                        >
-                          {tr("Edit", "Editar")}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={tr(`Delete service ${service.name}`, `Borrar el servicio ${service.name}`)}
-                          onClick={() =>
-                            askToDelete({
-                              path: `${base}/services/${encodeURIComponent(service.id)}`,
-                              name: service.name,
-                              monitors: service.monitors.length,
-                            })
-                          }
-                        >
-                          {tr("Delete", "Borrar")}
-                        </button>
-                      </>
-                    )
+                    <>
+                      <a
+                        href={tracesLink(appId, { environment: service.environment, service: service.name })}
+                        aria-label={tr(`Traces of ${service.name}`, `Trazas de ${service.name}`)}
+                      >
+                        {tr("Traces", "Trazas")}
+                      </a>
+                      {canManage && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={tr(`Add a monitor to ${service.name}`, `Añadir un monitor a ${service.name}`)}
+                            onClick={() => edit({ service, monitor: null })}
+                          >
+                            {tr("Add monitor", "Añadir monitor")}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={tr(`Link ${service.name} to the app`, `Unir ${service.name} con la app`)}
+                            onClick={() => edit({ service, telemetry: true })}
+                          >
+                            {tr("Link to the app", "Unir con la app")}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={tr(`Edit service ${service.name}`, `Editar el servicio ${service.name}`)}
+                            onClick={() => edit({ service })}
+                          >
+                            {tr("Edit", "Editar")}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={tr(`Delete service ${service.name}`, `Borrar el servicio ${service.name}`)}
+                            onClick={() =>
+                              askToDelete({
+                                path: `${base}/services/${encodeURIComponent(service.id)}`,
+                                name: service.name,
+                                monitors: service.monitors.length,
+                              })
+                            }
+                          >
+                            {tr("Delete", "Borrar")}
+                          </button>
+                        </>
+                      )}
+                    </>
                   }
                 >
                   {isEditing(service, "service") && (

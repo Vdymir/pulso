@@ -6,6 +6,8 @@ import type { Principal } from "../access.ts";
 export type Response = HttpServerResponse.HttpServerResponse;
 
 export class BodyTooLarge extends Data.TaggedError("BodyTooLarge") {}
+/** The client left, or its body was cut. */
+export class BodyLost extends Data.TaggedError("BodyLost") {}
 
 /** Per-request helpers shared by every handler. */
 export interface Ctx {
@@ -27,6 +29,8 @@ export interface Ctx {
   /** Raw body bytes, failing with BodyTooLarge above the route limit. */
   readonly bytes: Effect.Effect<Uint8Array, BodyTooLarge>;
   readonly text: Effect.Effect<string, BodyTooLarge>;
+  /** On a route with `unread`, reads the body and stops as soon as it goes over the limit. */
+  readonly receive: Effect.Effect<Uint8Array, BodyTooLarge | BodyLost>;
   /** JSON body, or undefined when it is missing or malformed. SDKs send text/plain to avoid CORS preflights. */
   readonly body: Effect.Effect<unknown, BodyTooLarge>;
 }

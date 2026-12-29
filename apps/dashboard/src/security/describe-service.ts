@@ -1,4 +1,4 @@
-// What the activity log says about monitored services, their incidents, their maintenance and the external probes.
+// What the activity log says about monitored services, their incidents, their maintenance, the external probes and the credentials of backends.
 import type { AuditEntry } from "../api.ts";
 import { tr } from "../locale.ts";
 import { quote } from "./text.ts";
@@ -57,6 +57,12 @@ export const describeService = ({ action, details, target }: AuditEntry): string
       return tr(`Replaced the credential of probe ${name}`, `Reemplazó la credencial de la sonda ${name}`);
     case "probe.delete":
       return tr(`Deleted probe ${name}`, `Borró la sonda ${name}`);
+    case "backend_credential.create":
+      return tr(`Created backend credential ${name}`, `Creó la credencial de backend ${name}`);
+    case "backend_credential.rotate":
+      return tr(`Replaced the secret of backend credential ${name}`, `Reemplazó el secreto de la credencial de backend ${name}`);
+    case "backend_credential.revoke":
+      return tr(`Revoked backend credential ${name}`, `Revocó la credencial de backend ${name}`);
     default:
       return null;
   }

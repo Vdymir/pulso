@@ -1,0 +1,41 @@
+{
+  "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+  "startedAt": 1798455601000,
+  "durationMs": 84.2,
+  "omittedSpans": 0,
+  "missingParents": 0,
+  "spans": [
+    {
+      "spanId": "051581bf3cb55c13",
+      "parentSpanId": null,
+      "service": "checkout",
+      "environment": "production",
+      "version": "2.4.0",
+      "name": "POST /orders/:id",
+      "kind": "server",
+      "offsetMs": 0,
+      "durationMs": 84.2,
+      "status": null,
+      "attrs": {
+        "http.request.method": "POST",
+        "http.response.status_code": 201
+      }
+    },
+    {
+      "spanId": "5fb397be34d26b51",
+      "parentSpanId": "051581bf3cb55c13",
+      "service": "checkout",
+      "environment": "production",
+      "version": "2.4.0",
+      "name": "INSERT orders",
+      "kind": "client",
+      "offsetMs": 12.4,
+      "durationMs": 8.1,
+      "status": "failed",
+      "attrs": {
+        "db.system.name": "postgresql",
+        "error.type": "23505"
+      }
+    }
+  ]
+}

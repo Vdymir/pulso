@@ -1,11 +1,11 @@
-import { Effect, Option } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { ByteSize, Effect, Option } from "effect";
+import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { canAccessApp, type Permission, type Principal, SESSION_COOKIE } from "../access.ts";
 import { pseudonym } from "../audit.ts";
 import { json as toJson } from "../db.ts";
 import type { HeavyRequest, HeavyResponse } from "../queries.ts";
 import type { AppRow, Services } from "../services.ts";
-import { BodyTooLarge, type Ctx, decodeJson, type Handler, json, type Response } from "./http.ts";
+import { BodyLost, BodyTooLarge, type Ctx, decodeJson, type Handler, json, type Response } from "./http.ts";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "*";
 
@@ -55,8 +55,9 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
     remote: string | undefined;
     header: Ctx["header"];
     bytes: Ctx["bytes"];
+    receive?: Ctx["receive"];
   }): Ctx => {
-    const { url, params, principal, remote, header, bytes } = request;
+    const { url, params, principal, remote, header, bytes, receive = bytes } = request;
     const text = bytes.pipe(Effect.map((data) => new TextDecoder().decode(data)));
     return {
       path: url.pathname,
@@ -68,6 +69,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       header,
       param: (name) => params[name] ?? "",
       bytes,
+      receive,
       text,
       body: text.pipe(Effect.flatMap((raw) => decodeJson(raw).pipe(Effect.orElseSucceed(() => undefined)))),
     };
@@ -99,6 +101,10 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
        * tool or writing a cache. The handler gets its answer as the body, in place of whatever the client sent.
        */
       prepare?: (c: Ctx) => Effect.Effect<unknown>;
+      /** The handler decides whether to read the body, with `receive`. In `bytes`, `text` and `body` there is nothing. */
+      unread?: boolean;
+      /** False for a /v1 route that no browser may use. */
+      cors?: boolean;
       /** Runs to the end, audit entry included, when the client disconnects. Otherwise it stops at its next pause. */
       finishes?: boolean;
     } = {},
@@ -145,7 +151,15 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       }
       const refused = options.admit?.(url.searchParams, header);
       if (refused) return refused;
-      if (Number(header("content-length") ?? 0) > limit) return tooLarge();
+      if (!options.unread && Number(header("content-length") ?? 0) > limit) return tooLarge();
+      const receive = request.arrayBuffer.pipe(
+        Effect.map((buffer) => new Uint8Array(buffer)),
+        // @effect-diagnostics-next-line unstableApiUsage:off -- MaxBodySize takes nothing else, and it stops a body without a length.
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limit)),
+        Effect.mapError(({ reason }) =>
+          reason._tag === "RequestParseError" && reason.reason === "BodyTooLarge" ? new BodyTooLarge() : new BodyLost(),
+        ),
+      );
       const bytes = request.arrayBuffer.pipe(
         Effect.map((buffer) => new Uint8Array(buffer)),
         Effect.orElseSucceed(() => new Uint8Array()),
@@ -155,8 +169,8 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
         ),
         Effect.cached,
       );
-      const sent = yield* bytes;
-      const from = { url, params, principal, remote, header };
+      const sent = options.unread ? Effect.succeed(new Uint8Array()) : yield* bytes;
+      const from = { url, params, principal, remote, header, ...(options.unread ? { receive } : {}) };
       const { prepare } = options;
       const read = prepare
         ? Effect.succeed(new TextEncoder().encode(toJson(yield* prepare(createContext({ ...from, bytes: sent }))) ?? "null"))
@@ -195,7 +209,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       HttpRouter.route(
         method,
         path,
-        path.startsWith("/v1/") ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run,
+        path.startsWith("/v1/") && options.cors !== false ? Effect.map(run, HttpServerResponse.setHeaders(corsHeaders)) : run,
         {
           uninterruptible: options.finishes === true,
         },

@@ -3,11 +3,13 @@ import { connect, DATA_TOOLS } from "./helpers.ts";
 import { createApp } from "../../../apps/server/src/app.ts";
 import { type DB, openDb } from "../../../apps/server/src/db.ts";
 import { seedDemo } from "../../../apps/server/src/seed.ts";
+import { request as otlpRequest, span as otlpSpan, START as OTLP_START } from "../../../apps/server/test/helpers/otlp.ts";
 import { nowMillis } from "../../../apps/server/src/util.ts";
 
 // The MCP server is published on its own and repeats routes and limits of this API. Running every data tool against
 // the real server, with a token that can only read, shows when they drift apart.
 const ADMIN = "adm_test";
+const OTLP_TRACE = "5b8aa5a2d2c872e8321cf37308d69df2";
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 /** Most characters a tool may return for the demo's 30 days, about 6,000 tokens. */
 const MAX_OUTPUT = 24_000;
@@ -202,6 +204,25 @@ describe("MCP data tools against the server", () => {
     expect([maintenance.total, maintenance.windows.length]).toEqual([60, 40]);
     const [busy] = (await run("pulso_list_services")).services[0].monitors.filter((m: any) => m.id === monitorId);
     expect(busy).toMatchObject({ incidentId: "inc-0", maintenanceUntil: at + 7_200_000 });
+
+    // What a backend sends, as it sends it.
+    const { secret } = await admin(`/api/apps/${appId}/backend-credentials`, { name: "Backend", environment: "production" });
+    const spans = await app.request("/v1/traces", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-protobuf" },
+      body: otlpRequest([
+        otlpSpan({ name: "GET /orders/:id", ms: 40, error: true, trace: OTLP_TRACE }),
+      ]) as Uint8Array<ArrayBuffer>,
+    });
+    expect(spans.status).toBe(200);
+    const window = { from: OTLP_START - 1, to: OTLP_START + 1 };
+    expect((await run("pulso_backend_operations", window)).operations).toMatchObject([
+      { operation: "GET /orders/:id", received: 1, errors: 1, estimated: null, sampling: "unknown", p50: 40 },
+    ]);
+    const found = await run("pulso_backend_traces", { ...window, onlyErrors: true });
+    expect(found.traces).toMatchObject([{ traceId: OTLP_TRACE, service: "shop", error: true }]);
+    expect((await run("pulso_backend_trace", { traceId: OTLP_TRACE })).spans).toMatchObject([{ status: "error" }]);
+    expect(await run("pulso_backend_telemetry")).toMatchObject({ credentials: 1, week: { accepted: 1 } });
 
     expect([...called].sort()).toEqual(DATA_TOOLS);
   }, 30_000);

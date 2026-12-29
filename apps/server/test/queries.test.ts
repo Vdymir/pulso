@@ -8,6 +8,7 @@ import { createApp } from "../src/app.ts";
 import { type DB, openDb, tx } from "../src/db.ts";
 import { createQueryPool, type HeavyRequest, type QueryRunner } from "../src/queries.ts";
 import { seedDemo } from "../src/seed.ts";
+import { request, span, START, traceId } from "./helpers/otlp.ts";
 
 const ADMIN = "adm_test";
 const config = { adminToken: ADMIN, publicUrl: "https://pulso.example.com" };
@@ -79,7 +80,26 @@ describe("query workers", () => {
          detected_at, last_failure_at, failures, reasons, in_maintenance, ended_at, end_reason)
        VALUES ('down', ?, 'api', 'api', 'production', 'health', 1, ?, 1, ?, ?, 9, '{}', 0, ?, 'recovered')`,
     ).run(id, down, down, down + 3_600_000, down + 3_600_000);
+    // Spans of a backend, from yesterday too.
+    const made = await here.request(`${app}/backend-credentials`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ name: "Backend", environment: "production" }),
+    });
+    const { secret } = (await made.json()) as { secret: string };
+    const spans = await here.request("/v1/traces", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-protobuf" },
+      body: request([span({ trace: traceId(1), at: down - START })]) as Uint8Array<ArrayBuffer>,
+    });
+    expect((await spans.arrayBuffer()).byteLength).toBe(0);
+    const traces = `from=${down - 3_600_000}&to=${down + 3_600_000}`;
     const requests: [path: string, body?: unknown][] = [
+      [`${app}/backend-traces?${traces}`],
+      [`${app}/backend-traces?sort=name`],
+      [`${app}/backend-traces/${traceId(1)}`],
+      [`${app}/backend-traces/missing`],
+      [`${app}/backend-operations?${traces}`],
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
       [`${app}/overview?days=30`],

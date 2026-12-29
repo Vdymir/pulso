@@ -6,6 +6,7 @@ import { useApi } from "../../hooks.ts";
 import { tr } from "../../locale.ts";
 import { Loading, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
+import { incidentTraces } from "./backend-text.ts";
 import { entryText, endText, failureText, reasonsText, stageText, startText, windowText } from "./incident-text.ts";
 import { Impact } from "./Impact.tsx";
 import { IncidentState } from "./Incidents.tsx";
@@ -136,6 +137,15 @@ export const IncidentDetail = ({ appId, base, id }: { appId: string; base: strin
                 </Fact>
               )}
             </dl>
+            <p>
+              <a href={incidentTraces(appId, x)}>{tr("Backend traces of that time", "Trazas del backend en ese momento")}</a>{" "}
+              <span className="sub">
+                {tr(
+                  "Only if this service sends them. They do not count in the impact below.",
+                  "Solo si este servicio las envía. No cuentan en el impacto de abajo.",
+                )}
+              </span>
+            </p>
           </Section>
           <Impact appId={appId} path={path} />
           <Section title={tr("Timeline", "Cronología")}>

@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { eraseBackendTraces } from "./backend-traces.ts";
 import { tx, type DB } from "./db.ts";
 
 /** Every user_key a user's data can be stored under: the user ID and each linked anonymous ID. */
@@ -63,5 +64,6 @@ export const eraseApp = Effect.fn("eraseApp")(function* (db: DB, app: string) {
     db.prepare("DELETE FROM monitors WHERE id = ?").run(id);
     yield* Effect.yieldNow;
   }
+  for (const _ of eraseBackendTraces(db, app)) yield* Effect.yieldNow;
   db.prepare("DELETE FROM apps WHERE id = ?").run(app);
 });

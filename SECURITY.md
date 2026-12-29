@@ -50,6 +50,7 @@ Out of scope:
 - Rotate an app's public key in **Settings** if it is abused.
 - Leave `PULSO_MONITOR_ALLOW` empty unless you monitor private services, and then list exact hosts: everyone who manages an app can make the server request them. If you can, also limit where the server may connect with a firewall. See [Monitor your backend services](docs/service-monitors.md#security).
 - If you run an [external probe](docs/external-probes.md), keep its destinations and its credential in files that only it can read, on a machine other than the one of Pulso.
+- Give each backend or Collector that sends [traces](docs/backend-traces.md) its own credential, limited to its environment and, if you can, its service. Never put one in an app.
 - Keep server-side scrubbing on and choose retention periods in each app's **Privacy** section. Give your backups a retention period too: they keep data deleted after they were made. See [Privacy and data protection](docs/privacy.md).
 - Open **Security** in the dashboard regularly. Fix the recommendations it shows and review the activity log for failed sign-ins and denied requests. See [Audit log and Security Center](#audit-log-and-security-center).
 - Install Pulso from a release you have verified. See [Verify Pulso releases](#verify-pulso-releases).

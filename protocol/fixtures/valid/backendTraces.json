@@ -1,0 +1,21 @@
+{
+  "from": 1798455600000,
+  "to": 1798542000000,
+  "onlyFrom": null,
+  "traces": [
+    {
+      "traceId": "5b8aa5a2d2c872e8321cf37308d69df2",
+      "spanId": "051581bf3cb55c13",
+      "service": "checkout",
+      "environment": "production",
+      "operation": "POST /orders/:id",
+      "kind": "server",
+      "startedAt": 1798455601000,
+      "durationMs": 84.2,
+      "error": false,
+      "spans": 4,
+      "errors": 0,
+      "services": ["checkout", "stock"]
+    }
+  ]
+}

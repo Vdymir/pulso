@@ -46,6 +46,8 @@ An incident says what the Pulso server saw, not whether your users noticed. That
 
 Both need permission to edit the app (`write`), and are in the [audit log](audit-log.md), without the text of the notes.
 
+**Backend traces of that time** opens the [traces](backend-traces.md) that the service sent meanwhile, if it sends them.
+
 ## Plan maintenance
 
 A maintenance window keeps Pulso from notifying while you work. Choose **New maintenance**, a whole service or one monitor, and when it ends. It can start now or up to a year ahead, and last up to 14 days. **Times are in UTC**, and the page says so. It needs permission to manage the app (`manage`).

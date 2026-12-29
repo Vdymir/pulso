@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.22.0
+
+Added traces of backends ([backend-traces.md](backend-traces.md)). `POST /v1/traces` takes standard OTLP over HTTP in Protobuf from the OpenTelemetry SDKs and the Collector, with a credential for backends and without CORS. Admin routes under `/api/apps/:appId` manage those credentials and read the traces, the operations and the state of the reception. Without a credential nothing is accepted. New schemas: `backendCredential.json`, `backendRotation.json`, `backendCredentials.json`, `backendTelemetry.json`, `backendTraces.json`, `backendTrace.json` and `backendOperations.json`. No SDK change: clients never call these routes, and the spans of the apps stay apart. The surveys section of the README moved to [surveys.md](surveys.md).
+
 ## 1.21.0
 
 Added external probes ([probes.md](probes.md)), which watch the server itself from another machine. `POST /v1/probe/report` takes, with the credential of one probe, that it is alive and the outages of Pulso that it saw. Admin routes under `/api/probes` add, change and delete probes. `GET /health?background=1` also says whether alerts and monitors go on; without the parameter the answer is the same as before. New schemas: `probeReport.json`, `probe.json` and `probes.json`. No SDK change: clients never call these routes.

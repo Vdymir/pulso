@@ -78,6 +78,8 @@ A slow request is one of a person whose requests took longer, on average, than t
 | Some days before were not monitored               | Nothing. The service may have been down on them, and then the comparison is less clear                 |
 | Only the first part is measured                   | Nothing. There are more than 40,000 rows of a kind in one day, and the same part of each day is used   |
 
+The [traces of your backend](backend-traces.md) are not used here either: they are often a sample, and a backend that is down sends none. The incident links to those of that time.
+
 ## From an issue
 
 An [issue](issue-diagnostics.md) shows **Services down at the same time** when it happened during an incident of the last 30 days, with the part of the time that those incidents took. If they took 10 % of the time and had 10 % of the occurrences, that is what chance gives.

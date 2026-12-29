@@ -4,9 +4,9 @@ import type { AppInfo, TraceDetail, TraceSpan, TraceSummary } from "../api.ts";
 import { DataTable } from "../charts.tsx";
 import { ago, counted, int, ms, platformName } from "../format.ts";
 import { useApi } from "../hooks.ts";
-import { LevelIcon } from "../level.tsx";
 import { tr } from "../locale.ts";
 import { Loading, Section } from "../section.tsx";
+import { Waterfall } from "./waterfall.tsx";
 
 /** Readable names for the spans the SDKs record on their own. */
 export const spanLabel = (name: string) =>
@@ -29,28 +29,6 @@ const spanDetail = (s: TraceSpan) => {
 const failed = (s: TraceSpan) =>
   s.status === "error" || (s.name === "http.request" && (Number(s.attrs.status) === 0 || Number(s.attrs.status) >= 500));
 
-/** Orders spans depth-first so every child follows its parent; spans whose parent is missing become roots. */
-export const spanTree = (spans: TraceSpan[]): { span: TraceSpan; depth: number }[] => {
-  const ids = new Set(spans.map((s) => s.spanId));
-  const children = new Map<string | null, TraceSpan[]>();
-  for (const s of spans) {
-    const parent = s.parentSpanId && ids.has(s.parentSpanId) && s.parentSpanId !== s.spanId ? s.parentSpanId : null;
-    children.set(parent, [...(children.get(parent) ?? []), s]);
-  }
-  const out: { span: TraceSpan; depth: number }[] = [];
-  const seen = new Set<string>();
-  const visit = (parent: string | null, depth: number) => {
-    for (const span of (children.get(parent) ?? []).sort((a, b) => a.offsetMs - b.offsetMs)) {
-      if (seen.has(span.spanId)) continue;
-      seen.add(span.spanId);
-      out.push({ span, depth });
-      visit(span.spanId, depth + 1);
-    }
-  };
-  visit(null, 0);
-  return out;
-};
-
 const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
   <div className="error-box" role="alert">
     {error}{" "}
@@ -60,14 +38,13 @@ const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
   </div>
 );
 
-const Waterfall = ({ appId, traceId, onClose }: { appId: string; traceId: string; onClose: () => void }) => {
+const TraceOf = ({ appId, traceId, onClose }: { appId: string; traceId: string; onClose: () => void }) => {
   const { data: loaded, error, reload } = useApi<TraceDetail>(`/api/apps/${appId}/traces/${traceId}`);
   const data = loaded?.traceId === traceId ? loaded : null;
   // It opens under the table, so its title takes the focus, and the page moves there with it.
   useEffect(() => {
     document.querySelector<HTMLElement>("#trace-detail h2")?.focus();
   }, [traceId]);
-  const total = Math.max(data?.durationMs ?? 0, 1);
   return (
     <Section
       id="trace-detail"
@@ -89,32 +66,13 @@ const Waterfall = ({ appId, traceId, onClose }: { appId: string; traceId: string
       ) : !data ? (
         <Loading rows={4} height={32} />
       ) : (
-        <ol className="waterfall">
-          {spanTree(data.spans).map(({ span, depth }) => (
-            <li key={span.spanId} className={failed(span) ? "failed" : undefined}>
-              <span className="waterfall-name" style={{ paddingLeft: depth * 16 }}>
-                <strong>{spanLabel(span.name)}</strong>{" "}
-                {failed(span) && (
-                  <span className="status act">
-                    <LevelIcon level="act" size={12} />
-                    {tr("Error", "Error")}
-                  </span>
-                )}{" "}
-                <span className="sub">{spanDetail(span)}</span>
-              </span>
-              <span className="waterfall-track">
-                <span
-                  className="waterfall-bar"
-                  style={{
-                    left: `${(span.offsetMs / total) * 100}%`,
-                    width: `max(2px, ${(span.durationMs / total) * 100}%)`,
-                  }}
-                />
-              </span>
-              <span className="waterfall-ms">{ms(span.durationMs)}</span>
-            </li>
-          ))}
-        </ol>
+        <Waterfall
+          spans={data.spans}
+          durationMs={data.durationMs}
+          failed={failed}
+          label={(span) => spanLabel(span.name)}
+          detail={spanDetail}
+        />
       )}
     </Section>
   );
@@ -171,7 +129,7 @@ export const TracesSection = ({ app, days }: { app: AppInfo; days: number }) => 
         )}
       </Section>
       {selected && (
-        <Waterfall
+        <TraceOf
           appId={app.id}
           traceId={selected}
           onClose={() => {

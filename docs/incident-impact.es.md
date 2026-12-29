@@ -78,6 +78,8 @@ Una petición lenta es la de una persona cuyas peticiones tardaron, de media, m�
 | Algunos días anteriores no se vigilaban            | Nada. El servicio pudo estar caído en ellos, y entonces la comparación es menos clara                 |
 | Solo se mide la primera parte                      | Nada. Hay más de 40.000 filas de un tipo en un día, y se usa la misma parte de cada día               |
 
+Las [trazas de tu backend](backend-traces.es.md) tampoco se usan aquí: a menudo son una muestra, y un backend caído no envía ninguna. El incidente enlaza a las de ese momento.
+
 ## Desde una incidencia
 
 Una [incidencia](issue-diagnostics.es.md) muestra **Servicios caídos a la vez** cuando ocurrió durante un incidente de los últimos 30 días, con la parte del tiempo que ocuparon esos incidentes. Si ocuparon el 10 % del tiempo y tienen el 10 % de las veces, eso es lo que da el azar.

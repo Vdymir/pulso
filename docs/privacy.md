@@ -156,3 +156,5 @@ Pulso enables SQLite's `secure_delete`, so erased and expired rows are overwritt
 ## Your responsibilities
 
 Pulso is a tool. It helps you collect less, keep it for less time and answer requests, but compliance with the GDPR, the CCPA and similar laws remains the responsibility of whoever runs the server and the apps. That includes choosing a legal basis, asking for consent where it's required, describing Pulso in your privacy policy, securing the server and its backups, and answering requests on time. See the [security policy](../SECURITY.md) to protect your deployment.
+
+The consent that people give in your app does not cover what your backend records about their requests. If you send [its traces](backend-traces.md#what-is-kept-and-what-is-not), that is your decision. Pulso keeps no user in them, so it cannot find, export or erase those of a person.

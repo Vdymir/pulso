@@ -5,6 +5,7 @@ import { changesData, forgetReports } from "./report-cache.ts";
 export type * from "./api/access.ts";
 export type * from "./api/admin.ts";
 export type * from "./api/alerts.ts";
+export type * from "./api/backend-traces.ts";
 export type * from "./api/cohorts.ts";
 export type * from "./api/errors.ts";
 export type * from "./api/experiments.ts";
@@ -77,6 +78,12 @@ const messages: Record<string, string> = {
     "Una app puede tener como máximo 200 incidencias",
   ),
   "Invalid service": tr("Check the name and the environment", "Revisa el nombre y el entorno"),
+  "Invalid credential": tr("Check the name, the environment and the service", "Revisa el nombre, el entorno y el servicio"),
+  "An app can have at most 20 backend credentials": tr(
+    "An app can have at most 20 credentials of backends",
+    "Una app puede tener como máximo 20 credenciales de backends",
+  ),
+  "Invalid filters": tr("Check the filters", "Revisa los filtros"),
   "Invalid monitor": tr("Check the monitor fields", "Revisa los campos del monitor"),
   "Pulso cannot monitor that address": tr(
     "Pulso does not connect to that address or port. Whoever runs the server can allow it.",

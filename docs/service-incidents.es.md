@@ -46,6 +46,8 @@ Un incidente dice lo que vio el servidor de Pulso, no si tus usuarios lo notaron
 
 Las dos cosas necesitan permiso para editar la app (`write`) y quedan en el [registro de actividad](audit-log.es.md), sin el texto de las notas.
 
+**Trazas del backend en ese momento** abre las [trazas](backend-traces.es.md) que el servicio envió mientras tanto, si las envía.
+
 ## Planifica un mantenimiento
 
 Un mantenimiento evita que Pulso avise mientras trabajas. Elige **Nuevo mantenimiento**, un servicio entero o un monitor, y cuándo termina. Puede empezar ahora o hasta un año más tarde, y durar hasta 14 días. **Las horas están en UTC**, y la página lo indica. Hace falta permiso para gestionar la app (`manage`).

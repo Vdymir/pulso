@@ -156,3 +156,5 @@ Las [copias programadas](../apps/website/src/content/docs/es/docs/deploy.md#copi
 ## Tu responsabilidad
 
 Pulso es una herramienta. Te ayuda a recoger menos datos, conservarlos menos tiempo y atender las solicitudes, pero cumplir el RGPD, la CCPA y leyes similares sigue siendo responsabilidad de quien opera el servidor y las apps. Eso incluye elegir una base legal, pedir consentimiento cuando haga falta, describir Pulso en tu política de privacidad, proteger el servidor y sus copias y responder a las solicitudes a tiempo. Consulta la [política de seguridad](../SECURITY.es.md) para proteger tu instalación.
+
+El consentimiento que dan las personas en tu app no cubre lo que tu backend registra de sus peticiones. Si envías [sus trazas](backend-traces.es.md#qué-se-guarda-y-qué-no), es decisión tuya. Pulso no guarda ningún usuario en ellas, así que no puede encontrar, exportar ni borrar las de una persona.

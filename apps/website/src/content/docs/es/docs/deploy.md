@@ -206,6 +206,21 @@ Una app puede tener [monitores](/es/docs/reference/service-monitors/) que compru
 
 Los monitores corren en esta máquina, así que no pueden saber si se cae. Para eso usa una [sonda externa](/es/docs/reference/external-probes/).
 
+## Trazas de backends
+
+Los backends pueden enviar sus [trazas](/es/docs/reference/backend-traces/) con OpenTelemetry a `/v1/traces`. No se acepta nada hasta que alguien crea una credencial. `PULSO_TRACES=off` las rechaza todas, y [otras variables](/es/docs/reference/configuration/) definen sus límites, días y espacio.
+
+Sus peticiones llegan a 8 MiB. nginx rechaza más de 1 MB por defecto, así que súbelo solo ahí:
+
+```nginx
+location = /v1/traces {
+  client_max_body_size 8m;
+  proxy_pass http://127.0.0.1:4318;
+}
+```
+
+Si tus backends llegan a Pulso por una red privada, tu proxy no tiene que publicar esa ruta.
+
 ## Conservación de datos
 
 Pulso lo conserva todo hasta que lo borres. En su sección **Privacidad**, cada app puede hacer caducar la analítica, los errores, el feedback, las capturas y los ingresos tras un número de días, y limpiar los datos personales antes de guardarlos. Las copias de seguridad hechas antes de un borrado siguen conteniendo los datos borrados, así que define también un plazo para ellas. Consulta [Privacidad y protección de datos](/es/docs/reference/privacy/).

@@ -7,7 +7,7 @@ const MOST = 60;
 
 /** Figures nobody edits. Settings, lists with actions and data about one person always wait for the server. */
 const REPORTS =
-  /^\/api\/(portfolio(\/incidents)?|apps\/[^/]+\/(overview|events(\/[^/]+)?|retention|payer-alerts|issues|performance(\/releases)?|attribution(\/conversion)?|traces|release-health|release-comparison(\/options)?|release-recommendations|revenue(\/ltv)?|reports\/preview))$/;
+  /^\/api\/(portfolio(\/incidents)?|apps\/[^/]+\/(overview|events(\/[^/]+)?|retention|payer-alerts|issues|performance(\/releases)?|attribution(\/conversion)?|traces|backend-(traces|operations)|release-health|release-comparison(\/options)?|release-recommendations|revenue(\/ltv)?|reports\/preview))$/;
 /** Questions that travel as a POST and change nothing. */
 const QUESTIONS =
   /^\/api\/apps\/[^/]+\/(funnel(\/breakdown)?|paths|release-comparison|release-recommendations|(cohorts|reports)\/preview)$/;

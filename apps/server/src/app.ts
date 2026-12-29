@@ -6,6 +6,7 @@ import { alertRoutes } from "./routes/alerts.ts";
 import { analyticsRoutes } from "./routes/analytics.ts";
 import { appRoutes } from "./routes/apps.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { backendTraceRoutes } from "./routes/backend-traces.ts";
 import { cohortRoutes } from "./routes/cohorts.ts";
 import { debugFileRoutes } from "./routes/debug-files.ts";
 import { experimentRoutes } from "./routes/experiments.ts";
@@ -17,6 +18,7 @@ import { issueFixRoutes } from "./routes/issue-fix.ts";
 import { issueVerificationRoutes } from "./routes/issue-verification.ts";
 import { memberRoutes } from "./routes/members.ts";
 import { monitorRoutes } from "./routes/monitors.ts";
+import { otlpRoutes } from "./routes/otlp.ts";
 import { otaPolicyRoutes } from "./routes/ota-policies.ts";
 import { otaRoutes } from "./routes/ota.ts";
 import { probeRoutes } from "./routes/probes.ts";
@@ -63,6 +65,8 @@ const routeGroups = [
   serviceIncidentRoutes,
   incidentImpactRoutes,
   probeRoutes,
+  otlpRoutes,
+  backendTraceRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {
@@ -77,7 +81,7 @@ export const createApp = (db: DB, config: Config) => {
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner, monitorHistory, now } = services;
-  const { serviceAlerts, serviceIncidents, probes, probeAlerts, background } = services;
+  const { serviceAlerts, serviceIncidents, probes, probeAlerts, background, backendTraces } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -96,6 +100,15 @@ export const createApp = (db: DB, config: Config) => {
     serviceAlerts,
     probeAlerts,
     background,
+    /** Deletes the spans of the backends that are older than this server keeps. */
+    pruneBackendTraces: Effect.gen(function* () {
+      const steps = backendTraces.sweep();
+      for (;;) {
+        const step = steps.next();
+        if (step.done) return step.value;
+        yield* Effect.yieldNow;
+      }
+    }),
     /** Deletes the history and the incidents of the monitors, and the reports of the probes, that are older than this server keeps. */
     pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())).pipe(
       Effect.map(
