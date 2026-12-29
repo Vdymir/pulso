@@ -206,20 +206,20 @@ An app can have [monitors](/docs/reference/service-monitors/) that check the URL
 
 Monitors run on this machine, so they cannot tell when it is down. Use an [external probe](/docs/reference/external-probes/) for that.
 
-## Traces of backends
+## Traces and logs of backends
 
-Backends can send their [traces](/docs/reference/backend-traces/) with OpenTelemetry to `/v1/traces`. Nothing is accepted until somebody creates a credential for them. `PULSO_TRACES=off` refuses them all, and [other variables](/docs/reference/configuration/) set their limits, days and space.
+Backends can send their [traces](/docs/reference/backend-traces/) with OpenTelemetry to `/v1/traces`, and their [logs](/docs/reference/backend-logs/) to `/v1/logs`. Nothing is accepted until somebody creates a credential for them, and logs also need to be allowed in it. `PULSO_TRACES=off` and `PULSO_LOGS=off` refuse them all, and [other variables](/docs/reference/configuration/) set their limits, days and space.
 
 Their requests are larger than those of the apps, up to 8 MiB. nginx refuses more than 1 MB by default, so raise it only there:
 
 ```nginx
-location = /v1/traces {
+location ~ ^/v1/(traces|logs)$ {
   client_max_body_size 8m;
   proxy_pass http://127.0.0.1:4318;
 }
 ```
 
-If your backends reach Pulso through a private network, your proxy does not have to publish that path.
+If your backends reach Pulso through a private network, your proxy does not have to publish those paths.
 
 ## Data retention
 

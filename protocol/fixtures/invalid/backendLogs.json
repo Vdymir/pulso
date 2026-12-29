@@ -1,0 +1,26 @@
+{
+  "from": 1798369200000,
+  "to": 1798459200000,
+  "searchedFrom": null,
+  "next": "1798455600000000.1042",
+  "logs": [
+    {
+      "id": "1042",
+      "at": 1798455600000,
+      "timeSource": "log",
+      "service": "checkout",
+      "environment": "production",
+      "level": "loud",
+      "logger": "payments",
+      "event": null,
+      "errorType": "TimeoutError",
+      "message": "payment failed for order [n]: no answer from stock",
+      "severity": 17,
+      "messageKind": "template",
+      "group": "7",
+      "version": "1.2.3",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "00f067aa0ba902b7"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pulso client protocol",
-    "version": "1.23.0"
+    "version": "1.24.0"
   },
   "paths": {
     "/v1/ingest": {
@@ -779,7 +779,7 @@
             }
           },
           "403": {
-            "description": "Status. The server does not take traces",
+            "description": "Status. The server does not take traces, or the credential may not write them",
             "content": {
               "application/x-protobuf": {}
             }
@@ -804,6 +804,111 @@
           },
           "429": {
             "description": "Status. Too many spans. Send it again after Retry-After",
+            "content": {
+              "application/x-protobuf": {}
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Status. The server is busy. Send it again after Retry-After",
+            "content": {
+              "application/x-protobuf": {}
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/logs": {
+      "post": {
+        "operationId": "otlpLogs",
+        "security": [
+          {
+            "backendCredential": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content-encoding",
+            "in": "header",
+            "required": false,
+            "description": "Compression of the body",
+            "schema": {
+              "enum": [
+                "gzip",
+                "identity"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "ExportLogsServiceRequest",
+          "content": {
+            "application/x-protobuf": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ExportLogsServiceResponse, with partial_success when some logs were not stored",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "400": {
+            "description": "Status. The body cannot be read",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "401": {
+            "description": "Status. The credential is not valid",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "403": {
+            "description": "Status. The server does not take logs, or the credential may not write them",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "408": {
+            "description": "Status. The body took too long. Send it again",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "413": {
+            "description": "Status. The body is too large",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "415": {
+            "description": "Status. Neither binary Protobuf nor gzip",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "429": {
+            "description": "Status. Too many logs. Send it again after Retry-After",
             "content": {
               "application/x-protobuf": {}
             },

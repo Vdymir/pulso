@@ -107,9 +107,17 @@ const joinedView = (data: unknown) => {
   while (most > 1 && JSON.stringify(view, null, 2).length > MAX_LENGTH) view = joinedOf(data, (most = Math.floor(most * 0.8)));
   return view;
 };
+type Sources = Row & { sources: unknown[] };
+const fewer = ({ sources, ...rest }: Sources, most: number) => ({
+  ...rest,
+  sources: sources.slice(0, most),
+  omittedSources: Math.max(sources.length - most, 0),
+});
 const telemetryView = (data: unknown) => {
-  const { sources, ...rest } = data as Row & { sources: unknown[] };
-  return { ...rest, sources: sources.slice(0, MAX_SOURCES), omittedSources: Math.max(sources.length - MAX_SOURCES, 0) };
+  const { logs, ...traces } = data as Sources & { logs?: Sources };
+  const view = (most: number) => ({ ...fewer(traces, most), ...(logs ? { logs: fewer(logs, most) } : {}) });
+  const whole = view(MAX_SOURCES);
+  return JSON.stringify(whole, null, 2).length > MAX_LENGTH ? view(MAX_SOURCES / 4) : whole;
 };
 
 const name = (what: string) => z.string().min(1).max(200).optional().describe(what);
@@ -180,11 +188,13 @@ export function registerTraceTools(server: McpServer, { get }: Api): void {
   server.registerTool(
     "pulso_backend_telemetry",
     {
-      title: "Whether the traces of the backends arrive",
+      title: "Whether the traces and logs of the backends arrive",
       description:
         "Which backends send traces, when the last ones arrived, and why some were not stored in the last 7 days: `rejected` " +
-        "counts spans and `refused` requests, by reason. Ask it first when there are no traces. With no credentials nothing is " +
-        `accepted, and people create them in the dashboard. \`storage.state\` is \`full\` when nothing more fits. ${TEXT}`,
+        "counts spans and `refused` requests, by reason. `logs` says the same about logs, and there `filtered` counts the ones " +
+        "that were left out by choice, by their level. Ask it first when there are no traces or logs. With no credentials " +
+        "nothing is accepted, and people create them in the dashboard. `storage.state` is `full` when nothing more fits. " +
+        TEXT,
       inputSchema: { appId },
       annotations: readOnly,
     },

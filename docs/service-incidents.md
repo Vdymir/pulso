@@ -46,7 +46,7 @@ An incident says what the Pulso server saw, not whether your users noticed. That
 
 Both need permission to edit the app (`write`), and are in the [audit log](audit-log.md), without the text of the notes.
 
-**Backend traces of that time** opens the [traces](backend-traces.md) that the service sent meanwhile, if it sends them.
+**Backend traces of that time** opens the [traces](backend-traces.md) that the service sent meanwhile, and **Logs of that time** its [logs](backend-logs.md), if it sends them. They happened at the same time, which does not prove that they are the cause.
 
 ## Plan maintenance
 

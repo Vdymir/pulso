@@ -166,8 +166,8 @@ La clave pública de una app está dentro de la app, así que cualquiera puede e
 - **Relaciona a las personas con tu backend.** Por sí solo, un span de un backend no tiene persona. Unido a la app, pertenece a una petición de una sesión y, por tanto, a una persona. Dilo en tu política de privacidad y limita quién puede abrir la app en Pulso.
 - **Consentimiento.** Sin consentimiento de rendimiento no hay cabecera ni span de la app, así que no hay relación. Al retirarlo también se descarta lo que el teléfono no había enviado aún. Lo que tu backend registra de sus propias peticiones no depende de él: es [decisión tuya](backend-traces.es.md#qué-se-guarda-y-qué-no).
 - **Quién lo ve.** Para ir de una traza a una sesión hace falta el mismo permiso que para ver las sesiones.
-- **Exportar.** Los [datos de una persona](privacy.es.md#solicitudes-de-acceso-portabilidad-y-supresión) incluyen `backendSpans`: los spans que hay bajo sus peticiones, con una nota sobre lo que falta.
-- **Borrar.** Se borran las peticiones de la persona. Los spans del backend se quedan sin ellas y reciben **otro ID de traza**, para que una exportación o un log antiguos no puedan volver a relacionarlos con ella. Las cifras del backend no cambian.
+- **Exportar.** Los [datos de una persona](privacy.es.md#solicitudes-de-acceso-portabilidad-y-supresión) incluyen `backendSpans` y `backendLogs`: los spans que hay bajo sus peticiones y los [registros](backend-logs.es.md#de-quién-son-los-datos) que van con ellos, con una nota sobre lo que falta.
+- **Borrar.** Se borran las peticiones de la persona. Los spans del backend se quedan sin ellas y reciben **otro ID de traza**, para que una exportación o un log antiguos no puedan volver a relacionarlos con ella. Los registros de esas trazas pierden la traza y su mensaje. Las cifras del backend no cambian.
 - Pulso no llega a las copias que guardes en otros sistemas, como los logs de tu backend o un Collector que exporta a otro sitio.
 
 ## Límites

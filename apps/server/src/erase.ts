@@ -1,7 +1,10 @@
 import { Effect } from "effect";
 import { createBackendLinks } from "./backend-links.ts";
+import { createBackendLogLinks } from "./backend-log-links.ts";
+import { eraseBackendLogs } from "./backend-logs.ts";
 import { eraseBackendTraces } from "./backend-traces.ts";
 import { tx, type DB } from "./db.ts";
+import { nowMillis } from "./util.ts";
 
 /** Every user_key a user's data can be stored under: the user ID and each linked anonymous ID. */
 export const userKeys = (db: DB, app: string, user: string) =>
@@ -16,16 +19,18 @@ export const userKeys = (db: DB, app: string, user: string) =>
 /** Tables whose rows belong to one user_key. */
 const USER_TABLES = ["events", "sessions", "errors", "perf", "feedback", "survey_responses", "revenue_events", "rc_aliases"];
 
-export function eraseUser(db: DB, app: string, user: string) {
+export function eraseUser(db: DB, app: string, user: string, now: () => number = nowMillis) {
   tx(db, () => {
     const keys = userKeys(db, app, user);
     const affected = new Set<string>();
     const spans = db.prepare(
       `SELECT trace_id traceId, COALESCE(span_id, '') spanId FROM perf WHERE app_id=? AND user_key=? AND trace_id IS NOT NULL`,
     );
-    createBackendLinks(db).unlink(
+    const refs = [...keys].flatMap((key) => spans.all(app, key) as { traceId: string; spanId: string }[]);
+    createBackendLinks(db).unlink(app, refs);
+    createBackendLogLinks(db, now).unlink(
       app,
-      [...keys].flatMap((key) => spans.all(app, key) as { traceId: string; spanId: string }[]),
+      refs.map((ref) => ref.traceId),
     );
     for (const key of keys) {
       for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app, key))
@@ -73,5 +78,6 @@ export const eraseApp = Effect.fn("eraseApp")(function* (db: DB, app: string) {
     yield* Effect.yieldNow;
   }
   for (const _ of eraseBackendTraces(db, app)) yield* Effect.yieldNow;
+  for (const _ of eraseBackendLogs(db, app)) yield* Effect.yieldNow;
   db.prepare("DELETE FROM apps WHERE id = ?").run(app);
 });

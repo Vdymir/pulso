@@ -11,48 +11,9 @@ import { useAccess } from "../../session.tsx";
 import { JoinedTrace } from "../JoinedTrace.tsx";
 import { BackendCredentials } from "./BackendCredentials.tsx";
 import { BackendReception } from "./BackendReception.tsx";
+import { logsLink } from "./log-text.ts";
+import { Choice, Failed, When } from "./controls.tsx";
 import { countText, type Filters, HOURS, kindText, questions, readFilters, tracesLink } from "./backend-text.ts";
-
-const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
-  <div className="error-box" role="alert">
-    {error}{" "}
-    <button type="button" onClick={retry}>
-      {tr("Retry", "Reintentar")}
-    </button>
-  </div>
-);
-
-const periodText = (hours: number) =>
-  hours === 1
-    ? tr("Last hour", "Última hora")
-    : hours === 24
-      ? tr("Last 24 hours", "Últimas 24 horas")
-      : tr("Last 7 days", "Últimos 7 días");
-
-const Choice = ({
-  label,
-  all,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  all: string;
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-}) => (
-  <label className="field">
-    <span>{label}</span>
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{all}</option>
-      {/* A link may name one that has sent nothing. */}
-      {[...new Set([...options, ...(value ? [value] : [])])].sort().map((option) => (
-        <option key={option}>{option}</option>
-      ))}
-    </select>
-  </label>
-);
 
 const FilterBar = ({
   filters,
@@ -65,7 +26,6 @@ const FilterBar = ({
 }) => {
   const [minMs, setMinMs] = useState(filters.minMs);
   useEffect(() => setMinMs(filters.minMs), [filters.minMs]);
-  const fixed = filters.from !== null || filters.to !== null;
   const of = telemetry.sources.filter((s) => !filters.environment || s.environment === filters.environment);
   return (
     <form
@@ -90,27 +50,7 @@ const FilterBar = ({
         options={of.map((s) => s.service)}
         onChange={(service) => onChange({ service, operation: "" })}
       />
-      <label className="field">
-        <span>{tr("When", "Cuándo")}</span>
-        <select
-          value={fixed ? "fixed" : String(filters.hours)}
-          onChange={(e) => onChange({ hours: Number(e.target.value), from: null, to: null })}
-        >
-          {fixed && (
-            <option value="fixed">
-              {tr(
-                `From ${filters.from === null ? "the start" : date(filters.from)} to ${filters.to === null ? "now" : date(filters.to)}`,
-                `De ${filters.from === null ? "el principio" : date(filters.from)} a ${filters.to === null ? "ahora" : date(filters.to)}`,
-              )}
-            </option>
-          )}
-          {HOURS.map((h) => (
-            <option key={h} value={h}>
-              {periodText(h)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <When filters={filters} hours={HOURS} onChange={onChange} />
       <label className="field">
         <span>{tr("At least (ms)", "Al menos (ms)")}</span>
         <input
@@ -213,7 +153,8 @@ export const BackendTraces = ({ appId, base, query }: { appId: string; base: str
   return (
     <div className="stack">
       <p>
-        <a href={`#/apps/${encodeURIComponent(appId)}/services`}>{tr("All services", "Todos los servicios")}</a>
+        <a href={`#/apps/${encodeURIComponent(appId)}/services`}>{tr("All services", "Todos los servicios")}</a>{" "}
+        <a href={logsLink(appId)}>{tr("Logs of your backends", "Registros de tus backends")}</a>
       </p>
       {telemetry.error && <Failed error={telemetry.error} retry={telemetry.reload} />}
       {!telemetry.data && !telemetry.error && <Loading />}

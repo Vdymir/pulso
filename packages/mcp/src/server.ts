@@ -10,6 +10,7 @@ import { registerMonitorTools } from "./monitor-tools.ts";
 import { registerProductTools } from "./product-tools.ts";
 import { registerPublicTools } from "./public-tools.ts";
 import { registerQualityTools } from "./quality-tools.ts";
+import { registerLogTools } from "./log-tools.ts";
 import { registerTraceTools } from "./trace-tools.ts";
 import { registerWriteTools } from "./write-tools.ts";
 
@@ -64,6 +65,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
   registerIncidentTools(server, api);
   registerImpactTools(server, api);
   registerTraceTools(server, api);
+  registerLogTools(server, api);
   registerProductTools(server, api);
   if (!writes) return server;
   registerWriteTools(server, api);

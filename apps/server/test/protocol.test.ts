@@ -46,12 +46,15 @@ for (const name of [
   "probe",
   "probes",
   "backendCredential",
+  "backendCredentialChange",
   "backendRotation",
   "backendCredentials",
   "backendTelemetry",
   "backendTraces",
   "backendTrace",
   "backendOperations",
+  "backendLogs",
+  "backendLogGroups",
   "distributedTrace",
 ] as const) {
   it("checks shared " + name + " examples", async () => {

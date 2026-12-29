@@ -1,5 +1,8 @@
 // Limits of what backends send with OTLP, and what the routes about it take and answer (protocol/backend-traces.md).
 import { z } from "zod";
+import { DEFAULT_LOG_SETTINGS, LEVELS, LOG_TEXTS } from "./backend-log-levels.ts";
+import { backendLogTelemetrySchema } from "./backend-log-schemas.ts";
+import { REFUSALS, SIGNALS } from "./backend-signals.ts";
 import { identifier } from "./registry-schemas.ts";
 
 export const BACKEND_LIMITS = {
@@ -23,7 +26,6 @@ export const BACKEND_LIMITS = {
   defaultMegabytes: 2_048,
   /** A replaced secret still works for this long, at most. */
   overlapHours: 168,
-  intakeDays: 30,
   listed: 50,
   /** Of a trace, and of the operations of a report. */
   shownSpans: 1_000,
@@ -47,9 +49,17 @@ export const REJECTIONS = [
   "storage_full",
 ] as const;
 export type Rejection = (typeof REJECTIONS)[number];
-/** Why a whole request is not taken. */
-export const REFUSALS = ["unsupported", "too_large", "timeout", "malformed", "rate_limited", "busy", "failed"] as const;
-export type Refusal = (typeof REFUSALS)[number];
+
+const signals = z
+  .array(z.enum(SIGNALS))
+  .min(1)
+  .max(SIGNALS.length)
+  .refine((all) => new Set(all).size === all.length, "Each signal goes once");
+/** Of the logs of a credential: from which level on they are stored, and what stays of their text. */
+const logSettingsSchema = z.strictObject({
+  minLevel: z.enum(LEVELS),
+  text: z.enum(LOG_TEXTS),
+});
 
 const count = z.int().min(0);
 const time = z.int().min(0);
@@ -60,8 +70,19 @@ export const backendCredentialInputSchema = z.strictObject({
   environment: identifier,
   /** Null for any service of the environment, as a Collector needs. */
   service: identifier.nullable().default(null),
+  signals: signals.default(["traces"]),
+  logs: logSettingsSchema
+    .partial()
+    .default({})
+    .transform(({ minLevel = DEFAULT_LOG_SETTINGS.minLevel, text = DEFAULT_LOG_SETTINGS.text }) => ({ minLevel, text })),
 });
 export type BackendCredentialInput = z.infer<typeof backendCredentialInputSchema>;
+/** What it may write from now on. What is missing stays as it was. */
+export const backendCredentialChangeSchema = z
+  .strictObject({ signals, logs: logSettingsSchema.partial() })
+  .partial()
+  .refine((change) => Object.keys(change).length > 0, "Nothing to change");
+export type BackendCredentialChange = z.infer<typeof backendCredentialChangeSchema>;
 export const backendRotationSchema = z.strictObject({
   /** How long the current secret goes on working. */
   overlapHours: z.int().min(0).max(BACKEND_LIMITS.overlapHours).default(24),
@@ -72,7 +93,9 @@ const credentialSchema = z.object({
   name: z.string(),
   environment: z.string(),
   service: z.string().nullable(),
-  signals: z.array(z.enum(["traces"])),
+  signals: z.array(z.enum(SIGNALS)),
+  /** They only matter while `logs` is one of its signals. */
+  logs: z.object({ minLevel: z.enum(LEVELS), text: z.enum(LOG_TEXTS) }).optional(),
   /** The first characters of its secret. */
   prefix: z.string(),
   createdAt: time,
@@ -94,7 +117,6 @@ const intakeSchema = z.object({
   rejected: z.partialRecord(z.enum(REJECTIONS), count),
   refused: z.partialRecord(z.enum(REFUSALS), count),
 });
-export type Intake = z.infer<typeof intakeSchema>;
 
 export const backendTelemetrySchema = z.object({
   /** False when whoever runs the server turned the reception off. */
@@ -115,6 +137,8 @@ export const backendTelemetrySchema = z.object({
   lastProblemAt: time.nullable(),
   /** The last 7 days of UTC, today included. */
   week: intakeSchema,
+  /** The same about the logs. It is there since the server takes them. */
+  logs: backendLogTelemetrySchema.optional(),
   sources: z.array(
     z.object({
       environment: z.string(),

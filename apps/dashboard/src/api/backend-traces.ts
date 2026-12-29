@@ -1,4 +1,5 @@
 // What backends send with OTLP (apps/server/src/backend-trace-schemas.ts).
+import type { BackendLogTelemetry, LogSettings } from "./backend-logs.ts";
 
 export type BackendKind = "internal" | "server" | "client" | "producer" | "consumer";
 
@@ -8,7 +9,10 @@ export interface BackendCredential {
   environment: string;
   /** Null for any service of the environment. */
   service: string | null;
+  /** What it may write: "traces", "logs" or both. */
   signals: string[];
+  /** They only matter while it may write logs. */
+  logs?: LogSettings;
   prefix: string;
   createdAt: number;
   createdBy: string | null;
@@ -56,6 +60,7 @@ export interface BackendTelemetry {
     refused: Record<string, number>;
   };
   sources: BackendSource[];
+  logs?: BackendLogTelemetry;
 }
 
 interface Period {

@@ -1,5 +1,5 @@
 import type { Principal } from "./access.ts";
-import type { BackendConfig } from "./backend-limits.ts";
+import type { BackendConfig, LogConfig } from "./backend-limits.ts";
 
 /**
  * Dashboard queries in worker threads. SQLite runs a query on the thread that asks for it, so a report over
@@ -37,6 +37,7 @@ export interface QueryWorkerOptions {
   readonly otaDir?: string;
   readonly monitorHistoryDays?: number;
   readonly backend?: BackendConfig;
+  readonly backendLogs?: LogConfig;
 }
 export type QueryJob = { readonly options: QueryWorkerOptions; readonly request: HeavyRequest };
 export type QueryResult = { ok: true; response: HeavyResponse } | { ok: false; message: string };

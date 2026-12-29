@@ -95,10 +95,11 @@ it("shows each state with a word, and why it is unknown", async () => {
   expect(row("Files")).toContain("Not checked yet—");
   expect(row("Old")).toContain("Paused");
   expect(row("New")).toContain("from_a_newer_server");
-  // The URL is text: Pulso does not invite anybody to open it. The only link goes to the traces of the service.
+  // The URL is text: Pulso does not invite anybody to open it. The only links go to the traces and the logs of the service.
   const links = within(region).queryAllByRole("link");
   expect(links.map((link) => link.getAttribute("href")!.split("/").slice(0, 5))).toEqual([
     ["#", "apps", "app", "services", "traces"],
+    ["#", "apps", "app", "services", "logs"],
   ]);
 });
 

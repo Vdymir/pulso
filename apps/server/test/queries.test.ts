@@ -8,6 +8,7 @@ import { createApp } from "../src/app.ts";
 import { type DB, openDb, tx } from "../src/db.ts";
 import { createQueryPool, type HeavyRequest, type QueryRunner } from "../src/queries.ts";
 import { seedDemo } from "../src/seed.ts";
+import { logs } from "./helpers/otlp-logs.ts";
 import { request, span, START, traceId } from "./helpers/otlp.ts";
 
 const ADMIN = "adm_test";
@@ -84,7 +85,7 @@ describe("query workers", () => {
     const made = await here.request(`${app}/backend-credentials`, {
       method: "POST",
       headers: auth,
-      body: JSON.stringify({ name: "Backend", environment: "production" }),
+      body: JSON.stringify({ name: "Backend", environment: "production", signals: ["traces", "logs"] }),
     });
     const { secret } = (await made.json()) as { secret: string };
     const spans = await here.request("/v1/traces", {
@@ -93,6 +94,12 @@ describe("query workers", () => {
       body: request([span({ trace: traceId(1), at: down - START })]) as Uint8Array<ArrayBuffer>,
     });
     expect((await spans.arrayBuffer()).byteLength).toBe(0);
+    const written = await here.request("/v1/logs", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-protobuf" },
+      body: logs([{ at: down - START, trace: traceId(1) }, { at: down - START }]) as Uint8Array<ArrayBuffer>,
+    });
+    expect((await written.arrayBuffer()).byteLength).toBe(0);
     const traces = `from=${down - 3_600_000}&to=${down + 3_600_000}`;
     const requests: [path: string, body?: unknown][] = [
       [`${app}/backend-traces?${traces}`],
@@ -102,6 +109,9 @@ describe("query workers", () => {
       [`${app}/distributed-traces/${traceId(1)}`],
       [`${app}/distributed-traces/missing`],
       [`${app}/backend-operations?${traces}`],
+      [`${app}/backend-logs?${traces}&text=payment`],
+      [`${app}/backend-logs?level=loud`],
+      [`${app}/backend-log-groups?${traces}`],
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
       [`${app}/overview?days=30`],

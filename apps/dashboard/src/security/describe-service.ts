@@ -59,6 +59,11 @@ export const describeService = ({ action, details, target }: AuditEntry): string
       return tr(`Deleted probe ${name}`, `Borró la sonda ${name}`);
     case "backend_credential.create":
       return tr(`Created backend credential ${name}`, `Creó la credencial de backend ${name}`);
+    case "backend_credential.update":
+      return tr(
+        `Changed what backend credential ${name} may write`,
+        `Cambió lo que puede escribir la credencial de backend ${name}`,
+      );
     case "backend_credential.rotate":
       return tr(`Replaced the secret of backend credential ${name}`, `Reemplazó el secreto de la credencial de backend ${name}`);
     case "backend_credential.revoke":

@@ -47,7 +47,7 @@ describe("backend credentials", () => {
       { name: "x" },
       { name: "x", environment: "" },
       { name: "x", environment: "production", service: "" },
-      { name: "x", environment: "production", signals: ["logs"] },
+      { name: "x", environment: "production", signals: ["metrics"] },
     ])
       expect((await w.api(w.base, { body })).status).toBe(400);
     for (let i = 0; i < BACKEND_LIMITS.credentialsPerApp; i++) await w.newCredential(w.id);

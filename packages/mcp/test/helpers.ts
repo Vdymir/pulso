@@ -16,6 +16,7 @@ export const PUBLIC_TOOLS = [
 export const DATA_TOOLS = [
   "pulso_app_overview",
   "pulso_attribution",
+  "pulso_backend_logs",
   "pulso_backend_operations",
   "pulso_backend_telemetry",
   "pulso_backend_trace",

@@ -1,6 +1,6 @@
 # Trazas de tus backends
 
-[English](backend-traces.md) · Español · [Monitores de servicios](service-monitors.es.md) · [Rendimiento de tus apps](performance.es.md) · [Protocolo](../protocol/backend-traces.md)
+[English](backend-traces.md) · Español · [Registros de tus backends](backend-logs.es.md) · [Monitores de servicios](service-monitors.es.md) · [Rendimiento de tus apps](performance.es.md) · [Protocolo](../protocol/backend-traces.md)
 
 Mira cuánto tarda cada petición a tu backend, cuáles fallan y en qué se va el tiempo, junto a las apps que lo usan. Tu backend envía sus trazas con [OpenTelemetry](https://opentelemetry.io/), el estándar abierto, así que no hay que instalar en él ningún SDK de Pulso.
 
@@ -15,7 +15,7 @@ Abre la app y ve a **Configuración › Servicios › Trazas de tus backends ›
 - **Entorno**: no se guardan los spans que digan otro, así que un servidor de pruebas no puede escribir en producción.
 - **Servicio**: el `service.name` del backend. Déjalo vacío para un Collector que envía varios.
 
-El secreto empieza por `otlp_` y se muestra una vez. Solo sirve para escribir trazas, en esa app. Nunca lo pongas en una app ni en una página web: la ruta no acepta navegadores.
+El secreto empieza por `otlp_` y se muestra una vez. Solo sirve para escribir en esa app: trazas, y [registros](backend-logs.es.md) si lo permites. Nunca lo pongas en una app ni en una página web: la ruta no acepta navegadores.
 
 ## 2. Envía trazas
 
@@ -41,7 +41,7 @@ export OTEL_LOGS_EXPORTER=none
 node --require @opentelemetry/auto-instrumentations-node/register server.js
 ```
 
-Pulso solo recibe trazas, así que las dos últimas variables desactivan las métricas y los logs. El `%20` es un espacio.
+Las dos últimas variables desactivan las métricas, que Pulso no recibe, y los registros, que antes necesitan [tu permiso](backend-logs.es.md). El `%20` es un espacio.
 
 OpenTelemetry tiene [SDK para otros lenguajes](https://opentelemetry.io/docs/languages/), y la mayoría lee las mismas variables. Lo que importa es `http/protobuf`: Pulso no recibe JSON ni gRPC.
 
@@ -188,7 +188,7 @@ Un span ocupa unos 185 bytes, así que en 2.048 MB caben unos 11 millones: 18 po
 
 Estos spans están en la misma base de datos que todo lo demás, y en sus [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad). Se borran con la app.
 
-Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acepte 8 MiB en `/v1/traces`. nginx acepta 1 MB por defecto. Consulta [Trazas de backends](https://pulso.vdymirlabs.com/es/docs/deploy/#trazas-de-backends) en la guía de despliegue.
+Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acepte 8 MiB en `/v1/traces`. nginx acepta 1 MB por defecto. Consulta [Trazas y registros de backends](https://pulso.vdymirlabs.com/es/docs/deploy/#trazas-y-registros-de-backends) en la guía de despliegue.
 
 ## Reemplaza o revoca una credencial
 
@@ -201,7 +201,7 @@ Mira primero **Recepción de trazas**: dice qué no se guardó en los últimos 7
 | Qué ves                                | Solución                                                                                                                                                              |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401                                    | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS`                                                          |
-| 403                                    | El servidor tiene `PULSO_TRACES=off`                                                                                                                                  |
+| 403                                    | El servidor tiene `PULSO_TRACES=off`, o la credencial solo puede escribir registros                                                                                   |
 | 404 o una página web                   | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/traces`                                                                                              |
 | 413                                    | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                                                                                   |
 | 415                                    | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                                                                          |
@@ -216,4 +216,4 @@ Mira primero **Recepción de trazas**: dice qué no se guardó en los últimos 7
 ## Lo que aún no hace
 
 - El [impacto de un incidente](incident-impact.es.md) dice cuántas peticiones fallidas tienen estos spans, pero no los usa para decidir su nivel. A menudo son una muestra, y un backend caído no envía ninguno.
-- No recibe logs ni métricas, ni envía alertas sobre ellos.
+- No recibe métricas, ni envía alertas sobre trazas o registros.

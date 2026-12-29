@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.24.0
+
+Added logs of backends ([backend-logs.md](backend-logs.md)). `POST /v1/logs` takes standard OTLP over HTTP in Protobuf, with the credentials of the traces. A credential writes logs only when `logs` is one of its `signals`, and the ones from before write only traces. `PATCH /api/apps/:appId/backend-credentials/:id` changes that, and what is stored of the logs. The read-only routes `GET …/backend-logs` and `GET …/backend-log-groups` search them and count similar ones. The credentials, the state of the reception and the export of a person only got new optional fields. A credential without the signal is a 403 that says so; a credential could only write traces before, so no sender sees another status. New schemas: `backendCredentialChange.json`, `backendLogs.json` and `backendLogGroups.json`. No SDK change.
+
 ## 1.23.0
 
 Added traces from the app to the backend ([distributed-traces.md](distributed-traces.md)). `perf` events of `http.request` may have `propagated`, which says whether the client gave the request a `traceparent`. Clients send it only when the app lists origins, and older ones stay valid. The read-only admin route `GET /api/apps/:appId/distributed-traces/:traceId` joins the requests of the app with the spans of its backends. The diagnostic package of an issue, the impact of an incident, the trace of an app, the timeline of a session and the export of a person only got new optional fields. New schema: `distributedTrace.json`.

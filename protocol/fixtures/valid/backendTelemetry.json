@@ -43,5 +43,53 @@
       "firstSeenAt": 1798455600000,
       "lastSeenAt": 1798455690000
     }
-  ]
+  ],
+  "logs": {
+    "enabled": true,
+    "credentials": 1,
+    "retentionDays": 3,
+    "limits": {
+      "logsPerMinute": {
+        "server": 300000,
+        "app": 150000,
+        "credential": 75000
+      },
+      "logsPerRequest": 20000,
+      "services": 50,
+      "messagesPerService": 1000
+    },
+    "storage": {
+      "state": "ok",
+      "bytes": 250000,
+      "serverBytes": 250000,
+      "maxBytes": 1024000000
+    },
+    "lastAcceptedAt": 1798455600000,
+    "lastProblemAt": null,
+    "week": {
+      "requests": 40,
+      "accepted": 2000,
+      "repeated": 100,
+      "rejected": {
+        "too_old": 3
+      },
+      "refused": {
+        "rate_limited": 1
+      },
+      "filtered": {
+        "info": 18000,
+        "unspecified": 12
+      }
+    },
+    "sources": [
+      {
+        "environment": "production",
+        "service": "checkout",
+        "logs": 1900,
+        "messages": 14,
+        "firstSeenAt": 1798369200000,
+        "lastSeenAt": 1798455600000
+      }
+    ]
+  }
 }

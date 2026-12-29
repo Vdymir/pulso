@@ -68,7 +68,8 @@ export const tracesLink = (appId: string, filters: Partial<Filters> = {}) => {
 /** One trace, with the request of the app and what the backends did. */
 export const traceLink = (appId: string, traceId: string) => tracesLink(appId, { trace: traceId });
 
-const AROUND_MS = 5 * 60_000;
+/** What is before and after an incident may explain it. */
+export const AROUND_MS = 5 * 60_000;
 export const incidentTraces = (appId: string, { environment, service, startedAt, endedAt }: ServiceIncident) =>
   tracesLink(appId, {
     environment,
@@ -94,7 +95,17 @@ export const questions = (filters: Filters, now: number) => {
 };
 
 const word = (table: Record<string, string>, key: string) => (Object.hasOwn(table, key) ? table[key]! : key);
+/** Of the requests, whatever they bring. */
+export const SHARED_PROBLEMS: Record<string, string> = {
+  unsupported: tr("requests in another format or compression", "peticiones en otro formato o compresión"),
+  too_large: tr("requests that were too large", "peticiones demasiado grandes"),
+  timeout: tr("requests that took too long to arrive", "peticiones que tardaron demasiado en llegar"),
+  malformed: tr("requests that could not be read", "peticiones que no se pudieron leer"),
+  busy: tr("requests that found the server busy", "peticiones que encontraron el servidor ocupado"),
+  failed: tr("requests that could not be stored", "peticiones que no se pudieron guardar"),
+};
 const PROBLEMS: Record<string, string> = {
+  ...SHARED_PROBLEMS,
   invalid_id: tr("spans without valid IDs", "spans sin identificadores válidos"),
   invalid_time: tr("spans whose times are not valid", "spans con tiempos no válidos"),
   too_old: tr("spans older than what is kept", "spans más antiguos que lo que se conserva"),
@@ -106,19 +117,15 @@ const PROBLEMS: Record<string, string> = {
   too_many_services: tr("spans of more services than an app may have", "spans de más servicios de los que admite una app"),
   too_many_spans: tr("spans over what a request may have", "spans por encima de lo que admite una petición"),
   storage_full: tr("spans that had no space", "spans para los que no quedaba espacio"),
-  unsupported: tr("requests in another format or compression", "peticiones en otro formato o compresión"),
-  too_large: tr("requests that were too large", "peticiones demasiado grandes"),
-  timeout: tr("requests that took too long to arrive", "peticiones que tardaron demasiado en llegar"),
-  malformed: tr("requests that could not be read", "peticiones que no se pudieron leer"),
   rate_limited: tr("requests over the limit of spans", "peticiones por encima del límite de spans"),
-  busy: tr("requests that found the server busy", "peticiones que encontraron el servidor ocupado"),
-  failed: tr("requests that could not be stored", "peticiones que no se pudieron guardar"),
 };
+type Problems = Pick<BackendTelemetry["week"], "rejected" | "refused">;
 /** "40 spans of another environment than the credential", the most common first. */
-export const problemsOf = ({ rejected, refused }: BackendTelemetry["week"]) =>
+export const problemsWith = (words: Record<string, string>, { rejected, refused }: Problems) =>
   [...Object.entries(rejected), ...Object.entries(refused)]
     .sort(([, a], [, b]) => b - a)
-    .map(([reason, n]) => `${int(n)} ${word(PROBLEMS, reason)}`);
+    .map(([reason, n]) => `${int(n)} ${word(words, reason)}`);
+export const problemsOf = (week: Problems) => problemsWith(PROBLEMS, week);
 
 export const megabytes = (bytes: number) => `${int(Math.ceil(bytes / 1_000_000))} MB`;
 

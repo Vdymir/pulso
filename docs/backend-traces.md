@@ -1,6 +1,6 @@
 # Traces of your backends
 
-English · [Español](backend-traces.es.md) · [Service monitors](service-monitors.md) · [Performance of your apps](performance.md) · [Protocol](../protocol/backend-traces.md)
+English · [Español](backend-traces.es.md) · [Logs of your backends](backend-logs.md) · [Service monitors](service-monitors.md) · [Performance of your apps](performance.md) · [Protocol](../protocol/backend-traces.md)
 
 See how long each request to your backend takes, which ones fail and where the time goes, next to the apps that use it. Your backend sends its traces with [OpenTelemetry](https://opentelemetry.io/), the open standard, so there is no Pulso SDK to install in it.
 
@@ -15,7 +15,7 @@ Open the app, then **Setup › Services › Traces of your backends › New cred
 - **Environment**: spans that say another one are not stored, so a test server cannot write in production.
 - **Service**: the `service.name` of the backend. Leave it empty for a Collector that sends several.
 
-The secret starts with `otlp_` and is shown once. It only writes traces, for that app. Never put it in an app or a web page: the route does not accept browsers.
+The secret starts with `otlp_` and is shown once. It only writes, for that app: traces, and [logs](backend-logs.md) if you allow it. Never put it in an app or a web page: the route does not accept browsers.
 
 ## 2. Send traces
 
@@ -41,7 +41,7 @@ export OTEL_LOGS_EXPORTER=none
 node --require @opentelemetry/auto-instrumentations-node/register server.js
 ```
 
-Pulso takes only traces, so the last two variables turn off metrics and logs. The `%20` is a space.
+The last two variables turn off metrics, which Pulso does not take, and logs, which need [your permission](backend-logs.md) first. The `%20` is a space.
 
 OpenTelemetry has [SDKs for other languages](https://opentelemetry.io/docs/languages/), and most read the same variables. `http/protobuf` is what matters: Pulso does not take JSON or gRPC.
 
@@ -188,7 +188,7 @@ A span takes about 185 bytes, so 2,048 MB hold about 11 million: 18 per second f
 
 These spans are in the same database as everything else, and in its [backups](https://pulso.vdymirlabs.com/docs/deploy/#backups). They are deleted with the app.
 
-If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `/v1/traces`. nginx takes 1 MB by default. See [Traces of backends](https://pulso.vdymirlabs.com/docs/deploy/#traces-of-backends) in the deployment guide.
+If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `/v1/traces`. nginx takes 1 MB by default. See [Traces and logs of backends](https://pulso.vdymirlabs.com/docs/deploy/#traces-and-logs-of-backends) in the deployment guide.
 
 ## Replace or revoke a credential
 
@@ -201,7 +201,7 @@ Look at **Reception of traces** first: it says what was not stored in the last 7
 | What you see                            | Solution                                                                                                                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401                                     | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`                                                                       |
-| 403                                     | The server has `PULSO_TRACES=off`                                                                                                                                         |
+| 403                                     | The server has `PULSO_TRACES=off`, or the credential may only write logs                                                                                                  |
 | 404 or a web page                       | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/traces`                                                                                               |
 | 413                                     | A smaller batch, or a proxy with a lower limit than Pulso                                                                                                                 |
 | 415                                     | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                                                                               |
@@ -216,4 +216,4 @@ Look at **Reception of traces** first: it says what was not stored in the last 7
 ## What it does not do yet
 
 - The [impact of an incident](incident-impact.md) says how many failed requests have these spans, but does not use them to decide its level. They are often a sample, and a backend that is down sends none.
-- It takes no logs or metrics, and sends no alerts about them.
+- It takes no metrics, and sends no alerts about traces or logs.

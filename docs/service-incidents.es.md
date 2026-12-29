@@ -46,7 +46,7 @@ Un incidente dice lo que vio el servidor de Pulso, no si tus usuarios lo notaron
 
 Las dos cosas necesitan permiso para editar la app (`write`) y quedan en el [registro de actividad](audit-log.es.md), sin el texto de las notas.
 
-**Trazas del backend en ese momento** abre las [trazas](backend-traces.es.md) que el servicio envió mientras tanto, si las envía.
+**Trazas del backend en ese momento** abre las [trazas](backend-traces.es.md) que el servicio envió mientras tanto, y **Registros de ese momento**, sus [registros](backend-logs.es.md), si los envía. Ocurrieron a la vez, y eso no demuestra que sean la causa.
 
 ## Planifica un mantenimiento
 

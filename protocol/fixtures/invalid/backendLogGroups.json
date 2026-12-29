@@ -1,0 +1,21 @@
+{
+  "from": 1798369200000,
+  "to": 1798459200000,
+  "onlyFrom": null,
+  "omittedGroups": 0,
+  "groups": [
+    {
+      "group": "7",
+      "service": "checkout",
+      "environment": "production",
+      "level": "error",
+      "logger": "payments",
+      "event": null,
+      "errorType": "TimeoutError",
+      "message": "payment failed for order [n]: no answer from stock",
+      "logs": -1,
+      "firstAt": 1798452000000,
+      "lastAt": 1798455600000
+    }
+  ]
+}

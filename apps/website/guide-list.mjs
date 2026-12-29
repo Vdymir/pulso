@@ -169,6 +169,14 @@ export const sources = {
       "Envía las trazas de tu backend a tu propio servidor con OpenTelemetry: Node.js, el Collector, muestreo, privacidad y límites.",
     ],
   },
+  "backend-logs": {
+    files: ["docs/backend-logs.md", "docs/backend-logs.es.md"],
+    titles: ["OpenTelemetry logs of your backend", "Registros de OpenTelemetry de tu backend"],
+    descriptions: [
+      "Send the logs of your backend to your own server with OpenTelemetry and search them: Node.js, the Collector, privacy and limits.",
+      "Envía los registros de tu backend a tu propio servidor con OpenTelemetry y búscalos: Node.js, el Collector, privacidad y límites.",
+    ],
+  },
   "distributed-traces": {
     files: ["docs/distributed-traces.md", "docs/distributed-traces.es.md"],
     titles: ["Trace a request from your app to your backend", "Sigue una petición de tu app hasta tu backend"],

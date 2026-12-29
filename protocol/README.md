@@ -108,6 +108,6 @@ Servers compare a plan with stored events through the read-only admin route `POS
 
 Pulso also implements the server side of Expo Updates v1, for the stock `expo-updates` client. It is independent of the SDKs, their public keys and consent. See [ota.md](ota.md).
 
-## Traces of backends
+## Traces and logs of backends
 
-`POST /v1/traces` takes standard OTLP from the OpenTelemetry SDKs and the Collector, with a credential for backends and not the public key. SDKs never use it. See [backend-traces.md](backend-traces.md), and [distributed-traces.md](distributed-traces.md) for how they join with the requests of the apps.
+`POST /v1/traces` takes standard OTLP from the OpenTelemetry SDKs and the Collector, with a credential for backends and not the public key. SDKs never use it. `POST /v1/logs` does the same with logs, when the credential may write them. See [backend-traces.md](backend-traces.md) and [backend-logs.md](backend-logs.md), and [distributed-traces.md](distributed-traces.md) for how they join with the requests of the apps.

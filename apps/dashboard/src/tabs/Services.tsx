@@ -9,7 +9,9 @@ import { tr } from "../locale.ts";
 import { Loading, PageAction, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { BackendTraces } from "./services/BackendTraces.tsx";
+import { BackendLogs } from "./services/BackendLogs.tsx";
 import { tracesLink } from "./services/backend-text.ts";
+import { logsLink } from "./services/log-text.ts";
 import { MonitorForm, ServiceForm } from "./services/forms.tsx";
 import { IncidentDetail } from "./services/IncidentDetail.tsx";
 import { Incidents } from "./services/Incidents.tsx";
@@ -31,6 +33,7 @@ export const ServicesTab = ({ app, sub }: Pick<TabProps, "app"> & Partial<Pick<T
   const base = `/api/apps/${encodeURIComponent(app.id)}`;
   const [view, id] = sub ?? [];
   if (view === "traces") return <BackendTraces appId={app.id} base={base} query={id ?? ""} />;
+  if (view === "logs") return <BackendLogs appId={app.id} base={base} query={id ?? ""} />;
   return view === "incidents" && id ? (
     <IncidentDetail key={id} appId={app.id} base={base} id={id} />
   ) : (
@@ -110,7 +113,8 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
           "Pulso consulta estas URL desde su propio servidor, así que no puede saber si ese servidor se cae. Para recibir avisos, crea una regla de servicios en ",
         )}
         <a href={`#/apps/${encodeURIComponent(appId)}/alerts`}>{tr("Alerts", "Alertas")}</a>.{" "}
-        <a href={tracesLink(appId)}>{tr("Traces of your backends", "Trazas de tus backends")}</a>
+        <a href={tracesLink(appId)}>{tr("Traces of your backends", "Trazas de tus backends")}</a>.{" "}
+        <a href={logsLink(appId)}>{tr("Logs of your backends", "Registros de tus backends")}</a>
       </p>
       {data && !data.monitoring.enabled && (
         <div className="notice" role="status">
@@ -165,6 +169,12 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
                         aria-label={tr(`Traces of ${service.name}`, `Trazas de ${service.name}`)}
                       >
                         {tr("Traces", "Trazas")}
+                      </a>
+                      <a
+                        href={logsLink(appId, { environment: service.environment, service: service.name })}
+                        aria-label={tr(`Logs of ${service.name}`, `Registros de ${service.name}`)}
+                      >
+                        {tr("Logs", "Registros")}
                       </a>
                       {canManage && (
                         <>

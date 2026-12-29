@@ -166,8 +166,8 @@ The public key of an app is inside the app, so anybody can send false spans of t
 - **It links people with your backend.** On its own, a span of a backend has no person. Joined with the app, it belongs to a request of a session, and so to a person. Say it in your privacy policy, and limit who can open the app in Pulso.
 - **Consent.** Without consent for performance there is no header and no span of the app, so there is no link. Withdrawing it also drops what the phone had not sent yet. What your backend records of its own requests does not depend on it: that is [your decision](backend-traces.md#what-is-kept-and-what-is-not).
 - **Who sees it.** Going from a trace to a session needs the same permission as seeing sessions.
-- **Export.** The [data of a person](privacy.md#access-portability-and-erasure-requests) include `backendSpans`: the spans under their requests, with a note about what is missing.
-- **Erasing.** The requests of the person are deleted. The spans of the backend stay without them, and get **another trace ID**, so that an old export or log cannot tie them to the person again. The figures of the backend do not change.
+- **Export.** The [data of a person](privacy.md#access-portability-and-erasure-requests) include `backendSpans` and `backendLogs`: the spans under their requests and the [logs](backend-logs.md#whose-data-it-is) that go with them, with a note about what is missing.
+- **Erasing.** The requests of the person are deleted. The spans of the backend stay without them, and get **another trace ID**, so that an old export or log cannot tie them to the person again. The logs of those traces lose the trace and their message. The figures of the backend do not change.
 - Pulso does not reach the copies that you keep in other systems, such as the logs of your backend or a Collector that exports to somebody else.
 
 ## Limits

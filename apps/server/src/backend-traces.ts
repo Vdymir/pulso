@@ -1,18 +1,12 @@
 // Stores the spans that backends send, and says what came and what did not. Reading them is in backend-trace-report.ts. This
 // file only needs its own tables, so that they can move to another database one day.
-import { type CredentialRow, type BackendCredentials, type Sender } from "./backend-credentials.ts";
-import { type BackendConfig, type BackendLimits } from "./backend-limits.ts";
-import { cleanSpan, type Field, fieldsFor, readResource, weightOf } from "./backend-span-fields.ts";
-import {
-  BACKEND_LIMITS as LIMITS,
-  type BackendTelemetry,
-  type Intake,
-  type Refusal,
-  type Rejection,
-} from "./backend-trace-schemas.ts";
-import { type DB, parse, tx } from "./db.ts";
-import { IDENTIFIER } from "./execution-context.ts";
-import { OTLP_LIMITS, type Span, type SpanGroup, type TraceRequest } from "./otlp-traces.ts";
+import type { BackendCredentials, Sender } from "./backend-credentials.ts";
+import { add, type Came, type Counts, createIntake, createStorage, merge, sourceOf } from "./backend-intake.ts";
+import type { BackendConfig, BackendLimits } from "./backend-limits.ts";
+import { cleanSpan, type Field, fieldsFor, weightOf } from "./backend-span-fields.ts";
+import { BACKEND_LIMITS as LIMITS, type BackendTelemetry, type Rejection } from "./backend-trace-schemas.ts";
+import { type DB, tx } from "./db.ts";
+import { OTLP_LIMITS, type Span, type TraceRequest } from "./otlp-traces.ts";
 import { DAY } from "./util.ts";
 
 /** Spans in one transaction. The server answers others between two of them. */
@@ -21,25 +15,9 @@ const SWEEP_CHUNK = 1_000;
 /** What a span takes with its indexes, besides its texts. Measured: see docs/backend-traces.md. */
 const SPAN_BYTES = 140;
 const OTHER_OPERATIONS = "(other operations)";
-/** Refused requests are written down this often, so that a flood of them does not write each time. */
-const FLUSH_MS = 10_000;
 const [SERVER, CONSUMER] = [2, 5];
 
-type Counts<K extends string> = Partial<Record<K, number>>;
-const add = <K extends string>(into: Counts<K>, key: K, n = 1) => {
-  if (n > 0) into[key] = (into[key] ?? 0) + n;
-};
-const merge = <K extends string>(into: Counts<K>, from: Counts<K>) => {
-  for (const [key, n] of Object.entries(from) as [K, number][]) add(into, key, n);
-  return into;
-};
-
-export interface Stored {
-  /** Now in the database, whether they came now or before. */
-  readonly accepted: number;
-  readonly repeated: number;
-  readonly rejected: Counts<Rejection>;
-}
+export type Stored = Came<Rejection>;
 
 export const createBackendTraces = (
   db: DB,
@@ -58,7 +36,13 @@ export const createBackendTraces = (
     now: () => number;
   },
 ) => {
-  const maxBytes = config.megabytes * 1_000_000;
+  const intake = createIntake<Rejection>(db, { table: "backend_intake", now });
+  const storageOf = createStorage(db, {
+    table: "backend_sources",
+    credentials,
+    signal: "traces",
+    maxBytes: config.megabytes * 1_000_000,
+  });
   const q = {
     source: db.prepare("SELECT id FROM backend_sources WHERE app_id = ? AND environment = ? AND service = ?"),
     sources: db.prepare("SELECT COUNT(*) n FROM backend_sources WHERE app_id = ?"),
@@ -79,93 +63,9 @@ export const createBackendTraces = (
       `INSERT INTO backend_spans (source_id, operation_id, trace_id, span_id, parent_id, start_us, duration_us, error, entry,
          weight, version, attributes, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
     ),
-    used: db.prepare(
-      `SELECT COALESCE(SUM(bytes), 0) server, COALESCE(SUM(CASE WHEN app_id = ?1 THEN bytes END), 0) app,
-         EXISTS (SELECT 1 FROM backend_credentials WHERE app_id <> ?1) shared FROM backend_sources`,
-    ),
-    intake: db.prepare("SELECT * FROM backend_intake WHERE credential_id = ? AND day = ?"),
-    saveIntake: db.prepare(
-      `INSERT INTO backend_intake (credential_id, app_id, day, requests, accepted, repeated, rejected, refused, accepted_at,
-         problem_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (credential_id, day) DO UPDATE SET requests = excluded.requests, accepted = excluded.accepted,
-         repeated = excluded.repeated, rejected = excluded.rejected, refused = excluded.refused,
-         accepted_at = excluded.accepted_at, problem_at = excluded.problem_at`,
-    ),
-    credential: db.prepare("SELECT 1 FROM backend_credentials WHERE id = ?"),
-  };
-
-  // ───────── What came ─────────
-
-  type IntakeRow = {
-    requests: number;
-    accepted: number;
-    repeated: number;
-    rejected: string;
-    refused: string;
-    accepted_at: number | null;
-    problem_at: number | null;
-  };
-  type Pending = { appId: string; refused: Counts<Refusal>; at: number; savedAt: number };
-  const pending = new Map<string, Pending>();
-
-  /** Adds to the counts of today, with what was refused since the last time. */
-  const note = (credentialId: string, appId: string, stored: Stored | null) =>
-    tx(db, () => {
-      const waiting = pending.get(credentialId);
-      if (waiting) pending.set(credentialId, { ...waiting, refused: {}, savedAt: now() });
-      // Revoked meanwhile: its counts went with it.
-      if (!q.credential.get(credentialId)) return void pending.delete(credentialId);
-      const day = Math.floor(now() / DAY);
-      const row = q.intake.get(credentialId, day) as IntakeRow | undefined;
-      const rejected = merge(parse<Counts<Rejection>>(row?.rejected) ?? {}, stored?.rejected ?? {});
-      const refused = merge(parse<Counts<Refusal>>(row?.refused) ?? {}, waiting?.refused ?? {});
-      const refusedAt = Object.keys(waiting?.refused ?? {}).length > 0 ? waiting!.at : null;
-      const problemAt = Object.keys(stored?.rejected ?? {}).length > 0 ? now() : refusedAt;
-      q.saveIntake.run(
-        credentialId,
-        appId,
-        day,
-        (row?.requests ?? 0) + (stored ? 1 : 0),
-        (row?.accepted ?? 0) + (stored?.accepted ?? 0),
-        (row?.repeated ?? 0) + (stored?.repeated ?? 0),
-        JSON.stringify(rejected),
-        JSON.stringify(refused),
-        stored && stored.accepted > 0 ? now() : (row?.accepted_at ?? null),
-        problemAt ?? row?.problem_at ?? null,
-      );
-    });
-
-  const refuse = (sender: CredentialRow, reason: Refusal) => {
-    const p = pending.get(sender.id) ?? { appId: sender.app_id, refused: {}, at: 0, savedAt: Number.NEGATIVE_INFINITY };
-    add(p.refused, reason);
-    p.at = now();
-    pending.set(sender.id, p);
-    if (Math.abs(p.at - p.savedAt) >= FLUSH_MS) note(sender.id, sender.app_id, null);
   };
 
   // ───────── Storing ─────────
-
-  /** An app may take it all, or half when another one also has a credential. */
-  const storageOf = (appId: string): BackendTelemetry["storage"] => {
-    const used = q.used.get(appId) as { server: number; app: number; shared: number };
-    const allowed = used.shared ? maxBytes / 2 : maxBytes;
-    const share = Math.max(used.server / maxBytes, used.app / allowed);
-    const state = share >= 1 ? "full" : share >= 0.8 ? "nearly_full" : "ok";
-    return { state, bytes: used.app, serverBytes: used.server, maxBytes: allowed };
-  };
-
-  /** Where the spans of a resource go, or why they do not go anywhere. */
-  const sourceFor = (sender: Sender, group: SpanGroup) => {
-    const said = readResource(group.resource);
-    if (said.environment !== null && said.environment !== sender.environment) return "other_environment";
-    // What an SDK says when nobody gave it a name.
-    const unnamed = said.service === null || /^unknown_service(?::|$)/.test(said.service);
-    if (sender.service !== null && !unnamed && said.service !== sender.service) return "other_service";
-    const service = sender.service ?? said.service;
-    if (service === null) return "no_service";
-    if (!IDENTIFIER.test(service)) return "invalid_service";
-    return { service, version: said.version };
-  };
 
   /** Stores a request that was read, and pauses often. Answers null when the credential was revoked meanwhile. */
   const store = function* (sender: Sender, request: TraceRequest): Generator<void, Stored | null> {
@@ -231,7 +131,7 @@ export const createBackendTraces = (
     /** Null when the credential is gone. */
     const storeChunk = (group: { service: string; version: string | null }, spans: readonly Span[]) =>
       tx(db, () => {
-        if (!credentials.use(sender)) return false;
+        if (!credentials.use(sender, "traces")) return false;
         const source = sourceId(group.service);
         if (source === null) {
           add(rejected, "too_many_services", spans.length);
@@ -251,7 +151,7 @@ export const createBackendTraces = (
 
     for (const group of request.groups) {
       merge(rejected, group.invalid);
-      const source = sourceFor(sender, group);
+      const source = sourceOf(sender, group.resource);
       const inTime = group.spans.filter((span) => {
         const reason = span.startUs < oldest ? "too_old" : span.startUs > newest ? "in_future" : null;
         if (typeof source !== "string" && reason) add(rejected, reason);
@@ -267,8 +167,8 @@ export const createBackendTraces = (
     }
     const stored = { accepted, repeated, rejected };
     // An empty request is valid, and whoever looks for an old secret wants to see one that only sends what is refused.
-    if (accepted === 0) credentials.use(sender);
-    note(sender.id, sender.app_id, stored);
+    if (accepted === 0) credentials.use(sender, "traces");
+    intake.note(sender.id, sender.app_id, stored);
     return stored;
   };
 
@@ -285,20 +185,9 @@ export const createBackendTraces = (
   };
 
   const status = (appId: string): BackendTelemetry => {
-    for (const [id, p] of pending) if (p.appId === appId && Object.keys(p.refused).length > 0) note(id, appId, null);
-    const today = Math.floor(now() / DAY);
-    const days = db.prepare("SELECT * FROM backend_intake WHERE app_id = ? AND day > ?").all(appId, today - 30) as (IntakeRow & {
-      day: number;
-    })[];
-    const week: Intake = { requests: 0, accepted: 0, repeated: 0, rejected: {}, refused: {} };
-    for (const row of days.filter((d) => d.day > today - 7)) {
-      week.requests += row.requests;
-      week.accepted += row.accepted;
-      week.repeated += row.repeated;
-      merge(week.rejected, parse<Counts<Rejection>>(row.rejected) ?? {});
-      merge(week.refused, parse<Counts<Refusal>>(row.refused) ?? {});
-    }
-    const latest = (key: "accepted_at" | "problem_at") => Math.max(0, ...days.map((d) => d[key] ?? 0)) || null;
+    const { week, lastAcceptedAt, lastProblemAt } = intake.read(appId);
+    const { requests, accepted, repeated, rejected, refused } = week;
+    const { state, bytes, serverBytes, maxBytes } = storageOf(appId);
     const sources = db
       .prepare(
         `SELECT s.*, (SELECT id FROM services x WHERE x.app_id = s.app_id AND x.environment = s.environment AND x.name = s.service)
@@ -308,7 +197,7 @@ export const createBackendTraces = (
       .all(appId) as SourceRow[];
     return {
       enabled: config.enabled,
-      credentials: credentials.list(appId).length,
+      credentials: credentials.list(appId).filter((c) => c.signals.includes("traces")).length,
       retentionDays: config.days,
       limits: {
         spansPerMinute: limits.rates,
@@ -318,10 +207,10 @@ export const createBackendTraces = (
         services: LIMITS.sourcesPerApp,
         operationsPerService: LIMITS.operationsPerSource,
       },
-      storage: storageOf(appId),
-      lastAcceptedAt: latest("accepted_at"),
-      lastProblemAt: latest("problem_at"),
-      week,
+      storage: { state, bytes, serverBytes, maxBytes },
+      lastAcceptedAt,
+      lastProblemAt,
+      week: { requests, accepted, repeated, rejected, refused },
       sources: sources.map((s) => ({
         environment: s.environment,
         service: s.service,
@@ -361,12 +250,12 @@ export const createBackendTraces = (
     tx(db, () => {
       db.prepare("DELETE FROM backend_operations WHERE last_seen < ?").run(cutoff);
       db.prepare("DELETE FROM backend_sources WHERE last_seen < ? AND spans <= 0").run(cutoff);
-      db.prepare("DELETE FROM backend_intake WHERE day < ?").run(Math.floor(now() / DAY) - LIMITS.intakeDays);
+      intake.prune();
     });
     return total;
   };
 
-  return { store, refuse, status, sweep };
+  return { store, refuse: intake.refuse, status, sweep };
 };
 export type BackendTraces = ReturnType<typeof createBackendTraces>;
 

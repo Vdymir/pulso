@@ -19,7 +19,7 @@ The route has no CORS headers, and its preflight is a 405, so pages cannot use i
 | 200    | `ExportTraceServiceResponse` | Read. `partial_success` has how many spans were not stored and why. It is empty otherwise | No                       |
 | 400    | `google.rpc.Status`          | Not valid gzip or Protobuf, or the body was cut. Nothing was stored                       | No                       |
 | 401    | `google.rpc.Status`          | The credential is wrong, replaced or revoked                                              | No                       |
-| 403    | `google.rpc.Status`          | The operator turned the reception off                                                     | No                       |
+| 403    | `google.rpc.Status`          | The operator turned the reception off, or the credential may only write logs              | No                       |
 | 408    | `google.rpc.Status`          | The body took more than 30 seconds                                                        | Yes                      |
 | 413    | `google.rpc.Status`          | Over 8 MiB, or 16 MiB once decompressed                                                   | No                       |
 | 415    | `google.rpc.Status`          | Another format or compression                                                             | No                       |
@@ -32,7 +32,7 @@ A span is identified by its trace, its own ID and its service. One that comes ag
 
 ## Which service they belong to
 
-A credential belongs to one app and one environment, and may name one service.
+A credential belongs to one app and one environment, and may name one service. Its `signals` are what it may write: `traces`, [`logs`](backend-logs.md) or both. Without them it writes traces.
 
 - `deployment.environment.name`, or `deployment.environment` without it, must be the environment of the credential. Without any, the span takes that one.
 - `service.name` must be the service of the credential, when it names one. A span without a name, or with the `unknown_service` of the SDKs, takes that one.
@@ -105,10 +105,11 @@ All are under `/api/apps/:appId`. Times are Unix milliseconds.
 | `GET /backend-credentials`               | `manage`   | [The credentials](schemas/backendCredentials.json), without their secrets                                                            |
 | `POST /backend-credentials`              | `manage`   | 201 with `credential` and `secret`, shown once. [Body](schemas/backendCredential.json). 409 with 20                                  |
 | `POST /backend-credentials/:id/rotation` | `manage`   | 200 with a new `secret`. [`overlapHours`](schemas/backendRotation.json), 0 to 168, is how long the old one works: 24 by default      |
+| `PATCH /backend-credentials/:id`         | `manage`   | 200 with `credential`. [Body](schemas/backendCredentialChange.json): `signals`, `logs` or both                                       |
 | `DELETE /backend-credentials/:id`        | `manage`   | 204. It stops at once, and its spans stay                                                                                            |
 
 The first and the third take `environment`, `service`, `from` and `to`. The list also takes `operation`, `minMs`, `errors=1` and `sort` (`recent` or `slow`). Without `from` they cover 24 hours. Other parameters are a 400.
 
 A trace enters a service with a span that has no parent, whose parent is in another process, or whose kind is server or consumer. Lists and percentiles only look at those, and at the newest 200,000: when there are more, `onlyFrom` says from when they count.
 
-The audit log keeps `backend_credential.create`, `backend_credential.rotate` and `backend_credential.revoke`, never a secret.
+The audit log keeps `backend_credential.create`, `backend_credential.update`, `backend_credential.rotate` and `backend_credential.revoke`, never a secret.

@@ -1,5 +1,5 @@
 import type { Destination, Fetch } from "./alerts.ts";
-import type { BackendConfig } from "./backend-limits.ts";
+import type { BackendConfig, LogConfig } from "./backend-limits.ts";
 import type { BackupStatus } from "./backup.ts";
 import type { RunnerOptions } from "./monitor-runner.ts";
 import type { Toolchain } from "./native.ts";
@@ -43,6 +43,8 @@ export interface Config {
   monitorHistoryDays?: number;
   /** What backends may send with OTLP (PULSO_TRACES and PULSO_TRACE_*). Without it, the defaults. */
   backend?: BackendConfig;
+  /** The logs that they may send (PULSO_LOGS and PULSO_LOG_*). Without it, the defaults. */
+  backendLogs?: LogConfig;
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */

@@ -36,6 +36,9 @@ export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["alert_rules", "min_action", "TEXT"],
   ["alert_rules", "service_settings", "TEXT"],
   ["monitors", "streak_since", "INTEGER"],
+  // Only while "logs" is one of its signals, which is never by itself.
+  ["backend_credentials", "log_level", "TEXT NOT NULL DEFAULT 'warn'"],
+  ["backend_credentials", "log_text", "TEXT NOT NULL DEFAULT 'template'"],
   // Deleting a digest drops its deliveries, as deleting a rule does.
   ["alert_deliveries", "digest_id", "TEXT REFERENCES alert_digests(id) ON DELETE CASCADE"],
 ];

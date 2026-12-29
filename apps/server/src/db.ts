@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { BACKEND_LOG_SCHEMA } from "./backend-log-tables.ts";
 import { BACKEND_TRACE_SCHEMA } from "./backend-trace-tables.ts";
 import { ISSUE_FIX_SCHEMA } from "./issue-fix-table.ts";
 import { ISSUE_FIX_REVIEW_SCHEMA } from "./issue-verification-table.ts";
@@ -100,6 +101,7 @@ export const openDb = (path: string): DB => {
   db.exec(SERVICE_TELEMETRY_SCHEMA);
   db.exec(PROBE_SCHEMA);
   db.exec(BACKEND_TRACE_SCHEMA);
+  db.exec(BACKEND_LOG_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowNewRuleKinds(db);

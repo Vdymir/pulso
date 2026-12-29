@@ -2,7 +2,13 @@ import { describe, expect, it } from "bun:test";
 import { connect, fakeFetch, repo, TOKEN } from "./helpers.ts";
 
 const fixture = (name: string) => JSON.parse(repo(`protocol/fixtures/valid/${name}.json`));
-const NAMES = ["pulso_backend_operations", "pulso_backend_telemetry", "pulso_backend_trace", "pulso_backend_traces"];
+const NAMES = [
+  "pulso_backend_logs",
+  "pulso_backend_operations",
+  "pulso_backend_telemetry",
+  "pulso_backend_trace",
+  "pulso_backend_traces",
+];
 const LIMIT = 24_000;
 
 describe("tools for the traces of backends", () => {

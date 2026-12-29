@@ -2,7 +2,8 @@
 // stored: instrumentation adds SQL, URLs, addresses, headers and user IDs that nobody chose to send. Attribute names are
 // the ones of the OpenTelemetry semantic conventions, with the older names that instrumentation still sends.
 import { scrubText } from "./privacy.ts";
-import type { Attributes, Span, Value } from "./otlp-traces.ts";
+import type { Attributes, Value } from "./otlp-common.ts";
+import type { Span } from "./otlp-traces.ts";
 
 /** Reads an attribute, or answers undefined to drop it. */
 type Clean = (value: Value) => string | number | undefined;
@@ -26,6 +27,9 @@ const isIdentifier = (part: string) =>
   UUID.test(part) ||
   /[@%=]/.test(part) ||
   (/\d/.test(part) && (/^[0-9a-f-]{8,}$/i.test(part) || /^[\w-]{20,}$/.test(part)));
+
+/** Without control characters nor the ones that reorder text, which would hide what a rule looks for. */
+export const cleanName = (text: string) => path(text);
 
 /** `GET /users/42?token=x` as `GET /users/:id`. */
 const withoutIds = (text: string) =>
@@ -79,6 +83,7 @@ const number =
     const n = Number(value);
     return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
   };
+const errorType = word(/^(?!.*:\/\/)[\w.:*$<>/\\-]+$/, "_OTHER");
 const route: Clean = (value) => path(String(value)) || undefined;
 
 export interface Field {
@@ -97,7 +102,7 @@ export const FIELDS: readonly Field[] = [
   { code: "r", name: "http.route", clean: route },
   { code: "u", name: "url.template", clean: route },
   { code: "s", name: "http.response.status_code", older: ["http.status_code"], clean: number(100, 599) },
-  { code: "e", name: "error.type", older: ["exception.type"], clean: word(/^(?!.*:\/\/)[\w.:*$<>/\\-]+$/, "_OTHER") },
+  { code: "e", name: "error.type", older: ["exception.type"], clean: errorType },
   {
     code: "h",
     name: "server.address",
@@ -118,6 +123,9 @@ export const FIELDS: readonly Field[] = [
   { code: "x", name: "rpc.response.status_code", older: ["rpc.grpc.status_code"], clean: word(NAME) },
 ];
 export const ATTRIBUTES: ReadonlySet<string> = new Set(FIELDS.flatMap((f) => [f.name, ...(f.older ?? [])]));
+
+/** The type of an error, from any signal. A sentence is not one. */
+export const cleanErrorType = (value: Value) => String(errorType(value) ?? "");
 
 const SERVICE = "service.name";
 const VERSION = "service.version";

@@ -5,6 +5,7 @@ import { changesData, forgetReports } from "./report-cache.ts";
 export type * from "./api/access.ts";
 export type * from "./api/admin.ts";
 export type * from "./api/alerts.ts";
+export type * from "./api/backend-logs.ts";
 export type * from "./api/backend-traces.ts";
 export type * from "./api/distributed-traces.ts";
 export type * from "./api/cohorts.ts";

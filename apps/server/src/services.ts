@@ -5,7 +5,10 @@ import { createCohorts } from "./cohorts.ts";
 import type { Config } from "./config.ts";
 import { createBackendCredentials } from "./backend-credentials.ts";
 import { createBackendLinks } from "./backend-links.ts";
-import { createBackendLimits, DEFAULT_BACKEND } from "./backend-limits.ts";
+import { createBackendLimits, DEFAULT_BACKEND, DEFAULT_LOGS, ratesOf, shares } from "./backend-limits.ts";
+import { createBackendLogLinks } from "./backend-log-links.ts";
+import { createBackendLogReport } from "./backend-log-report.ts";
+import { createBackendLogs } from "./backend-logs.ts";
 import { createBackendTraceReport } from "./backend-trace-report.ts";
 import { createBackendTraces } from "./backend-traces.ts";
 import { createBackground } from "./background.ts";
@@ -179,14 +182,26 @@ export const createServices = (db: DB, config: Config) => {
   const probes = createProbes(db, now);
   const probeAlerts = createProbeAlerts(db, { probes, alerts, audit, publicUrl: config.publicUrl, now });
   const backendCredentials = createBackendCredentials(db, now);
-  const backendLimits = createBackendLimits(backendConfig, now);
+  const backendLimits = createBackendLimits(ratesOf(backendConfig), now);
+  const hiddenKeys = (appId: string) => privacy.settings(appId).scrubKeys;
   const backendTraces = createBackendTraces(db, {
     config: backendConfig,
     credentials: backendCredentials,
     limits: backendLimits,
-    hiddenKeys: (appId) => privacy.settings(appId).scrubKeys,
+    hiddenKeys,
     now,
   });
+  const logConfig = config.backendLogs ?? DEFAULT_LOGS;
+  const backendLogLimits = createBackendLimits(shares(logConfig.logsPerMinute), now);
+  const backendLogs = createBackendLogs(db, {
+    config: logConfig,
+    credentials: backendCredentials,
+    limits: backendLogLimits,
+    hiddenKeys,
+    now,
+  });
+  const backendLogReport = createBackendLogReport(db, { days: logConfig.days, now });
+  const backendLogLinks = createBackendLogLinks(db, now);
   const backendTraceReport = createBackendTraceReport(db, { days: backendConfig.days, now });
   const distributedTraces = createDistributedTraces(db, { links: backendLinks, days: backendConfig.days, now });
   const background = createBackground(config.elapsed);
@@ -271,6 +286,11 @@ export const createServices = (db: DB, config: Config) => {
     backendTraces,
     backendTraceReport,
     backendLinks,
+    logConfig,
+    backendLogLimits,
+    backendLogs,
+    backendLogReport,
+    backendLogLinks,
     distributedTraces,
     background,
     appByKey,

@@ -4,6 +4,7 @@ import { createApp } from "../../../apps/server/src/app.ts";
 import { type DB, openDb } from "../../../apps/server/src/db.ts";
 import { seedDemo } from "../../../apps/server/src/seed.ts";
 import { request as otlpRequest, span as otlpSpan, START as OTLP_START } from "../../../apps/server/test/helpers/otlp.ts";
+import { logs as otlpLogs } from "../../../apps/server/test/helpers/otlp-logs.ts";
 import { nowMillis } from "../../../apps/server/src/util.ts";
 
 // The MCP server is published on its own and repeats routes and limits of this API. Running every data tool against
@@ -206,7 +207,11 @@ describe("MCP data tools against the server", () => {
     expect(busy).toMatchObject({ incidentId: "inc-0", maintenanceUntil: at + 7_200_000 });
 
     // What a backend sends, as it sends it.
-    const { secret } = await admin(`/api/apps/${appId}/backend-credentials`, { name: "Backend", environment: "production" });
+    const { secret } = await admin(`/api/apps/${appId}/backend-credentials`, {
+      name: "Backend",
+      environment: "production",
+      signals: ["traces", "logs"],
+    });
     const spans = await app.request("/v1/traces", {
       method: "POST",
       headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-protobuf" },
@@ -225,7 +230,22 @@ describe("MCP data tools against the server", () => {
       app: null,
       unlinked: { reasons: ["no_parent"], spans: [{ status: "error" }] },
     });
-    expect(await run("pulso_backend_telemetry")).toMatchObject({ credentials: 1, week: { accepted: 1 } });
+    const logs = await app.request("/v1/logs", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-protobuf" },
+      body: otlpLogs([{ trace: OTLP_TRACE }, { severity: 9 }]) as Uint8Array<ArrayBuffer>,
+    });
+    expect(logs.status).toBe(200);
+    const message = "payment failed for order [n]";
+    expect((await run("pulso_backend_logs", { traceId: OTLP_TRACE })).logs).toMatchObject([{ message, level: "error" }]);
+    const similar = await run("pulso_backend_logs", { view: "messages", ...window });
+    expect(similar.groups).toMatchObject([{ message, logs: 1 }]);
+    expect((await run("pulso_backend_logs", { group: similar.groups[0].group, ...window })).logs).toHaveLength(1);
+    expect(await run("pulso_backend_telemetry")).toMatchObject({
+      credentials: 1,
+      week: { accepted: 1 },
+      logs: { credentials: 1, week: { accepted: 1, filtered: { info: 1 } } },
+    });
 
     expect([...called].sort()).toEqual(DATA_TOOLS);
   }, 30_000);

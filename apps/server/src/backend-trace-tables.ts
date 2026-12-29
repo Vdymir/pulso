@@ -3,7 +3,8 @@
 
 export const BACKEND_TRACE_SCHEMA = `
 -- What a backend sends its telemetry with. token_hash is the SHA-256 of its secret. After a replacement the one before
--- still works until old_until. signals is what it may write: only traces for now. Without a service it may write for any
+-- still works until old_until. signals is what it may write: only traces unless somebody chooses logs too,
+-- which have two more columns in schema-changes.ts. Without a service it may write for any
 -- of the environment.
 CREATE TABLE IF NOT EXISTS backend_credentials (
   id TEXT PRIMARY KEY,

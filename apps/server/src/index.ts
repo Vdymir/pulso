@@ -5,7 +5,7 @@ import { HttpRouter } from "effect/http";
 import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
-import { parseBackendConfig } from "./backend-limits.ts";
+import { parseBackendConfig, parseLogConfig } from "./backend-limits.ts";
 import { createBackups, lostFiles, parseBackupConfig } from "./backup.ts";
 import { dashboardLayer } from "./dashboard.ts";
 import { databasePath, openDb } from "./db.ts";
@@ -69,8 +69,9 @@ const monitors = { enabled: monitorSwitch === "on", allow: process.env.PULSO_MON
 createDestinations(monitors.allow);
 const monitorHistoryDays = parseHistoryDays(process.env.PULSO_MONITOR_HISTORY_DAYS);
 
-// Backends only send spans with a credential that somebody created, so nothing arrives until then.
+// Backends only send spans and logs with a credential that somebody created for that, so nothing arrives until then.
 const backend = parseBackendConfig(process.env);
+const backendLogs = parseLogConfig(process.env);
 
 const backupConfig = parseBackupConfig(process.env);
 const otaDir = otaDirectory(process.env, dbPath);
@@ -79,7 +80,7 @@ const backups = createBackups(dbPath, backupConfig, { otaDir });
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
 const app = createApp(db, {
-  queries: createQueryPool({ dbPath, publicUrl, otaDir, monitorHistoryDays, backend }),
+  queries: createQueryPool({ dbPath, publicUrl, otaDir, monitorHistoryDays, backend, backendLogs }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   otaDir,
@@ -91,6 +92,7 @@ const app = createApp(db, {
   monitors,
   monitorHistoryDays,
   backend,
+  backendLogs,
   backupStatus: backups.status,
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
@@ -114,6 +116,8 @@ const retention = Layer.effectDiscard(
     Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
     Effect.andThen(app.pruneBackendTraces),
     Effect.catchCause((cause) => Effect.logError("Sweep of the backend traces failed", cause)),
+    Effect.andThen(app.pruneBackendLogs),
+    Effect.catchCause((cause) => Effect.logError("Sweep of the backend logs failed", cause)),
     Effect.andThen(app.pruneMonitors),
     Effect.catchCause((cause) => Effect.logError("Monitor history sweep failed", cause)),
     Effect.andThen(Effect.sleep("1 hour")),

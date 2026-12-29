@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { backendLogGroupsSchema, backendLogsSchema } from "./backend-log-schemas.ts";
 import {
+  backendCredentialChangeSchema,
   backendCredentialInputSchema,
   backendCredentialsSchema,
   backendOperationsSchema,
@@ -119,6 +121,7 @@ export const contracts = {
   probes: probesSchema,
   /** The bodies of the admin routes under /api/apps/:appId/backend-credentials, and what GET answers there. */
   backendCredential: backendCredentialInputSchema,
+  backendCredentialChange: backendCredentialChangeSchema,
   backendRotation: backendRotationSchema,
   backendCredentials: backendCredentialsSchema,
   /** What the admin routes GET …/backend-telemetry, …/backend-traces, …/backend-traces/:traceId and …/backend-operations answer. */
@@ -126,6 +129,9 @@ export const contracts = {
   backendTraces: backendTracesSchema,
   backendTrace: backendTraceSchema,
   backendOperations: backendOperationsSchema,
+  /** What the admin routes GET …/backend-logs and …/backend-log-groups answer. */
+  backendLogs: backendLogsSchema,
+  backendLogGroups: backendLogGroupsSchema,
   /** What the admin route GET …/distributed-traces/:traceId answers. */
   distributedTrace: distributedTraceSchema,
 };

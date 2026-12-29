@@ -28,7 +28,7 @@ export const bytes = (field: number, value: string | Bytes) => {
   return join(varint(field * 8 + 2), varint(data.length), data);
 };
 export const message = (field: number, ...parts: Bytes[]) => bytes(field, join(...parts));
-const fixed64 = (field: number, value: bigint) => {
+export const fixed64 = (field: number, value: bigint) => {
   const data = Buffer.alloc(8);
   data.writeBigUInt64LE(value);
   return join(varint(field * 8 + 1), data);
@@ -39,7 +39,7 @@ const fixed32 = (field: number, value: number) => {
   return join(varint(field * 8 + 5), data);
 };
 export type Value = string | number | boolean | Bytes;
-const anyValue = (value: Value) =>
+export const anyValue = (value: Value) =>
   typeof value === "string"
     ? bytes(1, value)
     : typeof value === "boolean"
@@ -47,7 +47,7 @@ const anyValue = (value: Value) =>
       : typeof value === "number"
         ? int(3, value)
         : value;
-const attributes = (field: number, all: Record<string, Value>) =>
+export const attributes = (field: number, all: Record<string, Value>) =>
   Object.entries(all).map(([key, value]) => message(field, bytes(1, key), message(2, anyValue(value))));
 
 export const hex = (id: string) => new Uint8Array(Buffer.from(id, "hex"));
@@ -145,9 +145,13 @@ export const openWorld = (over: Partial<Config> = {}, db: DB = openDb(":memory:"
   const send = async (
     secret: string | null,
     body: Bytes | ReadableStream<Bytes>,
-    { gzip = false, headers = {} }: { gzip?: boolean; headers?: Record<string, string> } = {},
+    {
+      gzip = false,
+      headers = {},
+      path = "/v1/traces",
+    }: { gzip?: boolean; headers?: Record<string, string>; path?: "/v1/traces" | "/v1/logs" } = {},
   ) => {
-    const res = await app.request("/v1/traces", {
+    const res = await app.request(path, {
       method: "POST",
       headers: {
         "content-type": "application/x-protobuf",
@@ -162,7 +166,7 @@ export const openWorld = (over: Partial<Config> = {}, db: DB = openDb(":memory:"
     return {
       status: res.status,
       headers: res.headers,
-      /** Null when every span was taken. */
+      /** Null when everything was taken. */
       rejected: partial && (partial.get(1) as number),
       message: textOf(res.status === 200 ? partial?.get(2) : answer.get(2)),
     };

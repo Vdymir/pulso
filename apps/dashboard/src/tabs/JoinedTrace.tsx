@@ -7,6 +7,7 @@ import { useApi } from "../hooks.ts";
 import { tr } from "../locale.ts";
 import { Loading, Section } from "../section.tsx";
 import { spanDetail } from "./services/backend-text.ts";
+import { logsLink } from "./services/log-text.ts";
 import { sessionPath } from "./Sessions.tsx";
 import { answerText, noAppText, noBackendText, noteText, placedText, requestName, sharesText } from "./trace-text.ts";
 import { failed, spanDetail as appDetail, spanLabel } from "./Traces.tsx";
@@ -108,6 +109,15 @@ const Unlinked = ({ unlinked, alone }: { unlinked: NonNullable<DistributedTrace[
   </>
 );
 
+const LogsOf = ({ appId, traceId }: { appId: string; traceId: string }) => (
+  <p>
+    <a href={logsLink(appId, { trace: traceId })}>{tr("Logs of this trace", "Registros de esta traza")}</a>{" "}
+    <span className="sub">
+      {tr("Only if your backends send logs with its ID.", "Solo si tus backends envían registros con su identificador.")}
+    </span>
+  </p>
+);
+
 const Found = ({ appId, trace }: { appId: string; trace: DistributedTrace }) => {
   const omitted = (trace.app?.omittedSpans ?? 0) + (trace.backend?.omittedSpans ?? 0);
   return (
@@ -133,6 +143,7 @@ const Found = ({ appId, trace }: { appId: string; trace: DistributedTrace }) => 
           )}
         </p>
       )}
+      {(trace.backend !== null || trace.unlinked) && <LogsOf appId={appId} traceId={trace.traceId} />}
       {trace.unlinked && <Unlinked unlinked={trace.unlinked} alone={trace.app === null} />}
     </>
   );

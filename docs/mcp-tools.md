@@ -85,7 +85,7 @@ Prefer the issue tools to `pulso_issue_details` and `pulso_trace_details`, which
 
 ### Backend services
 
-Eight tools read the state of your backend, its incidents and what happened in the app meanwhile. See [MCP tools for backend services](mcp-service-tools.md).
+Thirteen tools read the state of your backend, its incidents and what happened in the app meanwhile. See [MCP tools for backend services](mcp-service-tools.md).
 
 ### Surveys, experiments and attribution
 

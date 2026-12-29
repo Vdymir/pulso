@@ -85,7 +85,7 @@ Mejor que `pulso_issue_details` y `pulso_trace_details`, que dan el texto como l
 
 ### Servicios de backend
 
-Ocho herramientas leen el estado de tu backend, sus incidentes y qué pasó en la app mientras tanto. Consulta las [herramientas MCP para servicios de backend](mcp-service-tools.es.md).
+Trece herramientas leen el estado de tu backend, sus incidentes y qué pasó en la app mientras tanto. Consulta las [herramientas MCP para servicios de backend](mcp-service-tools.es.md).
 
 ### Encuestas, experimentos y atribución
 

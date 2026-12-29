@@ -78,3 +78,37 @@
     flex: 1 1 100%;
   }
 }
+.credential-writes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log-list > li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.log-list summary {
+  cursor: pointer;
+}
+.log-list time {
+  font-variant-numeric: tabular-nums;
+}
+.log-message {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.log-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.monitor-fields > .log-search {
+  align-self: center;
+}

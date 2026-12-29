@@ -118,28 +118,32 @@ paths["/v1/updates/{appId}/assets/{name}"] = {
 /** OTLP/HTTP for backends, with their own credentials. The bodies are the messages of opentelemetry-proto, in Protobuf. */
 const protobuf = (description, extra = {}) => ({ description, content: { "application/x-protobuf": {} }, ...extra });
 const later = { headers: { "Retry-After": { description: "Seconds to wait", schema: { type: "integer", minimum: 1 } } } };
-paths["/v1/traces"] = {
-  post: {
-    operationId: "otlpTraces",
-    security: [{ backendCredential: [] }],
-    parameters: [header("content-encoding", false, "Compression of the body", { enum: ["gzip", "identity"] })],
-    requestBody: { required: true, ...protobuf("ExportTraceServiceRequest") },
-    responses: {
-      200: protobuf("ExportTraceServiceResponse, with partial_success when some spans were not stored"),
-      400: protobuf("Status. The body cannot be read"),
-      401: protobuf("Status. The credential is not valid"),
-      403: protobuf("Status. The server does not take traces"),
-      408: protobuf("Status. The body took too long. Send it again"),
-      413: protobuf("Status. The body is too large"),
-      415: protobuf("Status. Neither binary Protobuf nor gzip"),
-      429: protobuf("Status. Too many spans. Send it again after Retry-After", later),
-      503: protobuf("Status. The server is busy. Send it again after Retry-After", later),
+for (const [signal, operationId, message, records] of [
+  ["traces", "otlpTraces", "ExportTraceService", "spans"],
+  ["logs", "otlpLogs", "ExportLogsService", "logs"],
+])
+  paths["/v1/" + signal] = {
+    post: {
+      operationId,
+      security: [{ backendCredential: [] }],
+      parameters: [header("content-encoding", false, "Compression of the body", { enum: ["gzip", "identity"] })],
+      requestBody: { required: true, ...protobuf(message + "Request") },
+      responses: {
+        200: protobuf(`${message}Response, with partial_success when some ${records} were not stored`),
+        400: protobuf("Status. The body cannot be read"),
+        401: protobuf("Status. The credential is not valid"),
+        403: protobuf(`Status. The server does not take ${signal}, or the credential may not write them`),
+        408: protobuf("Status. The body took too long. Send it again"),
+        413: protobuf("Status. The body is too large"),
+        415: protobuf("Status. Neither binary Protobuf nor gzip"),
+        429: protobuf(`Status. Too many ${records}. Send it again after Retry-After`, later),
+        503: protobuf("Status. The server is busy. Send it again after Retry-After", later),
+      },
     },
-  },
-};
+  };
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.23.0" },
+  info: { title: "Pulso client protocol", version: "1.24.0" },
   paths,
   components: {
     securitySchemes: {

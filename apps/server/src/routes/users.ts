@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
-import { exportBackendSpans } from "../backend-export.ts";
+import { exportBackend } from "../backend-export.ts";
 import { eraseUser } from "../erase.ts";
 import type { Services } from "../services.ts";
 import { sessionTimelines } from "../session-timeline.ts";
@@ -8,7 +8,10 @@ import { json, noContent } from "./http.ts";
 import type { Router } from "./router.ts";
 
 /** One user: timeline, sessions, export and erasure. */
-export const userRoutes = ({ add, get, requireApp, report }: Router, { db, privacy, metrics, backendLinks }: Services) => {
+export const userRoutes = (
+  { add, get, requireApp, report }: Router,
+  { db, now, privacy, metrics, backendLinks, backendLogLinks }: Services,
+) => {
   add(
     "DELETE",
     "/api/apps/:appId/users/:userKey",
@@ -19,7 +22,7 @@ export const userRoutes = ({ add, get, requireApp, report }: Router, { db, priva
         if (!a) return json({ error: "not found" }, 404);
         const confirmation = (yield* c.body) as { confirm?: string } | undefined;
         if (!key || confirmation?.confirm !== key) return json({ error: "Confirm the user ID" }, 400);
-        eraseUser(db, a.id, key);
+        eraseUser(db, a.id, key, now);
         return noContent();
       }),
     { guard: "manage", audit: "user.erase" },
@@ -49,8 +52,9 @@ export const userRoutes = ({ add, get, requireApp, report }: Router, { db, priva
       if (!a) return json({ error: "not found" }, 404);
       const user = c.param("userKey");
       const name = `pulso-${a.id}-${user.replace(/[^\w.-]+/g, "_").slice(0, 80)}.json`;
-      const backendSpans = exportBackendSpans(db, backendLinks, a.id, user);
-      return json({ ...privacy.exportUser(a.id, user), ...(backendSpans && { backendSpans }) }).pipe(
+      const { backendSpans, backendLogs } = exportBackend(db, { spans: backendLinks, logs: backendLogLinks }, a.id, user);
+      const backend = { ...(backendSpans && { backendSpans }), ...(backendLogs && { backendLogs }) };
+      return json({ ...privacy.exportUser(a.id, user), ...backend }).pipe(
         HttpServerResponse.setHeaders({ "cache-control": "no-store", "content-disposition": `attachment; filename="${name}"` }),
       );
     },
