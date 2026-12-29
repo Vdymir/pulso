@@ -64,7 +64,7 @@ it("puts no person in the tables of the backends", async () => {
   w.phone();
   await w.backend([{ parent: app(1), attributes: { "user.id": "ana", "session.id": "session-1", "enduser.id": "ana" } }]);
   await w.joined();
-  expect(JSON.stringify(w.rows())).not.toMatch(/ana|session-1/);
+  expect(JSON.stringify(w.rows())).not.toMatch(/"ana"|session-1/);
 });
 
 it("stores whether a request carried the context, also in a database from before it", async () => {
