@@ -1,0 +1,52 @@
+{
+  "monitoring": {
+    "enabled": true,
+    "limits": {
+      "services": 50,
+      "monitors": 50,
+      "minIntervalSeconds": 60,
+      "maxTimeoutMs": 30000
+    }
+  },
+  "services": [
+    {
+      "id": "svc_1",
+      "name": "checkout-api",
+      "environment": "production",
+      "createdAt": 1798459200000,
+      "updatedAt": 1798459200000,
+      "monitors": [
+        {
+          "id": "mon_1",
+          "name": "Health",
+          "url": "https://api.example.invalid/health",
+          "method": "GET",
+          "intervalSeconds": 60,
+          "timeoutMs": 10000,
+          "expectedStatus": ["200-299"],
+          "expectedText": "\"status\":\"ok\"",
+          "maxRedirects": 0,
+          "failAfter": 3,
+          "recoverAfter": 2,
+          "paused": false,
+          "state": "degraded",
+          "unknownReason": "confirming",
+          "since": null,
+          "successes": 0,
+          "failures": 1,
+          "checkedAt": 1798459290000,
+          "nextCheckAt": 1798459350000,
+          "lastResult": {
+            "at": 1798459290000,
+            "outcome": "failed",
+            "reason": "status",
+            "status": 503,
+            "durationMs": 0
+          },
+          "createdAt": 1798459200000,
+          "updatedAt": 1798459200000
+        }
+      ]
+    }
+  ]
+}

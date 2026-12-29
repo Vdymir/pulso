@@ -19,6 +19,10 @@ import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
 import { createModuleActivity } from "./modules.ts";
+import { createDestinations } from "./monitor-address.ts";
+import { createTransport, hasNetwork, systemResolver } from "./monitor-http.ts";
+import { createMonitorRunner } from "./monitor-runner.ts";
+import { createMonitors } from "./monitors.ts";
 import { createOtaAutomation } from "./ota-automation.ts";
 import { createPolicies } from "./ota-policies.ts";
 import { createOta } from "./ota.ts";
@@ -112,6 +116,20 @@ export const createServices = (db: DB, config: Config) => {
   const ota = createOta(db, { dir: config.otaDir, publicUrl: config.publicUrl, now });
   const registry = createRegistry(db, now);
 
+  const destinations = createDestinations(config.monitors?.allow);
+  // A query worker has the same services, and must never send a request.
+  const monitoring = !config.readOnly && (config.monitors?.enabled ?? true);
+  const monitors = createMonitors(db, { destinations, enabled: monitoring, now });
+  const monitorRunner = createMonitorRunner(db, {
+    monitors,
+    destinations,
+    resolve: systemResolver,
+    transport: createTransport(),
+    hasNetwork,
+    now,
+    ...config.monitors?.inject,
+  });
+
   const appByKey = db.prepare("SELECT * FROM apps WHERE public_key = ?");
   const appById = db.prepare("SELECT * FROM apps WHERE id = ?");
   const flagRows = db.prepare("SELECT * FROM flags WHERE app_id = ? ORDER BY key");
@@ -164,6 +182,8 @@ export const createServices = (db: DB, config: Config) => {
     otaPolicies,
     otaAutomation,
     registry,
+    monitors,
+    monitorRunner,
     appByKey,
     appById,
     loadFlags,

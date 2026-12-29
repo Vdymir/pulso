@@ -56,7 +56,7 @@ const sections = () =>
   within(screen.getByRole("navigation", { name: "App sections" }))
     .getAllByRole("link")
     .map((a) => a.textContent);
-const ALWAYS = ["Alerts", "OTA updates", "SDK health", "Privacy", "Settings"];
+const ALWAYS = ["Alerts", "Services", "OTA updates", "SDK health", "Privacy", "Settings"];
 
 it("lists only the sections of the app's modules", async () => {
   await setup(["errors"]);

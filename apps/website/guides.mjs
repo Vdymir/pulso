@@ -141,6 +141,14 @@ const sources = {
       "Comprueba con datos de producción si un error dejó de ocurrir en las versiones corregidas, cuánto uso hace falta y sus límites.",
     ],
   },
+  "service-monitors": {
+    files: ["docs/service-monitors.md", "docs/service-monitors.es.md"],
+    titles: ["Monitor the backend of your app over HTTP", "Monitoriza por HTTP el backend de tu app"],
+    descriptions: [
+      "Check your backend services from your own Pulso server: intervals, expected answers, private services, security and limits.",
+      "Comprueba tus servicios de backend desde tu servidor de Pulso: intervalos, respuestas esperadas, servicios privados, seguridad y límites.",
+    ],
+  },
   mcp: {
     files: ["docs/mcp.md", "docs/mcp.es.md"],
     titles: ["MCP server for app analytics and errors", "Servidor MCP de analítica y errores"],

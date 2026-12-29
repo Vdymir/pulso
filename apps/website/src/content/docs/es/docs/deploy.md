@@ -192,6 +192,17 @@ Por encima del límite, Pulso responde 429 e indica cuándo volver a intentarlo.
 
 Pulso puede avisar a tu equipo en Slack, Microsoft Teams, Discord, por email o en tu propio webhook cuando falla una app o cambian su uso o sus ingresos. Los destinos se definen en el servidor con `PULSO_ALERT_DESTINATIONS`, porque contienen secretos, y en la sección **Alertas** de cada app eliges de qué avisar. Consulta [Alertas salientes](/es/docs/reference/alerts/).
 
+## Monitores de servicios
+
+Una app puede tener [monitores](/es/docs/reference/service-monitors/) que comprueban las URL de su backend desde este servidor. Sin ellos, Pulso no envía esas peticiones. Solo llegan a direcciones públicas, salvo que añadas otras:
+
+| Variable              | Por defecto | Para qué                                                                                                                                       |
+| --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PULSO_MONITORS`      | `on`        | `off` detiene todos los monitores del servidor. Úsalo al restaurar una copia en otra máquina, o la copia también comprobará tus servicios      |
+| `PULSO_MONITOR_ALLOW` | Sin definir | Hosts privados, `host:puerto`, direcciones y redes a los que pueden llegar, separados por comas. Puede usarlos cualquiera que gestione una app |
+
+Los monitores corren en esta máquina, así que no pueden saber si se cae. Vigila `/health` desde otro sitio.
+
 ## Conservación de datos
 
 Pulso lo conserva todo hasta que lo borres. En su sección **Privacidad**, cada app puede hacer caducar la analítica, los errores, el feedback, las capturas y los ingresos tras un número de días, y limpiar los datos personales antes de guardarlos. Las copias de seguridad hechas antes de un borrado siguen conteniendo los datos borrados, así que define también un plazo para ellas. Consulta [Privacidad y protección de datos](/es/docs/reference/privacy/).

@@ -1,0 +1,7 @@
+{
+  "name": "Health",
+  "url": "https://user:password@api.example.invalid/health?token=1",
+  "intervalSeconds": 60,
+  "expectedStatus": ["200-299"],
+  "expectedText": "\"status\":\"ok\""
+}

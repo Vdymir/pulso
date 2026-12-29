@@ -1,0 +1,55 @@
+{
+  "service": {
+    "id": "svc_1",
+    "name": "checkout-api",
+    "environment": "production",
+    "createdAt": 1798459200000,
+    "updatedAt": 1798459200000
+  },
+  "monitor": {
+    "id": "mon_1",
+    "name": "Health",
+    "url": "https://api.example.invalid/health",
+    "method": "GET",
+    "intervalSeconds": 60,
+    "timeoutMs": 10000,
+    "expectedStatus": ["200-299"],
+    "expectedText": "\"status\":\"ok\"",
+    "maxRedirects": 0,
+    "failAfter": 3,
+    "recoverAfter": 2,
+    "paused": false,
+    "state": "unknown",
+    "unknownReason": "confirming",
+    "since": null,
+    "successes": 0,
+    "failures": 1,
+    "checkedAt": 1798459290000,
+    "nextCheckAt": 1798459350000,
+    "lastResult": {
+      "at": 1798459290000,
+      "outcome": "failed",
+      "reason": "status",
+      "status": 503,
+      "durationMs": 0
+    },
+    "createdAt": 1798459200000,
+    "updatedAt": 1798459200000
+  },
+  "results": [
+    {
+      "at": 1798459290000,
+      "outcome": "failed",
+      "reason": "ECONNREFUSED 10.0.0.1:5432",
+      "status": 503,
+      "durationMs": 0
+    },
+    {
+      "at": 1798459230000,
+      "outcome": "ok",
+      "reason": null,
+      "status": 200,
+      "durationMs": 0
+    }
+  ]
+}

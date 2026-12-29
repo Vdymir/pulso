@@ -137,6 +137,16 @@ describe("MCP data tools against the server", () => {
     const { experiments } = await run("pulso_list_experiments");
     await run("pulso_experiment_results", { experimentId: experiments[0].id });
 
+    const service = await admin(`/api/apps/${appId}/services`, { name: "checkout-api", environment: "production" });
+    const url = `https://api.example.invalid/${"a".repeat(470)}`;
+    // The longest URLs that a monitor may have.
+    for (let i = 0; i < 20; i++) await admin(`/api/apps/${appId}/services/${service.id}/monitors`, { name: `m${i}`, url });
+    const { services } = await run("pulso_list_services", { environment: "production" });
+    expect(services[0].monitors[0]).toMatchObject({ url, state: "unknown", unknownReason: "never_checked" });
+    expect((await run("pulso_list_services", { environment: "staging" })).services).toEqual([]);
+    const details = await run("pulso_monitor_details", { monitorId: services[0].monitors[0].id });
+    expect(details).toMatchObject({ service: { name: "checkout-api" }, monitor: { intervalSeconds: 60 }, results: [] });
+
     expect([...called].sort()).toEqual(DATA_TOOLS);
   }, 30_000);
 

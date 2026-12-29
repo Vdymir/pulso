@@ -4,6 +4,7 @@ import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
 import { issueFixesSchema, issueFixSchema } from "./issue-fix-schemas.ts";
 import { issueFixReviewSchema, issueFixVerificationSchema } from "./issue-verification-schemas.ts";
 import { issueOccurrencesSchema } from "./issue-occurrences-schemas.ts";
+import { monitorSchema, monitorStatusSchema, serviceSchema, servicesSchema } from "./monitor-schemas.ts";
 import { otaPolicySchema } from "./ota-policy-schemas.ts";
 import { otaManifestSchema, otaPublishSchema, otaRolloutSchema } from "./ota-schemas.ts";
 import { deploymentSchema, releaseSchema } from "./registry-schemas.ts";
@@ -66,6 +67,12 @@ export const contracts = {
   /** The body of the admin route PATCH …/fixes/:fixId/verification, and what GET answers there. */
   issueFixReview: issueFixReviewSchema,
   issueFixVerification: issueFixVerificationSchema,
+  /** The bodies of the admin routes under /api/apps/:appId/services and /api/apps/:appId/monitors. */
+  service: serviceSchema,
+  monitor: monitorSchema,
+  /** What the admin routes GET /api/apps/:appId/services and GET /api/apps/:appId/monitors/:id answer. */
+  services: servicesSchema,
+  monitorStatus: monitorStatusSchema,
 };
 
 export const schemas = Object.fromEntries(

@@ -18,6 +18,9 @@ services:
       PULSO_ALERT_DESTINATIONS: ${PULSO_ALERT_DESTINATIONS:-}
       # Events per minute each app may send. Empty means no limit.
       PULSO_INGEST_LIMIT: ${PULSO_INGEST_LIMIT:-}
+      # off stops the monitors of backend services. The second one lists private hosts and networks that they may reach.
+      PULSO_MONITORS: ${PULSO_MONITORS:-on}
+      PULSO_MONITOR_ALLOW: ${PULSO_MONITOR_ALLOW:-}
       # Scheduled backups, off while the directory is empty. /data/backups works, but copy it to another machine.
       PULSO_BACKUP_DIR: ${PULSO_BACKUP_DIR:-}
       PULSO_BACKUP_INTERVAL_HOURS: ${PULSO_BACKUP_INTERVAL_HOURS:-}

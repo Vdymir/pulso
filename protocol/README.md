@@ -40,7 +40,7 @@ Clients must avoid false values:
 
 ## Execution and deployment context
 
-The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared, and [release-recommendation.md](release-recommendation.md) what is recommended from that. [ota-policies.md](ota-policies.md) defines what Pulso may do by itself with it, once somebody approves it. [issue-diagnostic.md](issue-diagnostic.md) defines the package that describes an issue, [issue-fix.md](issue-fix.md) what is known of its fixes, and [issue-verification.md](issue-verification.md) whether they worked.
+The optional `ctx` of an event says which version, build, OTA update, release, deployment and environment it ran on. See [deployment-context.md](deployment-context.md) for what each field means, and [release-registry.md](release-registry.md) for how CI registers what those IDs are. [release-comparison.md](release-comparison.md) defines how two of them are compared, and [release-recommendation.md](release-recommendation.md) what is recommended from that. [ota-policies.md](ota-policies.md) defines what Pulso may do by itself with it, once somebody approves it. [issue-diagnostic.md](issue-diagnostic.md) describes an issue, [issue-fix.md](issue-fix.md) its fixes, and [issue-verification.md](issue-verification.md) whether they worked. [monitors.md](monitors.md) defines the backend services of an app and how they are checked.
 
 ## Reserved property diagnostics
 

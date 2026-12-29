@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https?:\\/\\/[^\\s@?#\\\\]+$"
+    },
+    "method": {
+      "default": "GET",
+      "type": "string",
+      "enum": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    "intervalSeconds": {
+      "default": 60,
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400
+    },
+    "timeoutMs": {
+      "default": 10000,
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 30000
+    },
+    "expectedStatus": {
+      "default": [
+        "200-299"
+      ],
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[2-5]\\d\\d(?:-[2-5]\\d\\d)?$"
+      }
+    },
+    "expectedText": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "maxRedirects": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "failAfter": {
+      "default": 3,
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 10
+    },
+    "recoverAfter": {
+      "default": 2,
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 10
+    },
+    "paused": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "url"
+  ],
+  "additionalProperties": false
+}

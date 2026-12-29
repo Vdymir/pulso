@@ -1,0 +1,32 @@
+/* Backend services and their monitors. */
+
+.monitor-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-block: 12px 16px;
+}
+.monitor-fields > .field {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.monitor-fields > .monitor-url {
+  flex-basis: 460px;
+}
+.monitor-fields > .choice {
+  align-self: center;
+}
+.monitor-address {
+  max-width: 48ch;
+  overflow-wrap: anywhere;
+}
+.monitor-results {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .monitor-fields > .field {
+    flex: 1 1 100%;
+  }
+}

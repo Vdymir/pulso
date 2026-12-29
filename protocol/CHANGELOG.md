@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.17.0
+
+Added backend services by environment and HTTP monitors that check them from the server ([monitors.md](monitors.md)): admin routes under `/api/apps/:appId/services` and `/api/apps/:appId/monitors`. They only reach public addresses unless whoever runs the server allows others, and answer with a state (`up`, `down`, `unknown` or `paused`) and the last results, whose reasons are a closed list. New schemas: `service.json`, `monitor.json`, `services.json` and `monitorStatus.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.16.0
 
 Added the verification of a fix ([issue-verification.md](issue-verification.md)): the read-only admin route `GET /api/apps/:appId/issues/:issueId/fixes/:fixId/verification` says, for each platform, whether an issue happens less in code with the fix, among the people who reached the same flow, and what is missing to say more. `PATCH` on the same path corrects that flow and dismisses possible successors of the issue. Nothing of it changes the status of the issue or the attempt. New schemas: `issueFixReview.json` and `issueFixVerification.json`. No SDK or wire change: the answer comes from the `ctx`, screens and events that clients already send.

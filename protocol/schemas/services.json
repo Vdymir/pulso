@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "monitoring": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "services": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "monitors": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "minIntervalSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maxTimeoutMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "services",
+            "monitors",
+            "minIntervalSeconds",
+            "maxTimeoutMs"
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "limits"
+      ]
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+          },
+          "createdAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "monitors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^[\\]\\x00-\\x1f\\x7f]+$"
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "pattern": "^https?:\\/\\/[^\\s@?#\\\\]+$"
+                },
+                "method": {
+                  "default": "GET",
+                  "type": "string",
+                  "enum": [
+                    "GET",
+                    "HEAD"
+                  ]
+                },
+                "intervalSeconds": {
+                  "default": 60,
+                  "type": "integer",
+                  "minimum": 60,
+                  "maximum": 86400
+                },
+                "timeoutMs": {
+                  "default": 10000,
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 30000
+                },
+                "expectedStatus": {
+                  "default": [
+                    "200-299"
+                  ],
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[2-5]\\d\\d(?:-[2-5]\\d\\d)?$"
+                  }
+                },
+                "expectedText": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxRedirects": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "failAfter": {
+                  "default": 3,
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 10
+                },
+                "recoverAfter": {
+                  "default": 2,
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 10
+                },
+                "paused": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "up",
+                    "down",
+                    "unknown",
+                    "paused"
+                  ]
+                },
+                "unknownReason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "never_checked",
+                        "confirming",
+                        "stale",
+                        "monitoring_off",
+                        "blocked",
+                        "no_network",
+                        "dns_unavailable",
+                        "internal"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "since": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "successes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "failures": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "checkedAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextCheckAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastResult": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "failed",
+                            "inconclusive"
+                          ]
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "status",
+                                "text",
+                                "timeout",
+                                "connection",
+                                "tls",
+                                "dns_not_found",
+                                "bad_response",
+                                "redirects",
+                                "blocked",
+                                "no_network",
+                                "dns_unavailable",
+                                "internal"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 999
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "durationMs": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "outcome",
+                        "reason",
+                        "status",
+                        "durationMs"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "updatedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "url",
+                "state",
+                "unknownReason",
+                "since",
+                "successes",
+                "failures",
+                "checkedAt",
+                "nextCheckAt",
+                "lastResult",
+                "createdAt",
+                "updatedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "environment",
+          "createdAt",
+          "updatedAt",
+          "monitors"
+        ]
+      }
+    }
+  },
+  "required": [
+    "monitoring",
+    "services"
+  ]
+}

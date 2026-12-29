@@ -1,5 +1,6 @@
 import type { Destination, Fetch } from "./alerts.ts";
 import type { BackupStatus } from "./backup.ts";
+import type { RunnerOptions } from "./monitor-runner.ts";
 import type { Toolchain } from "./native.ts";
 import type { QueryRunner } from "./queries.ts";
 
@@ -26,6 +27,15 @@ export interface Config {
   symbolCacheDir?: string;
   /** Directory of the published OTA assets (PULSO_OTA_DIR). Apps cannot use OTA updates without it. */
   otaDir?: string;
+  /** Monitors of backend services. Without it they are on, and reach only public addresses. */
+  monitors?: {
+    /** False with PULSO_MONITORS=off. */
+    enabled: boolean;
+    /** Hosts and networks that are not public and may still be monitored (PULSO_MONITOR_ALLOW). */
+    allow?: string;
+    /** Replaces the network. Injected by tests. */
+    inject?: Partial<Pick<RunnerOptions, "resolve" | "transport" | "hasNetwork" | "random">>;
+  };
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */

@@ -15,6 +15,7 @@ import { issueDiagnosticRoutes } from "./routes/issue-diagnostic.ts";
 import { issueFixRoutes } from "./routes/issue-fix.ts";
 import { issueVerificationRoutes } from "./routes/issue-verification.ts";
 import { memberRoutes } from "./routes/members.ts";
+import { monitorRoutes } from "./routes/monitors.ts";
 import { otaPolicyRoutes } from "./routes/ota-policies.ts";
 import { otaRoutes } from "./routes/ota.ts";
 import { registryRoutes } from "./routes/registry.ts";
@@ -54,6 +55,7 @@ const routeGroups = [
   registryRoutes,
   releaseComparisonRoutes,
   releaseRecommendationRoutes,
+  monitorRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {
@@ -67,7 +69,7 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation } = services;
+  const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -82,5 +84,6 @@ export const createApp = (db: DB, config: Config) => {
     digests,
     releaseAlerts,
     otaAutomation,
+    monitorRunner,
   };
 };

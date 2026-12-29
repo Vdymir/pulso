@@ -147,18 +147,20 @@ Apps, usage and revenue:
 
 Errors, releases and performance:
 
-| Tool                            | Arguments                                                                 | Result                                                            |
-| ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                                       |
-| `pulso_issue_details`           | `appId`, `issueId`, `days?`                                               | Readable stack, breadcrumbs, device, releases and users affected. |
-| `pulso_issues_affecting_payers` | `appId`, `days?`                                                          | The 5 open issues that reach most subscribers and buyers.         |
-| `pulso_release_health`          | `appId`, `days?`                                                          | Adoption, crash-free rates and verdict per release.               |
-| `pulso_performance`             | `appId`, `days?`                                                          | App start, screens, HTTP requests and custom metrics.             |
-| `pulso_performance_by_release`  | `appId`, `name?`, `days?`                                                 | One metric compared across releases and OTA updates.              |
-| `pulso_list_traces`             | `appId`, `name?`, `sort?`, `days?`                                        | Up to 50 recent or slow traces.                                   |
-| `pulso_trace_details`           | `appId`, `traceId`                                                        | The spans of one trace.                                           |
+| Tool                            | Arguments                                                                 | Result                                                |
+| ------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | Grouped errors and crashes.                           |
+| `pulso_issue_details`           | `appId`, `issueId`, `days?`                                               | Readable stack, device, releases and users affected.  |
+| `pulso_issues_affecting_payers` | `appId`, `days?`                                                          | The 5 open issues that reach most payers.             |
+| `pulso_release_health`          | `appId`, `days?`                                                          | Adoption, crash-free rates and verdict per release.   |
+| `pulso_performance`             | `appId`, `days?`                                                          | App start, screens, HTTP requests and custom metrics. |
+| `pulso_performance_by_release`  | `appId`, `name?`, `days?`                                                 | One metric compared across releases and OTA updates.  |
+| `pulso_list_traces`             | `appId`, `name?`, `sort?`, `days?`                                        | Up to 50 recent or slow traces.                       |
+| `pulso_trace_details`           | `appId`, `traceId`                                                        | The spans of one trace.                               |
 
 For one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They omit personal data and are [audited](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists [its fixes](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md) and `pulso_fix_verification`, [if one worked](https://github.com/Vdymir/pulso/blob/main/docs/issue-verification.md).
+
+`pulso_list_services` and `pulso_monitor_details` read [backend monitors](https://github.com/Vdymir/pulso/blob/main/docs/service-monitors.md).
 
 Surveys, experiments and attribution, also read-only:
 
@@ -181,7 +183,7 @@ Write tools, registered only when `PULSO_MCP_WRITES=1` is set with `PULSO_API_TO
 | `pulso_link_issue_fix`      | `appId`, `issueId`, `fixId`, facts, `confirm`                           | Links a pull request, commits or a CI result to an issue.                           |
 | `pulso_declare_fix_release` | `appId`, `issueId`, `fixId`, `releaseIds?`, `deploymentIds?`, `confirm` | Declares which releases or deployments have the fix.                                |
 
-`pulso_list_issues` returns summaries; `pulso_issue_details` returns the stack, with the source maps, R8 mappings, dSYMs or ELF symbols you uploaded already applied. The page of each person, cohort members, individual purchases, and the email addresses and screenshots of feedback stay in the dashboard.
+`pulso_list_issues` returns summaries; `pulso_issue_details` returns the stack, with the source maps, R8 mappings, dSYMs or ELF symbols you uploaded. Personal pages, cohort members, individual purchases, and the email addresses and screenshots of feedback stay in the dashboard.
 
 HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `read` scope (or `write` for a write tool; the plan check, funnels and paths are reads), and 404 an unknown app or ID, or an app outside the token's apps.
 

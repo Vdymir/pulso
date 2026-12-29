@@ -25,6 +25,7 @@ import { ReleaseViews } from "./tabs/releases/ReleaseViews.tsx";
 import { ReportsTab } from "./tabs/Reports.tsx";
 import { RevenueTab } from "./tabs/Revenue.tsx";
 import { HealthTab } from "./tabs/Health.tsx";
+import { ServicesTab } from "./tabs/Services.tsx";
 import { SettingsTab } from "./tabs/Settings.tsx";
 import { SurveysTab } from "./tabs/Surveys.tsx";
 import { UsersTab } from "./tabs/Users.tsx";
@@ -118,6 +119,7 @@ const groups: { label: string | null; sections: AppSection[] }[] = [
     label: tr("Setup", "Configuración"),
     sections: [
       { id: "alerts", en: "Alerts", es: "Alertas", Component: AlertsTab },
+      { id: "services", en: "Services", es: "Servicios", Component: ServicesTab },
       { id: "ota", en: "OTA updates", es: "Actualizaciones OTA", ranged: true, Component: OtaTab },
       { id: "sdk-health", en: "SDK health", es: "Salud del SDK", Component: HealthTab },
       { id: "privacy", en: "Privacy", es: "Privacidad", Component: PrivacyTab },

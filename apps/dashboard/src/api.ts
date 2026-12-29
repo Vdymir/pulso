@@ -11,6 +11,7 @@ export type * from "./api/experiments.ts";
 export type * from "./api/issue-fix.ts";
 export type * from "./api/issue-verification.ts";
 export type * from "./api/metrics.ts";
+export type * from "./api/monitors.ts";
 export type * from "./api/ota.ts";
 export type * from "./api/ota-policy.ts";
 export type * from "./api/release-comparison.ts";
@@ -71,6 +72,42 @@ const messages: Record<string, string> = {
   "An app can have at most 200 external incidents": tr(
     "An app can have at most 200 incidents",
     "Una app puede tener como máximo 200 incidencias",
+  ),
+  "Invalid service": tr("Check the name and the environment", "Revisa el nombre y el entorno"),
+  "Invalid monitor": tr("Check the monitor fields", "Revisa los campos del monitor"),
+  "Pulso cannot monitor that address": tr(
+    "Pulso does not connect to that address or port. Whoever runs the server can allow it.",
+    "Pulso no se conecta a esa dirección o puerto. Puede permitirlo quien administra el servidor.",
+  ),
+  "A service with that name already exists in that environment": tr(
+    "A service with that name already exists in that environment",
+    "Ya existe un servicio con ese nombre en ese entorno",
+  ),
+  "A monitor with that name already exists in that service": tr(
+    "A monitor with that name already exists in that service",
+    "Ya existe un monitor con ese nombre en ese servicio",
+  ),
+  "An app can have at most 50 services": tr(
+    "An app can have at most 50 services",
+    "Una app puede tener como máximo 50 servicios",
+  ),
+  "An app can have at most 50 monitors": tr(
+    "An app can have at most 50 monitors",
+    "Una app puede tener como máximo 50 monitores",
+  ),
+  "This server has no room for more checks. Use a longer interval": tr(
+    "This server has no room for more checks. Use a longer interval.",
+    "Este servidor no admite más comprobaciones. Usa un intervalo más largo.",
+  ),
+  "Monitoring is off on this server": tr(
+    "Monitoring is off on this server",
+    "La monitorización está desactivada en este servidor",
+  ),
+  "The monitor is paused": tr("The monitor is paused", "El monitor está en pausa"),
+  "It was checked a moment ago": tr("It was checked a moment ago", "Se comprobó hace un momento"),
+  "Too many checks right now. Try again in a minute": tr(
+    "Too many checks right now. Try again in a minute.",
+    "Hay demasiadas comprobaciones ahora. Prueba en un minuto.",
   ),
   "Confirm the user ID": tr("Confirm the user ID", "Confirma el identificador del usuario"),
   "not found": tr("Not found", "No encontrado"),

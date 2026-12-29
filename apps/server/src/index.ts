@@ -9,6 +9,7 @@ import { createBackups, lostFiles, parseBackupConfig } from "./backup.ts";
 import { dashboardLayer } from "./dashboard.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
+import { createDestinations } from "./monitor-address.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
 import { otaDirectory } from "./ota-files.ts";
 import { createQueryPool } from "./queries.ts";
@@ -58,6 +59,13 @@ Effect.runSync(
   ),
 );
 
+// Monitors send requests to the addresses that app managers choose. Only whoever runs the server can open a private one.
+const monitorSwitch = process.env.PULSO_MONITORS?.trim().toLowerCase() || "on";
+if (!["on", "off"].includes(monitorSwitch)) throw new Error("PULSO_MONITORS must be on or off");
+const monitors = { enabled: monitorSwitch === "on", allow: process.env.PULSO_MONITOR_ALLOW ?? "" };
+// A typo must stop the server here, with its own message.
+createDestinations(monitors.allow);
+
 const backupConfig = parseBackupConfig(process.env);
 const otaDir = otaDirectory(process.env, dbPath);
 const backups = createBackups(dbPath, backupConfig, { otaDir });
@@ -74,6 +82,7 @@ const app = createApp(db, {
   trustProxy: ["1", "true"].includes(process.env.TRUST_PROXY ?? ""),
   publicUrl,
   alertDestinations,
+  monitors,
   backupStatus: backups.status,
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
@@ -158,6 +167,9 @@ const backupSchedule = Layer.effectDiscard(
     Effect.forkScoped,
   ),
 );
+// Check the services that somebody asked to monitor. Each check runs apart, so a slow one holds back nothing else.
+const monitorChecks = Layer.effectDiscard(Effect.forkScoped(app.monitorRunner.start));
+
 if (backupConfig) {
   Effect.runSync(
     Effect.log(`Backups: every ${backupConfig.intervalMs / 3_600_000} h in ${backupConfig.dir}, keeping ${backupConfig.keep}`),
@@ -169,6 +181,7 @@ HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(retention),
   Layer.merge(alerts),
   Layer.merge(releases),
+  Layer.merge(monitors.enabled ? monitorChecks : Layer.empty),
   Layer.merge(backupConfig ? backupSchedule : Layer.empty),
   Layer.provide(BunHttpServer.layer({ port })),
   Layer.launch,

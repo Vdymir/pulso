@@ -53,16 +53,16 @@ Read-only, and registered only with a token. `days?` is always 1–365 and 30 by
 
 ### Errors, releases and performance
 
-| Tool                            | Arguments                                                                 | Dashboard API route                                                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues`                                                                                                                                       |
-| `pulso_issue_details`           | `appId`, `issueId`, `days?`                                               | `GET /api/apps/:appId/issues/:issueId`: the latest occurrence with its readable stack, breadcrumbs, tags and device, and the releases, platforms and users affected |
-| `pulso_issues_affecting_payers` | `appId`, `days?`                                                          | `GET /api/apps/:appId/payer-alerts`: the 5 open issues that reach most subscribers and buyers                                                                       |
-| `pulso_release_health`          | `appId`, `days?`                                                          | `GET /api/apps/:appId/release-health`: adoption, crash-free rates and verdict per release                                                                           |
-| `pulso_performance`             | `appId`, `days?`                                                          | `GET /api/apps/:appId/performance`: start, screens, HTTP and custom metrics                                                                                         |
-| `pulso_performance_by_release`  | `appId`, `name?` (default `app.start`), `days?`                           | `GET /api/apps/:appId/performance/releases`: one metric per release and over-the-air update                                                                         |
-| `pulso_list_traces`             | `appId`, `name?`, `sort?`: `recent` or `slow`, `days?`                    | `GET /api/apps/:appId/traces`: up to 50 traces                                                                                                                      |
-| `pulso_trace_details`           | `appId`, `traceId`                                                        | `GET /api/apps/:appId/traces/:traceId`: its spans, at most the 200 longest                                                                                          |
+| Tool                            | Arguments                                                                 | Dashboard API route                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` or `ignored` | `GET /api/apps/:appId/issues`                                                                                                         |
+| `pulso_issue_details`           | `appId`, `issueId`, `days?`                                               | `GET /api/apps/:appId/issues/:issueId`: the latest occurrence with its readable stack, and the releases, platforms and users affected |
+| `pulso_issues_affecting_payers` | `appId`, `days?`                                                          | `GET /api/apps/:appId/payer-alerts`: the 5 open issues that reach most subscribers and buyers                                         |
+| `pulso_release_health`          | `appId`, `days?`                                                          | `GET /api/apps/:appId/release-health`: adoption, crash-free rates and verdict per release                                             |
+| `pulso_performance`             | `appId`, `days?`                                                          | `GET /api/apps/:appId/performance`: start, screens, HTTP and custom metrics                                                           |
+| `pulso_performance_by_release`  | `appId`, `name?` (default `app.start`), `days?`                           | `GET /api/apps/:appId/performance/releases`: one metric per release and over-the-air update                                           |
+| `pulso_list_traces`             | `appId`, `name?`, `sort?`: `recent` or `slow`, `days?`                    | `GET /api/apps/:appId/traces`: up to 50 traces                                                                                        |
+| `pulso_trace_details`           | `appId`, `traceId`                                                        | `GET /api/apps/:appId/traces/:traceId`: its spans, at most the 200 longest                                                            |
 
 Stacks are readable when the app's source maps, R8 mappings, dSYMs or ELF symbols are uploaded, as in the dashboard. Times are epoch milliseconds and days are UTC.
 
@@ -81,7 +81,9 @@ With `appId`, `issueId` and `occurrenceId?`, without personal data and with fact
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`. `pulso_fix_verification` (the same, with `fixId`) says [whether one worked](issue-verification.md), from `/fixes/:fixId/verification`.
 
-Prefer them to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
+`pulso_list_services` (`appId`, `environment?`) gives the state of the [backend services](service-monitors.md), from `GET /services`, and `pulso_monitor_details` (`appId`, `monitorId`) one monitor with its last results, from `GET /monitors/:id`.
+
+Prefer the issue tools to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
 
 ### Surveys, experiments and attribution
 

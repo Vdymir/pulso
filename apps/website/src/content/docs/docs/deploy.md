@@ -192,6 +192,17 @@ Over the limit, Pulso answers 429 and says when to try again. Devices keep their
 
 Pulso can tell your team in Slack, Microsoft Teams, Discord, email or your own webhook when an app breaks or its usage or revenue changes. You define the destinations on the server with `PULSO_ALERT_DESTINATIONS`, because they hold secrets, and choose what to be told in each app's **Alerts** section. See [Outbound alerts](/docs/reference/alerts/).
 
+## Service monitors
+
+An app can have [monitors](/docs/reference/service-monitors/) that check the URLs of its backend from this server. Without them, Pulso sends no such requests. They only reach public addresses, unless you list others:
+
+| Variable              | Default | Purpose                                                                                                                                   |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `PULSO_MONITORS`      | `on`    | `off` stops every monitor of the server. Use it when you restore a backup on another machine, or the copy will check your services too    |
+| `PULSO_MONITOR_ALLOW` | Unset   | Private hosts, `host:port`, addresses and networks that monitors may reach, separated by commas. Everyone who manages an app can use them |
+
+Monitors run on this machine, so they cannot tell when it is down. Watch `/health` from somewhere else.
+
 ## Data retention
 
 Pulso keeps everything until you delete it. In its **Privacy** section, each app can expire analytics, errors, feedback, screenshots and revenue after a number of days, and scrub personal data before storing it. Backups made before a deletion still hold the deleted data, so give them a retention period too. See [Privacy and data protection](/docs/reference/privacy/).

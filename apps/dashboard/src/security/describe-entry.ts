@@ -61,6 +61,8 @@ const SAVED: Record<string, [en: string, es: string]> = {
   alert: ["alert rule", "la regla de alerta"],
   digest: ["digest", "el resumen"],
   incident: ["external incident", "la incidencia externa"],
+  service: ["service", "el servicio"],
+  monitor: ["monitor", "el monitor"],
 };
 
 /** A readable sentence for an audit entry. Unknown actions read as their name and target. */
@@ -337,11 +339,15 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     case "experiment.create":
     case "survey.create":
     case "incident.create":
+    case "service.create":
+    case "monitor.create":
       return tr(`Created ${saved[0]} ${name}`, `Creó ${saved[1]} ${name}`);
     case "report.update":
     case "cohort.update":
     case "survey.update":
     case "incident.update":
+    case "service.update":
+    case "monitor.update":
       return tr(`Changed ${saved[0]} ${name}`, `Cambió ${saved[1]} ${name}`);
     case "experiment.update": {
       const status =
@@ -360,7 +366,11 @@ export const describeEntry = (entry: AuditEntry, appName: (id: string) => string
     case "alert.delete":
     case "digest.delete":
     case "incident.delete":
+    case "service.delete":
+    case "monitor.delete":
       return tr(`Deleted ${saved[0]} ${name}`, `Borró ${saved[1]} ${name}`);
+    case "monitor.check":
+      return tr(`Checked monitor ${name}`, `Comprobó el monitor ${name}`);
     case "survey.start":
       return tr(`Started survey ${name}`, `Puso en marcha la encuesta ${name}`);
     case "survey.stop":
