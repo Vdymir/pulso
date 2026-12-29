@@ -69,6 +69,16 @@ describe("query workers", () => {
       ["PATCH", `${issue}/fixes/pr-1`, { affectedCommit: commit("a"), fixCommit: commit("b") }],
     ] as const)
       expect((await here.request(path, { method, headers: auth, body: JSON.stringify(body) })).status).toBeLessThan(300);
+    // A service that was down yesterday.
+    db.exec(
+      `INSERT INTO services (id, app_id, environment, name, created_at, updated_at) VALUES ('api', '${id}', 'production', 'api', 0, 0)`,
+    );
+    const { down } = db.prepare("SELECT (unixepoch() - 86400) * 1000 down").get() as { down: number };
+    db.prepare(
+      `INSERT INTO service_incidents (id, app_id, service_id, service, environment, monitor, target, started_at, started_exact,
+         detected_at, last_failure_at, failures, reasons, in_maintenance, ended_at, end_reason)
+       VALUES ('down', ?, 'api', 'api', 'production', 'health', 1, ?, 1, ?, ?, 9, '{}', 0, ?, 'recovered')`,
+    ).run(id, down, down, down + 3_600_000, down + 3_600_000);
     const requests: [path: string, body?: unknown][] = [
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],
@@ -97,6 +107,9 @@ describe("query workers", () => {
       [`${app}/users/${user}/sessions/${session}`],
       [`${app}/users/${user}/sessions/missing`],
       [`${app}/users/${user}/export`],
+      [`${app}/service-incidents/down/impact`],
+      [`${issue}/service-incidents`],
+      [`${app}/services/api/telemetry`],
       [`${app}/reports/options`],
       [`${app}/reports/missing/data`],
       [`${app}/experiments/saved/${value("SELECT id FROM experiments WHERE app_id = ?")}/results`],

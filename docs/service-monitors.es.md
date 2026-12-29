@@ -62,7 +62,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
 
 **Comprobar** lo hace al momento. El resultado cuenta como cualquier otro. Puedes pedirlo cada 15 segundos para un monitor y 10 veces por minuto para una app.
 
-Los agentes de IA pueden leer todo esto con las [herramientas MCP](mcp-tools.es.md) `pulso_list_services`, `pulso_monitor_details` y `pulso_monitor_history`. No pueden crear ni cambiar monitores.
+Los agentes de IA pueden leer todo esto con las [herramientas MCP](mcp-service-tools.es.md) `pulso_list_services`, `pulso_monitor_details` y `pulso_monitor_history`. No pueden crear ni cambiar monitores.
 
 ## Servicios privados
 

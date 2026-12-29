@@ -37,7 +37,7 @@ It also keeps the last check that went well, the first and last answers, and how
 
 **You cannot close one by hand.** That would hide an outage that goes on. To stop its reminders, acknowledge it. If nobody should watch the monitor any more, pause it.
 
-An incident says what the Pulso server saw, not whether your users noticed. That is why it never becomes an [external incident](release-recommendations.md), the kind that people write down and that holds back the verdicts about releases and fixes. If an outage explains the errors of a release, write one down.
+An incident says what the Pulso server saw, not whether your users noticed. That is why it never becomes an [external incident](release-recommendations.md), the kind that people write down and that holds back the verdicts about releases and fixes. If an outage explains the errors of a release, write one down. Its page also shows [what happened in the app meanwhile](incident-impact.md), and how much that says.
 
 ## Take care of it
 
@@ -99,15 +99,16 @@ A rule warns 14, 7, 3 and 1 days before a certificate expires, when it expires, 
 
 ## With the API and AI agents
 
-| Route, under `/api/apps/:appId`                          | Permission | What it does                                                                      |
-| -------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------- |
-| `GET /service-incidents`                                 | `read`     | The open ones first. `state`, `monitor`, `limit` (1–50) and `before` are optional |
-| `GET /service-incidents/:id`                             | `read`     | One, with its timeline, maintenance and notices                                   |
-| `PUT` or `DELETE /service-incidents/:id/acknowledgement` | `write`    | Acknowledges it, or withdraws that                                                |
-| `POST /service-incidents/:id/notes`                      | `write`    | `{ "text": "…" }`                                                                 |
-| `DELETE /service-incidents/:id/notes/:noteId`            | `write`    | Deletes a note                                                                    |
-| `GET /maintenance`                                       | `read`     | What goes on, what is planned and the last 50 that ended                          |
-| `POST /maintenance`, `PUT` or `DELETE /maintenance/:id`  | `manage`   | Creates, changes, or ends and cancels a window                                    |
+| Route, under `/api/apps/:appId`                          | Permission | What it does                                                                                    |
+| -------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| `GET /service-incidents`                                 | `read`     | The open ones first. `state`, `monitor`, `limit` (1–50), `before`, `from` and `to` are optional |
+| `GET /service-incidents/:id`                             | `read`     | One, with its timeline, maintenance and notices                                                 |
+| `GET /service-incidents/:id/impact`                      | `read`     | [What happened in the app meanwhile](incident-impact.md)                                        |
+| `PUT` or `DELETE /service-incidents/:id/acknowledgement` | `write`    | Acknowledges it, or withdraws that                                                              |
+| `POST /service-incidents/:id/notes`                      | `write`    | `{ "text": "…" }`                                                                               |
+| `DELETE /service-incidents/:id/notes/:noteId`            | `write`    | Deletes a note                                                                                  |
+| `GET /maintenance`                                       | `read`     | What goes on, what is planned and the last 50 that ended                                        |
+| `POST /maintenance`, `PUT` or `DELETE /maintenance/:id`  | `manage`   | Creates, changes, or ends and cancels a window                                                  |
 
 This starts an hour of maintenance now, such as before a deployment:
 
@@ -117,7 +118,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
   "https://pulso.example.invalid/api/apps/$APP_ID/maintenance"
 ```
 
-Agents can read all of it with the `pulso_list_service_incidents`, `pulso_service_incident` and `pulso_list_maintenance` [MCP tools](mcp-tools.md). They cannot acknowledge, write notes or plan maintenance: the first says that a person is on it, and the last one silences messages.
+Agents can read all of it with the `pulso_list_service_incidents`, `pulso_service_incident` and `pulso_list_maintenance` [MCP tools](mcp-service-tools.md). They cannot acknowledge, write notes or plan maintenance: the first says that a person is on it, and the last one silences messages.
 
 ## How long it is kept
 

@@ -1,0 +1,474 @@
+{
+  "incident": {
+    "id": "inc_1",
+    "service": "checkout-api",
+    "monitor": "health",
+    "environment": "production",
+    "startedAt": 1798501500000,
+    "endedAt": 1798503300000
+  },
+  "computedAt": 1798676100000,
+  "settlesAt": 1798589700000,
+  "window": {
+    "outage": [
+      {
+        "from": 1798501500000,
+        "to": 1798503300000
+      }
+    ],
+    "before": {
+      "from": 1798499640000,
+      "to": 1798501440000
+    },
+    "after": {
+      "from": 1798503900000,
+      "to": 1798505700000
+    }
+  },
+  "days": [
+    {
+      "from": 1798413240000,
+      "to": 1798419300000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1798326840000,
+      "to": 1798332900000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1798240440000,
+      "to": 1798246500000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1798154040000,
+      "to": 1798160100000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1798067640000,
+      "to": 1798073700000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797981240000,
+      "to": 1797987300000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797894840000,
+      "to": 1797900900000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797808440000,
+      "to": 1797814500000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797722040000,
+      "to": 1797728100000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797635640000,
+      "to": 1797641700000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797549240000,
+      "to": 1797555300000,
+      "used": true,
+      "reason": null
+    },
+    {
+      "from": 1797462840000,
+      "to": 1797468900000,
+      "used": false,
+      "reason": "not_needed"
+    }
+  ],
+  "join": {
+    "source": "configured",
+    "requests": [
+      {
+        "host": "api.example.invalid",
+        "path": null
+      },
+      {
+        "host": null,
+        "path": "/api/checkout"
+      }
+    ],
+    "sharedWith": []
+  },
+  "evidence": {
+    "level": "service_requests",
+    "supports": ["service_failures", "errors", "flow", "other_requests_steady"],
+    "against": [
+      {
+        "code": "release",
+        "blocks": true
+      }
+    ],
+    "limits": []
+  },
+  "activity": {
+    "state": "usual",
+    "people": 60,
+    "usual": {
+      "low": 60,
+      "median": 60,
+      "high": 60
+    }
+  },
+  "measures": [
+    {
+      "measure": "service_failures",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 60,
+        "affected": 30,
+        "share": 0.5,
+        "low": 0.29983,
+        "high": 0.70017
+      },
+      "usual": {
+        "people": 840,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.01345,
+        "days": 14,
+        "lowestDay": 0,
+        "highestDay": 0
+      },
+      "difference": {
+        "value": 0.5,
+        "low": 0.286381,
+        "high": 0.70017
+      },
+      "result": "worse",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "service_slow",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 30,
+        "affected": 3,
+        "share": 0.1,
+        "low": 0.017956,
+        "high": 0.403057
+      },
+      "usual": {
+        "people": 840,
+        "affected": 42,
+        "share": 0.05,
+        "low": 0.008816,
+        "high": 0.237476,
+        "days": 14,
+        "lowestDay": 0.05,
+        "highestDay": 0.05
+      },
+      "difference": {
+        "value": 0.05,
+        "low": -0.202251,
+        "high": 0.383452
+      },
+      "result": "no_clear_change",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "other_failures",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 60,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.160272
+      },
+      "usual": {
+        "people": 840,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.01345,
+        "days": 14,
+        "lowestDay": 0,
+        "highestDay": 0
+      },
+      "difference": {
+        "value": 0,
+        "low": -0.01345,
+        "high": 0.160272
+      },
+      "result": "no_clear_change",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "other_slow",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 60,
+        "affected": 3,
+        "share": 0.05,
+        "low": 0.008921,
+        "high": 0.235324
+      },
+      "usual": {
+        "people": 840,
+        "affected": 42,
+        "share": 0.05,
+        "low": 0.008816,
+        "high": 0.237476,
+        "days": 14,
+        "lowestDay": 0.05,
+        "highestDay": 0.05
+      },
+      "difference": {
+        "value": 0,
+        "low": -0.228555,
+        "high": 0.226508
+      },
+      "result": "no_clear_change",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "errors",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 60,
+        "affected": 24,
+        "share": 0.4,
+        "low": 0.219248,
+        "high": 0.612807
+      },
+      "usual": {
+        "people": 840,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.01345,
+        "days": 14,
+        "lowestDay": 0,
+        "highestDay": 0
+      },
+      "difference": {
+        "value": 0.4,
+        "low": 0.205798,
+        "high": 0.612807
+      },
+      "result": "worse",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "crashes",
+      "flow": null,
+      "worseWhen": "higher",
+      "outage": {
+        "people": 60,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.160272
+      },
+      "usual": {
+        "people": 840,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.01345,
+        "days": 14,
+        "lowestDay": 0,
+        "highestDay": 0
+      },
+      "difference": {
+        "value": 0,
+        "low": -0.01345,
+        "high": 0.160272
+      },
+      "result": "no_clear_change",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    },
+    {
+      "measure": "flow",
+      "flow": {
+        "from": {
+          "kind": "track",
+          "name": "checkout"
+        },
+        "to": {
+          "kind": "track",
+          "name": "paid"
+        },
+        "withinMinutes": 60
+      },
+      "worseWhen": "lower",
+      "outage": {
+        "people": 60,
+        "affected": 0,
+        "share": 0,
+        "low": 0,
+        "high": 0.160272
+      },
+      "usual": {
+        "people": 840,
+        "affected": 420,
+        "share": 0.5,
+        "low": 0.298415,
+        "high": 0.701585,
+        "days": 14,
+        "lowestDay": 0.5,
+        "highestDay": 0.5
+      },
+      "difference": {
+        "value": -0.5,
+        "low": -0.701585,
+        "high": -0.138143
+      },
+      "result": "worse",
+      "reason": null,
+      "ruledOut": false,
+      "before": "insufficient",
+      "after": "insufficient"
+    }
+  ],
+  "latency": {
+    "outage": {
+      "requests": 30,
+      "p50": 144.5,
+      "p95": 157.55
+    },
+    "usual": {
+      "requests": 840,
+      "p50": 129.5,
+      "p95": 156.05
+    }
+  },
+  "issues": [
+    {
+      "id": "iss_1",
+      "type": "TypeError",
+      "message": "Cannot read property 'total' of undefined",
+      "isNew": true,
+      "people": 24,
+      "share": 0.4,
+      "usualShare": 0
+    }
+  ],
+  "segments": {
+    "measure": "service_failures",
+    "rows": [
+      {
+        "platform": "ios",
+        "version": null,
+        "outage": {
+          "people": 60,
+          "affected": 30,
+          "share": 0.5,
+          "low": 0.318201,
+          "high": 0.681799
+        },
+        "usual": {
+          "people": 840,
+          "affected": 0,
+          "share": 0,
+          "low": 0,
+          "high": 0.010765,
+          "days": 14,
+          "lowestDay": 0,
+          "highestDay": 0
+        },
+        "difference": {
+          "value": 0.5,
+          "low": 0.307437,
+          "high": 0.681799
+        },
+        "result": "worse",
+        "reason": null
+      },
+      {
+        "platform": "ios",
+        "version": "1.0.0",
+        "outage": {
+          "people": 60,
+          "affected": 30,
+          "share": 0.5,
+          "low": 0.318201,
+          "high": 0.681799
+        },
+        "usual": {
+          "people": 840,
+          "affected": 0,
+          "share": 0,
+          "low": 0,
+          "high": 0.010765,
+          "days": 14,
+          "lowestDay": 0,
+          "highestDay": 0
+        },
+        "difference": {
+          "value": 0.5,
+          "low": 0.307437,
+          "high": 0.681799
+        },
+        "result": "worse",
+        "reason": null
+      }
+    ],
+    "omitted": 0
+  },
+  "traces": [
+    {
+      "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa241c",
+      "at": 1798502100000
+    }
+  ],
+  "releases": [
+    {
+      "kind": "deployment",
+      "name": "dep_42",
+      "platform": null,
+      "at": 1798500300000
+    }
+  ],
+  "externalIncidents": [],
+  "otherIncidents": [],
+  "purchases": null
+}

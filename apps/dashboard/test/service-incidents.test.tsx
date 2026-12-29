@@ -78,6 +78,8 @@ beforeEach(() => {
     if (method !== "GET") sent.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
     const special = answers[`${method} ${path}`] ?? answers[`${method} ${path.split("?")[0]}`];
     if (special) return special();
+    // Its own tests are in incident-impact.test.tsx.
+    if (path.endsWith("/impact")) return new Promise<Response>(() => {});
     if (path.startsWith(`${BASE}/service-incidents/`)) return Response.json(detail);
     if (path.startsWith(`${BASE}/service-incidents`)) return Response.json(list);
     if (path.startsWith(`${BASE}/maintenance`))

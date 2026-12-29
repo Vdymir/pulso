@@ -62,7 +62,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
 
 **Check now** checks at once. The result counts like any other. You can ask every 15 seconds for one monitor, and 10 times per minute for an app.
 
-AI agents can read all this with the `pulso_list_services`, `pulso_monitor_details` and `pulso_monitor_history` [MCP tools](mcp-tools.md). They cannot create or change monitors.
+AI agents can read all this with the `pulso_list_services`, `pulso_monitor_details` and `pulso_monitor_history` [MCP tools](mcp-service-tools.md). They cannot create or change monitors.
 
 ## Private services
 

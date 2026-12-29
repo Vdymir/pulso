@@ -7,6 +7,7 @@ import { tr } from "../../locale.ts";
 import { Loading, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
 import { entryText, endText, failureText, reasonsText, stageText, startText, windowText } from "./incident-text.ts";
+import { Impact } from "./Impact.tsx";
 import { IncidentState } from "./Incidents.tsx";
 import { useRefresh } from "./refresh.ts";
 import { spanText } from "./text.ts";
@@ -136,6 +137,7 @@ export const IncidentDetail = ({ appId, base, id }: { appId: string; base: strin
               )}
             </dl>
           </Section>
+          <Impact appId={appId} path={path} />
           <Section title={tr("Timeline", "Cronología")}>
             <ol className="incident-timeline">
               <li>

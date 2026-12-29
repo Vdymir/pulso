@@ -1,0 +1,22 @@
+{
+  "requests": [
+    {
+      "host": "https://api.example.invalid/checkout?token=1",
+      "path": null
+    }
+  ],
+  "flows": [
+    {
+      "from": {
+        "kind": "track",
+        "name": "checkout"
+      },
+      "to": {
+        "kind": "track",
+        "name": "paid"
+      },
+      "withinMinutes": 60
+    }
+  ],
+  "revision": 0
+}

@@ -14,6 +14,8 @@ import type { Router } from "./router.ts";
 
 const notFound = () => json({ error: "not found" }, 404);
 const nameOf = (p: Principal | null) => (p?.name ?? "?").slice(0, 100);
+/** Null when it is not given, and not a number when it is not a time. */
+const timeOf = (value: string | undefined) => (value === undefined ? null : /^\d{1,16}$/.test(value) ? Number(value) : NaN);
 const STATES = ["open", "ended", "all"] as const;
 
 /**
@@ -29,7 +31,10 @@ export const serviceIncidentRoutes = (
     if (!state) return json({ error: "Invalid state", detail: "state: use open, ended or all" }, 400);
     const limit = Math.min(Math.max(Math.trunc(Number(c.query("limit") ?? 20)) || 20, 1), INCIDENT_LIMITS.page / 2);
     const [monitorId, before] = [c.query("monitor") ?? null, c.query("before") ?? null];
-    return json(report.list(a.id, { state, monitorId, limit, before }));
+    const [from, to] = [timeOf(c.query("from")), timeOf(c.query("to"))];
+    if (Number.isNaN(from) || Number.isNaN(to))
+      return json({ error: "Invalid period", detail: "from and to: use Unix milliseconds" }, 400);
+    return json(report.list(a.id, { state, monitorId, limit, before, from, to }));
   });
   const show = (appId: string, id: string) => {
     const found = report.get(appId, id);

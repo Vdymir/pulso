@@ -160,7 +160,7 @@ Errors, releases and performance:
 
 For one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They omit personal data and are [audited](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists [its fixes](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md) and `pulso_fix_verification`, [if one worked](https://github.com/Vdymir/pulso/blob/main/docs/issue-verification.md).
 
-Backend services: `pulso_list_services`, `pulso_monitor_details`, `pulso_monitor_history`, `pulso_list_service_incidents`, `pulso_service_incident` and `pulso_list_maintenance`. See [MCP tools](https://github.com/Vdymir/pulso/blob/main/docs/mcp-tools.md).
+Backend services: `pulso_list_services`, `pulso_monitor_details`, `pulso_monitor_history`, `pulso_list_service_incidents`, `pulso_service_incident`, `pulso_incident_impact`, `pulso_issue_service_incidents` and `pulso_list_maintenance`. See [their guide](https://github.com/Vdymir/pulso/blob/main/docs/mcp-service-tools.md).
 
 Surveys, experiments and attribution, also read-only:
 
@@ -191,15 +191,16 @@ HTTP 401 means the token is wrong, expired or revoked, 403 that it lacks the `re
 
 Bundled documentation, readable without network access:
 
-| URI                          | Content                                               |
-| ---------------------------- | ----------------------------------------------------- |
-| `pulso://docs/platforms`     | Platform SDKs, crash reports and typed events         |
-| `pulso://docs/integrations`  | JavaScript, Expo, privacy, RevenueCat and source maps |
-| `pulso://docs/sdk`           | JavaScript SDK reference and network contract         |
-| `pulso://docs/protocol`      | Protocol v1 rules                                     |
-| `pulso://docs/tracking-plan` | Example tracking plan (JSON)                          |
-| `pulso://docs/mcp`           | This MCP server                                       |
-| `pulso://docs/mcp-tools`     | Every tool with its arguments and API route           |
+| URI                              | Content                                               |
+| -------------------------------- | ----------------------------------------------------- |
+| `pulso://docs/platforms`         | Platform SDKs, crash reports and typed events         |
+| `pulso://docs/integrations`      | JavaScript, Expo, privacy, RevenueCat and source maps |
+| `pulso://docs/sdk`               | JavaScript SDK reference and network contract         |
+| `pulso://docs/protocol`          | Protocol v1 rules                                     |
+| `pulso://docs/tracking-plan`     | Example tracking plan (JSON)                          |
+| `pulso://docs/mcp`               | This MCP server                                       |
+| `pulso://docs/mcp-tools`         | Every tool with its arguments and API route           |
+| `pulso://docs/mcp-service-tools` | Tools for backend services                            |
 
 ## Security
 

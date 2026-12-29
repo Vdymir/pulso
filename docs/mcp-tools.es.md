@@ -81,9 +81,11 @@ Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos 
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`. `pulso_fix_verification` dice [si uno funcionó](issue-verification.es.md), de `/fixes/:fixId/verification`.
 
-`pulso_list_services` (`appId`, `environment?`) da el estado de los [servicios de backend](service-monitors.es.md), de `GET /services`, y `pulso_monitor_details` (`appId`, `monitorId`), uno con sus resultados, de `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`), su [historial](service-history.es.md), de `GET /monitors/:id/history`. [Incidentes](service-incidents.es.md): `pulso_list_service_incidents` (`appId`, `state?`, `monitorId?`, `limit?`, `before?`), `pulso_service_incident` (`appId`, `incidentId`) y `pulso_list_maintenance` (`appId`).
-
 Mejor que `pulso_issue_details` y `pulso_trace_details`, que dan el texto como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
+
+### Servicios de backend
+
+Ocho herramientas leen el estado de tu backend, sus incidentes y qué pasó en la app mientras tanto. Consulta las [herramientas MCP para servicios de backend](mcp-service-tools.es.md).
 
 ### Encuestas, experimentos y atribución
 
@@ -131,6 +133,6 @@ Otras dos [vinculan una corrección a su incidencia](issue-fixes.es.md) con `PAT
 
 ## Recursos y sesión típica
 
-Recursos: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan`, `pulso://docs/mcp` y `pulso://docs/mcp-tools`.
+Recursos: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan`, `pulso://docs/mcp`, `pulso://docs/mcp-tools` y `pulso://docs/mcp-service-tools`.
 
 Una sesión típica de un agente: llama a `pulso_integration_guide`, escribe el plan y ejecuta `pulso_validate_tracking_plan`, añade a la app la salida de `pulso_generate_typed_events`, llama a `pulso_send_test_event` y confirma con `pulso_live_events` y `pulso_sdk_health`.

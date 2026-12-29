@@ -13,9 +13,10 @@ import { IncidentDetail } from "./services/IncidentDetail.tsx";
 import { Incidents } from "./services/Incidents.tsx";
 import { Maintenance } from "./services/Maintenance.tsx";
 import { MonitorTable, Results } from "./services/MonitorTable.tsx";
+import { TelemetryForm } from "./services/TelemetryForm.tsx";
 import { useRefresh } from "./services/refresh.ts";
 
-type Editing = { service: Service | null; monitor?: Monitor | null } | null;
+type Editing = { service: Service | null; monitor?: Monitor | null; telemetry?: true } | null;
 interface Target {
   path: string;
   name: string;
@@ -86,9 +87,10 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
     );
     if (done) setDeleting(null);
   };
-  /** Of a service, or of one of its monitors when `monitor` is given, null being a new one. */
-  const isEditing = (service: Service, monitors: boolean) =>
-    editing?.service?.id === service.id && (editing.monitor !== undefined) === monitors;
+  /** Of a service, of one of its monitors when `monitor` is given, null being a new one, or what links it to the app. */
+  const isEditing = (service: Service, what: "service" | "monitor" | "telemetry") =>
+    editing?.service?.id === service.id &&
+    (editing.telemetry ? "telemetry" : editing.monitor === undefined ? "service" : "monitor") === what;
 
   return (
     <div className="stack">
@@ -164,6 +166,13 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
                         </button>
                         <button
                           type="button"
+                          aria-label={tr(`Link ${service.name} to the app`, `Unir ${service.name} con la app`)}
+                          onClick={() => edit({ service, telemetry: true })}
+                        >
+                          {tr("Link to the app", "Unir con la app")}
+                        </button>
+                        <button
+                          type="button"
                           aria-label={tr(`Edit service ${service.name}`, `Editar el servicio ${service.name}`)}
                           onClick={() => edit({ service })}
                         >
@@ -186,8 +195,10 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
                     )
                   }
                 >
-                  {isEditing(service, false) && <ServiceForm base={base} service={service} onDone={saved} onCancel={cancel} />}
-                  {isEditing(service, true) && (
+                  {isEditing(service, "service") && (
+                    <ServiceForm base={base} service={service} onDone={saved} onCancel={cancel} />
+                  )}
+                  {isEditing(service, "monitor") && (
                     <MonitorForm
                       key={editing?.monitor?.id ?? "new"}
                       base={base}
@@ -197,6 +208,9 @@ const AllServices = ({ appId, base }: { appId: string; base: string }) => {
                       onDone={saved}
                       onCancel={cancel}
                     />
+                  )}
+                  {isEditing(service, "telemetry") && (
+                    <TelemetryForm base={base} service={service} onDone={saved} onCancel={cancel} />
                   )}
                   {service.monitors.length > 0 ? (
                     <MonitorTable

@@ -22,6 +22,8 @@ export const describeService = ({ action, details, target }: AuditEntry): string
       return tr(`Changed service ${name}`, `Cambió el servicio ${name}`);
     case "service.delete":
       return tr(`Deleted service ${name}`, `Borró el servicio ${name}`);
+    case "service.telemetry":
+      return tr(`Changed what links service ${name} to the app`, `Cambió lo que une el servicio ${name} con la app`);
     case "monitor.create":
       return tr(`Created monitor ${name}`, `Creó el monitor ${name}`);
     case "monitor.update":

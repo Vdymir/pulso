@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
+import { incidentImpactSchema, issueServiceIncidentsSchema } from "./incident-impact-schemas.ts";
 import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
 import { issueFixesSchema, issueFixSchema } from "./issue-fix-schemas.ts";
 import { issueFixReviewSchema, issueFixVerificationSchema } from "./issue-verification-schemas.ts";
@@ -23,6 +24,7 @@ import {
   serviceIncidentSchema,
   serviceIncidentsSchema,
 } from "./service-incident-schemas.ts";
+import { serviceTelemetryInputSchema, serviceTelemetrySchema } from "./service-telemetry-schemas.ts";
 import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
 import { planCheckSchema, trackingPlanSchema } from "./tracking-plan.ts";
 
@@ -93,6 +95,12 @@ export const contracts = {
   maintenanceWindow: maintenanceWindowSchema,
   maintenanceChange: maintenanceChangeSchema,
   maintenance: maintenanceSchema,
+  /** The body of the admin route PUT /api/apps/:appId/services/:id/telemetry, and what it and GET answer. */
+  serviceTelemetryChange: serviceTelemetryInputSchema,
+  serviceTelemetry: serviceTelemetrySchema,
+  /** What the admin routes GET …/service-incidents/:id/impact and GET …/issues/:issueId/service-incidents answer. */
+  incidentImpact: incidentImpactSchema,
+  issueServiceIncidents: issueServiceIncidentsSchema,
 };
 
 export const schemas = Object.fromEntries(

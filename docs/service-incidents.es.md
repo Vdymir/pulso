@@ -37,7 +37,7 @@ También guarda la última comprobación que fue bien, la primera y la última r
 
 **No puedes cerrarlo a mano.** Eso escondería una caída que continúa. Para que no haya recordatorios, reconócelo. Si ya nadie debe vigilar el monitor, ponlo en pausa.
 
-Un incidente dice lo que vio el servidor de Pulso, no si tus usuarios lo notaron. Por eso nunca se convierte en una [incidencia externa](release-recommendations.es.md), la que anota una persona y que frena los veredictos sobre versiones y correcciones. Si una caída explica los errores de una versión, anota una.
+Un incidente dice lo que vio el servidor de Pulso, no si tus usuarios lo notaron. Por eso nunca se convierte en una [incidencia externa](release-recommendations.es.md), la que anota una persona y que frena los veredictos sobre versiones y correcciones. Si una caída explica los errores de una versión, anota una. Su página también muestra [qué pasó en la app mientras tanto](incident-impact.es.md), y cuánto dice eso.
 
 ## Ocúpate de él
 
@@ -99,15 +99,16 @@ Una regla avisa 14, 7, 3 y 1 días antes de que caduque un certificado, cuando c
 
 ## Con la API y agentes de IA
 
-| Ruta, bajo `/api/apps/:appId`                           | Permiso  | Qué hace                                                                           |
-| ------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `GET /service-incidents`                                | `read`   | Primero los abiertos. `state`, `monitor`, `limit` (1–50) y `before` son opcionales |
-| `GET /service-incidents/:id`                            | `read`   | Uno, con su cronología, su mantenimiento y sus avisos                              |
-| `PUT` o `DELETE /service-incidents/:id/acknowledgement` | `write`  | Lo reconoce, o quita el reconocimiento                                             |
-| `POST /service-incidents/:id/notes`                     | `write`  | `{ "text": "…" }`                                                                  |
-| `DELETE /service-incidents/:id/notes/:noteId`           | `write`  | Borra una nota                                                                     |
-| `GET /maintenance`                                      | `read`   | Los que están en curso, los planificados y los últimos 50 terminados               |
-| `POST /maintenance`, `PUT` o `DELETE /maintenance/:id`  | `manage` | Crea, cambia, o termina y cancela uno                                              |
+| Ruta, bajo `/api/apps/:appId`                           | Permiso  | Qué hace                                                                                         |
+| ------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `GET /service-incidents`                                | `read`   | Primero los abiertos. `state`, `monitor`, `limit` (1–50), `before`, `from` y `to` son opcionales |
+| `GET /service-incidents/:id`                            | `read`   | Uno, con su cronología, su mantenimiento y sus avisos                                            |
+| `GET /service-incidents/:id/impact`                     | `read`   | [Qué pasó en la app mientras tanto](incident-impact.es.md)                                       |
+| `PUT` o `DELETE /service-incidents/:id/acknowledgement` | `write`  | Lo reconoce, o quita el reconocimiento                                                           |
+| `POST /service-incidents/:id/notes`                     | `write`  | `{ "text": "…" }`                                                                                |
+| `DELETE /service-incidents/:id/notes/:noteId`           | `write`  | Borra una nota                                                                                   |
+| `GET /maintenance`                                      | `read`   | Los que están en curso, los planificados y los últimos 50 terminados                             |
+| `POST /maintenance`, `PUT` o `DELETE /maintenance/:id`  | `manage` | Crea, cambia, o termina y cancela uno                                                            |
 
 Esto empieza ahora una hora de mantenimiento, por ejemplo antes de un despliegue:
 
@@ -117,7 +118,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
   "https://pulso.example.invalid/api/apps/$APP_ID/maintenance"
 ```
 
-Los agentes pueden leerlo todo con las [herramientas MCP](mcp-tools.es.md) `pulso_list_service_incidents`, `pulso_service_incident` y `pulso_list_maintenance`. No pueden reconocer, escribir notas ni planificar mantenimientos: lo primero dice que se ocupa una persona, y lo último silencia mensajes.
+Los agentes pueden leerlo todo con las [herramientas MCP](mcp-service-tools.es.md) `pulso_list_service_incidents`, `pulso_service_incident` y `pulso_list_maintenance`. No pueden reconocer, escribir notas ni planificar mantenimientos: lo primero dice que se ocupa una persona, y lo último silencia mensajes.
 
 ## Cuánto se guarda
 

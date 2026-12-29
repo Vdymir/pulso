@@ -11,6 +11,7 @@ import { debugFileRoutes } from "./routes/debug-files.ts";
 import { experimentRoutes } from "./routes/experiments.ts";
 import { feedbackRoutes } from "./routes/feedback.ts";
 import { flagRoutes } from "./routes/flags.ts";
+import { incidentImpactRoutes } from "./routes/incident-impact.ts";
 import { issueDiagnosticRoutes } from "./routes/issue-diagnostic.ts";
 import { issueFixRoutes } from "./routes/issue-fix.ts";
 import { issueVerificationRoutes } from "./routes/issue-verification.ts";
@@ -58,6 +59,7 @@ const routeGroups = [
   releaseRecommendationRoutes,
   monitorRoutes,
   serviceIncidentRoutes,
+  incidentImpactRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {

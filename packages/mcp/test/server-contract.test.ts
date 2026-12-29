@@ -188,6 +188,16 @@ describe("MCP data tools against the server", () => {
     const incident = await run("pulso_service_incident", { incidentId: "inc-0" });
     expect(incident).toMatchObject({ incident: { reasons: { status: 5 } }, notices: [] });
     expect(incident.timeline).toHaveLength(20);
+    expect((await run("pulso_list_service_incidents", { from: at + 1, to: at + 2 })).incidents).toHaveLength(1);
+    const impact = await run("pulso_incident_impact", { incidentId: "inc-1" });
+    expect(impact).toMatchObject({
+      incident: { id: "inc-1" },
+      join: { source: "monitors" },
+      evidence: { level: "not_measured" },
+    });
+    expect(impact.days.used + Object.values<number>(impact.days.leftOut).reduce((sum, n) => sum + n, 0)).toBe(28);
+    const { id: issueId } = (await run("pulso_list_issues"))[0];
+    expect(await run("pulso_issue_service_incidents", { issueId })).toMatchObject({ days: 30, incidents: expect.any(Array) });
     const maintenance = await run("pulso_list_maintenance");
     expect([maintenance.total, maintenance.windows.length]).toEqual([60, 40]);
     const [busy] = (await run("pulso_list_services")).services[0].monitors.filter((m: any) => m.id === monitorId);

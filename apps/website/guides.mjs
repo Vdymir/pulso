@@ -157,6 +157,14 @@ const sources = {
       "Cuándo empieza y termina para Pulso una caída de tu backend, quién se ocupa y cuándo te avisa o se queda en silencio.",
     ],
   },
+  "incident-impact": {
+    files: ["docs/incident-impact.md", "docs/incident-impact.es.md"],
+    titles: ["What happened in your app while a service was down", "Qué pasó en tu app mientras un servicio estaba caído"],
+    descriptions: [
+      "Compare requests, errors and conversion during an outage of your backend with the days before, and see how strong the evidence is.",
+      "Compara peticiones, errores y conversión durante una caída de tu backend con los días anteriores, y mira qué fuerza tienen los indicios.",
+    ],
+  },
   "service-monitors": {
     files: ["docs/service-monitors.md", "docs/service-monitors.es.md"],
     titles: ["Monitor the backend of your app over HTTP", "Monitoriza por HTTP el backend de tu app"],
@@ -179,6 +187,14 @@ const sources = {
     descriptions: [
       "Every tool of the Pulso MCP server: ask an AI agent about errors, releases, performance, usage, revenue and feedback.",
       "Todas las herramientas del servidor MCP de Pulso: pregunta a un agente por errores, versiones, rendimiento, uso, ingresos y comentarios.",
+    ],
+  },
+  "mcp-service-tools": {
+    files: ["docs/mcp-service-tools.md", "docs/mcp-service-tools.es.md"],
+    titles: ["MCP tools for backend services", "Herramientas MCP para servicios de backend"],
+    descriptions: [
+      "Ask an AI agent what is down in your backend, since when, and what happened in the app during an outage.",
+      "Pregunta a un agente de IA qué está caído en tu backend, desde cuándo y qué pasó en la app durante una caída.",
     ],
   },
   skill: {

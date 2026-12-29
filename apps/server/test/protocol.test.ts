@@ -38,6 +38,10 @@ for (const name of [
   "maintenanceWindow",
   "maintenanceChange",
   "maintenance",
+  "serviceTelemetryChange",
+  "serviceTelemetry",
+  "incidentImpact",
+  "issueServiceIncidents",
 ] as const) {
   it("checks shared " + name + " examples", async () => {
     expect(contracts[name].safeParse(await fixture("valid", name)).success).toBe(true);

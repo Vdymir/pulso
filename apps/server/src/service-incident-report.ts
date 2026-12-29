@@ -36,7 +36,14 @@ export const downMsOf = (i: WatchedIncident, at: number) => {
 };
 
 type EventRow = { id: number; at: number; kind: TimelineEntry["kind"]; actor: string | null; details: string | null };
-export type Asked = { state: "open" | "ended" | "all"; monitorId: string | null; limit: number; before: string | null };
+export type Asked = {
+  state: "open" | "ended" | "all";
+  monitorId: string | null;
+  limit: number;
+  before: string | null;
+  from: number | null;
+  to: number | null;
+};
 
 export const createServiceIncidentReport = (
   db: DB,
@@ -49,7 +56,8 @@ export const createServiceIncidentReport = (
     open: db.prepare(`SELECT ${WATCHED} ${from} AND i.ended_at IS NULL ORDER BY i.started_at DESC, i.id DESC`),
     ended: db.prepare(
       `SELECT ${WATCHED} ${from} AND i.ended_at IS NOT NULL AND (?2 IS NULL OR i.monitor_id = ?2)
-         AND (?3 IS NULL OR (i.started_at, i.id) < (?3, ?4)) ORDER BY i.started_at DESC, i.id DESC LIMIT ?5`,
+         AND (?3 IS NULL OR (i.started_at, i.id) < (?3, ?4))
+         AND (?6 IS NULL OR i.ended_at > ?6) AND (?7 IS NULL OR i.started_at < ?7) ORDER BY i.started_at DESC, i.id DESC LIMIT ?5`,
     ),
     events: db.prepare("SELECT * FROM service_incident_events WHERE incident_id = ? ORDER BY at, id"),
     notices: db.prepare("SELECT * FROM service_incident_notices WHERE incident_id = ? ORDER BY rule_id, destination"),
@@ -91,7 +99,10 @@ export const createServiceIncidentReport = (
     const open =
       asked.state === "ended" || asked.before !== null
         ? []
-        : every.filter((i) => asked.monitorId === null || i.monitor_id === asked.monitorId);
+        : every.filter(
+            (i) =>
+              (asked.monitorId === null || i.monitor_id === asked.monitorId) && (asked.to === null || i.started_at < asked.to),
+          );
     const [, startedAt, id] = /^(\d{1,16})\.(.+)$/.exec(asked.before ?? "") ?? [];
     const ended =
       asked.state === "open"
@@ -102,6 +113,8 @@ export const createServiceIncidentReport = (
             startedAt === undefined ? null : Number(startedAt),
             id ?? null,
             asked.limit + 1,
+            asked.from,
+            asked.to,
           ) as WatchedIncident[]);
     const page = ended.slice(0, asked.limit);
     const last = page.at(-1);

@@ -43,7 +43,7 @@ export function select(paths, full = false) {
     // Another one checks that the activity log has a sentence for every action the server records.
     if (/^apps\/server\/src\/[^/]+\.ts$/.test(path)) jobs.add("dashboard");
     if (
-      /^(docs\/(sdk|integrations|mcp|mcp-tools|alerts|digests|privacy|stored-data|audit-log|security-center)|skills\/README|SECURITY)(\.es)?\.md$/.test(
+      /^(docs\/(sdk|integrations|mcp|mcp-tools|mcp-service-tools|alerts|digests|privacy|stored-data|audit-log|security-center)|skills\/README|SECURITY)(\.es)?\.md$/.test(
         path,
       )
     )

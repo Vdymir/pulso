@@ -1,0 +1,16 @@
+{
+  "days": 30,
+  "occurrences": 24,
+  "incidents": [
+    {
+      "id": "inc_1",
+      "service": "checkout-api",
+      "monitor": "health",
+      "environment": "production",
+      "startedAt": 1798501500000,
+      "endedAt": 1798503300000,
+      "occurrences": 24
+    }
+  ],
+  "timeShare": 1.5
+}

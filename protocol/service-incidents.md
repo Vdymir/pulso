@@ -2,7 +2,7 @@
 
 What Pulso writes down when a [monitor](monitors.md) is down, the maintenance of services, and the notices about both. SDKs never call these routes, and nothing here changes what they send. See the [guide](../docs/service-incidents.md) and the schemas: the answers [serviceIncidents](schemas/serviceIncidents.json), [serviceIncident](schemas/serviceIncident.json) and [maintenance](schemas/maintenance.json), and the requests [serviceIncidentNote](schemas/serviceIncidentNote.json), [maintenanceWindow](schemas/maintenanceWindow.json) and [maintenanceChange](schemas/maintenanceChange.json).
 
-A **service incident** is not an [external incident](release-recommendation.md). People write down external incidents, and they hold back the verdicts about releases and fixes. Pulso writes down service incidents by itself, from one place, which does not prove that users were affected. So it never creates or changes an external one, and a service incident changes no verdict.
+A **service incident** is not an [external incident](release-recommendation.md). People write down external incidents, and they hold back the verdicts about releases and fixes. Pulso writes down service incidents by itself, from one place, which does not prove that users were affected. So it never creates or changes an external one, and a service incident changes no verdict. [incident-impact.md](incident-impact.md) says what happened in the apps meanwhile.
 
 ## Routes
 
@@ -20,7 +20,7 @@ All are under `/api/apps/:appId`. Times are epoch milliseconds.
 | `PUT /maintenance/:id`                                   | `manage` | 200 with the window. 409 if it ended or `revision` is another one |
 | `DELETE /maintenance/:id`                                | `manage` | 200 with the window that ended now, or 204 if it did not begin    |
 
-`GET /service-incidents` takes `state` (`open`, `ended` or `all`, the default), `monitor`, `limit` (1 to 50, 20 by default) for the ones that ended, and `before`, the `next` of the previous answer. All the open ones come first, in the first page only. `open` counts the ones of the whole app.
+`GET /service-incidents` takes `state` (`open`, `ended` or `all`, the default), `monitor`, `limit` (1 to 50, 20 by default) for the ones that ended, `before`, the `next` of the previous answer, and `from` and `to`, to get only the ones that lasted at some moment of that time. All the open ones come first, in the first page only. `open` counts the ones of the whole app.
 
 A field that is not valid is a 400, and an ID that does not exist or is of another app is a 404. The audit log keeps `service_incident.acknowledge`, `service_incident.unacknowledge`, `service_incident.note`, `service_incident.note_delete`, `maintenance.create`, `maintenance.update` and `maintenance.end`, never the text of a note. An acknowledgement that changes nothing is not kept.
 

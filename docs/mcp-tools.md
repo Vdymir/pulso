@@ -81,9 +81,11 @@ With `appId`, `issueId` and `occurrenceId?`, without personal data and with fact
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`. `pulso_fix_verification` (the same, with `fixId`) says [whether one worked](issue-verification.md), from `/fixes/:fixId/verification`.
 
-`pulso_list_services` (`appId`, `environment?`) gives the state of the [backend services](service-monitors.md), from `GET /services`, and `pulso_monitor_details` (`appId`, `monitorId`) one monitor with its last results, from `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`) gives its [availability and latency](service-history.md), from `GET /monitors/:id/history`. `pulso_list_service_incidents` (`appId`, `state?`, `monitorId?`, `limit?`, `before?`), `pulso_service_incident` (`appId`, `incidentId`) and `pulso_list_maintenance` (`appId`) read [their incidents and maintenance](service-incidents.md), from the routes of the same name.
-
 Prefer the issue tools to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
+
+### Backend services
+
+Eight tools read the state of your backend, its incidents and what happened in the app meanwhile. See [MCP tools for backend services](mcp-service-tools.md).
 
 ### Surveys, experiments and attribution
 
@@ -131,6 +133,6 @@ Two more [link a fix to its issue](issue-fixes.md) with `PATCH /api/apps/:appId/
 
 ## Resources and typical session
 
-Resources: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan`, `pulso://docs/mcp` and `pulso://docs/mcp-tools`.
+Resources: `pulso://docs/platforms`, `pulso://docs/integrations`, `pulso://docs/sdk`, `pulso://docs/protocol`, `pulso://docs/tracking-plan`, `pulso://docs/mcp`, `pulso://docs/mcp-tools` and `pulso://docs/mcp-service-tools`.
 
 A typical agent session: call `pulso_integration_guide`, write the plan and run `pulso_validate_tracking_plan`, add the output of `pulso_generate_typed_events` to the app, call `pulso_send_test_event`, then confirm with `pulso_live_events` and `pulso_sdk_health`.

@@ -1,0 +1,47 @@
+{
+  "service": {
+    "id": "svc_1",
+    "name": "checkout-api",
+    "environment": "production"
+  },
+  "requests": [
+    {
+      "host": "api.example.invalid",
+      "path": null
+    },
+    {
+      "host": null,
+      "path": "/api/checkout"
+    }
+  ],
+  "flows": [
+    {
+      "from": {
+        "kind": "track",
+        "name": "checkout"
+      },
+      "to": {
+        "kind": "track",
+        "name": "paid"
+      },
+      "withinMinutes": 60
+    }
+  ],
+  "revision": 1,
+  "updatedAt": 1798676100000,
+  "used": {
+    "source": "similar_name",
+    "requests": []
+  },
+  "sharedWith": [],
+  "seen": [
+    {
+      "host": "api.example.invalid",
+      "requests": 300
+    },
+    {
+      "host": "cdn.example.invalid",
+      "requests": 300
+    }
+  ]
+}

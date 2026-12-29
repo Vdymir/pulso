@@ -9,6 +9,7 @@ import { createExperiments } from "./experiments.ts";
 import { createExplore } from "./explore.ts";
 import type { FlagDef } from "./flags.ts";
 import { sdkHealth } from "./health.ts";
+import { createIncidentImpact } from "./incident-impact.ts";
 import { createIngestLimits } from "./ingest-limits.ts";
 import { createIngest } from "./ingest.ts";
 import { createIssueDiagnostics } from "./issue-diagnostic.ts";
@@ -43,6 +44,7 @@ import { createRevenueCat } from "./revenuecat.ts";
 import { createServiceAlerts } from "./service-alerts.ts";
 import { createServiceIncidentReport } from "./service-incident-report.ts";
 import { createServiceIncidents } from "./service-incidents.ts";
+import { createServiceTelemetry } from "./service-telemetry.ts";
 import { createSurveys } from "./surveys.ts";
 import { createSystem } from "./system.ts";
 import { createTrackingPlan } from "./tracking-plan.ts";
@@ -148,6 +150,8 @@ export const createServices = (db: DB, config: Config) => {
     enabled: monitoring,
     now,
   });
+  const serviceTelemetry = createServiceTelemetry(db, now);
+  const incidentImpact = createIncidentImpact(db, { telemetry: serviceTelemetry, now });
   const serviceAlerts = createServiceAlerts(db, {
     alerts,
     incidents: serviceIncidents,
@@ -225,6 +229,8 @@ export const createServices = (db: DB, config: Config) => {
     maintenance,
     serviceIncidents,
     serviceIncidentReport,
+    serviceTelemetry,
+    incidentImpact,
     serviceAlerts,
     appByKey,
     appById,

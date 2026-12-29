@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.20.0
+
+Added the impact of a service incident on the apps ([incident-impact.md](incident-impact.md)): the read-only admin route `GET /api/apps/:appId/service-incidents/:id/impact` compares requests, errors, crashes and flows with the same hours of the days before, and says how strong the evidence is, what is against it and what is missing. `GET` and `PUT /api/apps/:appId/services/:id/telemetry` keep which requests go to a service, and `GET /api/apps/:appId/issues/:issueId/service-incidents` lists the incidents in which an issue happened. `GET /service-incidents` takes `from` and `to`. New schemas: `incidentImpact.json`, `serviceTelemetry.json`, `serviceTelemetryChange.json` and `issueServiceIncidents.json`. No SDK or wire change: the answer comes from the `http.request` spans, errors, sessions and events that clients already send.
+
 ## 1.19.0
 
 Added the incidents of monitored services and their maintenance ([service-incidents.md](service-incidents.md)): admin routes under `/api/apps/:appId/service-incidents` and `/api/apps/:appId/maintenance`. An incident goes from the first failure to the first success of a monitor, keeps apart the time that nobody looked, and takes an acknowledgement and notes. Alert rules have a new kind, `service`, with `environment`, `reminders` and `certificates`. Monitors also have `incident` and `maintenanceUntil`. External incidents do not change. New schemas: `serviceIncidents.json`, `serviceIncident.json`, `serviceIncidentNote.json`, `maintenance.json`, `maintenanceWindow.json` and `maintenanceChange.json`. No SDK or wire change: clients never call these routes.

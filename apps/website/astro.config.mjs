@@ -50,7 +50,7 @@ export default defineConfig({
         {
           label: "AI agents",
           translations: { es: "Agentes de IA" },
-          items: ["docs/reference/skill", "docs/reference/mcp", "docs/reference/mcp-tools"],
+          items: ["docs/reference/skill", "docs/reference/mcp", "docs/reference/mcp-tools", "docs/reference/mcp-service-tools"],
         },
         {
           label: "Operations",
@@ -61,6 +61,7 @@ export default defineConfig({
             "docs/reference/service-monitors",
             "docs/reference/service-history",
             "docs/reference/service-incidents",
+            "docs/reference/incident-impact",
             "docs/reference/alerts",
             "docs/reference/alert-destinations",
             "docs/reference/digests",

@@ -1,0 +1,109 @@
+{
+  "incident": {
+    "id": "inc_1",
+    "service": "checkout-api",
+    "monitor": "health",
+    "environment": "production",
+    "startedAt": 1798501500000,
+    "endedAt": 1798503300000
+  },
+  "computedAt": 1798676100000,
+  "settlesAt": 1798589700000,
+  "window": {
+    "outage": [
+      {
+        "from": 1798501500000,
+        "to": 1798503300000
+      }
+    ],
+    "before": {
+      "from": 1798499640000,
+      "to": 1798501440000
+    },
+    "after": {
+      "from": 1798503900000,
+      "to": 1798505700000
+    }
+  },
+  "days": [],
+  "join": {
+    "source": "configured",
+    "requests": [
+      {
+        "host": "api.example.invalid",
+        "path": null
+      },
+      {
+        "host": null,
+        "path": "/api/checkout"
+      }
+    ],
+    "sharedWith": []
+  },
+  "evidence": {
+    "level": "caused",
+    "supports": ["service_failures", "errors", "flow", "other_requests_steady"],
+    "against": [
+      {
+        "code": "release",
+        "blocks": true
+      }
+    ],
+    "limits": []
+  },
+  "activity": {
+    "state": "usual",
+    "people": 60,
+    "usual": {
+      "low": 60,
+      "median": 60,
+      "high": 60
+    }
+  },
+  "measures": [],
+  "latency": {
+    "outage": {
+      "requests": 30,
+      "p50": 144.5,
+      "p95": 157.55
+    },
+    "usual": {
+      "requests": 840,
+      "p50": 129.5,
+      "p95": 156.05
+    }
+  },
+  "issues": [
+    {
+      "id": "iss_1",
+      "type": "TypeError",
+      "message": "Cannot read property 'total' of undefined",
+      "isNew": true,
+      "people": 24,
+      "share": 0.4,
+      "usualShare": 0
+    }
+  ],
+  "segments": {
+    "measure": "service_failures",
+    "rows": [],
+    "omitted": 0
+  },
+  "traces": [
+    {
+      "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa241c",
+      "at": 1798502100000
+    }
+  ],
+  "releases": [
+    {
+      "kind": "deployment",
+      "name": "dep_42",
+      "platform": null,
+      "at": 1798500300000
+    }
+  ],
+  "externalIncidents": [],
+  "otherIncidents": [],
+  "purchases": null
+}
