@@ -24,7 +24,7 @@ The route has no CORS headers, and its preflight is a 405, so pages cannot use i
 | 413    | `google.rpc.Status`          | Over 8 MiB, or 16 MiB once decompressed                                                   | No                       |
 | 415    | `google.rpc.Status`          | Another format or compression                                                             | No                       |
 | 429    | `google.rpc.Status`          | Too many spans per minute                                                                 | Yes, after `Retry-After` |
-| 503    | `google.rpc.Status`          | Too many requests at once, or the database failed                                         | Yes, after `Retry-After` |
+| 503    | `google.rpc.Status`          | Too many requests at once, no space on the disk, or their file cannot be written          | Yes, after `Retry-After` |
 
 A `Status` has only `message`. An empty request is valid. The credential, the switch, the format and the limits are checked before the body is read, and the size while it is read and decompressed.
 
@@ -96,19 +96,21 @@ The server keeps every span that it takes. When the sampler that chose a span wr
 
 All are under `/api/apps/:appId`. Times are Unix milliseconds.
 
-| Route                                    | Permission | Answer                                                                                                                               |
-| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /backend-traces`                    | `read`     | [Up to 50 traces](schemas/backendTraces.json), by the span with which each one enters a service                                      |
-| `GET /backend-traces/:traceId`           | `read`     | [The first 1,000 spans](schemas/backendTrace.json) of a trace, or 404. [Joined with the app](distributed-traces.md) in another route |
-| `GET /backend-operations`                | `read`     | [The 100 most common operations](schemas/backendOperations.json), with their percentiles                                             |
-| `GET /backend-telemetry`                 | `read`     | [The state of the reception](schemas/backendTelemetry.json): last spans, reasons of 7 days, limits, space                            |
-| `GET /backend-credentials`               | `manage`   | [The credentials](schemas/backendCredentials.json), without their secrets                                                            |
-| `POST /backend-credentials`              | `manage`   | 201 with `credential` and `secret`, shown once. [Body](schemas/backendCredential.json). 409 with 20                                  |
-| `POST /backend-credentials/:id/rotation` | `manage`   | 200 with a new `secret`. [`overlapHours`](schemas/backendRotation.json), 0 to 168, is how long the old one works: 24 by default      |
-| `PATCH /backend-credentials/:id`         | `manage`   | 200 with `credential`. [Body](schemas/backendCredentialChange.json): `signals`, `logs` or both                                       |
-| `DELETE /backend-credentials/:id`        | `manage`   | 204. It stops at once, and its spans stay                                                                                            |
+| Route                                    | Permission | Answer                                                                                                                                                     |
+| ---------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /backend-traces`                    | `read`     | [Up to 50 traces](schemas/backendTraces.json), by the span with which each one enters a service                                                            |
+| `GET /backend-traces/:traceId`           | `read`     | [The first 1,000 spans](schemas/backendTrace.json) of a trace, or 404. [Joined with the app](distributed-traces.md) in another route                       |
+| `GET /backend-operations`                | `read`     | [The 100 most common operations](schemas/backendOperations.json), with their percentiles                                                                   |
+| `GET /backend-telemetry`                 | `read`     | [The state of the reception](schemas/backendTelemetry.json): last spans, reasons of 7 days, limits, space, and what is wrong with their file (`telemetry`) |
+| `GET /backend-credentials`               | `manage`   | [The credentials](schemas/backendCredentials.json), without their secrets                                                                                  |
+| `POST /backend-credentials`              | `manage`   | 201 with `credential` and `secret`, shown once. [Body](schemas/backendCredential.json). 409 with 20                                                        |
+| `POST /backend-credentials/:id/rotation` | `manage`   | 200 with a new `secret`. [`overlapHours`](schemas/backendRotation.json), 0 to 168, is how long the old one works: 24 by default                            |
+| `PATCH /backend-credentials/:id`         | `manage`   | 200 with `credential`. [Body](schemas/backendCredentialChange.json): `signals`, `logs` or both                                                             |
+| `DELETE /backend-credentials/:id`        | `manage`   | 204. It stops at once, and its spans stay                                                                                                                  |
 
 The first and the third take `environment`, `service`, `from` and `to`. The list also takes `operation`, `minMs`, `errors=1` and `sort` (`recent` or `slow`). Without `from` they cover 24 hours. Other parameters are a 400.
+
+Spans and logs are in a file apart from the rest. While the server cannot read it, the routes of traces, operations and logs answer 503 with `error`, `detail` for whoever runs the server, and `problem`: `no_folder`, `corrupt`, `locked`, `disk_full`, `moving`, `stopped` or `failed`. `GET /backend-telemetry` still answers 200, with the same word in `telemetry.problem`, and in `telemetry.moving` the rows that an upgrade still has to move.
 
 A trace enters a service with a span that has no parent, whose parent is in another process, or whose kind is server or consumer. Lists and percentiles only look at those, and at the newest 200,000: when there are more, `onlyFrom` says from when they count.
 

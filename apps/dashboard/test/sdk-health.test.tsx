@@ -56,3 +56,13 @@ it("shows one row per SDK with its figures", async () => {
   expect(within(rows[0]!).getByText("3")).toBeTruthy();
   expect(within(rows[1]!).getByText("Nothing")).toBeTruthy();
 });
+
+it("names what is over the limit of listed combinations, and does not ask to fix it", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json([sdk("others", { version: "—", platform: "—", language: "—", compatibility: "unknown" })]),
+  );
+  render(<HealthTab app={{ id: "app_1" } as AppRow} days={30} sub={[]} reloadApp={() => {}} />);
+  const row = (await screen.findByText("Other combinations")).closest("tr")!;
+  expect(within(row).getByText("Over the 200 that are listed for an app")).toBeTruthy();
+  expect(within(row).getByText("Nothing")).toBeTruthy();
+});

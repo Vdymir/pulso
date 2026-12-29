@@ -15,6 +15,7 @@ const ADMIN = "adm_test";
 const config = { adminToken: ADMIN, publicUrl: "https://pulso.example.com" };
 const dir = mkdtempSync(join(tmpdir(), "pulso-queries-"));
 const dbPath = join(dir, "demo.db");
+const telemetry = { path: join(dir, "demo-telemetry.db") };
 let db: DB;
 let pool: ReturnType<typeof createQueryPool>;
 let id: string;
@@ -33,7 +34,7 @@ const portfolio: HeavyRequest = {
 beforeAll(() => {
   db = openDb(dbPath);
   id = seedDemo(db, { scale: 0.05 }).find((r) => r.name === "FitTrack")!.appId!;
-  pool = createQueryPool({ dbPath, publicUrl: config.publicUrl });
+  pool = createQueryPool({ dbPath, telemetryPath: telemetry.path, publicUrl: config.publicUrl });
 }, 30_000);
 afterAll(() => {
   pool.close();
@@ -43,8 +44,8 @@ afterAll(() => {
 
 describe("query workers", () => {
   it("answer every heavy route exactly as the server does", async () => {
-    const here = createApp(db, config);
-    const there = createApp(db, { ...config, queries: pool });
+    const here = createApp(db, { ...config, telemetry });
+    const there = createApp(db, { ...config, telemetry, queries: pool });
     const user = encodeURIComponent(value("SELECT user_key FROM sessions WHERE app_id = ? AND user_key IS NOT NULL"));
     const session = value("SELECT id FROM sessions WHERE app_id = ? AND user_key IS NOT NULL");
     const app = `/api/apps/${id}`;

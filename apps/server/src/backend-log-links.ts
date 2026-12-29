@@ -1,7 +1,7 @@
 // What ties the logs of the backends to a person: the traces of their requests, and nothing else. Only the ids of the traces
-// come in, so that these tables can move to another database.
+// come in, because these tables are in the file of the telemetry.
 import { levelOf } from "./backend-log-levels.ts";
-import type { DB } from "./db.ts";
+import { type DB, tx } from "./db.ts";
 
 /** Half of a SHA-256. It says nothing about the id to whoever does not have it. */
 export const traceHash = (id: Uint8Array) => Bun.CryptoHasher.hash("sha256", id).subarray(0, 16);
@@ -25,15 +25,18 @@ type Row = Record<"logger" | "event" | "error_type" | "service" | "environment" 
   span_id: Uint8Array | null;
   text: string | null;
 };
+/** Traces in one transaction. */
+const UNLINKED = 20;
 const isTrace = (id: string) => /^[0-9a-f]{32}$/.test(id);
 
-export const createBackendLogLinks = (db: DB, now: () => number) => {
+export const createBackendLogLinks = (
+  db: DB,
+  // Whoever only reads needs neither.
+  { now = () => 0, mayCome = () => false }: { now?: () => number; mayCome?: (appId: string) => boolean } = {},
+) => {
   const MINE = "source_id IN (SELECT id FROM backend_log_sources WHERE app_id = ?)";
   const q = {
     any: db.prepare("SELECT 1 FROM backend_log_sources WHERE app_id = ? LIMIT 1"),
-    mayCome: db.prepare(
-      "SELECT 1 FROM backend_credentials WHERE app_id = ? AND EXISTS (SELECT 1 FROM json_each(signals) WHERE value = 'logs') LIMIT 1",
-    ),
     trace: db.prepare(
       `SELECT l.id, l.time_us, l.severity, l.span_id, l.text, g.text group_text, g.logger, g.event, g.error_type, s.service,
          s.environment
@@ -70,17 +73,22 @@ export const createBackendLogLinks = (db: DB, now: () => number) => {
 
   /**
    * Leaves the logs of the traces of an erased person without them, and without a message of their own: what stays is the
-   * text that similar logs share. Late ones of the same traces, for as long as logs are kept, come in the same way.
+   * text that similar logs share. Late ones of the same traces, for as long as logs are kept, come in the same way. It pauses after some.
    */
-  const unlink = (appId: string, traceIds: Iterable<string>) => {
-    if (!exists(appId) && !q.mayCome.get(appId)) return;
-    for (const id of new Set(traceIds)) {
-      if (!isTrace(id)) continue;
-      const bytes = Buffer.from(id, "hex");
-      for (const { source_id, size } of q.texts.all(bytes, appId) as { source_id: number; size: number | null }[])
-        q.shrink.run(size ?? 0, source_id);
-      q.unlink.run(bytes, appId);
-      q.remember.run(appId, traceHash(bytes), now());
+  const unlink = function* (appId: string, traceIds: Iterable<string>): Generator<void, void> {
+    if (!exists(appId) && !mayCome(appId)) return;
+    const waiting = [...new Set(traceIds)].filter(isTrace);
+    for (let from = 0; from < waiting.length; from += UNLINKED) {
+      tx(db, () => {
+        for (const id of waiting.slice(from, from + UNLINKED)) {
+          const bytes = Buffer.from(id, "hex");
+          for (const { source_id, size } of q.texts.all(bytes, appId) as { source_id: number; size: number | null }[])
+            q.shrink.run(size ?? 0, source_id);
+          q.unlink.run(bytes, appId);
+          q.remember.run(appId, traceHash(bytes), now());
+        }
+      });
+      yield;
     }
   };
 

@@ -141,7 +141,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped, report }: Router, { db
         const problem = yield* ota.saveAsset(a.id, hash.data, bytes);
         return problem ? refuse(problem) : json({ hash: hash.data, size: bytes.byteLength });
       }),
-    { limit: MAX_ASSET_BYTES, guard: "ota", finishes: true },
+    { limit: MAX_ASSET_BYTES, guard: "ota", finishes: true, stores: true },
   );
 
   add(
@@ -168,7 +168,7 @@ export const otaRoutes = ({ add, get, requireApp, scoped, report }: Router, { db
         return json({ updates }, 201);
       }),
     // Escaping can double the size of the manifests inside the JSON body.
-    { limit: 5_000_000, guard: "ota", audit: "ota.publish", finishes: true },
+    { limit: 5_000_000, guard: "ota", audit: "ota.publish", finishes: true, stores: true },
   );
 
   scoped("ota/active", (_c, a) => json({ updates: ota.active(a.id), rollouts: ota.partial(a.id) }), reading);

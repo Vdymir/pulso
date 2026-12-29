@@ -1,17 +1,22 @@
 import { gunzip } from "node:zlib";
-import { Data, Effect, Random, Semaphore } from "effect";
+import { Cause, Data, Effect, Random, Semaphore } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { BackendCredentials, Sender } from "../backend-credentials.ts";
+import type { Counts } from "../backend-intake.ts";
 import type { BackendLimits } from "../backend-limits.ts";
 import type { Refusal, Signal } from "../backend-signals.ts";
 import { BACKEND_LIMITS as LIMITS } from "../backend-trace-schemas.ts";
-import { Malformed } from "../otlp-common.ts";
+import type { Disk } from "../disk.ts";
 import { encodeExportResponse, encodeStatus } from "../otlp-wire.ts";
+import type { TelemetryResult } from "../telemetry-engine.ts";
+import type { TelemetryWriter } from "../telemetry-writer.ts";
 import type { Ctx, Response } from "./http.ts";
 import type { Router } from "./router.ts";
 
 const PROTOBUF = "application/x-protobuf";
 const MIB = 1_048_576;
+/** How long a client waits when the disk has no room or the file cannot be written. Not all come back at once. */
+const PAUSE_SECONDS = [30, 90] as const;
 /** What a request counts for each of these bytes, because reading many bytes costs even when there are few records. */
 const BYTES_PER_RECORD = 2_000;
 
@@ -48,18 +53,8 @@ const inflate = (bytes: Uint8Array) =>
     });
   });
 
-/** Runs work that pauses, and lets the server answer others at each pause. */
-const inTurns = <T>(steps: Generator<void, T>) =>
-  Effect.gen(function* () {
-    for (;;) {
-      const step = steps.next();
-      if (step.done) return step.value;
-      yield* Effect.yieldNow;
-    }
-  });
-
 /** What tells one signal from another. Everything else is the same for all. */
-export interface Receiver<Request> {
+export interface Receiver {
   readonly signal: Signal;
   readonly path: `/v1/${Signal}`;
   /** What each record is called, and the message of opentelemetry-proto that has them. */
@@ -70,10 +65,8 @@ export interface Receiver<Request> {
   readonly variable: string;
   readonly tooMany: string;
   readonly limits: BackendLimits;
-  readonly read: (body: Uint8Array) => Generator<void, Request>;
-  readonly count: (request: Request) => number;
-  /** Null when the credential was revoked, or may no longer write this, meanwhile. */
-  readonly store: (sender: Sender, request: Request) => Generator<void, { readonly rejected: Record<string, number> } | null>;
+  /** Writes down what came of a request, in the main database. */
+  readonly stored: (sender: Sender, came: NonNullable<TelemetryResult["stored"]>) => void;
   readonly refuse: (sender: Sender, reason: Refusal) => void;
   /** Why some were not stored, for whoever reads the log of the sender. It has no text that came in the request. */
   readonly why: (sender: Sender) => Record<string, string>;
@@ -83,20 +76,52 @@ export interface Receiver<Request> {
  * Takes one signal of OTLP/HTTP from backends. Each one has its own turn, places, limits and space, so a noisy one never
  * leaves another waiting.
  */
-export const receiveOtlp = <Request>(
+export const receiveOtlp = (
   { add, post }: Router,
-  { credentials, receiver }: { credentials: BackendCredentials; receiver: Receiver<Request> },
+  {
+    credentials,
+    writer,
+    disk,
+    redacted,
+    noteUse,
+    receiver,
+  }: {
+    credentials: BackendCredentials;
+    writer: TelemetryWriter;
+    disk: Disk;
+    /** Extra names that the app chose to redact. */
+    redacted: (appId: string) => readonly string[];
+    /** Something is about to be in the file of the telemetry. */
+    noteUse: () => void;
+    receiver: Receiver;
+  },
 ) => {
   const { signal, path, records, limits } = receiver;
-  // One at a time: there is one connection that writes, and only one decompressed body in memory.
+  // One at a time, so there is only one decompressed body in memory.
   const turn = Semaphore.makeUnsafe(1);
 
   /** What the log of the sender shows. */
-  const explain = (rejected: Record<string, number>, sender: Sender) => {
+  const explain = (rejected: Counts<string>, sender: Sender) => {
     const why = receiver.why(sender);
     const parts = Object.entries(rejected).map(([reason, n]) => `${n} (${reason}): ${why[reason]}`);
     return parts.length > 0 ? `${records[0]!.toUpperCase()}${records.slice(1)} not stored: ${parts.join("; ")}` : null;
   };
+
+  /** 503 makes the client keep them and send them again. */
+  const later = (reason: "disk_full" | "unavailable") =>
+    Random.nextIntBetween(...PAUSE_SECONDS).pipe(
+      Effect.flatMap((retryAfter) =>
+        Effect.fail(
+          new Refused({
+            status: 503,
+            reason,
+            message:
+              reason === "disk_full" ? `The disk of Pulso has no room for ${records}` : `Pulso cannot store ${records} now`,
+            retryAfter,
+          }),
+        ),
+      ),
+    );
 
   const receive = (c: Ctx, sender: Sender) =>
     Effect.gen(function* () {
@@ -114,6 +139,8 @@ export const receiveOtlp = <Request>(
           reason: "unsupported",
           message: "Pulso takes only gzip, or no compression",
         });
+      const stage = disk.stage();
+      if (stage === "full" || stage === "telemetry_off") return yield* later("disk_full");
       const wait = limits.retryAfter(sender.app_id, sender.id);
       if (wait !== null)
         return yield* new Refused({ status: 429, reason: "rate_limited", message: receiver.tooMany, retryAfter: wait });
@@ -136,24 +163,39 @@ export const receiveOtlp = <Request>(
           Effect.gen(function* () {
             const body = encoding === "gzip" && sent.byteLength > 0 ? yield* inflate(sent) : sent;
             const cost = Math.ceil(body.byteLength / BYTES_PER_RECORD);
-            const request = yield* inTurns(receiver.read(body)).pipe(
-              Effect.catchDefect((defect) => {
-                limits.charge(sender.app_id, sender.id, cost);
-                return defect instanceof Malformed
-                  ? Effect.fail(
-                      new Refused({
-                        status: 400,
-                        reason: "malformed",
-                        message: `Not a valid ${receiver.message}: ${defect.message}`,
-                      }),
-                    )
-                  : Effect.die(defect);
-              }),
-            );
-            limits.charge(sender.app_id, sender.id, Math.max(receiver.count(request), cost));
-            const stored = yield* inTurns(receiver.store(sender, request));
-            if (stored === null) return failure(401, "The credential was revoked");
-            const rejected = Object.values(stored.rejected).reduce((sum, n) => sum + n, 0);
+            // Before, so that a stop leaves it written. A file that cannot be opened gets nothing yet.
+            if (writer.state().problem === null) noteUse();
+            const result = yield* writer
+              .run({
+                kind: "store",
+                signal,
+                sender,
+                body,
+                redacted: redacted(sender.app_id),
+                errorsOnly: stage === "errors_only",
+              })
+              .pipe(
+                Effect.catchTag("TelemetryUnavailable", ({ problem, cause }) => {
+                  limits.charge(sender.app_id, sender.id, cost);
+                  if (problem === "disk_full") disk.failedNow("telemetry");
+                  return Effect.logWarning(
+                    `Backend ${records} have to wait: ${problem}`,
+                    ...(cause === undefined ? [] : [cause]),
+                  ).pipe(Effect.andThen(later(problem === "disk_full" ? "disk_full" : "unavailable")));
+                }),
+              );
+            limits.charge(sender.app_id, sender.id, Math.max(result.records ?? 0, cost));
+            if (result.malformed !== undefined)
+              return yield* new Refused({
+                status: 400,
+                reason: "malformed",
+                message: `Not a valid ${receiver.message}: ${result.malformed}`,
+              });
+            const { stored } = result;
+            if (!stored) return failure(401, "The credential was revoked");
+            noteUse();
+            receiver.stored(sender, stored);
+            const rejected = Object.values(stored.rejected).reduce<number>((sum, n = 0) => sum + n, 0);
             return answer(encodeExportResponse(rejected, explain(stored.rejected, sender)), 200);
           }),
         );
@@ -169,14 +211,15 @@ export const receiveOtlp = <Request>(
         BodyLost: () => new Refused({ status: 400, reason: "malformed", message: "The body did not arrive whole" }),
       }),
       Effect.catchTag("Refused", ({ status, message, reason, retryAfter }) =>
-        Effect.sync(() => {
-          receiver.refuse(sender, reason);
-          return failure(status, message, retryAfter);
-        }),
+        // Without room in the main database there is nowhere to count it.
+        Effect.ignoreCause(Effect.sync(() => receiver.refuse(sender, reason))).pipe(
+          Effect.as(failure(status, message, retryAfter)),
+        ),
       ),
       // The database is busy or its disk is full. What was stored stays, and does not count twice when it comes again.
       Effect.catchCause((cause) =>
         Effect.logError(`Backend ${records} were not stored`, cause).pipe(
+          Effect.andThen(Effect.sync(() => disk.failed(Cause.squash(cause)))),
           Effect.andThen(Effect.ignoreCause(Effect.sync(() => receiver.refuse(sender, "failed")))),
           Effect.as(failure(503, `Pulso could not store the ${records}`, LIMITS.bodyMs / 1_000)),
         ),

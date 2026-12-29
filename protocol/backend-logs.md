@@ -14,14 +14,15 @@ The [service and the environment](backend-traces.md#which-service-they-belong-to
 
 These are the reasons in `partial_success` and in `rejected`. The rest of the request is stored.
 
-| Reason                               | When                                                                                            |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `too_old`                            | It is from before the days that the server keeps                                                |
-| `no_service`, `invalid_service`      | Without `service.name`, or with one that is not valid                                           |
-| `other_service`, `other_environment` | Not the one of the credential                                                                   |
-| `too_many_services`                  | The app already has 50 with logs                                                                |
-| `too_many_logs`                      | The ones after the first 20,000 of a request                                                    |
-| `storage_full`                       | The space for logs is full, or over 90% for a log under `error`. It is not a 503, as with spans |
+| Reason                               | When                                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `too_old`                            | It is from before the days that the server keeps                                                               |
+| `no_service`, `invalid_service`      | Without `service.name`, or with one that is not valid                                                          |
+| `other_service`, `other_environment` | Not the one of the credential                                                                                  |
+| `too_many_services`                  | The app already has 50 with logs                                                                               |
+| `too_many_logs`                      | The ones after the first 20,000 of a request                                                                   |
+| `storage_full`                       | The space for logs is full, or over 90% for a log under `error`. It is not a 503, as with spans                |
+| `disk_full`                          | The log is under `error` and the disk of the server has little room. With less room still, everything is a 503 |
 
 A log under the `minLevel` of its credential is no problem of the sender, so it is not in `partial_success`. It counts in `filtered`, by its level.
 

@@ -90,7 +90,7 @@ La imagen ya incluye el panel comprimido con Brotli y gzip, y define sus cabecer
 
 Con `GET /health?background=1`, el 200 dice además si Pulso sigue con sus alertas y monitores: `"background"` es `ok` o `stalled`. Para enterarte de que este servidor se cae, ejecuta una [sonda externa](/es/docs/reference/external-probes/) en otra máquina.
 
-Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de la base y de su WAL, el espacio reutilizable dentro de ella, el espacio libre de su volumen y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Avisa cuando queda libre menos del 20 % del volumen o el WAL supera 1 GiB, y marca un riesgo por debajo del 5 % o cuando el WAL ya no cabe en el espacio libre. Los scripts llaman a `GET /api/system` con `ADMIN_TOKEN`.
+Los administradores abren **Seguridad** y después **Sistema** para ver las versiones de Pulso y Bun, el tamaño de sus archivos, cuánto crecen, el espacio que queda y los eventos que cada app ha recibido en las últimas 24 horas y 7 días. Consulta [Dónde guarda Pulso los datos](/es/docs/reference/storage/), también para saber qué se detiene antes si se llena el disco.
 
 ## Apps grandes
 
@@ -124,7 +124,7 @@ Los administradores abren **Seguridad**, junto a **Acceso**, para ver recomendac
 
 ## Copias de seguridad
 
-Pulso lo guarda todo en un único archivo SQLite, `/data/pulso.db`, dentro del volumen `pulso-data`, salvo los archivos de las [actualizaciones OTA de Expo](/es/docs/reference/ota/), que están en `/data/ota`. No copies ese archivo a mano con Pulso en marcha: los datos recientes esperan en `pulso.db-wal`, así que la copia puede quedar incompleta o dañada. Pulso hace sus propias copias, que son coherentes aunque esté recibiendo eventos.
+Pulso lo guarda todo en un único archivo SQLite, `/data/pulso.db`, dentro del volumen `pulso-data`, salvo los archivos de las [actualizaciones OTA de Expo](/es/docs/reference/ota/), que están en `/data/ota`, y las trazas y los registros de backends, en `/data/pulso-telemetry.db`. **Las copias no los incluyen** salvo que [lo pidas](/es/docs/reference/storage/#copias-de-seguridad). No copies ese archivo a mano con Pulso en marcha: los datos recientes esperan en `pulso.db-wal`, así que la copia puede quedar incompleta o dañada. Pulso hace sus propias copias, que son coherentes aunque esté recibiendo eventos.
 
 ### Programa las copias
 
@@ -176,7 +176,7 @@ La base sustituida se queda junto a la nueva como `pulso.db.before-restore-…`.
 
 Restaurar es volver atrás en todo: los miembros y tokens de API que quitaste después de la copia vuelven a funcionar, y los datos de usuarios que borraste reaparecen. Revisa **Acceso** y repite los borrados.
 
-Ensaya una restauración en otra máquina de vez en cuando, y usa `verify ARCHIVO` para comprobar una copia, con sus archivos OTA, sin restaurarla. Sin Docker, ejecuta los mismos comandos con `bun run --filter @vdymirlabs/pulso-server backup create`, con los mismos `DATABASE_PATH` y `PULSO_OTA_DIR` que el servidor.
+Ensaya una restauración en otra máquina de vez en cuando, y usa `verify ARCHIVO` para comprobar una copia, con sus archivos OTA, sin restaurarla. Sin Docker, ejecuta los mismos comandos con `bun run --filter @vdymirlabs/pulso-server backup create`, con los mismos `DATABASE_PATH`, `PULSO_TELEMETRY_PATH` y `PULSO_OTA_DIR` que el servidor.
 
 Conserva el volumen al reemplazar el contenedor.
 

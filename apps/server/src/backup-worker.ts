@@ -4,10 +4,10 @@ import { createBackup, pruneBackups, type WorkerJob, type WorkerResult } from ".
 declare const self: Worker;
 
 self.onmessage = (event: MessageEvent<WorkerJob>) => {
-  const { dbPath, otaDir, dir, keep, at } = event.data;
+  const { dbPath, otaDir, dir, keep, at, telemetry } = event.data;
   let result: WorkerResult;
   try {
-    const file = createBackup(dbPath, dir, at, otaDir);
+    const file = createBackup(dbPath, dir, at, otaDir, telemetry);
     result = { ok: true, file, removed: pruneBackups(dir, keep, at) };
   } catch (error) {
     result = { ok: false, message: error instanceof Error ? error.message : String(error) };

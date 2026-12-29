@@ -155,16 +155,16 @@ El consentimiento que dan las personas en tu app no dice nada de lo que tu backe
 
 Quien administra el servidor puede cambiar estos:
 
-| Variable                       | Por defecto | Para qué                                                                            |
-| ------------------------------ | ----------- | ----------------------------------------------------------------------------------- |
-| `PULSO_LOGS`                   | `on`        | `off` no recibe registros, sea cual sea la credencial                               |
-| `PULSO_LOG_RECORDS_PER_MINUTE` | `300000`    | Registros por minuto de todo el servidor, de 1.000 a 10.000.000                     |
-| `PULSO_LOG_DAYS`               | `3`         | Días que se conservan los registros, de 1 a 90                                      |
-| `PULSO_LOG_MAX_MB`             | `1024`      | Espacio que pueden ocupar en la base de datos, de 10 a 1.000.000. Es una estimación |
+| Variable                       | Por defecto | Para qué                                                        |
+| ------------------------------ | ----------- | --------------------------------------------------------------- |
+| `PULSO_LOGS`                   | `on`        | `off` no recibe registros, sea cual sea la credencial           |
+| `PULSO_LOG_RECORDS_PER_MINUTE` | `300000`    | Registros por minuto de todo el servidor, de 1.000 a 10.000.000 |
+| `PULSO_LOG_DAYS`               | `3`         | Días que se conservan los registros, de 1 a 90                  |
+| `PULSO_LOG_MAX_MB`             | `1024`      | Espacio que pueden ocupar, de 10 a 1.000.000. Es una estimación |
 
 Un registro ocupa unos 130 bytes, y unos 210 con su mensaje entero, así que en 1.024 MB caben unos 8 millones: 30 por segundo durante 3 días. A partir del 90 % del espacio solo se guardan errores, y cuando se llena no se guarda nada más hasta que caduquen los más antiguos. El panel lo dice. Mientras otra app pueda escribir también registros, cada una puede usar la mitad. Las trazas tienen su propio espacio, y ninguna quita el suyo a la otra.
 
-Los registros están en la misma base de datos que todo lo demás, y en sus [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad). Se borran con la app.
+Los registros están en [su propio archivo](storage.es.md), que las copias de seguridad no incluyen salvo que lo pidas. Se borran con la app. Cuando el disco está casi lleno, solo se guardan errores, y después nada, antes de rechazar los datos de las apps.
 
 Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acepte 8 MiB en `/v1/logs`. Consulta [Trazas y registros de backends](https://pulso.vdymirlabs.com/es/docs/deploy/#trazas-y-registros-de-backends) en la guía de despliegue.
 
@@ -178,22 +178,22 @@ Aun así puedes ver un registro repetido si un Collector agrupa los registros de
 
 Mira primero **Recepción de registros**. Si no dice nada, las peticiones no llegan a Pulso con una credencial válida. En Node.js, `OTEL_LOG_LEVEL=info` muestra lo que hace el exportador. El Collector escribe la respuesta de Pulso en su propio log.
 
-| Qué ves                                     | Solución                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 401                                         | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS` |
-| 403                                         | La credencial no puede escribir registros: elige **Cambiar**. O el servidor tiene `PULSO_LOGS=off`           |
-| 404 o una página web                        | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/logs`                                       |
-| 413                                         | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                          |
-| 415                                         | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                 |
-| 429                                         | Demasiados registros. Filtra los niveles más bajos en tu logger o en el Collector                            |
-| 503                                         | Demasiadas peticiones a la vez: baja `num_consumers`. Quien envía lo intenta otra vez por su cuenta          |
-| Se cuentan registros por debajo de su nivel | Es lo que elegiste. Guárdalos desde un nivel más bajo si los necesitas                                       |
-| Registros **sin nivel**                     | El logger no lo envía, así que cuentan como `info`. Defínelo en el logger, o guarda desde `info`             |
-| Registros de otro entorno o servicio        | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                |
-| Registros sin `service.name`                | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                             |
-| Un registro dice que no traía hora válida   | El logger no la envía, o su reloj va más de una hora adelantado. Pulso usa cuándo se recogió, o cuándo llegó |
-| Un registro no tiene traza                  | Se escribió fuera de una petición, o antes de cargar la instrumentación                                      |
-| Un registro no tiene texto                  | Elegiste no guardarlo, o su cuerpo es estructurado y no tiene `message` ni `msg`                             |
+| Qué ves                                     | Solución                                                                                                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 401                                         | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS`                                                                                                                                                             |
+| 403                                         | La credencial no puede escribir registros: elige **Cambiar**. O el servidor tiene `PULSO_LOGS=off`                                                                                                                                                                       |
+| 404 o una página web                        | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/logs`                                                                                                                                                                                                   |
+| 413                                         | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                                                                                                                                                                                      |
+| 415                                         | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                                                                                                                                                                             |
+| 429                                         | Demasiados registros. Filtra los niveles más bajos en tu logger o en el Collector                                                                                                                                                                                        |
+| 503                                         | La recepción dice cuál: demasiadas peticiones a la vez (baja `num_consumers`), un [disco lleno](storage.es.md#cuando-se-llena-el-disco) o un [archivo que no se puede usar](storage.es.md#si-no-se-puede-usar-el-archivo). Quien envía lo intenta otra vez por su cuenta |
+| Se cuentan registros por debajo de su nivel | Es lo que elegiste. Guárdalos desde un nivel más bajo si los necesitas                                                                                                                                                                                                   |
+| Registros **sin nivel**                     | El logger no lo envía, así que cuentan como `info`. Defínelo en el logger, o guarda desde `info`                                                                                                                                                                         |
+| Registros de otro entorno o servicio        | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                                                                                                                                                                            |
+| Registros sin `service.name`                | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                                                                                                                                                                                         |
+| Un registro dice que no traía hora válida   | El logger no la envía, o su reloj va más de una hora adelantado. Pulso usa cuándo se recogió, o cuándo llegó                                                                                                                                                             |
+| Un registro no tiene traza                  | Se escribió fuera de una petición, o antes de cargar la instrumentación                                                                                                                                                                                                  |
+| Un registro no tiene texto                  | Elegiste no guardarlo, o su cuerpo es estructurado y no tiene `message` ni `msg`                                                                                                                                                                                         |
 
 ## Lo que aún no hace
 

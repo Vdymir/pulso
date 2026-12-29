@@ -21,6 +21,8 @@ export const MIN_DROP = 0.005;
 /** One-sided 95 % critical value of the two-proportion z-test. */
 const Z_CRITICAL = 1.645;
 const MAX_RELEASES = 12;
+/** Platforms come from the apps, and anybody can invent one. The ones with the most sessions are shown. */
+export const MAX_PLATFORMS = 20;
 const UNKNOWN = "unknown";
 
 type Range = { from: number; to: number };
@@ -188,7 +190,9 @@ export const createReleaseHealth = (db: DB) => {
         buyers: { users: count(s?.buyers), affected: affectedBy.get(k)?.size ?? 0 },
         comparison: { baseline: null, verdict: "baseline", sessionsDelta: null, usersDelta: null },
       };
-      platforms.set(platform, [...(platforms.get(platform) ?? []), release]);
+      const others = platforms.get(platform);
+      if (others) others.push(release);
+      else platforms.set(platform, [release]);
     };
     for (const s of sessions) addRelease(String(s.platform), String(s.version), s);
     // A version may only show up through detached crash reports; keep it so those reports stay visible.
@@ -253,7 +257,8 @@ export const createReleaseHealth = (db: DB) => {
       buyers: {
         affected: new Set(affected.map((x) => String(x.user_key))).size,
       },
-      platforms: result,
+      platforms: result.slice(0, MAX_PLATFORMS),
+      ...(result.length > MAX_PLATFORMS ? { omittedPlatforms: result.length - MAX_PLATFORMS } : {}),
     };
   };
 };

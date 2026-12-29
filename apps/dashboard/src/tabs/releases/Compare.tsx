@@ -7,6 +7,7 @@ import { api, type AppInfo, type ComparisonOptions, type EventStat, type Release
 import { useApi, useStored } from "../../hooks.ts";
 import { tr } from "../../locale.ts";
 import { Loading, Section } from "../../section.tsx";
+import { omittedPlatformsText } from "./omitted.ts";
 import { CompareForm } from "./CompareForm.tsx";
 import { ComparisonResult } from "./ComparisonResult.tsx";
 import { type Choice, firstChoice, type Goals, NO_GOALS, problem, requestOf } from "./draft.ts";
@@ -87,6 +88,7 @@ export const Compare = ({ app, days }: { app: AppInfo; days: number }) => {
           "Esto muestra qué fue distinto entre las personas vistas con cada versión, no qué lo causó. Quienes actualizan pronto no son como los demás.",
         )}
       </p>
+      {!!options.data.omittedPlatforms && <p className="sub">{omittedPlatformsText(options.data.omittedPlatforms)}</p>}
       <CompareForm
         appId={app.id}
         options={options.data}

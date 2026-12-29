@@ -23,6 +23,7 @@ export type * from "./api/release-recommendation.ts";
 export type * from "./api/reports.ts";
 export type * from "./api/incident-impact.ts";
 export type * from "./api/service-incidents.ts";
+export type * from "./api/storage.ts";
 export type * from "./api/surveys.ts";
 
 /** Sent on every request. The server refuses cookie-authenticated writes without it (CSRF guard). */
@@ -50,6 +51,14 @@ export const onUnauthorized = (fn: () => void) => {
 };
 
 const messages: Record<string, string> = {
+  "The telemetry of the backends is not available": tr(
+    "The traces and logs of the backends cannot be read now. An admin can see why in Security, System.",
+    "Ahora no se pueden leer las trazas ni los registros de los backends. Un administrador puede ver el motivo en Seguridad, Sistema.",
+  ),
+  "Nothing was erased: the telemetry is not available": tr(
+    "Nothing was erased: the file with the traces and logs of the backends cannot be used now. See Security, System, and try again.",
+    "No se borró nada: ahora no se puede usar el archivo con las trazas y los registros de los backends. Mira Seguridad, Sistema, y vuelve a intentarlo.",
+  ),
   "Name is required": tr("Name is required", "Se requiere un nombre"),
   "Choose at least one module": tr("Choose at least one module", "Elige al menos un módulo"),
   "Invalid data": tr("Invalid data", "Datos no válidos"),

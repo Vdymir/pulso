@@ -13,6 +13,7 @@ export const LOG_REJECTIONS = [
   "too_many_services",
   "too_many_logs",
   "storage_full",
+  "disk_full",
 ] as const;
 export type LogRejection = (typeof LOG_REJECTIONS)[number];
 

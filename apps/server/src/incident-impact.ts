@@ -1,7 +1,7 @@
 // What happened in the apps while a service was down (protocol/incident-impact.md): the same people, hours and measures
 // against the days before, and how strong the evidence is. Everything is worked out when somebody asks, so late telemetry
 // and corrections count. Only what joins a service to its requests is kept (service-telemetry.ts).
-import type { BackendLinks } from "./backend-links.ts";
+import type { TelemetryLinks } from "./telemetry-reads.ts";
 import { type DB, parse, snapshot } from "./db.ts";
 import { createImpactDays } from "./incident-impact-days.ts";
 import { type Counted, decide, LOOKS, measure } from "./incident-impact-evidence.ts";
@@ -53,7 +53,7 @@ export const createIncidentImpact = (
     links,
     backendDays,
     now,
-  }: { telemetry: ServiceTelemetryStore; links: BackendLinks; backendDays: number; now: () => number },
+  }: { telemetry: ServiceTelemetryStore; links: TelemetryLinks; backendDays: number; now: () => number },
 ) => {
   const each = createEach(db);
   const days = createImpactDays(db);

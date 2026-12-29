@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { DB } from "../src/db.ts";
 import { HOST, MINUTE, world } from "./helpers/incident-impact.ts";
-import { at, db, diagnostic, failure, request, reset, send, shop, TRACE } from "./helpers/issue-diagnostic.ts";
+import { at, diagnostic, failure, request, reset, send, server, shop, TRACE } from "./helpers/issue-diagnostic.ts";
 
 const SPAN = "c0f067aa0ba902b7";
 const blob = (id: string) => Buffer.from(id, "hex");
@@ -49,7 +49,7 @@ describe("a diagnostic package", () => {
       request({ traceId: TRACE, spanId: SPAN.replace("c", "d"), propagated: false, ts: at - 1_000 }),
       failure(),
     ]);
-    store(db, shop.id, { trace: TRACE, parent: SPAN }, { name: "GET /people/ana@example.com" });
+    store(server.telemetryDb()!, shop.id, { trace: TRACE, parent: SPAN }, { name: "GET /people/ana@example.com" });
     const [without, reached] = await requests();
     expect(without).toMatchObject({ propagated: false, backend: null });
     expect(reached).toMatchObject({
@@ -81,7 +81,7 @@ describe("the impact of an incident", () => {
     const before = await w.impact(w.down);
     expect(before.reach).toBeNull();
     for (const [i, { id, ...under }] of w.failed.entries()) {
-      if (i < 12) store(w.db, w.appId, under);
+      if (i < 12) store(w.app.telemetryDb()!, w.appId, under);
       w.db.prepare("UPDATE perf SET propagated = ? WHERE id = ?").run(i < 20 ? 1 : i < 25 ? 0 : null, id);
     }
     const after = await w.impact(w.down);

@@ -33,6 +33,10 @@
       "rate_limited": 3
     }
   },
+  "telemetry": {
+    "problem": null,
+    "moving": null
+  },
   "sources": [
     {
       "environment": "production",

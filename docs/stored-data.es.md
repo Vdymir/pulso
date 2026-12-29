@@ -2,7 +2,7 @@
 
 [English](stored-data.md) · Español · [Privacidad y protección de datos](privacy.es.md)
 
-Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en Docker. Cada fila pertenece a una app.
+Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en Docker, salvo las trazas y los registros de los backends, que tienen [su propio archivo](storage.es.md). Cada fila pertenece a una app.
 
 | Datos                     | Contenido                                                                                                                                                                                                                                                                                                                                                                        | Ajuste de conservación                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |

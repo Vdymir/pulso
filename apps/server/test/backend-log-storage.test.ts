@@ -10,21 +10,15 @@ import { parseLogConfig } from "../src/backend-limits.ts";
 import { LOG_LIMITS } from "../src/backend-log-levels.ts";
 import { createBackup } from "../src/backup.ts";
 import { openDb } from "../src/db.ts";
+import { openTelemetry } from "../src/telemetry-file.ts";
 import { DAY } from "../src/util.ts";
 import { HOUR, openWorld, request, SHOP, span, START } from "./helpers/otlp.ts";
 import { logs, logWorlds, type LogWorld } from "./helpers/otlp-logs.ts";
 
 const ready = logWorlds();
-const TABLES = [
-  "backend_logs",
-  "backend_log_groups",
-  "backend_log_requests",
-  "backend_log_erased",
-  "backend_log_intake",
-  "backend_log_sources",
-];
-const count = (w: Pick<LogWorld, "db">, table: string) =>
-  (w.db.prepare(`SELECT COUNT(*) n FROM ${table}`).get() as { n: number }).n;
+const TABLES = ["backend_logs", "backend_log_groups", "backend_log_requests", "backend_log_erased", "backend_log_sources"];
+const count = (w: Pick<LogWorld, "telemetryDb">, table: string) =>
+  (w.telemetryDb.prepare(`SELECT COUNT(*) n FROM ${table}`).get() as { n: number }).n;
 /** Words without digits, which stay in a template. */
 const word = (n: number) => `w${[...String(n)].map((d) => "abcdefghij"[Number(d)]).join("")}`;
 
@@ -33,7 +27,7 @@ describe("the space of the logs", () => {
     const w = await ready();
     await w.write([{}]);
     const fill = (share: number) =>
-      w.db.prepare("UPDATE backend_log_sources SET bytes = ?").run(share * LOG_LIMITS.defaultMegabytes * 1_000_000);
+      w.telemetryDb.prepare("UPDATE backend_log_sources SET bytes = ?").run(share * LOG_LIMITS.defaultMegabytes * 1_000_000);
     const state = async () => (await w.telemetry()).storage.state;
     expect(await state()).toBe("ok");
     fill(0.85);
@@ -88,13 +82,13 @@ describe("logs that expire", () => {
     w.now += 2 * DAY;
     await w.write([{ body: "order 2 failed", at: 2 * DAY }]);
     w.now += DAY + 1;
-    await Effect.runPromise(w.app.pruneBackendLogs);
+    await Effect.runPromise(w.app.pruneTelemetry);
     expect((await w.search({ from: 0 })).logs.map((l) => l.message)).toEqual(["order 2 failed"]);
     expect(count(w, "backend_log_groups")).toBe(1);
     expect(await w.telemetry()).toMatchObject({ sources: [{ logs: 1, messages: 1 }] });
     w.now += 3 * DAY;
-    await Effect.runPromise(w.app.pruneBackendLogs);
-    for (const table of TABLES.filter((t) => t !== "backend_log_intake")) expect(count(w, table)).toBe(0);
+    await Effect.runPromise(w.app.pruneTelemetry);
+    for (const table of TABLES) expect(count(w, table)).toBe(0);
     expect((await w.telemetry()).storage.bytes).toBe(0);
   });
 });
@@ -108,6 +102,7 @@ it("erases them with their app, and not those of another", async () => {
   const { status } = await w.api(w.base, { method: "DELETE", body: { confirm: "Shop" } });
   expect(status).toBeLessThan(300);
   for (const table of TABLES.filter((t) => t !== "backend_log_erased")) expect(count(w, table)).toBe(1);
+  expect(w.db.prepare("SELECT app_id FROM backend_log_intake").all()).toEqual([{ app_id: other }]);
 });
 
 describe("a database in a file", () => {
@@ -122,7 +117,7 @@ describe("a database in a file", () => {
     const old = openWorld({}, openDb(path));
     const { id } = await old.newApp();
     const { secret, credential } = await old.newCredential(id);
-    for (const table of TABLES) old.db.exec(`DROP TABLE ${table}`);
+    old.db.exec("DROP TABLE backend_log_intake");
     for (const column of ["log_level", "log_text"]) old.db.exec(`ALTER TABLE backend_credentials DROP COLUMN ${column}`);
     const before = old.db.prepare("SELECT * FROM backend_credentials").get();
     old.db.close();
@@ -142,15 +137,16 @@ describe("a database in a file", () => {
     w.db.close();
   });
 
-  it("has the logs in its backup", async () => {
+  it("has the logs in a backup that asks for them", async () => {
     const path = join(dir, "pulso.db");
-    const w = openWorld({}, openDb(path));
+    const telemetry = join(dir, "pulso-telemetry.db");
+    const w = openWorld({ telemetry: { path: telemetry } }, openDb(path));
     const { secret } = await w.newCredential((await w.newApp()).id, { signals: ["logs"] });
     await w.send(secret, logs([{}, {}]), { path: "/v1/logs" });
-    const { path: copy } = createBackup(path, join(dir, "backups"), START + HOUR);
+    const backup = createBackup(path, join(dir, "backups"), START + HOUR, undefined, telemetry);
     w.db.close();
-    const restored = openDb(copy);
-    expect(count({ db: restored }, "backend_logs")).toBe(2);
+    const restored = openTelemetry(backup.telemetry!.path!);
+    expect(count({ telemetryDb: restored }, "backend_logs")).toBe(2);
     restored.close();
   });
 });

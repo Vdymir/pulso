@@ -199,7 +199,7 @@ A probe that dies says nothing either. If it reports to Pulso, Pulso notices, an
 - Pulso takes one report every 5 seconds from each probe, of 8 KB at most, and only values from closed lists. A stolen credential can make up outages of that probe, or make it look alive.
 - The secrets of the destinations stay on the machine of the probe. It does not send them to Pulso, print them, write them in its state or take them as flags, which other users of the machine could read.
 - It only uses HTTPS outside its own machine, always checks certificates and never follows redirects.
-- `/health` is public. With `?background=1` it adds one word, `ok` or `stalled`, and nothing about what stopped.
+- `/health` is public. With `?background=1` it adds one word, `ok` or `stalled`, and nothing about what stopped, and [another about the disk](storage.md#see-how-much-it-takes): `ok`, `low` or `full`.
 
 ## Limits
 

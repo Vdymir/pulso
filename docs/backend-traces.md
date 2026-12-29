@@ -177,16 +177,16 @@ Names are cleaned too: `GET /users/42?token=x` becomes `GET /users/:id`, and a w
 
 Whoever runs the server can change these:
 
-| Variable                       | Default  | Purpose                                                                           |
-| ------------------------------ | -------- | --------------------------------------------------------------------------------- |
-| `PULSO_TRACES`                 | `on`     | `off` takes no traces, whatever the credential                                    |
-| `PULSO_TRACE_SPANS_PER_MINUTE` | `600000` | Spans per minute of the whole server, from 1,000 to 10,000,000                    |
-| `PULSO_TRACE_DAYS`             | `7`      | Days that spans are kept, from 1 to 90                                            |
-| `PULSO_TRACE_MAX_MB`           | `2048`   | Space that they may take in the database, from 10 to 1,000,000. It is an estimate |
+| Variable                       | Default  | Purpose                                                           |
+| ------------------------------ | -------- | ----------------------------------------------------------------- |
+| `PULSO_TRACES`                 | `on`     | `off` takes no traces, whatever the credential                    |
+| `PULSO_TRACE_SPANS_PER_MINUTE` | `600000` | Spans per minute of the whole server, from 1,000 to 10,000,000    |
+| `PULSO_TRACE_DAYS`             | `7`      | Days that spans are kept, from 1 to 90                            |
+| `PULSO_TRACE_MAX_MB`           | `2048`   | Space that they may take, from 10 to 1,000,000. It is an estimate |
 
-A span takes about 185 bytes, so 2,048 MB hold about 11 million: 18 per second for 7 days. When the space is full, nothing more is stored until the oldest expire, and the dashboard says so. While another app also has a credential, each one can use half. SQLite uses the space again and does not give it back to the disk.
+A span takes about 185 bytes, so 2,048 MB hold about 11 million: 18 per second for 7 days. When the space is full, nothing more is stored until the oldest expire, and the dashboard says so. While another app also has a credential, each one can use half.
 
-These spans are in the same database as everything else, and in its [backups](https://pulso.vdymirlabs.com/docs/deploy/#backups). They are deleted with the app.
+Spans are in [a file of their own](storage.md), which backups leave out unless you ask for it. They are deleted with the app. When the disk is almost full, they are refused before the data of the apps.
 
 If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `/v1/traces`. nginx takes 1 MB by default. See [Traces and logs of backends](https://pulso.vdymirlabs.com/docs/deploy/#traces-and-logs-of-backends) in the deployment guide.
 
@@ -198,20 +198,20 @@ If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `
 
 Look at **Reception of traces** first: it says what was not stored in the last 7 days. If it says nothing at all, the requests do not get to Pulso with a valid credential. In Node.js, `OTEL_LOG_LEVEL=info` shows what the exporter does. The Collector writes the answer of Pulso in its own log.
 
-| What you see                            | Solution                                                                                                                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 401                                     | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`                                                                       |
-| 403                                     | The server has `PULSO_TRACES=off`, or the credential may only write logs                                                                                                  |
-| 404 or a web page                       | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/traces`                                                                                               |
-| 413                                     | A smaller batch, or a proxy with a lower limit than Pulso                                                                                                                 |
-| 415                                     | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                                                                               |
-| 429                                     | Too many spans. Send a sample                                                                                                                                             |
-| 503                                     | Too many requests at once: lower `num_consumers`. The sender tries again by itself                                                                                        |
-| Spans of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                                                                                       |
-| Spans without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                                                                                          |
-| Spans from the future, or too old       | The clock of that machine is wrong, or a queue waited for days                                                                                                            |
-| Every operation is called `GET`         | The instrumentation of your framework is missing, and it is the one that knows the route                                                                                  |
-| A span without the one that started it  | It may still arrive. Or the caller is an app without [consent or header](distributed-traces.md#when-one-side-is-missing), or a service that does not send its traces here |
+| What you see                            | Solution                                                                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401                                     | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`                                                                                                                                    |
+| 403                                     | The server has `PULSO_TRACES=off`, or the credential may only write logs                                                                                                                                                               |
+| 404 or a web page                       | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/traces`                                                                                                                                                            |
+| 413                                     | A smaller batch, or a proxy with a lower limit than Pulso                                                                                                                                                                              |
+| 415                                     | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                                                                                                                                            |
+| 429                                     | Too many spans. Send a sample                                                                                                                                                                                                          |
+| 503                                     | The reception says which: too many requests at once (lower `num_consumers`), a [full disk](storage.md#when-the-disk-fills-up) or a [file that cannot be used](storage.md#if-the-file-cannot-be-used). The sender tries again by itself |
+| Spans of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                                                                                                                                                    |
+| Spans without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                                                                                                                                                       |
+| Spans from the future, or too old       | The clock of that machine is wrong, or a queue waited for days                                                                                                                                                                         |
+| Every operation is called `GET`         | The instrumentation of your framework is missing, and it is the one that knows the route                                                                                                                                               |
+| A span without the one that started it  | It may still arrive. Or the caller is an app without [consent or header](distributed-traces.md#when-one-side-is-missing), or a service that does not send its traces here                                                              |
 
 ## What it does not do yet
 

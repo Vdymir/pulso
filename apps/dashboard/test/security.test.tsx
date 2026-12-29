@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
-import type { AuditEntry, Principal, SecurityReport } from "../src/api.ts";
+import type { AuditEntry, Principal, SecurityCheck, SecurityReport } from "../src/api.ts";
 import { App } from "../src/App.tsx";
+import { adviceFor } from "../src/security/advice.ts";
 import { describeEntry, SecurityScreen } from "../src/Security.tsx";
 import { AccessProvider } from "../src/session.tsx";
 
@@ -147,6 +148,12 @@ it("explains why backups are missing, failing or old", async () => {
       data: { state: "incomplete", lastAt, error: "2 OTA update files are missing" },
       title: "The last backup lacks files of OTA updates",
       text: "Fix this error: 2 OTA update files are missing",
+    },
+    {
+      level: "warn",
+      data: { state: "incomplete", lastAt, error: "The telemetry of the backends was not copied: locked" },
+      title: /lacks the traces and logs/,
+      text: /not copied: locked/,
     },
     { level: "warn", data: { state: "stale", lastAt, error: null }, title: /too old/, text: /last good backup is from .*2026/ },
   ] as const;
@@ -406,4 +413,32 @@ it("opens a category from the address and loads more entries on request", async 
   expect(document.activeElement).toBe(items[50]!);
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   expect(screen.getByRole("status").textContent).toBe("1 more entry loaded");
+});
+
+it("has words for every check of the storage", () => {
+  const cases: SecurityCheck[] = [
+    { id: "disk_reserve", level: "risk", data: { apps: "full", telemetry: "full" } },
+    { id: "disk_reserve", level: "warn", data: { apps: "ok", telemetry: "errors_only" } },
+    { id: "disk_reserve", level: "warn", data: { apps: "ok", telemetry: "telemetry_off" } },
+    { id: "disk_days", level: "warn", data: { days: 9 } },
+    { id: "telemetry_file", level: "warn", data: { problem: "locked", moving: null, lostAt: null } },
+    { id: "telemetry_file", level: "info", data: { problem: null, moving: 5000, lostAt: null } },
+    { id: "telemetry_file", level: "warn", data: { problem: null, moving: null, lostAt: 0 } },
+    { id: "erasures_pending", level: "warn", count: 1 },
+  ];
+  expect(cases.map((c) => adviceFor(c).title)).toEqual([
+    "There is no space, so the apps have to wait",
+    "Only the errors of the backend logs are stored, to save space",
+    "Traces and logs of the backends are not stored, to save space",
+    "The disk may run out of space in 9 days",
+    "The file of the traces and logs cannot be used",
+    "An update is moving the traces and logs",
+    "The file of the traces and logs was missing, and a new one began",
+    "1 erasure has not finished",
+  ]);
+  // One that passes has words too, and a problem from a newer server shows as it came.
+  expect(adviceFor({ id: "disk_reserve", level: "ok", data: { apps: "ok", telemetry: "ok" } }).passed).toBe(
+    "The disk has room for everything",
+  );
+  expect(adviceFor({ id: "telemetry_file", level: "warn", data: { problem: "newer" } }).fix).toBe("newer");
 });

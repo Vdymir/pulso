@@ -131,7 +131,18 @@ const PROBLEMS: Record<string, string> = {
   storage_full: tr("logs that had no space", "registros para los que no quedaba espacio"),
   rate_limited: tr("requests over the limit of logs", "peticiones por encima del límite de registros"),
 };
-export const logProblems = (week: BackendLogTelemetry["week"]) => problemsWith(PROBLEMS, week);
+/** The same word is a log that was left out, and a request that has to come again. */
+const REJECTED: Record<string, string> = {
+  ...PROBLEMS,
+  disk_full: tr(
+    "logs under Error, because the disk had little room",
+    "registros por debajo de Error, porque al disco le quedaba poco espacio",
+  ),
+};
+export const logProblems = ({ rejected, refused }: BackendLogTelemetry["week"]) => [
+  ...problemsWith(REJECTED, { rejected, refused: {} }),
+  ...problemsWith(PROBLEMS, { rejected: {}, refused }),
+];
 
 /** "18,000 Info, 12 without a level", the most common first. */
 export const filteredText = (filtered: Record<string, number>) =>

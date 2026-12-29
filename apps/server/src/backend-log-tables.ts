@@ -1,29 +1,11 @@
-// Tables of the logs that backends send with OTLP. openDb (db.ts) runs it on every start, so each statement must be safe to
-// repeat. Only the backend-log-*.ts files read or write them, so that they can move to another database. The credentials are
-// in backend-trace-tables.ts.
+// Tables of the logs that backends send with OTLP, in the file of the telemetry (telemetry-file.ts). It runs on every start, so
+// each statement must be safe to repeat. Only the backend-log-*.ts files read or write them.
 
 export const BACKEND_LOG_SCHEMA = `
--- What came with each credential, by day of UTC. filtered counts the logs under the level of the credential, by theirs.
-CREATE TABLE IF NOT EXISTS backend_log_intake (
-  credential_id TEXT NOT NULL REFERENCES backend_credentials(id) ON DELETE CASCADE,
-  app_id TEXT NOT NULL,
-  day INTEGER NOT NULL,
-  requests INTEGER NOT NULL DEFAULT 0,
-  accepted INTEGER NOT NULL DEFAULT 0,
-  repeated INTEGER NOT NULL DEFAULT 0,
-  rejected TEXT NOT NULL DEFAULT '{}',
-  refused TEXT NOT NULL DEFAULT '{}',
-  filtered TEXT NOT NULL DEFAULT '{}',
-  accepted_at INTEGER,
-  problem_at INTEGER,
-  PRIMARY KEY (credential_id, day)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS backend_log_intake_app ON backend_log_intake(app_id, day);
-
 -- Each service and environment that sent logs. logs and bytes are what it has now, so that nobody has to count them.
 CREATE TABLE IF NOT EXISTS backend_log_sources (
   id INTEGER PRIMARY KEY,
-  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  app_id TEXT NOT NULL,
   environment TEXT NOT NULL,
   service TEXT NOT NULL,
   first_seen INTEGER NOT NULL,
@@ -69,7 +51,7 @@ CREATE INDEX IF NOT EXISTS backend_logs_trace ON backend_logs(trace_id, time_us)
 -- Requests of the last hour, by a hash of their bytes, and how many of their logs are stored. A log has no ID, so this is what
 -- tells a request that is sent again.
 CREATE TABLE IF NOT EXISTS backend_log_requests (
-  credential_id TEXT NOT NULL REFERENCES backend_credentials(id) ON DELETE CASCADE,
+  credential_id TEXT NOT NULL,
   hash BLOB NOT NULL,
   done INTEGER NOT NULL,
   at INTEGER NOT NULL,
@@ -79,7 +61,7 @@ CREATE INDEX IF NOT EXISTS backend_log_requests_at ON backend_log_requests(at);
 
 -- Traces of people whose data was erased, as hashes, while late logs of them may still come.
 CREATE TABLE IF NOT EXISTS backend_log_erased (
-  app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  app_id TEXT NOT NULL,
   trace_hash BLOB NOT NULL,
   at INTEGER NOT NULL,
   PRIMARY KEY (app_id, trace_hash)

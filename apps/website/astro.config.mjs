@@ -58,6 +58,7 @@ export default defineConfig({
           items: [
             "docs/deploy",
             "docs/reference/configuration",
+            "docs/reference/storage",
             "docs/reference/modules",
             "docs/reference/service-monitors",
             "docs/reference/service-history",

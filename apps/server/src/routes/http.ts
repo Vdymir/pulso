@@ -2,6 +2,7 @@ import { Data, Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { z } from "zod";
 import type { Principal } from "../access.ts";
+import { TELEMETRY_ADVICE, type TelemetryProblem } from "../telemetry-file.ts";
 
 export type Response = HttpServerResponse.HttpServerResponse;
 
@@ -39,6 +40,17 @@ export type Handler = (c: Ctx) => Response | Effect.Effect<Response, BodyTooLarg
 
 export const json = (body: unknown, status = 200) => HttpServerResponse.jsonUnsafe(body, { status });
 export const noContent = () => HttpServerResponse.empty({ status: 204 });
+
+/** For what is only about the backends, while their file cannot be read. The rest of Pulso goes on. */
+export const telemetryDown = (problem: TelemetryProblem | null) =>
+  json(
+    {
+      error: "The telemetry of the backends is not available",
+      problem: problem ?? "failed",
+      detail: TELEMETRY_ADVICE[problem ?? "failed"],
+    },
+    503,
+  );
 
 export const noStore = { "cache-control": "no-store" };
 

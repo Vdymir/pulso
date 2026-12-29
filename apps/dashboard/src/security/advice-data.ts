@@ -90,8 +90,8 @@ export const DATA_ADVICE: Record<string, (check: SecurityCheck, n: number) => Ad
     const last = typeof lastAt === "number" ? fullDate(lastAt) : null;
     const passed = tr("Backups are up to date", "Las copias de seguridad están al día");
     const why = tr(
-      "Everything lives in one database file. If the disk fails or someone deletes the volume, only a backup brings it back.",
-      "Todo está en un único archivo de base de datos. Si falla el disco o alguien borra el volumen, solo una copia lo recupera.",
+      "Everything that your apps send lives in one database file. If the disk fails or someone deletes the volume, only a backup brings it back.",
+      "Todo lo que envían tus apps está en un único archivo de base de datos. Si falla el disco o alguien borra el volumen, solo una copia lo recupera.",
     );
     const link = { href: `${DEPLOY_DOCS}#${tr("backups", "copias-de-seguridad")}`, label: tr("Backup guide", "Guía de copias") };
     if (state === "pending") {
@@ -120,6 +120,21 @@ export const DATA_ADVICE: Record<string, (check: SecurityCheck, n: number) => Ad
               "Look for backup errors in the server log and check PULSO_BACKUP_DIR.",
               "Busca errores de copia en el registro del servidor y revisa PULSO_BACKUP_DIR.",
             ),
+        link,
+      };
+    }
+    if (state === "incomplete" && String(error).startsWith("The telemetry of the backends")) {
+      return {
+        title: tr(
+          "The last backup lacks the traces and logs of the backends",
+          "A la última copia le faltan las trazas y los registros de los backends",
+        ),
+        passed,
+        why: tr(
+          "Everything else was copied. PULSO_BACKUP_TELEMETRY=on asks for them too, and their file could not be read.",
+          "Todo lo demás se copió. PULSO_BACKUP_TELEMETRY=on las pide también, y no se pudo leer su archivo.",
+        ),
+        fix: tr(`Fix this error: ${error}`, `Corrige este error: ${error}`),
         link,
       };
     }

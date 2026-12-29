@@ -4,17 +4,15 @@ import { createAudit } from "./audit.ts";
 import { createCohorts } from "./cohorts.ts";
 import type { Config } from "./config.ts";
 import { createBackendCredentials } from "./backend-credentials.ts";
-import { createBackendLinks } from "./backend-links.ts";
 import { createBackendLimits, DEFAULT_BACKEND, DEFAULT_LOGS, ratesOf, shares } from "./backend-limits.ts";
-import { createBackendLogLinks } from "./backend-log-links.ts";
-import { createBackendLogReport } from "./backend-log-report.ts";
-import { createBackendLogs } from "./backend-logs.ts";
-import { createBackendTraceReport } from "./backend-trace-report.ts";
+import { createBackendLogs } from "./backend-log-status.ts";
 import { createBackendTraces } from "./backend-traces.ts";
 import { createBackground } from "./background.ts";
 import { type DB, parse, tx } from "./db.ts";
 import { createDigests } from "./digests.ts";
+import { createDisk } from "./disk.ts";
 import { createDistributedTraces } from "./distributed-trace.ts";
+import { createErasures } from "./erasures.ts";
 import { createExperiments } from "./experiments.ts";
 import { createExplore } from "./explore.ts";
 import type { FlagDef } from "./flags.ts";
@@ -57,8 +55,12 @@ import { createServiceAlerts } from "./service-alerts.ts";
 import { createServiceIncidentReport } from "./service-incident-report.ts";
 import { createServiceIncidents } from "./service-incidents.ts";
 import { createServiceTelemetry } from "./service-telemetry.ts";
+import { createStorageStatus } from "./storage.ts";
+import { createStorageReport } from "./storage-report.ts";
 import { createSurveys } from "./surveys.ts";
 import { createSystem } from "./system.ts";
+import { createTelemetryReads } from "./telemetry-reads.ts";
+import { createInlineWriter } from "./telemetry-writer.ts";
 import { createTrackingPlan } from "./tracking-plan.ts";
 import { nowMillis } from "./util.ts";
 
@@ -98,7 +100,31 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const backendConfig = config.backend ?? DEFAULT_BACKEND;
-  const backendLinks = createBackendLinks(db);
+  const logConfig = config.backendLogs ?? DEFAULT_LOGS;
+  const backendCredentials = createBackendCredentials(db, now);
+  const disk = config.disk ?? createDisk({ database: null, telemetry: null });
+  // A query worker has no writer: it only reads the file.
+  const inline =
+    config.readOnly || config.telemetry?.writer
+      ? null
+      : createInlineWriter({
+          main: db,
+          path: config.telemetry?.path ?? ":memory:",
+          backend: backendConfig,
+          backendLogs: logConfig,
+          now,
+          hasRoom: () => ["ok", "errors_only"].includes(disk.stage()),
+        });
+  const telemetryWriter = config.telemetry?.writer ?? inline;
+  const telemetry = createTelemetryReads({
+    from: inline ? inline.db : (config.telemetry?.path ?? (() => null)),
+    ...(inline ? { why: () => inline.state().problem } : {}),
+    credentials: backendCredentials,
+    backend: backendConfig,
+    backendLogs: logConfig,
+    now,
+  });
+  const backendLinks = telemetry.links;
   const issueDiagnostics = createIssueDiagnostics(db, { privacy, symbols, links: backendLinks, now });
   const issueOccurrences = createIssueOccurrences(db, { privacy, now });
   const issueFixes = createIssueFixes(db, now);
@@ -181,29 +207,35 @@ export const createServices = (db: DB, config: Config) => {
   });
   const probes = createProbes(db, now);
   const probeAlerts = createProbeAlerts(db, { probes, alerts, audit, publicUrl: config.publicUrl, now });
-  const backendCredentials = createBackendCredentials(db, now);
   const backendLimits = createBackendLimits(ratesOf(backendConfig), now);
-  const hiddenKeys = (appId: string) => privacy.settings(appId).scrubKeys;
   const backendTraces = createBackendTraces(db, {
     config: backendConfig,
     credentials: backendCredentials,
     limits: backendLimits,
-    hiddenKeys,
+    stored: telemetry.spanSources,
     now,
   });
-  const logConfig = config.backendLogs ?? DEFAULT_LOGS;
   const backendLogLimits = createBackendLimits(shares(logConfig.logsPerMinute), now);
   const backendLogs = createBackendLogs(db, {
     config: logConfig,
     credentials: backendCredentials,
     limits: backendLogLimits,
-    hiddenKeys,
+    stored: telemetry.logSources,
     now,
   });
-  const backendLogReport = createBackendLogReport(db, { days: logConfig.days, now });
-  const backendLogLinks = createBackendLogLinks(db, now);
-  const backendTraceReport = createBackendTraceReport(db, { days: backendConfig.days, now });
-  const distributedTraces = createDistributedTraces(db, { links: backendLinks, days: backendConfig.days, now });
+  const distributedTraces = createDistributedTraces(db, {
+    links: backendLinks,
+    isDown: () => telemetry.problem() !== null,
+    days: backendConfig.days,
+    now,
+  });
+  const erasures = telemetryWriter && createErasures(db, { telemetry: telemetryWriter, removeFiles: ota.removeFiles, now });
+  // Only a server with files has something to look after.
+  const storage =
+    config.telemetry && !config.readOnly
+      ? createStorageStatus(db, { path: config.telemetry.path, disk, telemetry, writer: telemetryWriter, erasures, now })
+      : null;
+  const storageReport = createStorageReport(db, telemetry, now);
   const background = createBackground(config.elapsed);
   const monitorRunner = createMonitorRunner(db, {
     monitors,
@@ -284,13 +316,17 @@ export const createServices = (db: DB, config: Config) => {
     backendCredentials,
     backendLimits,
     backendTraces,
-    backendTraceReport,
-    backendLinks,
     logConfig,
     backendLogLimits,
     backendLogs,
-    backendLogReport,
-    backendLogLinks,
+    telemetry,
+    telemetryWriter,
+    /** The file of the telemetry when this thread writes it, as in tests. */
+    telemetryDb: inline ? inline.db : () => null,
+    disk,
+    erasures,
+    storage,
+    storageReport,
     distributedTraces,
     background,
     appByKey,

@@ -171,14 +171,16 @@ export const openWorld = (over: Partial<Config> = {}, db: DB = openDb(":memory:"
       message: textOf(res.status === 200 ? partial?.get(2) : answer.get(2)),
     };
   };
+  /** The file of the spans and the logs, which is in memory here. */
+  const telemetryDb = app.telemetryDb()!;
   const rows = () =>
-    db
+    telemetryDb
       .prepare(
         `SELECT s.*, o.name, o.kind, x.service, x.environment, x.app_id FROM backend_spans s
          JOIN backend_operations o ON o.id = s.operation_id JOIN backend_sources x ON x.id = s.source_id ORDER BY s.id`,
       )
       .all() as Record<string, any>[];
-  return Object.assign(w, { db, app, api, newApp, newCredential, send, rows });
+  return Object.assign(w, { db, telemetryDb, app, api, newApp, newCredential, send, rows });
 };
 export type World = ReturnType<typeof openWorld>;
 

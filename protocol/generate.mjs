@@ -30,6 +30,10 @@ const throttled = {
     description: "The app is over its ingest limit. Keep the queue and send it after Retry-After",
     headers: { "Retry-After": { description: "Seconds to wait", schema: { type: "integer", minimum: 1, maximum: 3600 } } },
   },
+  503: {
+    description: "The server has no space left on its disk. Nothing was stored. Keep the queue and send it after Retry-After",
+    headers: { "Retry-After": { description: "Seconds to wait", schema: { type: "integer", minimum: 1, maximum: 3600 } } },
+  },
 };
 const extra = {
   ingest: throttled,
@@ -137,13 +141,13 @@ for (const [signal, operationId, message, records] of [
         413: protobuf("Status. The body is too large"),
         415: protobuf("Status. Neither binary Protobuf nor gzip"),
         429: protobuf(`Status. Too many ${records}. Send it again after Retry-After`, later),
-        503: protobuf("Status. The server is busy. Send it again after Retry-After", later),
+        503: protobuf("Status. The server is busy, or it has no space. Send it again after Retry-After", later),
       },
     },
   };
 emit("openapi.yaml", {
   openapi: "3.1.0",
-  info: { title: "Pulso client protocol", version: "1.24.0" },
+  info: { title: "Pulso client protocol", version: "1.25.0" },
   paths,
   components: {
     securitySchemes: {

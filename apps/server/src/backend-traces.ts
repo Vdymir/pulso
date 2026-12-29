@@ -1,5 +1,5 @@
-// Stores the spans that backends send, and says what came and what did not. Reading them is in backend-trace-report.ts. This
-// file only needs its own tables, so that they can move to another database one day.
+// Stores the spans that backends send, in the thread that writes the telemetry (telemetry-work.ts), and says what came and what
+// did not. Reading them is in backend-trace-report.ts.
 import type { BackendCredentials, Sender } from "./backend-credentials.ts";
 import { add, type Came, type Counts, createIntake, createStorage, merge, sourceOf } from "./backend-intake.ts";
 import type { BackendConfig, BackendLimits } from "./backend-limits.ts";
@@ -14,29 +14,18 @@ const CHUNK = 100;
 const SWEEP_CHUNK = 1_000;
 /** What a span takes with its indexes, besides its texts. Measured: see docs/backend-traces.md. */
 const SPAN_BYTES = 140;
+export const spanBytes = (attributes: string | null, version: string | null) =>
+  SPAN_BYTES + (attributes?.length ?? 0) + (version?.length ?? 0);
 const OTHER_OPERATIONS = "(other operations)";
 const [SERVER, CONSUMER] = [2, 5];
 
 export type Stored = Came<Rejection>;
 
-export const createBackendTraces = (
+/** `db` is the file of the telemetry. The credentials are read from the main database before each part is stored. */
+export const createSpanStore = (
   db: DB,
-  {
-    config,
-    credentials,
-    limits,
-    hiddenKeys,
-    now,
-  }: {
-    config: BackendConfig;
-    credentials: BackendCredentials;
-    limits: BackendLimits;
-    /** Extra names that an app chose to redact. */
-    hiddenKeys: (appId: string) => readonly string[];
-    now: () => number;
-  },
+  { config, credentials, now }: { config: BackendConfig; credentials: BackendCredentials; now: () => number },
 ) => {
-  const intake = createIntake<Rejection>(db, { table: "backend_intake", now });
   const storageOf = createStorage(db, {
     table: "backend_sources",
     credentials,
@@ -67,12 +56,15 @@ export const createBackendTraces = (
 
   // ───────── Storing ─────────
 
-  /** Stores a request that was read, and pauses often. Answers null when the credential was revoked meanwhile. */
-  const store = function* (sender: Sender, request: TraceRequest): Generator<void, Stored | null> {
+  /**
+   * Stores a request that was read, and pauses often. `hidden` are the extra names that the app chose to redact. Answers null
+   * when the credential was revoked meanwhile.
+   */
+  const store = function* (sender: Sender, request: TraceRequest, hidden: readonly string[]): Generator<void, Stored | null> {
     const at = now();
     const [oldest, newest] = [(at - config.days * DAY) * 1_000, (at + LIMITS.aheadMs) * 1_000];
     const full = storageOf(sender.app_id).state === "full";
-    const fields: readonly Field[] = fieldsFor(hiddenKeys(sender.app_id));
+    const fields: readonly Field[] = fieldsFor(hidden);
     const rejected: Counts<Rejection> = {};
     add(rejected, "too_many_spans", request.omitted);
 
@@ -124,14 +116,14 @@ export const createBackendTraces = (
         attributes,
         at,
       );
-      return Number(changes) > 0 ? SPAN_BYTES + (attributes?.length ?? 0) + (version?.length ?? 0) : 0;
+      return Number(changes) > 0 ? spanBytes(attributes, version) : 0;
     };
 
     let [accepted, repeated] = [0, 0];
     /** Null when the credential is gone. */
     const storeChunk = (group: { service: string; version: string | null }, spans: readonly Span[]) =>
       tx(db, () => {
-        if (!credentials.use(sender, "traces")) return false;
+        if (!credentials.allows(sender, "traces")) return false;
         const source = sourceId(group.service);
         if (source === null) {
           add(rejected, "too_many_services", spans.length);
@@ -165,62 +157,7 @@ export const createBackendTraces = (
           yield;
         }
     }
-    const stored = { accepted, repeated, rejected };
-    // An empty request is valid, and whoever looks for an old secret wants to see one that only sends what is refused.
-    if (accepted === 0) credentials.use(sender, "traces");
-    intake.note(sender.id, sender.app_id, stored);
-    return stored;
-  };
-
-  // ───────── What there is ─────────
-
-  type SourceRow = {
-    environment: string;
-    service: string;
-    service_id: string | null;
-    spans: number;
-    operations: number;
-    first_seen: number;
-    last_seen: number;
-  };
-
-  const status = (appId: string): BackendTelemetry => {
-    const { week, lastAcceptedAt, lastProblemAt } = intake.read(appId);
-    const { requests, accepted, repeated, rejected, refused } = week;
-    const { state, bytes, serverBytes, maxBytes } = storageOf(appId);
-    const sources = db
-      .prepare(
-        `SELECT s.*, (SELECT id FROM services x WHERE x.app_id = s.app_id AND x.environment = s.environment AND x.name = s.service)
-           service_id, (SELECT COUNT(*) FROM backend_operations o WHERE o.source_id = s.id) operations
-         FROM backend_sources s WHERE s.app_id = ? ORDER BY s.environment, s.service`,
-      )
-      .all(appId) as SourceRow[];
-    return {
-      enabled: config.enabled,
-      credentials: credentials.list(appId).filter((c) => c.signals.includes("traces")).length,
-      retentionDays: config.days,
-      limits: {
-        spansPerMinute: limits.rates,
-        spansPerRequest: OTLP_LIMITS.spans,
-        bodyBytes: LIMITS.bodyBytes,
-        decompressedBytes: LIMITS.decompressedBytes,
-        services: LIMITS.sourcesPerApp,
-        operationsPerService: LIMITS.operationsPerSource,
-      },
-      storage: { state, bytes, serverBytes, maxBytes },
-      lastAcceptedAt,
-      lastProblemAt,
-      week: { requests, accepted, repeated, rejected, refused },
-      sources: sources.map((s) => ({
-        environment: s.environment,
-        service: s.service,
-        serviceId: s.service_id,
-        spans: s.spans,
-        operations: s.operations,
-        firstSeenAt: s.first_seen,
-        lastSeenAt: s.last_seen,
-      })),
-    };
+    return { accepted, repeated, rejected };
   };
 
   /** Deletes what is older than the server keeps, a little at a time. */
@@ -250,27 +187,112 @@ export const createBackendTraces = (
     tx(db, () => {
       db.prepare("DELETE FROM backend_operations WHERE last_seen < ?").run(cutoff);
       db.prepare("DELETE FROM backend_sources WHERE last_seen < ? AND spans <= 0").run(cutoff);
-      intake.prune();
     });
     return total;
   };
 
-  return { store, refuse: intake.refuse, status, sweep };
+  return { store, sweep };
+};
+export type SpanStore = ReturnType<typeof createSpanStore>;
+
+type SourceRow = {
+  environment: string;
+  service: string;
+  spans: number;
+  operations: number;
+  first_seen: number;
+  last_seen: number;
+};
+/** What the file of the telemetry says of the spans of an app. */
+export const createSpanSources = (db: DB, options: Omit<Parameters<typeof createStorage>[1], "table" | "signal">) => {
+  const all = db.prepare(
+    `SELECT s.*, (SELECT COUNT(*) FROM backend_operations o WHERE o.source_id = s.id) operations
+     FROM backend_sources s WHERE s.app_id = ? ORDER BY s.environment, s.service`,
+  );
+  return {
+    storageOf: createStorage(db, { ...options, table: "backend_sources", signal: "traces" }),
+    sources: (appId: string) => all.all(appId) as SourceRow[],
+  };
+};
+export type SpanSources = ReturnType<typeof createSpanSources>;
+
+/** What the main database knows of the reception: `db` has the credentials, and the counts of what came. */
+export const createBackendTraces = (
+  db: DB,
+  {
+    config,
+    credentials,
+    limits,
+    stored,
+    now,
+  }: {
+    config: BackendConfig;
+    credentials: BackendCredentials;
+    limits: BackendLimits;
+    stored: SpanSources;
+    now: () => number;
+  },
+) => {
+  const intake = createIntake<Rejection>(db, { table: "backend_intake", now });
+  const services = db.prepare("SELECT id, environment, name FROM services WHERE app_id = ?");
+
+  const status = (appId: string): BackendTelemetry => {
+    const { week, lastAcceptedAt, lastProblemAt } = intake.read(appId);
+    const { requests, accepted, repeated, rejected, refused } = week;
+    const { state, bytes, serverBytes, maxBytes } = stored.storageOf(appId);
+    const serviceIds = new Map(
+      (services.all(appId) as { id: string; environment: string; name: string }[]).map((s) => [
+        `${s.environment}\n${s.name}`,
+        s.id,
+      ]),
+    );
+    return {
+      enabled: config.enabled,
+      credentials: credentials.list(appId).filter((c) => c.signals.includes("traces")).length,
+      retentionDays: config.days,
+      limits: {
+        spansPerMinute: limits.rates,
+        spansPerRequest: OTLP_LIMITS.spans,
+        bodyBytes: LIMITS.bodyBytes,
+        decompressedBytes: LIMITS.decompressedBytes,
+        services: LIMITS.sourcesPerApp,
+        operationsPerService: LIMITS.operationsPerSource,
+      },
+      storage: { state, bytes, serverBytes, maxBytes },
+      lastAcceptedAt,
+      lastProblemAt,
+      week: { requests, accepted, repeated, rejected, refused },
+      sources: stored.sources(appId).map((s) => ({
+        environment: s.environment,
+        service: s.service,
+        serviceId: serviceIds.get(`${s.environment}\n${s.service}`) ?? null,
+        spans: s.spans,
+        operations: s.operations,
+        firstSeenAt: s.first_seen,
+        lastSeenAt: s.last_seen,
+      })),
+    };
+  };
+
+  return { note: intake.note, refuse: intake.refuse, prune: intake.prune, status };
 };
 export type BackendTraces = ReturnType<typeof createBackendTraces>;
 
-/** Deletes the spans of an app, a little at a time. Its credentials go first, so that nothing more arrives. */
+/** Deletes the spans of an app, a little at a time. Its credentials are already gone, so nothing more arrives. */
 export const eraseBackendTraces = function* (db: DB, appId: string): Generator<void, void> {
-  db.prepare("DELETE FROM backend_credentials WHERE app_id = ?").run(appId);
   const sources = (db.prepare("SELECT id FROM backend_sources WHERE app_id = ?").all(appId) as { id: number }[]).map((s) => s.id);
   if (sources.length === 0) return;
-  const { last } = db.prepare("SELECT COALESCE(MAX(id), 0) last FROM backend_spans").get() as { last: number };
+  const { first, last } = db
+    .prepare(
+      "SELECT (SELECT COALESCE(MIN(id), 0) FROM backend_spans) first, (SELECT COALESCE(MAX(id), 0) FROM backend_spans) last",
+    )
+    .get() as { first: number; last: number };
   // No index has every span by its source, because only this would use it.
   const chunk = db.prepare(
     "DELETE FROM backend_spans WHERE id > ? AND id <= ? AND source_id IN (SELECT value FROM json_each(?))",
   );
-  for (let from = 0; from < last; from += 5_000) {
-    chunk.run(from, from + 5_000, JSON.stringify(sources));
+  for (let from = first - 1; from < last; from += SWEEP_CHUNK) {
+    chunk.run(from, from + SWEEP_CHUNK, JSON.stringify(sources));
     yield;
   }
   db.prepare("DELETE FROM backend_sources WHERE app_id = ?").run(appId);

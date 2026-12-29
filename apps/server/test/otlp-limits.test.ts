@@ -61,11 +61,11 @@ describe("limits", () => {
   it("answers 503 when the database fails, and takes the same spans later", async () => {
     const w = await ready();
     const body = request(spans(2));
-    w.db.exec("CREATE TRIGGER broken BEFORE INSERT ON backend_spans BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    w.telemetryDb.exec("CREATE TRIGGER broken BEFORE INSERT ON backend_spans BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     const failed = await w.send(w.secret, body);
     expect(failed).toMatchObject({ status: 503, message: "Pulso could not store the spans" });
     expect(failed.headers.get("retry-after")).toBe("30");
-    w.db.exec("DROP TRIGGER broken");
+    w.telemetryDb.exec("DROP TRIGGER broken");
     expect((await w.send(w.secret, body)).status).toBe(200);
     expect(w.rows()).toHaveLength(2);
     expect((await w.telemetry()).week.refused).toEqual({ failed: 1 });
@@ -92,7 +92,9 @@ describe("limits", () => {
     const w = await ready();
     await w.send(w.secret, request(spans(5)));
     const setBytes = (share: number) =>
-      w.db.prepare("UPDATE backend_sources SET bytes = ?").run(Math.round(share * DEFAULT_BACKEND.megabytes * 1_000_000));
+      w.telemetryDb
+        .prepare("UPDATE backend_sources SET bytes = ?")
+        .run(Math.round(share * DEFAULT_BACKEND.megabytes * 1_000_000));
     setBytes(0.85);
     expect((await w.telemetry()).storage.state).toBe("nearly_full");
     setBytes(1);

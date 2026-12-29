@@ -33,10 +33,16 @@ services:
       PULSO_LOG_RECORDS_PER_MINUTE: ${PULSO_LOG_RECORDS_PER_MINUTE:-}
       PULSO_LOG_DAYS: ${PULSO_LOG_DAYS:-}
       PULSO_LOG_MAX_MB: ${PULSO_LOG_MAX_MB:-}
+      # File of those traces and logs. /data/pulso-telemetry.db without it. See docs/storage.md.
+      PULSO_TELEMETRY_PATH: ${PULSO_TELEMETRY_PATH:-}
+      # Megabytes that Pulso keeps free on the disk. 256 without it, or 5% of a small one.
+      PULSO_DISK_RESERVE_MB: ${PULSO_DISK_RESERVE_MB:-}
       # Scheduled backups, off while the directory is empty. /data/backups works, but copy it to another machine.
       PULSO_BACKUP_DIR: ${PULSO_BACKUP_DIR:-}
       PULSO_BACKUP_INTERVAL_HOURS: ${PULSO_BACKUP_INTERVAL_HOURS:-}
       PULSO_BACKUP_KEEP: ${PULSO_BACKUP_KEEP:-}
+      # on also copies the traces and logs of backends.
+      PULSO_BACKUP_TELEMETRY: ${PULSO_BACKUP_TELEMETRY:-}
     volumes:
       - pulso-data:/data
     read_only: true

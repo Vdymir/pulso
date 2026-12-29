@@ -3,7 +3,9 @@ import type { BackendConfig, LogConfig } from "./backend-limits.ts";
 import type { BackupStatus } from "./backup.ts";
 import type { RunnerOptions } from "./monitor-runner.ts";
 import type { Toolchain } from "./native.ts";
+import type { Disk } from "./disk.ts";
 import type { QueryRunner } from "./queries.ts";
+import type { TelemetryWriter } from "./telemetry-writer.ts";
 
 export interface Config {
   adminToken: string;
@@ -45,6 +47,13 @@ export interface Config {
   backend?: BackendConfig;
   /** The logs that they may send (PULSO_LOGS and PULSO_LOG_*). Without it, the defaults. */
   backendLogs?: LogConfig;
+  /**
+   * The file of the spans and logs of the backends, and who writes it. Without it they are in memory, and without a writer
+   * this thread writes them.
+   */
+  telemetry?: { readonly path: string; readonly writer?: TelemetryWriter };
+  /** The space on the disks. Without it nothing is refused for lack of space. */
+  disk?: Disk;
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */

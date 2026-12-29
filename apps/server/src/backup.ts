@@ -6,6 +6,7 @@
 // A backup only gets its final name after it passes an integrity check, so every `pulso-*.db` in the directory
 // can be restored. The names carry the time, which makes the directory the only state: it survives restarts and
 // restores without a row in the database. The files of OTA updates are outside the database: see backup-ota.ts.
+// So is the telemetry of the backends, which is not part of a backup unless somebody asks for it: see backup-telemetry.ts.
 import { DateTime } from "effect";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- copies, renames and disk syncs run in a worker or in the command line, without an Effect runtime.
 import * as fs from "node:fs";
@@ -14,7 +15,16 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { checkSpace, sync } from "./backup-disk.ts";
 import { type OtaCopy, pruneAssets, restoreAssets, storeAssets } from "./backup-ota.ts";
+import {
+  copyTelemetry,
+  prepareTelemetry,
+  pruneTelemetryCopies,
+  type RestoredTelemetry,
+  sideOf,
+  type TelemetryCopy,
+} from "./backup-telemetry.ts";
 import { defaultOtaDir } from "./ota-files.ts";
+import { telemetryPath } from "./telemetry-file.ts";
 import { DAY, nowMillis, shortId } from "./util.ts";
 
 const HOUR = 3_600_000;
@@ -30,6 +40,8 @@ export interface BackupConfig {
   intervalMs: number;
   /** How many backups to keep. Older ones are deleted after a new one succeeds. */
   keep: number;
+  /** Also copy the telemetry of the backends. */
+  telemetry?: true;
 }
 
 export interface BackupFile {
@@ -38,11 +50,22 @@ export interface BackupFile {
   /** When it was taken, from its name. */
   at: number;
   bytes: number;
+  /** Of the telemetry next to it, or null when it has none. */
+  telemetryBytes: number | null;
 }
 
 export interface CreatedBackup extends BackupFile {
   ota: OtaCopy;
+  /** Null when nobody asked for it. */
+  telemetry: TelemetryCopy | null;
 }
+
+/** PULSO_BACKUP_TELEMETRY: off without it. */
+export const withTelemetry = (env: Record<string, string | undefined>): boolean => {
+  const value = env.PULSO_BACKUP_TELEMETRY?.trim().toLowerCase() || "off";
+  if (value !== "on" && value !== "off") throw new Error("PULSO_BACKUP_TELEMETRY must be on or off");
+  return value === "on";
+};
 
 /** Backup settings from the environment, or null when PULSO_BACKUP_DIR is unset. */
 export const parseBackupConfig = (env: Record<string, string | undefined>): BackupConfig | null => {
@@ -61,6 +84,7 @@ export const parseBackupConfig = (env: Record<string, string | undefined>): Back
     dir: resolve(dir),
     intervalMs: number("PULSO_BACKUP_INTERVAL_HOURS", 24, 1, 720) * HOUR,
     keep: number("PULSO_BACKUP_KEEP", 7, 1, 1000),
+    ...(withTelemetry(env) ? { telemetry: true } : {}),
   };
 };
 
@@ -76,7 +100,8 @@ export const listBackups = (dir: string): BackupFile[] => {
     const at = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
     const stat = fs.statSync(join(dir, name), { throwIfNoEntry: false });
     if (Number.isNaN(at) || !stat?.isFile()) continue;
-    files.push({ name, path: join(dir, name), at, bytes: stat.size });
+    const side = fs.statSync(sideOf(join(dir, name)), { throwIfNoEntry: false });
+    files.push({ name, path: join(dir, name), at, bytes: stat.size, telemetryBytes: side?.isFile() ? side.size : null });
   }
   return files.sort((a, b) => b.at - a.at);
 };
@@ -105,8 +130,14 @@ export const verifyBackup = (path: string): void => {
   if (problem) throw new Error(`${path} cannot be used as a backup: ${problem}`);
 };
 
-/** Takes one verified backup of the database at `dbPath`. Blocks while it runs: the server calls it in a worker. */
-export const createBackup = (dbPath: string, dir: string, at = nowMillis(), otaDir = defaultOtaDir(dbPath)): CreatedBackup => {
+/** Takes one verified backup of the database at `dbPath`, and of the file of the telemetry when there is one here. Blocks while it runs: the server calls it in a worker. */
+export const createBackup = (
+  dbPath: string,
+  dir: string,
+  at = nowMillis(),
+  otaDir = defaultOtaDir(dbPath),
+  telemetryFile: string | null = null,
+): CreatedBackup => {
   if (!fs.existsSync(dbPath)) throw new Error(`${dbPath} does not exist`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Two backups in the same second must not replace each other.
@@ -117,6 +148,7 @@ export const createBackup = (dbPath: string, dir: string, at = nowMillis(), otaD
   const work = join(dir, `.pulso-partial-${shortId()}`);
   const partial = join(work, name);
   let ota: OtaCopy;
+  let telemetry: TelemetryCopy | null = null;
   try {
     // Not `readOnly`: after a clean stop there is no WAL index, and only a writable connection can create it.
     const db = new DatabaseSync(dbPath);
@@ -136,18 +168,27 @@ export const createBackup = (dbPath: string, dir: string, at = nowMillis(), otaD
     // Before the database gets its name, so a backup that can be restored always has its files.
     ota = storeAssets(partial, otaDir, dir);
     sync(partial);
+    if (telemetryFile !== null) telemetry = copyTelemetry(telemetryFile, work, path);
     fs.renameSync(partial, path);
     sync(dir);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
-  return { name, path, at: time, bytes: fs.statSync(path).size, ota };
+  return {
+    name,
+    path,
+    at: time,
+    bytes: fs.statSync(path).size,
+    telemetryBytes: telemetry?.path ? telemetry.bytes : null,
+    ota,
+    telemetry,
+  };
 };
 
 /** Deletes all but the newest `keep` backups, and what interrupted runs left behind. Never touches other files. */
 export const pruneBackups = (dir: string, keep: number, now = nowMillis()): string[] => {
   const old = listBackups(dir).slice(Math.max(1, keep));
-  for (const file of old) fs.rmSync(file.path, { force: true });
+  for (const file of old) for (const path of [file.path, sideOf(file.path)]) fs.rmSync(path, { force: true });
   let running = false;
   for (const name of fs.readdirSync(dir)) {
     if (!PARTIAL.test(name)) continue;
@@ -158,11 +199,13 @@ export const pruneBackups = (dir: string, keep: number, now = nowMillis()): stri
     else running = true;
   }
   // A backup without a name yet may count on files that no other one needs. The next rotation deletes the rest.
-  if (!running)
+  if (!running) {
+    pruneTelemetryCopies(dir);
     pruneAssets(
       dir,
       listBackups(dir).map((file) => file.path),
     );
+  }
   return old.map((file) => file.name);
 };
 
@@ -196,6 +239,7 @@ export interface RestoreResult {
   previous: string | null;
   /** Files of OTA updates that came back. The ones in `missing` are neither in the backup nor on the server. */
   ota: OtaCopy;
+  telemetry: RestoredTelemetry;
 }
 
 /**
@@ -205,7 +249,13 @@ export interface RestoreResult {
 export const restoreBackup = (
   source: string,
   dbPath: string,
-  { force = false, at = nowMillis(), otaDir = defaultOtaDir(dbPath) }: { force?: boolean; at?: number; otaDir?: string } = {},
+  {
+    force = false,
+    at = nowMillis(),
+    otaDir = defaultOtaDir(dbPath),
+    telemetryFile = telemetryPath({}, dbPath),
+    withoutTelemetry = false,
+  }: { force?: boolean; at?: number; otaDir?: string; telemetryFile?: string; withoutTelemetry?: boolean } = {},
 ): RestoreResult => {
   if (!fs.existsSync(source)) throw new Error(`${source} does not exist`);
   // Follow a symbolic link, so the database it points to is the one replaced.
@@ -218,6 +268,7 @@ export const restoreBackup = (
   const suffix = `.before-restore-${stamp(at)}`;
   const owner = current && process.getuid?.() === 0 ? { uid: current.uid, gid: current.gid } : undefined;
   let ota: OtaCopy;
+  let telemetry: ReturnType<typeof prepareTelemetry> | undefined;
   const moved: [from: string, to: string][] = [];
   try {
     checkSpace(dir, fs.statSync(source).size);
@@ -228,29 +279,33 @@ export const restoreBackup = (
     // Check the copy, not the source: it is the file the server will use.
     verifyBackup(partial);
     sync(partial);
+    telemetry = prepareTelemetry(source, partial, telemetryFile, { skip: withoutTelemetry, suffix, owner });
     if (current) claim(target, force);
     ota = restoreAssets(source, otaDir, owner);
     // A leftover WAL belongs to the old database: next to the restored one, SQLite could apply it.
-    for (const side of ["", "-wal", "-shm"]) {
-      if (!fs.existsSync(target + side)) continue;
-      const to = target + suffix + side;
+    const leaving = ["", "-wal", "-shm"].map((side) => ({ from: target + side, to: target + suffix + side }));
+    for (const { from, to } of [...leaving, ...telemetry.leaving]) {
+      if (!fs.existsSync(from)) continue;
       if (fs.existsSync(to)) throw new Error(`${to} already exists`);
-      fs.renameSync(target + side, to);
-      moved.push([target + side, to]);
+      fs.renameSync(from, to);
+      moved.push([from, to]);
     }
+    // First the telemetry: a stop between both leaves no database, which nobody can take for a finished restore.
+    telemetry.place();
     fs.renameSync(partial, target);
     sync(dir);
   } catch (error) {
     for (const [from, to] of moved.reverse()) fs.renameSync(to, from);
     fs.rmSync(partial, { force: true });
+    telemetry?.discard();
     // SQLite may have created these to read the copy.
     for (const side of ["-wal", "-shm"]) fs.rmSync(partial + side, { force: true });
     throw new Error(message(error).replaceAll(partial, basename(source)), { cause: error });
   }
-  return { previous: current ? target + suffix : null, ota };
+  return { previous: current ? target + suffix : null, ota, telemetry: telemetry.result };
 };
 
-/** "incomplete": the last backup lacks files of OTA updates that the server itself has lost. */
+/** "incomplete": the last backup lacks the telemetry, or files of OTA updates that the server itself has lost. */
 export type BackupState = "off" | "pending" | "ok" | "stale" | "failed" | "incomplete";
 
 export interface BackupStatus {
@@ -265,6 +320,9 @@ export interface BackupStatus {
 export const lostFiles = (count: number) =>
   `${count} OTA update ${count === 1 ? "file is" : "files are"} missing or damaged on the server. Delete the damaged ones, which "backup verify" lists, and publish those updates again from their exports`;
 
+/** Says why the telemetry is not in a backup that should have it. */
+export const lostTelemetry = (problem: string) => `The telemetry of the backends was not copied: ${problem}`;
+
 export type WorkerResult = { ok: true; file: CreatedBackup; removed: string[] } | { ok: false; message: string };
 export interface WorkerJob {
   dbPath: string;
@@ -272,6 +330,8 @@ export interface WorkerJob {
   dir: string;
   keep: number;
   at: number;
+  /** The file of the telemetry, or null when it is not part of the backups. */
+  telemetry: string | null;
 }
 
 /** Runs one backup in a worker thread: copying a large database would otherwise block every request. */
@@ -295,7 +355,13 @@ export const createBackups = (
     now = nowMillis,
     run = runInWorker,
     otaDir = defaultOtaDir(dbPath),
-  }: { now?: () => number; otaDir?: string; run?: ((job: WorkerJob) => Promise<WorkerResult>) | undefined } = {},
+    telemetryFile = telemetryPath({}, dbPath),
+  }: {
+    now?: () => number;
+    otaDir?: string;
+    telemetryFile?: string;
+    run?: ((job: WorkerJob) => Promise<WorkerResult>) | undefined;
+  } = {},
 ) => {
   let error: BackupStatus["error"] = null;
   /** The last backup worked, but the server had lost files that it needs. */
@@ -323,7 +389,14 @@ export const createBackups = (
       let result: WorkerResult;
       try {
         if (!due()) return null;
-        running = run({ dbPath, otaDir, dir: config.dir, keep: config.keep, at: now() });
+        running = run({
+          dbPath,
+          otaDir,
+          dir: config.dir,
+          keep: config.keep,
+          at: now(),
+          telemetry: config.telemetry ? telemetryFile : null,
+        });
         result = await running;
       } catch (cause) {
         result = { ok: false, message: message(cause) };
@@ -333,7 +406,9 @@ export const createBackups = (
       error = result.ok ? null : { at: now(), message: result.message };
       if (result.ok) {
         const { missing } = result.file.ota;
-        incomplete = missing > 0 ? { at: now(), message: lostFiles(missing) } : null;
+        const { problem } = result.file.telemetry ?? { problem: null };
+        const left = [...(missing > 0 ? [lostFiles(missing)] : []), ...(problem ? [lostTelemetry(problem)] : [])];
+        incomplete = left.length > 0 ? { at: now(), message: left.join(". ") } : null;
       }
       return result;
     },

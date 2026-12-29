@@ -90,7 +90,7 @@ The image already carries the dashboard compressed with Brotli and gzip and sets
 
 With `GET /health?background=1`, the 200 also says whether Pulso goes on with its alerts and monitors: `"background"` is `ok` or `stalled`. To be told when this server is down, run an [external probe](/docs/reference/external-probes/) on another machine.
 
-Admins open **Security**, then **System**, to see the Pulso and Bun versions, the size of the database and its WAL, the reusable space inside it, the free space of its volume and the events each app received in the last 24 hours and 7 days. It warns when less than 20% of the volume is free or the WAL is larger than 1 GiB, and reports a risk below 5% or when the WAL no longer fits in the free space. Scripts call `GET /api/system` with `ADMIN_TOKEN`.
+Admins open **Security**, then **System**, to see the versions of Pulso and Bun, the size of its files, how much they grow, the space that is left and the events that each app received in the last 24 hours and 7 days. It warns before the disk is full, and then Pulso stops first what matters least. See [Where Pulso keeps its data](/docs/reference/storage/).
 
 ## Large apps
 
@@ -124,7 +124,7 @@ Admins open **Security**, next to **Access**, to see recommendations about this 
 
 ## Backups
 
-Pulso keeps everything in one SQLite file, `/data/pulso.db` in the `pulso-data` volume, except the files of [Expo OTA updates](/docs/reference/ota/), which are in `/data/ota`. Don't copy that file by hand while Pulso runs: recent data waits in `pulso.db-wal`, so the copy can be incomplete or damaged. Pulso makes its own copies, which are consistent while it receives events.
+Pulso keeps everything in one SQLite file, `/data/pulso.db` in the `pulso-data` volume, except the files of [Expo OTA updates](/docs/reference/ota/), which are in `/data/ota`, and the traces and logs of backends, in `/data/pulso-telemetry.db`. **Backups leave those traces and logs out** unless you [ask for them](/docs/reference/storage/#backups). Don't copy the file by hand while Pulso runs: recent data waits in `pulso.db-wal`, so the copy can be incomplete or damaged. Pulso makes its own copies, which are consistent while it receives events.
 
 ### Schedule backups
 
@@ -176,7 +176,7 @@ The replaced database stays next to the new one as `pulso.db.before-restore-…`
 
 Restoring goes back in time in every way: members and API tokens you removed after the backup work again, and user data you erased returns. Review **Access** and repeat the deletions.
 
-Practise a restore on another machine from time to time, and use `verify FILE` to check a copy, OTA files included, without restoring it. Without Docker, run the same commands as `bun run --filter @vdymirlabs/pulso-server backup create`, with the same `DATABASE_PATH` and `PULSO_OTA_DIR` as the server.
+Practise a restore on another machine from time to time, and use `verify FILE` to check a copy, OTA files included, without restoring it. Without Docker, run the same commands as `bun run --filter @vdymirlabs/pulso-server backup create`, with the same `DATABASE_PATH`, `PULSO_TELEMETRY_PATH` and `PULSO_OTA_DIR` as the server.
 
 Keep the volume when you replace the container.
 

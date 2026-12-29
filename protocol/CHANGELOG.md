@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.25.0
+
+Documented what happens when the server runs out of disk ([README](README.md#a-full-disk)). `/v1/ingest`, `/v1/feedback` and `/v1/surveys/responses` may answer 503 with `Retry-After` before they read the body, and clients keep their queue as they already did. `/v1/traces` and `/v1/logs` stop earlier, with the new refusals `disk_full` and `unavailable` and the new rejection `disk_full` for logs under `error`. `GET /backend-telemetry` also has `telemetry`, with what is wrong with the file of the spans and logs, and the routes that read them answer 503 with `problem` while it cannot be read. `GET /health?background=1` also has `disk`. The SDK health has at most 200 rows per app and the rest together as `others`, and the reports of releases have at most 20 platforms and `omittedPlatforms`. No SDK change, and answers without those cases stay the same.
+
 ## 1.24.0
 
 Added logs of backends ([backend-logs.md](backend-logs.md)). `POST /v1/logs` takes standard OTLP over HTTP in Protobuf, with the credentials of the traces. A credential writes logs only when `logs` is one of its `signals`, and the ones from before write only traces. `PATCH /api/apps/:appId/backend-credentials/:id` changes that, and what is stored of the logs. The read-only routes `GET …/backend-logs` and `GET …/backend-log-groups` search them and count similar ones. The credentials, the state of the reception and the export of a person only got new optional fields. A credential without the signal is a 403 that says so; a credential could only write traces before, so no sender sees another status. New schemas: `backendCredentialChange.json`, `backendLogs.json` and `backendLogGroups.json`. No SDK change.

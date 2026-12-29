@@ -59,6 +59,8 @@ export interface BackendTelemetry {
     rejected: Record<string, number>;
     refused: Record<string, number>;
   };
+  /** The file of the spans and logs: why it cannot be used, and the rows that an upgrade still has to move. */
+  telemetry?: { problem: string | null; moving: number | null };
   sources: BackendSource[];
   logs?: BackendLogTelemetry;
 }

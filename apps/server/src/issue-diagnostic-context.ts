@@ -1,6 +1,6 @@
 // What the same person did in the same session shortly before an error: requests and traces. Being close in time does
 // not make them its cause, so whatever is concluded from them goes in the inferences.
-import type { BackendLinks } from "./backend-links.ts";
+import type { TelemetryLinks } from "./telemetry-reads.ts";
 import { type DB, parse } from "./db.ts";
 import type { Cleaner } from "./issue-diagnostic-privacy.ts";
 import type { DiagnosticFacts, DiagnosticHttp } from "./issue-diagnostic-schemas.ts";
@@ -36,7 +36,7 @@ const httpOf = (attrs: unknown, clean: Cleaner): DiagnosticHttp => {
   };
 };
 
-export const createDiagnosticContext = (db: DB, links: BackendLinks) => {
+export const createDiagnosticContext = (db: DB, links: TelemetryLinks) => {
   const { all } = reader(db);
   // Two people can share a session, and only the records of the one who had the error belong here. Unary + keeps SQLite
   // on the index of the session.

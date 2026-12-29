@@ -1,6 +1,8 @@
 // Privacy, ingest limits, system status, security checks and the audit log
 // (privacy.ts, ingest-limits.ts, system.ts, security.ts and audit.ts in apps/server/src).
 
+import type { StorageStatus } from "./storage.ts";
+
 export type RetentionKey = "analyticsDays" | "errorsDays" | "feedbackDays" | "screenshotDays" | "revenueDays";
 
 /** What PUT /api/apps/:appId/privacy takes. Days are 7 to 3650, or null to keep data forever. */
@@ -80,6 +82,8 @@ export interface SystemReport {
   };
   apps: { id: string; name: string; events24h: number; events7d: number }[];
   checks: SecurityCheck[];
+  /** Not there with an older server. */
+  storage?: StorageStatus;
 }
 
 export interface AuditActor {

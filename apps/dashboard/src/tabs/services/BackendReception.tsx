@@ -4,7 +4,7 @@ import { ago, date, int } from "../../format.ts";
 import { Level } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Facts, Section } from "../../section.tsx";
-import { megabytes, problemsOf } from "./backend-text.ts";
+import { fileState, megabytes, movingText, problemsOf } from "./backend-text.ts";
 
 const DOCS = tr(
   "https://pulso.vdymirlabs.com/docs/reference/backend-traces/",
@@ -12,7 +12,9 @@ const DOCS = tr(
 );
 const when = (at: number | null) => (at === null ? tr("Never", "Nunca") : <span title={date(at)}>{ago(at)}</span>);
 
-const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } }: { telemetry: BackendTelemetry }) => {
+const StateOf = ({ telemetry }: { telemetry: BackendTelemetry }) => {
+  const { enabled, credentials, storage, lastAcceptedAt } = telemetry;
+  const broken = fileState(telemetry);
   if (!enabled)
     return (
       <Level level="watch">
@@ -31,6 +33,7 @@ const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } 
         )}
       </Level>
     );
+  if (broken) return <Level level="act">{broken}</Level>;
   if (storage.state === "full")
     return (
       <Level level="act">
@@ -50,6 +53,7 @@ const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } 
 export const BackendReception = ({ telemetry, onRefresh }: { telemetry: BackendTelemetry; onRefresh: () => void }) => {
   const { week, limits, storage, retentionDays } = telemetry;
   const problems = problemsOf(week);
+  const moving = movingText(telemetry);
   return (
     <Section
       title={tr("Reception of traces", "Recepción de trazas")}
@@ -67,6 +71,7 @@ export const BackendReception = ({ telemetry, onRefresh }: { telemetry: BackendT
           <span className="visually-hidden"> {tr("(opens in a new tab)", "(se abre en una pestaña nueva)")}</span>
         </a>
       </p>
+      {moving && <p>{moving}</p>}
       <Facts
         items={[
           { label: tr("Last spans", "Últimos spans"), value: when(telemetry.lastAcceptedAt) },

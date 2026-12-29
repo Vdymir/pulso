@@ -44,7 +44,9 @@ export const sdkAdvice = (sdk: Sdk): { problem: boolean; text: string; detail?: 
         },
       ]
     : []),
-  ...(sdk.compatibility !== "v1" ? [{ problem: true, text: tr("Check SDK metadata", "Revisa los metadatos del SDK") }] : []),
+  ...(sdk.compatibility !== "v1" && sdk.name !== "others"
+    ? [{ problem: true, text: tr("Check SDK metadata", "Revisa los metadatos del SDK") }]
+    : []),
   ...(sdk.update
     ? [
         {
@@ -75,9 +77,16 @@ export function HealthTab({ app }: TabProps) {
       label: "SDK",
       render: (r) => (
         <>
-          <strong>{[r.name, r.version].filter((v) => v !== "—").join(" ")}</strong>
+          <strong>
+            {r.name === "others"
+              ? tr("Other combinations", "Otras combinaciones")
+              : [r.name, r.version].filter((v) => v !== "—").join(" ")}
+          </strong>
           <div className="sub">
-            {[r.platform, r.language, r.compatibility === "v1" ? "Protocol v1" : null].filter((v) => v && v !== "—").join(" · ")}
+            {r.name === "others" && tr("Over the 200 that are listed for an app", "Por encima de las 200 que se listan por app")}
+            {[r.platform, r.language, r.name !== "others" && r.compatibility === "v1" ? "Protocol v1" : null]
+              .filter((v) => v && v !== "—")
+              .join(" · ")}
           </div>
         </>
       ),

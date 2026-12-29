@@ -58,6 +58,8 @@ healthy() {
 }
 check >/dev/null
 healthy
+# The traces and logs of backends have their own file in the same volume.
+compose exec -T pulso test -w /data/pulso-telemetry.db
 endpoint=$(compose port pulso 4318)
 printf 'Authorization: Bearer %s\n' "$(cat "$PULSO_SECRET_FILE")" |
   curl -fsS -H @- -H 'Content-Type: application/json' --data '{"name":"Container test"}' "http://$endpoint/api/apps" >/dev/null

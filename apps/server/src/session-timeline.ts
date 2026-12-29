@@ -1,4 +1,4 @@
-import { type BackendLinks, createBackendLinks } from "./backend-links.ts";
+import type { TelemetryLinks } from "./telemetry-reads.ts";
 import type { DB } from "./db.ts";
 import { userKeys } from "./erase.ts";
 
@@ -53,7 +53,7 @@ const str = (v: string | number | null | undefined) => (v === null || v === unde
  * `session` is the stored session row only while it belongs to this user: it follows whoever was signed in
  * last, so after a hand-over it is null and `window` (the span of the user's own rows) describes the session.
  */
-export const sessionTimelines = (db: DB, links: BackendLinks = createBackendLinks(db)) => {
+export const sessionTimelines = (db: DB, links: TelemetryLinks) => {
   const all = (sql: string, ...params: (string | number)[]) => db.prepare(sql).all(...params) as Row[];
   const get = (sql: string, ...params: (string | number)[]) => (db.prepare(sql).get(...params) ?? {}) as Row;
 

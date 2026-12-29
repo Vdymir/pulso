@@ -184,7 +184,7 @@ describe("a request that comes again", () => {
   it("goes on after the last one that is stored when the database failed in the middle", async () => {
     const w = await ready();
     const body = logs([{ at: -10 * DAY }, ...many(250)]);
-    w.db.exec(
+    w.telemetryDb.exec(
       `CREATE TRIGGER broken BEFORE INSERT ON backend_logs WHEN NEW.time_us >= ${(START + 150) * 1_000} BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
     );
     const failed = await w.sendLogs(body);
@@ -192,7 +192,7 @@ describe("a request that comes again", () => {
     expect(failed.headers.get("retry-after")).toBe("30");
     // The part that failed left nothing.
     expect(w.stored()).toHaveLength(99);
-    w.db.exec("DROP TRIGGER broken");
+    w.telemetryDb.exec("DROP TRIGGER broken");
     expect((await w.sendLogs(body)).status).toBe(200);
     expect(new Set(w.stored().map((l) => l.time_us)).size).toBe(250);
     expect(w.stored()).toHaveLength(250);

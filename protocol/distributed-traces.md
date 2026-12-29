@@ -63,6 +63,7 @@ Clocks of both sides are never compared. `offsetMs` counts from the first span o
 | `sampled_out`                | The backend or a Collector may not have kept it       |
 | `not_instrumented`           | What answered may not continue traces                 |
 | `not_stored`                 | The server may have refused it                        |
+| `unavailable`                | The server cannot read its file of spans now          |
 | `omitted`                    | The trace has more spans than the ones that were read |
 
 `unlinked` has the spans of backends under no span of the app, with their own clock, and its `reasons`: `no_parent`, `parent_missing`, `not_recorded` (consent or sampling), `still_arriving`, `deleted`, `other_caller` and `omitted`. Clients must ignore values that they do not know.

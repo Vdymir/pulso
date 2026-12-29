@@ -189,7 +189,12 @@ it("looks up session activity by user even when session IDs are indexed", async 
     return prepare(sql);
   };
   const { sessionTimelines } = await import("../src/session-timeline.ts");
-  sessionTimelines(db).list(created.id, "alice");
+  sessionTimelines(db, {
+    exists: () => false,
+    trace: () => ({ spans: [], omitted: 0 }),
+    reached: () => new Map(),
+    present: () => new Set(),
+  }).list(created.id, "alice");
   for (const table of ["events", "errors", "perf"])
     expect(plans).toContainEqual(expect.stringContaining(table + "_app_user (app_id=? AND user_key=?)"));
 });

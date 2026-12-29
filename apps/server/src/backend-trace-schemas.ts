@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { DEFAULT_LOG_SETTINGS, LEVELS, LOG_TEXTS } from "./backend-log-levels.ts";
 import { backendLogTelemetrySchema } from "./backend-log-schemas.ts";
-import { REFUSALS, SIGNALS } from "./backend-signals.ts";
+import { REFUSALS, SIGNALS, TELEMETRY_PROBLEMS } from "./backend-signals.ts";
 import { identifier } from "./registry-schemas.ts";
 
 export const BACKEND_LIMITS = {
@@ -139,6 +139,8 @@ export const backendTelemetrySchema = z.object({
   week: intakeSchema,
   /** The same about the logs. It is there since the server takes them. */
   logs: backendLogTelemetrySchema.optional(),
+  /** The file of the spans and logs. With a `problem` nothing is stored or read, and `moving` are the rows of an upgrade to go. */
+  telemetry: z.object({ problem: z.enum(TELEMETRY_PROBLEMS).nullable(), moving: count.nullable() }).optional(),
   sources: z.array(
     z.object({
       environment: z.string(),

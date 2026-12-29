@@ -103,6 +103,14 @@ export const SHARED_PROBLEMS: Record<string, string> = {
   malformed: tr("requests that could not be read", "peticiones que no se pudieron leer"),
   busy: tr("requests that found the server busy", "peticiones que encontraron el servidor ocupado"),
   failed: tr("requests that could not be stored", "peticiones que no se pudieron guardar"),
+  disk_full: tr(
+    "requests that the disk had no room for, which backends send again",
+    "peticiones que no cabían en el disco, y que los backends envían de nuevo",
+  ),
+  unavailable: tr(
+    "requests while the file could not be used, which backends send again",
+    "peticiones mientras no se podía usar el archivo, y que los backends envían de nuevo",
+  ),
 };
 const PROBLEMS: Record<string, string> = {
   ...SHARED_PROBLEMS,
@@ -119,6 +127,21 @@ const PROBLEMS: Record<string, string> = {
   storage_full: tr("spans that had no space", "spans para los que no quedaba espacio"),
   rate_limited: tr("requests over the limit of spans", "peticiones por encima del límite de spans"),
 };
+/** Why nothing is stored or read, before any other state. Null when the file is fine. */
+export const fileState = ({ telemetry }: Pick<BackendTelemetry, "telemetry">) =>
+  telemetry?.problem && telemetry.problem !== "moving"
+    ? tr(
+        "The file of the traces and logs cannot be used now, so nothing is stored. An admin can see why in Security, System.",
+        "El archivo de las trazas y los registros no se puede usar ahora, así que no se guarda nada. Un administrador puede ver el motivo en Seguridad, Sistema.",
+      )
+    : null;
+export const movingText = ({ telemetry }: Pick<BackendTelemetry, "telemetry">) =>
+  telemetry && telemetry.moving !== null
+    ? tr(
+        "An update is moving the traces and logs to their own file. Until it ends, some may be missing here.",
+        "Una actualización está moviendo las trazas y los registros a su propio archivo. Hasta que termine, pueden faltar algunos aquí.",
+      )
+    : null;
 type Problems = Pick<BackendTelemetry["week"], "rejected" | "refused">;
 /** "40 spans of another environment than the credential", the most common first. */
 export const problemsWith = (words: Record<string, string>, { rejected, refused }: Problems) =>

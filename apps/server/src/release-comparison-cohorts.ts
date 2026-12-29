@@ -15,6 +15,7 @@ import {
   SEGMENT_FIELDS,
   type SegmentField,
 } from "./release-comparison-schemas.ts";
+import { MAX_PLATFORMS } from "./release-health.ts";
 import { join, raw, Sql, sql } from "./sql.ts";
 import { DAY } from "./util.ts";
 
@@ -287,7 +288,13 @@ export const comparisonOptions = (db: DB, appId: string, { from, to }: Span) => 
         lastSeen: Number(row.last),
       });
   }
-  return { platforms: [...platforms].map(([platform, options]) => ({ platform, ...options })) };
+  const all = [...platforms].map(([platform, options]) => ({ platform, ...options }));
+  if (all.length <= MAX_PLATFORMS) return { platforms: all };
+  // Anybody can invent a platform, so with too many the ones with the most users stay, in the same order.
+  const usersOf = ({ platform: _, ...options }: (typeof all)[number]) =>
+    Math.max(0, ...Object.values(options).flatMap((list) => list.map((o) => o.users)));
+  const kept = new Set(all.toSorted((a, b) => usersOf(b) - usersOf(a)).slice(0, MAX_PLATFORMS));
+  return { platforms: all.filter((p) => kept.has(p)), omittedPlatforms: all.length - MAX_PLATFORMS };
 };
 /** The latest values of each field that are offered. */
 const MAX_OPTIONS = 50;

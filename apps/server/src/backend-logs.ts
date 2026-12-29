@@ -1,16 +1,16 @@
-// Stores the logs that backends send, and says what came and what did not. Reading them is in backend-log-report.ts, and what
-// ties them to a person in backend-log-links.ts.
+// Stores the logs that backends send, in the thread that writes the telemetry (telemetry-work.ts). What came and what did not is
+// in backend-log-status.ts, reading them in backend-log-report.ts, and what ties them to a person in backend-log-links.ts.
 import type { BackendCredentials, Sender } from "./backend-credentials.ts";
-import { add, type Came, type Counts, createIntake, createStorage, sourceOf } from "./backend-intake.ts";
-import type { BackendLimits, LogConfig } from "./backend-limits.ts";
+import { add, type Came, type Counts, createStorage, sourceOf } from "./backend-intake.ts";
+import type { LogConfig } from "./backend-limits.ts";
 import { type Level, levelOf, firstOf, LOG_LIMITS } from "./backend-log-levels.ts";
-import type { BackendLogTelemetry, LogRejection } from "./backend-log-schemas.ts";
+import type { LogRejection } from "./backend-log-schemas.ts";
 import { traceHash } from "./backend-log-links.ts";
 import { cleanLogText } from "./backend-log-text.ts";
 import { cleanErrorType, cleanName } from "./backend-span-fields.ts";
 import { BACKEND_LIMITS } from "./backend-trace-schemas.ts";
 import { type DB, tx } from "./db.ts";
-import { type LogRecord, type LogsRequest, OTLP_LOG_LIMITS } from "./otlp-logs.ts";
+import { type LogRecord, type LogsRequest } from "./otlp-logs.ts";
 import { DAY } from "./util.ts";
 
 /** Logs in one transaction. The server answers others between two of them. */
@@ -19,6 +19,10 @@ const SWEEP_CHUNK = 1_000;
 /** What a log and a group take with their indexes, besides their texts. Measured: see docs/backend-logs.md. */
 const LOG_BYTES = 125;
 const GROUP_BYTES = 60;
+export const logBytes = (text: string | null, version: string | null) =>
+  LOG_BYTES + Buffer.byteLength(text ?? "") + (version?.length ?? 0);
+/** Once in the table and once in its index. */
+export const groupBytes = (texts: string) => GROUP_BYTES + 2 * Buffer.byteLength(texts);
 const OTHER_MESSAGES = "(other messages)";
 
 export type StoredLogs = Came<LogRejection>;
@@ -64,24 +68,11 @@ const timeOf = ({ timeUs, observedUs }: LogRecord, newest: number, nowUs: number
       ? { us: observedUs, from: 1 }
       : { us: nowUs, from: 2 };
 
-export const createBackendLogs = (
+/** `db` is the file of the telemetry. The credentials are read from the main database before each part is stored. */
+export const createLogStore = (
   db: DB,
-  {
-    config,
-    credentials,
-    limits,
-    hiddenKeys,
-    now,
-  }: {
-    config: LogConfig;
-    credentials: BackendCredentials;
-    limits: BackendLimits;
-    /** Extra names that an app chose to redact. */
-    hiddenKeys: (appId: string) => readonly string[];
-    now: () => number;
-  },
+  { config, credentials, now }: { config: LogConfig; credentials: BackendCredentials; now: () => number },
 ) => {
-  const intake = createIntake<LogRejection>(db, { table: "backend_log_intake", filters: true, now });
   const storageOf = createStorage(db, {
     table: "backend_log_sources",
     credentials,
@@ -121,15 +112,20 @@ export const createBackendLogs = (
 
   /**
    * Stores a request that was read, and pauses often. `hash` is the one of its bytes: the same one within an hour goes on
-   * after the last log that is stored. Answers null when the credential was revoked, or lost its logs, meanwhile.
+   * after the last log that is stored. `redacted` are the extra names that the app chose to redact. With `errorsOnly` the disk
+   * has no place for the rest. Answers null when the credential was revoked, or lost its logs, meanwhile.
    */
-  const store = function* (sender: Sender, request: LogsRequest, hash: Uint8Array): Generator<void, StoredLogs | null> {
+  const store = function* (
+    sender: Sender,
+    request: LogsRequest,
+    { hash, redacted, errorsOnly }: { hash: Uint8Array; redacted: readonly string[]; errorsOnly: boolean },
+  ): Generator<void, StoredLogs | null> {
     const at = now();
     const [oldest, newest] = [(at - config.days * DAY) * 1_000, (at + BACKEND_LIMITS.aheadMs) * 1_000];
     const { share } = storageOf(sender.app_id);
     const keep = sender.log_text;
     const least = firstOf(sender.log_level);
-    const hidden = hiddenKeys(sender.app_id).map((key) => key.toLowerCase());
+    const hidden = redacted.map((key) => key.toLowerCase());
     /** A field whose name has one of those keys is dropped, like the attributes of a span. */
     const shown = (field: string) => !hidden.some((key) => field.includes(key));
     const [withLogger, withEvent, withError] = [shown("logger"), shown("event.name"), shown("error.type")];
@@ -174,8 +170,7 @@ export const createBackendLogs = (
           return groupId(source, { text: OTHER_MESSAGES, logger: "", event: "", errorType: "" }, isError);
         id = (q.addGroup.get(at, source, text, logger, event, errorType) as { id: number }).id;
         counts.set(source, count + 1);
-        // Once in the table and once in its index.
-        bytes = GROUP_BYTES + 2 * Buffer.byteLength(text + logger + event + errorType);
+        bytes = groupBytes(text + logger + event + errorType);
       }
       groups.set(key, id);
       return { id, bytes };
@@ -203,7 +198,7 @@ export const createBackendLogs = (
       const text = erased || message === template ? null : message;
       const [traceId, spanId] = erased ? [null, null] : [log.traceId, log.spanId];
       q.log.run(source, group.id, us, from, severity, traceId, spanId, version, text, at);
-      return LOG_BYTES + group.bytes + Buffer.byteLength(text ?? "") + (version?.length ?? 0);
+      return logBytes(text, version) + group.bytes;
     };
 
     let [accepted, repeated, index] = [0, 0, 0];
@@ -223,12 +218,13 @@ export const createBackendLogs = (
           // The specification lets a receiver take one without a level as `info`.
           else if ((severity ?? firstOf("info")) < least) add(filtered, severity === null ? "unspecified" : levelOf(severity));
           else if (time.us < oldest) add(rejected, "too_old");
+          else if (errorsOnly && !isError) add(rejected, "disk_full");
           else if (share >= (isError ? 1 : LOG_LIMITS.errorsOnlyFrom)) add(rejected, "storage_full");
           else ready.push({ log, severity: severity ?? firstOf("info"), ...time });
         }
         if (ready.length > 0 && typeof to !== "string") {
           const went = tx(db, () => {
-            if (!credentials.use(sender, "logs")) return false;
+            if (!credentials.allows(sender, "logs")) return false;
             const source = sourceId(to.service);
             if (source === null) add(rejected, "too_many_services", ready.length);
             else {
@@ -247,62 +243,9 @@ export const createBackendLogs = (
     // What was left out must not count again either.
     if (known && before === undefined && index > 0)
       tx(db, () => {
-        if (credentials.use(sender, "logs")) q.saveRequest.run(sender.id, hash, index, at);
+        if (credentials.allows(sender, "logs")) q.saveRequest.run(sender.id, hash, index, at);
       });
-    // An empty request is valid, and whoever looks for an old secret wants to see one that only sends what is refused.
-    else if (accepted === 0) credentials.use(sender, "logs");
-    const stored = { accepted: accepted + repeated, repeated, rejected, filtered };
-    intake.note(sender.id, sender.app_id, stored);
-    return stored;
-  };
-
-  // ───────── What there is ─────────
-
-  type SourceRow = {
-    environment: string;
-    service: string;
-    logs: number;
-    messages: number;
-    first_seen: number;
-    last_seen: number;
-  };
-  const status = (appId: string): BackendLogTelemetry => {
-    const { week, lastAcceptedAt, lastProblemAt } = intake.read(appId);
-    const { state, share, bytes, serverBytes, maxBytes } = storageOf(appId);
-    const sources = db
-      .prepare(
-        `SELECT s.*, (SELECT COUNT(*) FROM backend_log_groups g WHERE g.source_id = s.id) messages
-         FROM backend_log_sources s WHERE s.app_id = ? ORDER BY s.environment, s.service`,
-      )
-      .all(appId) as SourceRow[];
-    return {
-      enabled: config.enabled,
-      credentials: credentials.list(appId).filter((c) => c.signals.includes("logs")).length,
-      retentionDays: config.days,
-      limits: {
-        logsPerMinute: limits.rates,
-        logsPerRequest: OTLP_LOG_LIMITS.logs,
-        services: LOG_LIMITS.sourcesPerApp,
-        messagesPerService: LOG_LIMITS.groupsPerSource,
-      },
-      storage: {
-        state: state === "nearly_full" && share >= LOG_LIMITS.errorsOnlyFrom ? "errors_only" : state,
-        bytes,
-        serverBytes,
-        maxBytes,
-      },
-      lastAcceptedAt,
-      lastProblemAt,
-      week,
-      sources: sources.map((s) => ({
-        environment: s.environment,
-        service: s.service,
-        logs: s.logs,
-        messages: s.messages,
-        firstSeenAt: s.first_seen,
-        lastSeenAt: s.last_seen,
-      })),
-    };
+    return { accepted: accepted + repeated, repeated, rejected, filtered };
   };
 
   /** Deletes what is older than the server keeps, a little at a time. */
@@ -340,22 +283,28 @@ export const createBackendLogs = (
       db.prepare("DELETE FROM backend_log_sources WHERE last_seen < ? AND logs <= 0").run(cutoff);
       db.prepare("DELETE FROM backend_log_requests WHERE at < ?").run(now() - LOG_LIMITS.repeatMs);
       db.prepare("DELETE FROM backend_log_erased WHERE at < ?").run(cutoff);
-      intake.prune();
     });
     return total;
   };
 
-  return { store, refuse: intake.refuse, status, sweep };
+  return { store, sweep };
 };
-export type BackendLogs = ReturnType<typeof createBackendLogs>;
+export type LogStore = ReturnType<typeof createLogStore>;
 
 /** Deletes the logs of an app, a little at a time, once its credentials are gone. */
+/** What was kept to know the requests that come again, of credentials that are no longer there. */
+export const forgetRequests = (db: DB, exists: (credentialId: string) => boolean) => {
+  const ids = db.prepare("SELECT DISTINCT credential_id id FROM backend_log_requests").all() as { id: string }[];
+  const forget = db.prepare("DELETE FROM backend_log_requests WHERE credential_id = ?");
+  for (const { id } of ids) if (!exists(id)) forget.run(id);
+};
+
 export const eraseBackendLogs = function* (db: DB, appId: string): Generator<void, void> {
   const sources = (db.prepare("SELECT id FROM backend_log_sources WHERE app_id = ?").all(appId) as { id: number }[]).map(
     (s) => s.id,
   );
   const chunk = db.prepare(
-    "DELETE FROM backend_logs WHERE id IN (SELECT id FROM backend_logs WHERE source_id = ? ORDER BY time_us LIMIT 5000)",
+    "DELETE FROM backend_logs WHERE id IN (SELECT id FROM backend_logs WHERE source_id = ? ORDER BY time_us LIMIT 1000)",
   );
   for (const id of sources)
     while (Number(chunk.run(id).changes) > 0) {

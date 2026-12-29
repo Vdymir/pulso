@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { BACKEND_LOG_SCHEMA } from "./backend-log-tables.ts";
-import { BACKEND_TRACE_SCHEMA } from "./backend-trace-tables.ts";
+import { BACKEND_CREDENTIAL_SCHEMA } from "./backend-credential-tables.ts";
+import { ERASURE_SCHEMA } from "./erasure-tables.ts";
 import { ISSUE_FIX_SCHEMA } from "./issue-fix-table.ts";
 import { ISSUE_FIX_REVIEW_SCHEMA } from "./issue-verification-table.ts";
 import { MONITOR_SCHEMA } from "./monitor-tables.ts";
@@ -14,6 +14,7 @@ import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES }
 import { SCHEMA } from "./schema.ts";
 import { SERVICE_INCIDENT_SCHEMA } from "./service-incident-tables.ts";
 import { SERVICE_TELEMETRY_SCHEMA } from "./service-telemetry.ts";
+import { STORAGE_SCHEMA } from "./storage-tables.ts";
 
 /**
  * Storage: embedded SQLite (node:sqlite, no native dependencies). The schema is in schema.ts and only the server
@@ -84,11 +85,16 @@ const allowNewRuleKinds = (db: DB) => {
  * How long a connection waits for a lock instead of failing at once. Query workers only read, but SQLite takes the
  * write lock for a few milliseconds while they open, read or close the database.
  */
-const BUSY_TIMEOUT = "PRAGMA busy_timeout = 5000";
+export const BUSY_TIMEOUT = "PRAGMA busy_timeout = 5000";
+/** A WAL that grew while something was reading gets smaller again. Without it SQLite keeps the largest size it had. */
+export const WAL_SIZE = "PRAGMA journal_size_limit = 67108864";
 
 export const openDb = (path: string): DB => {
   const db = new DatabaseSync(path);
   db.exec(BUSY_TIMEOUT);
+  // Only a file that is new takes it. The sweeps give the space that they free back to the disk (giveBack).
+  db.exec("PRAGMA auto_vacuum = INCREMENTAL");
+  db.exec(WAL_SIZE);
   db.exec(SCHEMA);
   db.exec(OTA_SCHEMA);
   db.exec(OTA_POLICY_SCHEMA);
@@ -100,8 +106,9 @@ export const openDb = (path: string): DB => {
   db.exec(SERVICE_INCIDENT_SCHEMA);
   db.exec(SERVICE_TELEMETRY_SCHEMA);
   db.exec(PROBE_SCHEMA);
-  db.exec(BACKEND_TRACE_SCHEMA);
-  db.exec(BACKEND_LOG_SCHEMA);
+  db.exec(BACKEND_CREDENTIAL_SCHEMA);
+  db.exec(ERASURE_SCHEMA);
+  db.exec(STORAGE_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowNewRuleKinds(db);
@@ -129,7 +136,8 @@ const transaction = <T>(db: DB, begin: string, fn: () => T): T => {
     db.exec("COMMIT");
     return result;
   } catch (e) {
-    db.exec("ROLLBACK");
+    // SQLite already rolled some of them back, such as the ones that found the disk full.
+    if (db.isTransaction) db.exec("ROLLBACK");
     throw e;
   }
 };
@@ -142,6 +150,54 @@ export const tx = <T>(db: DB, fn: () => T): T => transaction(db, "BEGIN IMMEDIAT
 
 /** Runs queries that must all see the same moment. It takes no write lock, so query workers can use it. */
 export const snapshot = <T>(db: DB, fn: () => T): T => transaction(db, "BEGIN", fn);
+
+const pragma = (db: DB, name: string) => Number(Object.values(db.prepare(`PRAGMA ${name}`).get() ?? {})[0]);
+/** The bytes of the pages with something, and of the ones that SQLite uses again before the file grows. */
+export const pageBytes = (db: DB) => {
+  const size = pragma(db, "page_size");
+  const free = pragma(db, "freelist_count") * size;
+  return { used: pragma(db, "page_count") * size - free, free };
+};
+
+/** Pages given back in one step, which takes some milliseconds. */
+const GIVEN_BACK = 500;
+/** Kept in the file, so that what a sweep frees each hour does not come and go. */
+const KEPT_FREE = 16 * 1_048_576;
+/** Gives the free pages back to the disk, a few at a time. In a file from before auto_vacuum they stay, to be used again. */
+export const giveBack = function* (db: DB, keep = KEPT_FREE): Generator<void, void> {
+  if (pragma(db, "auto_vacuum") !== 2) return;
+  for (let free = pageBytes(db).free; free > keep;) {
+    db.exec(`PRAGMA incremental_vacuum(${GIVEN_BACK})`);
+    yield;
+    const left = pageBytes(db).free;
+    if (left >= free) return;
+    free = left;
+  }
+};
+
+/** What a step of a long deletion should take. */
+const STEP_MS = 20;
+/**
+ * Runs a statement that deletes at most `?` rows, its last parameter, until it finds no more. Rows cost very different times,
+ * so each step takes more or fewer than the one before to stay under some milliseconds.
+ */
+export const deleteInSteps = function* (
+  db: DB,
+  sql: string,
+  args: readonly (string | number)[],
+  elapsed: () => number = () => performance.now(),
+): Generator<void, number> {
+  const statement = db.prepare(sql);
+  let [total, rows] = [0, 1_000];
+  for (;;) {
+    const started = elapsed();
+    const deleted = Number(statement.run(...args, rows).changes);
+    total += deleted;
+    if (deleted < rows) return total;
+    rows = Math.round(Math.min(5_000, Math.max(100, (rows * STEP_MS) / Math.max(elapsed() - started, 1))));
+    yield;
+  }
+};
 
 export const json = (value: unknown): string | null => (value === undefined || value === null ? null : JSON.stringify(value));
 

@@ -5,6 +5,7 @@ import { pseudonym } from "../audit.ts";
 import { json as toJson } from "../db.ts";
 import type { HeavyRequest, HeavyResponse } from "../queries.ts";
 import type { AppRow, Services } from "../services.ts";
+import { shortId } from "../util.ts";
 import { BodyLost, BodyTooLarge, type Ctx, decodeJson, type Handler, json, type Response } from "./http.ts";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "*";
@@ -21,8 +22,17 @@ const CSRF_VALUE = "pulso";
 
 export const corsHeaders = { "access-control-allow-origin": "*" };
 
+/** They come back in a minute or two, and not all at once. */
+const noRoom = () =>
+  json({ error: "no space left on the server" }, 503).pipe(
+    HttpServerResponse.setHeaders({
+      "retry-after": String(60 + (shortId().charCodeAt(0) % 60)),
+      "access-control-expose-headers": "Retry-After",
+    }),
+  );
+
 /** Registers routes with their authentication, CORS, body limits and audit entries. */
-export const createRouter = ({ access, appById, audit, config }: Services) => {
+export const createRouter = ({ access, appById, audit, config, disk }: Services) => {
   const routes: HttpRouter.Route<never, never>[] = [];
   /** Handlers a query worker can run, by method and registered path. */
   const heavyHandlers = new Map<string, Handler>();
@@ -105,6 +115,11 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
       unread?: boolean;
       /** False for a /v1 route that no browser may use. */
       cors?: boolean;
+      /**
+       * Stores what somebody sends, so it waits while the disk has no room (disk.ts). A 503 makes the SDKs keep what they
+       * have and send it again.
+       */
+      stores?: boolean;
       /** Runs to the end, audit entry included, when the client disconnects. Otherwise it stops at its next pause. */
       finishes?: boolean;
     } = {},
@@ -149,6 +164,7 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
           }
         }
       }
+      if (options.stores && disk.refuses()) return noRoom();
       const refused = options.admit?.(url.searchParams, header);
       if (refused) return refused;
       if (!options.unread && Number(header("content-length") ?? 0) > limit) return tooLarge();
@@ -204,7 +220,14 @@ export const createRouter = ({ access, appById, audit, config }: Services) => {
         });
       }
       return response;
-    }).pipe(Effect.catchTag("BodyTooLarge", () => Effect.succeed(tooLarge())));
+    }).pipe(
+      Effect.catchTag("BodyTooLarge", () => Effect.succeed(tooLarge())),
+      Effect.catchDefect((defect) =>
+        options.stores && disk.failed(defect)
+          ? Effect.logError("The disk has no room for what was sent", defect).pipe(Effect.andThen(Effect.sync(noRoom)))
+          : Effect.die(defect),
+      ),
+    );
     routes.push(
       HttpRouter.route(
         method,

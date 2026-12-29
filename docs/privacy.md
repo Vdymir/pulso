@@ -2,11 +2,11 @@
 
 English · [Español](privacy.es.md) · [SDK reference](sdk.md) · [Security policy](../SECURITY.md)
 
-Pulso runs on your own server, so the personal data your apps send stays in one SQLite file that you control. This guide explains what Pulso stores, the layers that keep personal data out of it, how long it keeps each kind of data and how to answer access and erasure requests.
+Pulso runs on your own server, so the personal data your apps send stays in two SQLite files that you control. This guide explains what Pulso stores, the layers that keep personal data out of it, how long it keeps each kind of data and how to answer access and erasure requests.
 
 ## What Pulso stores
 
-Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in Docker. Each row belongs to one app.
+Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in Docker, except the traces and logs of backends, which have [their own](storage.md). Each row belongs to one app.
 
 [What Pulso stores](stored-data.md) lists the contents and the retention setting of each kind of data.
 
@@ -149,7 +149,7 @@ RevenueCat webhooks include `subscriber_attributes`, which can hold the customer
 
 ## Deleted data and backups
 
-Pulso enables SQLite's `secure_delete`, so erased and expired rows are overwritten in the database file instead of lingering in free pages. Backups, copies of the file and snapshots of the volume made before a deletion still contain the data. Give your backups a retention period too, and remember that restoring an old backup brings deleted data back.
+Pulso enables SQLite's `secure_delete`, so erased and expired rows are overwritten in both files instead of lingering in free pages. Backups, copies of the file and snapshots of the volume made before a deletion still contain the data. Give your backups a retention period too, and remember that restoring an old backup brings deleted data back, also from its [traces and logs](storage.md#backups).
 
 [Scheduled backups](../apps/website/src/content/docs/docs/deploy.md#backups) are rotated: with the defaults, deleted data leaves them after 7 days. Copies you store elsewhere, and the `pulso.db.before-restore-…` file a restore leaves, stay until you delete them.
 

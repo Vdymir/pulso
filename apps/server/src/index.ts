@@ -6,16 +6,21 @@ import { resolveAdminToken } from "./admin-token.ts";
 import { parseDestinations } from "./alerts.ts";
 import { createApp } from "./app.ts";
 import { parseBackendConfig, parseLogConfig } from "./backend-limits.ts";
-import { createBackups, lostFiles, parseBackupConfig } from "./backup.ts";
+import { createBackups, lostFiles, lostTelemetry, parseBackupConfig } from "./backup.ts";
 import { dashboardLayer } from "./dashboard.ts";
 import { databasePath, openDb } from "./db.ts";
+import { createDisk, parseReserve } from "./disk.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { createDestinations } from "./monitor-address.ts";
 import { parseHistoryDays } from "./monitor-history.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
 import { otaDirectory } from "./ota-files.ts";
 import { createQueryPool } from "./queries.ts";
-import { token } from "./util.ts";
+import { TELEMETRY_ADVICE, telemetryPath } from "./telemetry-file.ts";
+import { noticeLostTelemetry } from "./telemetry-lost.ts";
+import { hasOldTelemetry } from "./telemetry-move.ts";
+import { createThreadWriter } from "./telemetry-writer.ts";
+import { nowMillis, token } from "./util.ts";
 
 const port = Number(process.env.PORT ?? 4318);
 const dbPath = databasePath(process.env);
@@ -75,12 +80,30 @@ const backendLogs = parseLogConfig(process.env);
 
 const backupConfig = parseBackupConfig(process.env);
 const otaDir = otaDirectory(process.env, dbPath);
-const backups = createBackups(dbPath, backupConfig, { otaDir });
+const telemetryFile = telemetryPath(process.env, dbPath);
+const backups = createBackups(dbPath, backupConfig, { otaDir, telemetryFile });
 
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
+
+// What backends send goes to its own file, which a thread of its own writes (telemetry-writer.ts).
+const reserveBytes = parseReserve(process.env.PULSO_DISK_RESERVE_MB);
+if (noticeLostTelemetry(db, telemetryFile, nowMillis()))
+  Effect.runSync(
+    Effect.logWarning(`The telemetry of the backends was in ${telemetryFile}, which is not there. A new file begins`),
+  );
+const oldTelemetry = hasOldTelemetry(db);
+const disk = createDisk({ database: dbPath, telemetry: telemetryFile, reserveBytes, now: nowMillis });
+const writer = createThreadWriter({ dbPath, path: telemetryFile, backend, backendLogs, reserveBytes });
+if (oldTelemetry)
+  Effect.runSync(
+    Effect.log(
+      `Moving the spans and logs of the backends to ${telemetryFile}. Pulso works meanwhile, and goes on with it if it stops`,
+    ),
+  );
+
 const app = createApp(db, {
-  queries: createQueryPool({ dbPath, publicUrl, otaDir, monitorHistoryDays, backend, backendLogs }),
+  queries: createQueryPool({ dbPath, telemetryPath: telemetryFile, publicUrl, otaDir, monitorHistoryDays, backend, backendLogs }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   otaDir,
@@ -93,6 +116,8 @@ const app = createApp(db, {
   monitorHistoryDays,
   backend,
   backendLogs,
+  telemetry: { path: telemetryFile, writer },
+  disk,
   backupStatus: backups.status,
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
@@ -102,7 +127,9 @@ const routes = (await Bun.file(`${dashboard}/index.html`).exists())
   ? Layer.mergeAll(app.layer, dashboardLayer(dashboard))
   : app.layer;
 
-const ready = Layer.effectDiscard(Effect.log(`Pulso running at http://localhost:${port}  (db: ${dbPath})`));
+const ready = Layer.effectDiscard(
+  Effect.log(`Pulso running at http://localhost:${port}  (db: ${dbPath}, telemetry: ${telemetryFile})`),
+);
 
 // Apply each app's retention periods and the audit log's at start and then every hour.
 const retention = Layer.effectDiscard(
@@ -111,16 +138,27 @@ const retention = Layer.effectDiscard(
       Effect.sync(() => {
         app.audit.prune();
         app.alerts.prune();
+        app.noteStorage();
       }),
     ),
     Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
-    Effect.andThen(app.pruneBackendTraces),
-    Effect.catchCause((cause) => Effect.logError("Sweep of the backend traces failed", cause)),
-    Effect.andThen(app.pruneBackendLogs),
-    Effect.catchCause((cause) => Effect.logError("Sweep of the backend logs failed", cause)),
+    Effect.andThen(app.pruneTelemetry),
+    Effect.catchTag("TelemetryUnavailable", ({ problem }) => Effect.logWarning(TELEMETRY_ADVICE[problem])),
+    Effect.catchCause((cause) => Effect.logError("Sweep of the backend telemetry failed", cause)),
     Effect.andThen(app.pruneMonitors),
     Effect.catchCause((cause) => Effect.logError("Monitor history sweep failed", cause)),
     Effect.andThen(Effect.sleep("1 hour")),
+    Effect.forever,
+    Effect.forkScoped,
+  ),
+);
+
+// Finish the erasures that a stop of the server, or a telemetry file that was not there, left in the middle.
+const erasures = Layer.effectDiscard(
+  Effect.suspend(() => app.erasures?.resume ?? Effect.succeed(0)).pipe(
+    Effect.andThen((finished) => (finished > 0 ? Effect.log(`Erasures finished: ${finished}`) : Effect.void)),
+    Effect.catchCause((cause) => Effect.logError("An erasure did not finish", cause)),
+    Effect.andThen(Effect.sleep("10 minutes")),
     Effect.forever,
     Effect.forkScoped,
   ),
@@ -182,12 +220,14 @@ const backupSchedule = Layer.effectDiscard(
       if (!result) return Effect.void;
       if (!result.ok) return Effect.logError(`Backup failed: ${result.message}`);
       const removed = result.removed.length > 0 ? `, ${result.removed.length} old removed` : "";
-      const { path, bytes, ota } = result.file;
+      const { path, bytes, ota, telemetry } = result.file;
       const files = ota.files > 0 ? `, ${ota.copied} of ${ota.files} OTA files copied` : "";
       const created = Effect.log(`Backup created: ${path} (${bytes} bytes${files}${removed})`);
-      return ota.missing > 0
-        ? Effect.andThen(created, Effect.logWarning(`Backup incomplete: ${lostFiles(ota.missing)}`))
-        : created;
+      const lost = [
+        ...(ota.missing > 0 ? [lostFiles(ota.missing)] : []),
+        ...(telemetry?.problem ? [lostTelemetry(telemetry.problem)] : []),
+      ];
+      return lost.length > 0 ? Effect.andThen(created, Effect.logWarning(`Backup incomplete: ${lost.join(". ")}`)) : created;
     }),
     Effect.catchCause((cause) => Effect.logError("Backup failed", cause)),
     Effect.andThen(Effect.sleep("1 minute")),
@@ -207,6 +247,7 @@ if (backupConfig) {
 HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }).pipe(
   Layer.merge(ready),
   Layer.merge(retention),
+  Layer.merge(erasures),
   Layer.merge(alerts),
   Layer.merge(releases),
   Layer.merge(monitors.enabled ? monitorChecks : Layer.empty),

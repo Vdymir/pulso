@@ -23,6 +23,7 @@ export const MISSING_BACKEND = [
   "not_instrumented", // What answered does not continue traces: a proxy, a cache or a service without OpenTelemetry.
   "not_stored", // Pulso refused it, because of a limit or a credential.
   "omitted", // The trace has more spans than this answer looks at.
+  "unavailable", // Pulso cannot read the file with the spans of the backends now.
 ] as const;
 export type MissingBackend = (typeof MISSING_BACKEND)[number];
 

@@ -16,6 +16,7 @@ self.onmessage = async (event: MessageEvent<QueryJob>) => {
     app ??= createApp(openReadOnly(options.dbPath), {
       adminToken: token("adm_"),
       publicUrl: options.publicUrl,
+      ...(options.telemetryPath ? { telemetry: { path: options.telemetryPath } } : {}),
       ...(options.otaDir ? { otaDir: options.otaDir } : {}),
       ...(options.monitorHistoryDays ? { monitorHistoryDays: options.monitorHistoryDays } : {}),
       ...(options.backend ? { backend: options.backend } : {}),

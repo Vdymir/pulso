@@ -177,6 +177,14 @@ export const sources = {
       "Envía los registros de tu backend a tu propio servidor con OpenTelemetry y búscalos: Node.js, el Collector, privacidad y límites.",
     ],
   },
+  storage: {
+    files: ["docs/storage.md", "docs/storage.es.md"],
+    titles: ["Storage, disk space and limits", "Almacenamiento, espacio en disco y límites"],
+    descriptions: [
+      "Where Pulso keeps its data, how much it takes, what stops first when the disk fills up, and backups of traces and logs.",
+      "Dónde guarda Pulso los datos, cuánto ocupan, qué se detiene antes si se llena el disco y las copias de trazas y registros.",
+    ],
+  },
   "distributed-traces": {
     files: ["docs/distributed-traces.md", "docs/distributed-traces.es.md"],
     titles: ["Trace a request from your app to your backend", "Sigue una petición de tu app hasta tu backend"],

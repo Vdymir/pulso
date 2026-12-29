@@ -177,16 +177,16 @@ Los nombres también se limpian: `GET /users/42?token=x` queda en `GET /users/:i
 
 Quien administra el servidor puede cambiar estos:
 
-| Variable                       | Por defecto | Para qué                                                                            |
-| ------------------------------ | ----------- | ----------------------------------------------------------------------------------- |
-| `PULSO_TRACES`                 | `on`        | `off` no recibe trazas, sea cual sea la credencial                                  |
-| `PULSO_TRACE_SPANS_PER_MINUTE` | `600000`    | Spans por minuto de todo el servidor, de 1.000 a 10.000.000                         |
-| `PULSO_TRACE_DAYS`             | `7`         | Días que se conservan los spans, de 1 a 90                                          |
-| `PULSO_TRACE_MAX_MB`           | `2048`      | Espacio que pueden ocupar en la base de datos, de 10 a 1.000.000. Es una estimación |
+| Variable                       | Por defecto | Para qué                                                        |
+| ------------------------------ | ----------- | --------------------------------------------------------------- |
+| `PULSO_TRACES`                 | `on`        | `off` no recibe trazas, sea cual sea la credencial              |
+| `PULSO_TRACE_SPANS_PER_MINUTE` | `600000`    | Spans por minuto de todo el servidor, de 1.000 a 10.000.000     |
+| `PULSO_TRACE_DAYS`             | `7`         | Días que se conservan los spans, de 1 a 90                      |
+| `PULSO_TRACE_MAX_MB`           | `2048`      | Espacio que pueden ocupar, de 10 a 1.000.000. Es una estimación |
 
-Un span ocupa unos 185 bytes, así que en 2.048 MB caben unos 11 millones: 18 por segundo durante 7 días. Cuando el espacio se llena, no se guarda nada más hasta que caduquen los más antiguos, y el panel lo dice. Mientras otra app tenga también una credencial, cada una puede usar la mitad. SQLite reutiliza el espacio y no se lo devuelve al disco.
+Un span ocupa unos 185 bytes, así que en 2.048 MB caben unos 11 millones: 18 por segundo durante 7 días. Cuando el espacio se llena, no se guarda nada más hasta que caduquen los más antiguos, y el panel lo dice. Mientras otra app tenga también una credencial, cada una puede usar la mitad.
 
-Estos spans están en la misma base de datos que todo lo demás, y en sus [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad). Se borran con la app.
+Los spans están en [su propio archivo](storage.es.md), que las copias de seguridad no incluyen salvo que lo pidas. Se borran con la app. Cuando el disco está casi lleno, se rechazan antes que los datos de las apps.
 
 Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acepte 8 MiB en `/v1/traces`. nginx acepta 1 MB por defecto. Consulta [Trazas y registros de backends](https://pulso.vdymirlabs.com/es/docs/deploy/#trazas-y-registros-de-backends) en la guía de despliegue.
 
@@ -198,20 +198,20 @@ Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acept
 
 Mira primero **Recepción de trazas**: dice qué no se guardó en los últimos 7 días. Si no dice nada, las peticiones no llegan a Pulso con una credencial válida. En Node.js, `OTEL_LOG_LEVEL=info` muestra lo que hace el exportador. El Collector escribe la respuesta de Pulso en su propio log.
 
-| Qué ves                                | Solución                                                                                                                                                              |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 401                                    | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS`                                                          |
-| 403                                    | El servidor tiene `PULSO_TRACES=off`, o la credencial solo puede escribir registros                                                                                   |
-| 404 o una página web                   | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/traces`                                                                                              |
-| 413                                    | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                                                                                   |
-| 415                                    | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                                                                          |
-| 429                                    | Demasiados spans. Envía una muestra                                                                                                                                   |
-| 503                                    | Demasiadas peticiones a la vez: baja `num_consumers`. Quien envía lo intenta otra vez por su cuenta                                                                   |
-| Spans de otro entorno o servicio       | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                                                                         |
-| Spans sin `service.name`               | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                                                                                      |
-| Spans del futuro, o demasiado antiguos | El reloj de esa máquina va mal, o una cola esperó días                                                                                                                |
-| Todas las operaciones se llaman `GET`  | Falta la instrumentación de tu framework, que es la que conoce la ruta                                                                                                |
-| Un span sin el que lo inició           | Aún puede llegar. O quien llama es una app sin [consentimiento o cabecera](distributed-traces.es.md#cuando-falta-un-lado), o un servicio que no envía aquí sus trazas |
+| Qué ves                                | Solución                                                                                                                                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 401                                    | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS`                                                                                                                                                             |
+| 403                                    | El servidor tiene `PULSO_TRACES=off`, o la credencial solo puede escribir registros                                                                                                                                                                                      |
+| 404 o una página web                   | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/traces`                                                                                                                                                                                                 |
+| 413                                    | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                                                                                                                                                                                      |
+| 415                                    | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                                                                                                                                                                             |
+| 429                                    | Demasiados spans. Envía una muestra                                                                                                                                                                                                                                      |
+| 503                                    | La recepción dice cuál: demasiadas peticiones a la vez (baja `num_consumers`), un [disco lleno](storage.es.md#cuando-se-llena-el-disco) o un [archivo que no se puede usar](storage.es.md#si-no-se-puede-usar-el-archivo). Quien envía lo intenta otra vez por su cuenta |
+| Spans de otro entorno o servicio       | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                                                                                                                                                                            |
+| Spans sin `service.name`               | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                                                                                                                                                                                         |
+| Spans del futuro, o demasiado antiguos | El reloj de esa máquina va mal, o una cola esperó días                                                                                                                                                                                                                   |
+| Todas las operaciones se llaman `GET`  | Falta la instrumentación de tu framework, que es la que conoce la ruta                                                                                                                                                                                                   |
+| Un span sin el que lo inició           | Aún puede llegar. O quien llama es una app sin [consentimiento o cabecera](distributed-traces.es.md#cuando-falta-un-lado), o un servicio que no envía aquí sus trazas                                                                                                    |
 
 ## Lo que aún no hace
 

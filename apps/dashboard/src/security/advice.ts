@@ -4,6 +4,7 @@ import { int } from "../format.ts";
 import { tr } from "../locale.ts";
 import { ACCESS_ADVICE, type Advice } from "./advice-access.ts";
 import { DATA_ADVICE } from "./advice-data.ts";
+import { storageAdvice } from "../storage/advice.ts";
 import { quote } from "./text.ts";
 
 const ADVICE: Record<string, (check: SecurityCheck, n: number) => Advice> = { ...ACCESS_ADVICE, ...DATA_ADVICE };
@@ -24,4 +25,4 @@ const genericAdvice = (check: SecurityCheck): Advice => ({
 });
 
 export const adviceFor = (check: SecurityCheck) =>
-  Object.hasOwn(ADVICE, check.id) ? ADVICE[check.id]!(check, check.count ?? 0) : genericAdvice(check);
+  Object.hasOwn(ADVICE, check.id) ? ADVICE[check.id]!(check, check.count ?? 0) : (storageAdvice(check) ?? genericAdvice(check));

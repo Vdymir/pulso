@@ -32,6 +32,8 @@ export interface QueryRunner {
 
 export interface QueryWorkerOptions {
   readonly dbPath: string;
+  /** The file of the telemetry of the backends. */
+  readonly telemetryPath?: string;
   readonly publicUrl: string;
   /** Only to check that the files of an update are there. */
   readonly otaDir?: string;

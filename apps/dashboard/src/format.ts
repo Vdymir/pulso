@@ -63,6 +63,14 @@ export const ago = (ts: number | null | undefined, now = Date.now()) => {
 /** Net revenue of a day: its sales plus its refunds, which come as negative amounts. */
 export const netOf = (day: { revenue: number | null; refunds?: number | null }) => (day.revenue ?? 0) + (day.refunds ?? 0);
 
+const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
+/** A size in the largest unit that fits. The number never wraps away from its unit. */
+export const size = (bytes: number | null) => {
+  if (bytes === null) return "—";
+  const unit = bytes < 1 ? 0 : Math.min(Math.floor(Math.log2(bytes) / 10), UNITS.length - 1);
+  return `${decimal(bytes / 1024 ** unit, unit ? 1 : 0)}\u00a0${UNITS[unit]}`;
+};
+
 /** "1 open issue", "3 open issues": the count and the word that agrees with it. */
 export const counted = (n: number | null | undefined, one: string, many: string) => `${int(n)} ${n === 1 ? one : many}`;
 

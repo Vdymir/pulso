@@ -2,28 +2,22 @@ import "./styles/setup.css";
 import { type ReactNode, useId } from "react";
 import type { SecurityCheck, SystemReport } from "./api.ts";
 import { DataTable } from "./charts.tsx";
-import { date, int, pct } from "./format.ts";
+import { date, int, pct, size } from "./format.ts";
 import { useApi } from "./hooks.ts";
 import { LevelBadge, levelOf } from "./level.tsx";
-import { decimal, locale, tr } from "./locale.ts";
+import { locale, tr } from "./locale.ts";
 import { Facts, Loading, Readings, Section } from "./section.tsx";
 import { clock } from "./preferences.ts";
+import { storageAdvice } from "./storage/advice.ts";
+import { StorageSections } from "./storage/Storage.tsx";
 
 const DOCS = tr(
   "https://pulso.vdymirlabs.com/docs/deploy/#health-and-system-status",
   "https://pulso.vdymirlabs.com/es/docs/deploy/#salud-y-estado-del-sistema",
 );
 
-const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
-/** A size in the largest unit that fits. The number never wraps away from its unit. */
-const size = (bytes: number | null) => {
-  if (bytes === null) return "—";
-  const unit = bytes < 1 ? 0 : Math.min(Math.floor(Math.log2(bytes) / 10), UNITS.length - 1);
-  return `${decimal(bytes / 1024 ** unit, unit ? 1 : 0)}\u00a0${UNITS[unit]}`;
-};
-
 /** The dashboard owns the words of each check the server reports. */
-const ADVICE: Record<string, { title: string; why: string; fix: string }> = {
+const ADVICE: Record<string, { title: string; why: string; fix: string; link?: { href: string; label: string } }> = {
   disk_space: {
     title: tr("The disk of the database is running out of space", "Al disco de la base de datos le queda poco espacio"),
     why: tr(
@@ -80,7 +74,7 @@ export const CheckAgain = ({ loading, reload }: { loading: boolean; reload: () =
 
 const StorageCheck = ({ check }: { check: SecurityCheck }) => {
   // A check from a newer server still shows, with generic words.
-  const advice = Object.hasOwn(ADVICE, check.id) ? ADVICE[check.id]! : null;
+  const advice = Object.hasOwn(ADVICE, check.id) ? ADVICE[check.id]! : storageAdvice(check);
   return (
     <CheckItem check={check} title={advice?.title ?? tr(`Check “${check.id}”`, `Comprobación «${check.id}»`)}>
       {advice && (
@@ -92,8 +86,8 @@ const StorageCheck = ({ check }: { check: SecurityCheck }) => {
         </>
       )}
       <p>
-        <a href={DOCS} target="_blank" rel="noopener noreferrer">
-          {tr("Deployment guide", "Guía de despliegue")}
+        <a href={advice?.link?.href ?? DOCS} target="_blank" rel="noopener noreferrer">
+          {advice?.link?.label ?? tr("Deployment guide", "Guía de despliegue")}
           <span className="visually-hidden"> {tr("(opens in a new tab)", "(se abre en una pestaña nueva)")}</span>
         </a>
       </p>
@@ -222,6 +216,7 @@ export const SystemStatus = () => {
           </div>
         )}
       </Section>
+      {data?.storage && <StorageSections status={data.storage} />}
       {data && <EventsReceived apps={data.apps} />}
     </>
   );

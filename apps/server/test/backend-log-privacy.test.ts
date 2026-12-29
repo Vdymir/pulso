@@ -58,11 +58,12 @@ it("a log that comes after the erasure does not bring the tie back", async () =>
     ["order [n] failed", null],
   ]);
   // What remembers it is a hash, and it goes when no log of then may stay.
-  const remembered = () => w.db.prepare("SELECT trace_hash FROM backend_log_erased").all() as { trace_hash: Uint8Array }[];
+  const remembered = () =>
+    w.telemetryDb.prepare("SELECT trace_hash FROM backend_log_erased").all() as { trace_hash: Uint8Array }[];
   expect(remembered()).toHaveLength(1);
   expect(Buffer.from(remembered()[0]!.trace_hash).toString("hex")).not.toBe(TRACE);
   w.now += 3 * DAY + 1;
-  await Effect.runPromise(w.app.pruneBackendLogs);
+  await Effect.runPromise(w.app.pruneTelemetry);
   expect(remembered()).toEqual([]);
 });
 
@@ -70,7 +71,7 @@ it("remembers nothing when no backend may send logs", async () => {
   const w = await shop();
   w.phone({ id: app(1) });
   await w.api(`${w.base}/users/ana`, { method: "DELETE", body: { confirm: "ana" } });
-  expect(w.db.prepare("SELECT * FROM backend_log_erased").all()).toEqual([]);
+  expect(w.telemetryDb.prepare("SELECT * FROM backend_log_erased").all()).toEqual([]);
 });
 
 it("exports the logs of the requests of a person, says what is not there, and nothing of others", async () => {

@@ -237,7 +237,8 @@
                         "sampled_out",
                         "not_instrumented",
                         "not_stored",
-                        "omitted"
+                        "omitted",
+                        "unavailable"
                       ]
                     }
                   }

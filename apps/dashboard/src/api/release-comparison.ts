@@ -13,6 +13,8 @@ export interface ReleaseOption {
 }
 export interface ComparisonOptions {
   platforms: ({ platform: string } & Record<ReleaseField | SegmentField, ReleaseOption[]>)[];
+  /** Less common ones that are left out. */
+  omittedPlatforms?: number;
 }
 
 export type EventStep = string | { event: string; where: PropertyFilter[] };

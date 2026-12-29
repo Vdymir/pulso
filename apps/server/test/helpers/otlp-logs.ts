@@ -81,7 +81,7 @@ export const logWorlds = () => {
       backendLogGroupsSchema.parse((await query("backend-log-groups", filters)).body);
     const telemetry = async () => backendTelemetrySchema.parse((await w.api(`${base}/backend-telemetry`)).body).logs!;
     const stored = () =>
-      w.db
+      w.telemetryDb
         .prepare(
           "SELECT l.*, g.text template, g.logger, g.event, g.error_type FROM backend_logs l JOIN backend_log_groups g ON g.id = l.group_id ORDER BY l.id",
         )
@@ -90,7 +90,7 @@ export const logWorlds = () => {
     const everything = () =>
       JSON.stringify(
         ["backend_logs", "backend_log_groups", "backend_log_sources", "backend_log_intake"].map((t) =>
-          w.db.prepare(`SELECT * FROM ${t}`).all(),
+          (t === "backend_log_intake" ? w.db : w.telemetryDb).prepare(`SELECT * FROM ${t}`).all(),
         ),
       );
     return Object.assign(w, {

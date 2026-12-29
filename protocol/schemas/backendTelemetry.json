@@ -189,7 +189,9 @@
               "malformed",
               "rate_limited",
               "busy",
-              "failed"
+              "failed",
+              "disk_full",
+              "unavailable"
             ]
           },
           "additionalProperties": {
@@ -363,7 +365,8 @@
                   "other_environment",
                   "too_many_services",
                   "too_many_logs",
-                  "storage_full"
+                  "storage_full",
+                  "disk_full"
                 ]
               },
               "additionalProperties": {
@@ -383,7 +386,9 @@
                   "malformed",
                   "rate_limited",
                   "busy",
-                  "failed"
+                  "failed",
+                  "disk_full",
+                  "unavailable"
                 ]
               },
               "additionalProperties": {
@@ -475,6 +480,46 @@
         "lastProblemAt",
         "week",
         "sources"
+      ]
+    },
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "no_folder",
+                "corrupt",
+                "locked",
+                "disk_full",
+                "moving",
+                "stopped",
+                "failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moving": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "problem",
+        "moving"
       ]
     },
     "sources": {

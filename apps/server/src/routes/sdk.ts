@@ -83,7 +83,7 @@ export const sdkRoutes = (
         health.record(a.id, body, parsed.data.events, accepted, rejected, start, droppedProps);
         return json({ accepted, rejected });
       }),
-    { limit: 1_000_000, admit: underLimit },
+    { limit: 1_000_000, admit: underLimit, stores: true },
   );
 
   post("/v1/flags", (c) =>
@@ -110,7 +110,7 @@ export const sdkRoutes = (
         if (!parsed.success) return json({ message: parsed.error.issues[0]?.message ?? "Invalid feedback" }, 422);
         return json(ingest.ingestFeedback(a.id, parsed.data));
       }),
-    { admit: underLimit, tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
+    { admit: underLimit, stores: true, tooLarge: () => json({ message: "Screenshot is too large" }, 413) },
   );
 
   // ───────── Headless surveys (see surveys.ts and docs/surveys.md) ─────────
@@ -148,23 +148,26 @@ export const sdkRoutes = (
         if ("problem" in outcome) return json({ error: "Invalid answers", detail: outcome.problem }, 422);
         return json(outcome);
       }),
-    { limit: 100_000, admit: underLimit },
+    { limit: 100_000, admit: underLimit, stores: true },
   );
 
   // ───────── RevenueCat ─────────
 
-  post("/v1/integrations/revenuecat/:appId", (c) =>
-    Effect.gen(function* () {
-      const a = appById.get(c.param("appId")) as AppRow | undefined;
-      if (!a) return json({ error: "unknown app" }, 404);
-      if (!verifyAuthorization(a.rc_webhook_auth, c.header("authorization"))) return json({ error: "unauthorized" }, 401);
-      const raw = yield* c.text;
-      if (a.rc_signing_secret && !verifySignature(a.rc_signing_secret, raw, c.header("x-revenuecat-webhook-signature"))) {
-        return json({ error: "invalid signature" }, 401);
-      }
-      const payload = yield* Effect.option(decodeJson(raw));
-      if (Option.isNone(payload)) return json({ error: "invalid json" }, 400);
-      return json({ ok: true, ...rc.store(a.id, payload.value) });
-    }),
+  post(
+    "/v1/integrations/revenuecat/:appId",
+    (c) =>
+      Effect.gen(function* () {
+        const a = appById.get(c.param("appId")) as AppRow | undefined;
+        if (!a) return json({ error: "unknown app" }, 404);
+        if (!verifyAuthorization(a.rc_webhook_auth, c.header("authorization"))) return json({ error: "unauthorized" }, 401);
+        const raw = yield* c.text;
+        if (a.rc_signing_secret && !verifySignature(a.rc_signing_secret, raw, c.header("x-revenuecat-webhook-signature"))) {
+          return json({ error: "invalid signature" }, 401);
+        }
+        const payload = yield* Effect.option(decodeJson(raw));
+        if (Option.isNone(payload)) return json({ error: "invalid json" }, 400);
+        return json({ ok: true, ...rc.store(a.id, payload.value) });
+      }),
+    { stores: true },
   );
 };

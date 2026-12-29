@@ -1,8 +1,7 @@
 // The spans and the logs of the backends in the export of a person: the ones of a request of theirs, and nothing else.
-import type { BackendLinks } from "./backend-links.ts";
-import type { BackendLogLinks } from "./backend-log-links.ts";
 import type { DB } from "./db.ts";
 import { userKeys } from "./erase.ts";
+import type { TelemetryLinks, TelemetryLogLinks } from "./telemetry-reads.ts";
 import { createJoiner, groupBy } from "./trace-join.ts";
 
 const LIMITS = { requests: 2_000, spans: 5_000, logs: 5_000, perTrace: 1_000 };
@@ -18,7 +17,7 @@ const LOG_NOTE =
 /** It reads up to 2,000 traces, so it runs in a query worker, like the rest of the export. */
 export const exportBackend = (
   db: DB,
-  links: { readonly spans: BackendLinks; readonly logs: BackendLogLinks },
+  links: { readonly spans: TelemetryLinks; readonly logs: TelemetryLogLinks },
   appId: string,
   userId: string,
 ) => {

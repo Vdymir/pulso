@@ -71,6 +71,10 @@ const NO_BACKEND: Record<string, string> = {
     "Pulso may have refused it because of a limit or a credential. See the reception of traces.",
     "Pulso puede haberla rechazado por un límite o una credencial. Mira la recepción de trazas.",
   ),
+  unavailable: tr(
+    "The file with the traces of the backends cannot be read now.",
+    "Ahora no se puede leer el archivo con las trazas de los backends.",
+  ),
   omitted: tr("It may be among the spans that are not shown.", "Puede estar entre los spans que no se muestran."),
 };
 const NO_APP: Record<string, string> = {

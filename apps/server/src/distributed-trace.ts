@@ -1,5 +1,5 @@
 // Reads both sides of a trace and joins them (protocol/distributed-traces.md). It runs in the query workers.
-import type { BackendLinks, BackendSpan } from "./backend-links.ts";
+import type { BackendSpan } from "./backend-links.ts";
 import { KINDS } from "./backend-trace-schemas.ts";
 import { type DB, parse, snapshot } from "./db.ts";
 import {
@@ -12,6 +12,7 @@ import {
   type MissingBackend,
 } from "./distributed-trace-schemas.ts";
 import { answerOf, createJoiner, groupBy, type Placed } from "./trace-join.ts";
+import type { TelemetryLinks } from "./telemetry-reads.ts";
 import { DAY } from "./util.ts";
 
 type AppRow = {
@@ -63,7 +64,18 @@ const inOrder = (spans: readonly JoinedAppSpan[]) => {
 
 export const createDistributedTraces = (
   db: DB,
-  { links, days, now }: { links: BackendLinks; days: number; now: () => number },
+  {
+    links,
+    isDown,
+    days,
+    now,
+  }: {
+    links: TelemetryLinks;
+    /** Whether the file with the spans of the backends cannot be read now. */
+    isDown: () => boolean;
+    days: number;
+    now: () => number;
+  },
 ) => {
   // In the order that they came: whoever repeats the id of a span later does not replace it.
   const read = db.prepare(
@@ -75,6 +87,7 @@ export const createDistributedTraces = (
   const missingBackend = (appId: string, row: AppRow, httpStatus: number | null, omitted: boolean): MissingBackend[] => {
     if (row.propagated === 0) return ["no_context"];
     const unknown: MissingBackend[] = row.propagated === null ? ["context_unknown"] : [];
+    if (isDown()) return [...unknown, "unavailable"];
     if (!links.exists(appId)) return [...unknown, "no_backend_telemetry"];
     const age = now() - row.ts;
     if (age > days * DAY) return [...unknown, "expired"];

@@ -35,6 +35,7 @@ import { systemRoutes } from "./routes/system.ts";
 import { userRoutes } from "./routes/users.ts";
 import { createRouter } from "./routes/router.ts";
 import { createServices } from "./services.ts";
+import type { TelemetryJob } from "./telemetry-engine.ts";
 import { DAY } from "./util.ts";
 
 export type { Config } from "./config.ts";
@@ -72,17 +73,6 @@ const routeGroups = [
   backendLogRoutes,
   backendCredentialRoutes,
 ];
-/** Runs a sweep that pauses, and lets the server answer others at each pause. */
-const inTurns = (sweep: () => Generator<void, number>) =>
-  Effect.gen(function* () {
-    const steps = sweep();
-    for (;;) {
-      const step = steps.next();
-      if (step.done) return step.value;
-      yield* Effect.yieldNow;
-    }
-  });
-
 export const createApp = (db: DB, config: Config) => {
   const services = createServices(db, config);
   const router = createRouter(services);
@@ -96,6 +86,7 @@ export const createApp = (db: DB, config: Config) => {
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner, monitorHistory, now } = services;
   const { serviceAlerts, serviceIncidents, probes, probeAlerts, background, backendTraces, backendLogs } = services;
+  const { telemetryWriter, erasures } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -114,9 +105,21 @@ export const createApp = (db: DB, config: Config) => {
     serviceAlerts,
     probeAlerts,
     background,
-    /** Delete the spans and the logs of the backends that are older than this server keeps. */
-    pruneBackendTraces: inTurns(backendTraces.sweep),
-    pruneBackendLogs: inTurns(backendLogs.sweep),
+    /** Deletes the spans and the logs of the backends that are older than this server keeps. Answers how many. */
+    pruneTelemetry: Effect.suspend(() => {
+      backendTraces.prune();
+      backendLogs.prune();
+      return telemetryWriter ? telemetryWriter.run({ kind: "sweep" }) : Effect.succeed({ deleted: 0 });
+    }).pipe(Effect.map(({ deleted = 0 }) => deleted)),
+    /** Runs a job of the file of the telemetry. */
+    runTelemetry: (job: TelemetryJob) =>
+      telemetryWriter ? Effect.runPromise(telemetryWriter.run(job)) : Promise.reject(new Error("Read only")),
+    /** Writes down how much there is today, for the pace at which it grows. */
+    noteStorage: () => services.storage?.note(),
+    erasures,
+    disk: services.disk,
+    /** The file of the telemetry, when this thread writes it. */
+    telemetryDb: services.telemetryDb,
     /** Deletes the history and the incidents of the monitors, and the reports of the probes, that are older than this server keeps. */
     pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())).pipe(
       Effect.map(

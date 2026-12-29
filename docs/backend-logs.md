@@ -155,16 +155,16 @@ The consent that people give in your app says nothing about what your backend wr
 
 Whoever runs the server can change these:
 
-| Variable                       | Default  | Purpose                                                                           |
-| ------------------------------ | -------- | --------------------------------------------------------------------------------- |
-| `PULSO_LOGS`                   | `on`     | `off` takes no logs, whatever the credential                                      |
-| `PULSO_LOG_RECORDS_PER_MINUTE` | `300000` | Logs per minute of the whole server, from 1,000 to 10,000,000                     |
-| `PULSO_LOG_DAYS`               | `3`      | Days that logs are kept, from 1 to 90                                             |
-| `PULSO_LOG_MAX_MB`             | `1024`   | Space that they may take in the database, from 10 to 1,000,000. It is an estimate |
+| Variable                       | Default  | Purpose                                                           |
+| ------------------------------ | -------- | ----------------------------------------------------------------- |
+| `PULSO_LOGS`                   | `on`     | `off` takes no logs, whatever the credential                      |
+| `PULSO_LOG_RECORDS_PER_MINUTE` | `300000` | Logs per minute of the whole server, from 1,000 to 10,000,000     |
+| `PULSO_LOG_DAYS`               | `3`      | Days that logs are kept, from 1 to 90                             |
+| `PULSO_LOG_MAX_MB`             | `1024`   | Space that they may take, from 10 to 1,000,000. It is an estimate |
 
 A log takes about 130 bytes, and about 210 with its whole message, so 1,024 MB hold about 8 million: 30 per second for 3 days. From 90% of the space on, only errors are stored, and when it is full nothing more is, until the oldest expire. The dashboard says so. While another app may also write logs, each one can use half. Traces have their own space, and neither takes the one of the other.
 
-Logs are in the same database as everything else, and in its [backups](https://pulso.vdymirlabs.com/docs/deploy/#backups). They are deleted with the app.
+Logs are in [a file of their own](storage.md), which backups leave out unless you ask for it. They are deleted with the app. When the disk is almost full, only errors are stored, and then nothing, before the data of the apps is refused.
 
 If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `/v1/logs`. See [Traces and logs of backends](https://pulso.vdymirlabs.com/docs/deploy/#traces-and-logs-of-backends) in the deployment guide.
 
@@ -178,22 +178,22 @@ You may still see a log twice when a Collector groups the logs in another way be
 
 Look at **Reception of logs** first. If it says nothing at all, the requests do not get to Pulso with a valid credential. In Node.js, `OTEL_LOG_LEVEL=info` shows what the exporter does. The Collector writes the answer of Pulso in its own log.
 
-| What you see                           | Solution                                                                                                        |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 401                                    | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`             |
-| 403                                    | The credential may not write logs: choose **Change**. Or the server has `PULSO_LOGS=off`                        |
-| 404 or a web page                      | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/logs`                                       |
-| 413                                    | A smaller batch, or a proxy with a lower limit than Pulso                                                       |
-| 415                                    | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                     |
-| 429                                    | Too many logs. Filter the lower levels in your logger or in the Collector                                       |
-| 503                                    | Too many requests at once: lower `num_consumers`. The sender tries again by itself                              |
-| Logs are counted under their level     | It is what you chose. Store them from a lower level if you need them                                            |
-| Logs **without a level**               | The logger does not send one, so they count as `info`. Set it in the logger, or store from `info`               |
-| Logs of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                             |
-| Logs without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                                |
-| A log says that it had no valid time   | The logger sends none, or its clock is over an hour ahead. Pulso uses when it was collected, or when it arrived |
-| A log has no trace                     | It was written outside a request, or before the instrumentation was loaded                                      |
-| A log has no text                      | You chose to store none, or its body is structured and has no `message` or `msg`                                |
+| What you see                           | Solution                                                                                                                                                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401                                    | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`                                                                                                                                    |
+| 403                                    | The credential may not write logs: choose **Change**. Or the server has `PULSO_LOGS=off`                                                                                                                                               |
+| 404 or a web page                      | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/logs`                                                                                                                                                              |
+| 413                                    | A smaller batch, or a proxy with a lower limit than Pulso                                                                                                                                                                              |
+| 415                                    | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                                                                                                                                            |
+| 429                                    | Too many logs. Filter the lower levels in your logger or in the Collector                                                                                                                                                              |
+| 503                                    | The reception says which: too many requests at once (lower `num_consumers`), a [full disk](storage.md#when-the-disk-fills-up) or a [file that cannot be used](storage.md#if-the-file-cannot-be-used). The sender tries again by itself |
+| Logs are counted under their level     | It is what you chose. Store them from a lower level if you need them                                                                                                                                                                   |
+| Logs **without a level**               | The logger does not send one, so they count as `info`. Set it in the logger, or store from `info`                                                                                                                                      |
+| Logs of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                                                                                                                                                    |
+| Logs without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                                                                                                                                                       |
+| A log says that it had no valid time   | The logger sends none, or its clock is over an hour ahead. Pulso uses when it was collected, or when it arrived                                                                                                                        |
+| A log has no trace                     | It was written outside a request, or before the instrumentation was loaded                                                                                                                                                             |
+| A log has no text                      | You chose to store none, or its body is structured and has no `message` or `msg`                                                                                                                                                       |
 
 ## What it does not do yet
 

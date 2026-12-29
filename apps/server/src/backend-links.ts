@@ -1,8 +1,7 @@
 // What the rest of the server needs to know about the spans of the backends to join them with the ones of the apps. Only
-// this file reads both the ids of a trace of an app and the tables of the backends, and never in one statement, so that
-// those tables can move to another database.
+// this file reads both the ids of a trace of an app and the tables of the backends, which are in another file.
 import { readAttributes } from "./backend-span-fields.ts";
-import { type DB, parse } from "./db.ts";
+import { type DB, parse, tx } from "./db.ts";
 import { groupBy, type ServerSpan } from "./trace-join.ts";
 
 export interface BackendSpan extends ServerSpan {
@@ -37,6 +36,8 @@ type Row = {
   version: string | null;
   attributes: string | null;
 };
+/** Traces in one transaction. */
+const UNLINKED = 20;
 const hex = (id: Uint8Array) => Buffer.from(id).toString("hex");
 const blob = (id: string) => Buffer.from(id, "hex");
 const isTrace = (id: string) => /^[0-9a-f]{32}$/.test(id);
@@ -128,19 +129,23 @@ export const createBackendLinks = (db: DB) => {
 
   /**
    * Makes the spans of the backends impossible to tie to a person whose data is erased. They keep their figures, and get
-   * another trace id, because the old one may be written down elsewhere, such as in an export or a log.
+   * another trace id, because the old one may be written down elsewhere, such as in an export or a log. It pauses after some.
    */
-  const unlink = (appId: string, refs: Iterable<AppSpanRef>) => {
+  const unlink = function* (appId: string, refs: Iterable<AppSpanRef>): Generator<void, void> {
     if (!exists(appId)) return;
-    const byTrace = groupBy(refs, (ref) => ref.traceId);
-    for (const [traceId, own] of byTrace)
-      if (isTrace(traceId))
-        q.unlink.run(
-          crypto.getRandomValues(new Uint8Array(16)),
-          JSON.stringify(own.map((ref) => ref.spanId)),
-          blob(traceId),
-          appId,
-        );
+    const waiting = [...groupBy(refs, (ref) => ref.traceId)].filter(([traceId]) => isTrace(traceId));
+    for (let from = 0; from < waiting.length; from += UNLINKED) {
+      tx(db, () => {
+        for (const [traceId, own] of waiting.slice(from, from + UNLINKED))
+          q.unlink.run(
+            crypto.getRandomValues(new Uint8Array(16)),
+            JSON.stringify(own.map((ref) => ref.spanId)),
+            blob(traceId),
+            appId,
+          );
+      });
+      yield;
+    }
   };
 
   return { exists, trace, reached, present, unlink };

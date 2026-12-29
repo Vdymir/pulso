@@ -2,11 +2,11 @@
 
 [English](privacy.md) · Español · [Referencia del SDK](sdk.es.md) · [Política de seguridad](../SECURITY.es.md)
 
-Pulso se ejecuta en tu propio servidor, así que los datos personales que envían tus apps se quedan en un único archivo SQLite que controlas tú. Esta guía explica qué guarda Pulso, las capas que evitan que entren datos personales, cuánto tiempo conserva cada tipo de dato y cómo atender las solicitudes de acceso y de supresión.
+Pulso se ejecuta en tu propio servidor, así que los datos personales que envían tus apps se quedan en dos archivos SQLite que controlas tú. Esta guía explica qué guarda Pulso, las capas que evitan que entren datos personales, cuánto tiempo conserva cada tipo de dato y cómo atender las solicitudes de acceso y de supresión.
 
 ## Qué guarda Pulso
 
-Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en Docker. Cada fila pertenece a una app.
+Todo está en el archivo SQLite que indica `DATABASE_PATH`, `/data/pulso.db` en Docker, y las trazas y los registros de backends en [otro](storage.es.md). Cada fila pertenece a una app.
 
 [Qué guarda Pulso](stored-data.es.md) detalla el contenido y el ajuste de conservación de cada tipo de dato.
 
@@ -149,7 +149,7 @@ Los webhooks de RevenueCat incluyen `subscriber_attributes`, que pueden contener
 
 ## Datos borrados y copias de seguridad
 
-Pulso activa `secure_delete` en SQLite, así que las filas borradas o caducadas se sobrescriben en el archivo de la base de datos en lugar de quedarse en páginas libres. Las copias de seguridad, las copias del archivo y las instantáneas del volumen hechas antes de un borrado siguen conteniendo esos datos. Define también un plazo de conservación para tus copias y recuerda que restaurar una copia antigua recupera los datos borrados.
+Pulso activa `secure_delete` en SQLite, así que las filas borradas o caducadas se sobrescriben en ambos archivos en lugar de quedarse en páginas libres. Las copias de seguridad, las copias del archivo y las instantáneas del volumen hechas antes de un borrado siguen conteniendo esos datos. Define también un plazo de conservación para tus copias y recuerda que restaurar una copia antigua recupera los datos borrados, también los de sus [trazas y registros](storage.es.md#copias-de-seguridad).
 
 Las [copias programadas](../apps/website/src/content/docs/es/docs/deploy.md#copias-de-seguridad) van rotando: con los valores por defecto, los datos borrados desaparecen de ellas a los 7 días. Las copias que guardes en otro sitio, y el archivo `pulso.db.before-restore-…` que deja una restauración, se quedan hasta que los borres.
 

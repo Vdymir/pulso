@@ -4,7 +4,7 @@
 // HTTP callers do not. Scrubbing again on the server is idempotent and protects every client at once.
 import { Effect } from "effect";
 import { z } from "zod";
-import { type DB, parse, snapshot } from "./db.ts";
+import { type DB, deleteInSteps, giveBack, parse, snapshot } from "./db.ts";
 import { CONTEXT_SQL } from "./execution-context.ts";
 import { userKeys } from "./erase.ts";
 import { nowMillis, DAY } from "./util.ts";
@@ -138,9 +138,6 @@ export type SweepResult = Record<
   number
 >;
 
-/** Deletes in chunks so one sweep never holds the write lock for long. A sweep pauses after each full one. */
-const CHUNK = 5_000;
-
 export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
   const rowOf = db.prepare("SELECT * FROM app_privacy WHERE app_id = ?");
 
@@ -174,18 +171,13 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
     return s.scrub ? (value) => scrub(value, s.scrubKeys) : (value) => value;
   };
 
-  const deleteOlder = function* (table: string, column: string, appId: string, cutoff: number): Generator<void, number> {
-    const stmt = db.prepare(
-      `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE app_id = ? AND ${column} < ? LIMIT ${CHUNK})`,
+  /** Pauses often, so a sweep never holds the write lock for long. */
+  const deleteOlder = (table: string, column: string, appId: string, cutoff: number) =>
+    deleteInSteps(
+      db,
+      `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE app_id = ? AND ${column} < ? LIMIT ?)`,
+      [appId, cutoff],
     );
-    let total = 0;
-    for (;;) {
-      const n = Number(stmt.run(appId, cutoff).changes);
-      total += n;
-      if (n < CHUNK) return total;
-      yield;
-    }
-  };
 
   /** Applies one app's retention periods. The first sweep of a large app deletes for long, so it can be paused. */
   const sweepSteps = function* (appId: string): Generator<void, SweepResult> {
@@ -258,6 +250,7 @@ export const createPrivacy = (db: DB, now: () => number = nowMillis) => {
   const sweep = Effect.fn("privacy.sweep")(function* () {
     const ids = (db.prepare("SELECT app_id FROM app_privacy").all() as { app_id: string }[]).map((r) => r.app_id);
     for (const id of ids) yield* sweepApp(id);
+    for (const _ of giveBack(db)) yield* Effect.yieldNow;
   });
 
   /** Everything Pulso stores about one user of one app, for access and portability requests. */

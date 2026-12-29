@@ -44,6 +44,8 @@ export const createBackendCredentials = (db: DB, now: () => number) => {
     byOldHash: db.prepare("SELECT * FROM backend_credentials WHERE old_hash = ? AND old_until > ?"),
     used: db.prepare(`UPDATE backend_credentials SET last_used_at = ?1 WHERE id = ?2 AND ${writes("?3")}`),
     oldUsed: db.prepare(`UPDATE backend_credentials SET old_used_at = ?1, last_used_at = ?1 WHERE id = ?2 AND ${writes("?3")}`),
+    exists: db.prepare("SELECT 1 FROM backend_credentials WHERE id = ?"),
+    allows: db.prepare(`SELECT 1 FROM backend_credentials WHERE id = ? AND ${writes("?")}`),
     others: db.prepare(`SELECT 1 FROM backend_credentials WHERE app_id <> ? AND ${writes("?")} LIMIT 1`),
   };
   const viewOf = (c: CredentialRow): BackendCredential => ({
@@ -143,7 +145,10 @@ export const createBackendCredentials = (db: DB, now: () => number) => {
     remove,
     authenticate,
     mayWrite: (sender: Sender, signal: Signal) => (parse<Signal[]>(sender.signals) ?? []).includes(signal),
-    /** False when it was revoked meanwhile, or may no longer write that. */
+    exists: (id: string) => q.exists.get(id) !== undefined,
+    /** False when it was revoked meanwhile, or may no longer write that. It only reads. */
+    allows: (sender: Sender, signal: Signal) => q.allows.get(sender.id, signal) !== undefined,
+    /** Writes down that it was used now, and with which of its secrets. False like `allows`. */
     use: (sender: Sender, signal: Signal) => Number((sender.old ? q.oldUsed : q.used).run(now(), sender.id, signal).changes) > 0,
     /** Whether another app may also write that. */
     others: (appId: string, signal: Signal) => q.others.get(appId, signal) !== undefined,

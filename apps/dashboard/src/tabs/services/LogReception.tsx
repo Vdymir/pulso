@@ -1,10 +1,10 @@
 // Whether the logs of the backends arrive, what is left out by choice and what is not stored because of a problem.
-import type { BackendLogTelemetry } from "../../api.ts";
+import type { BackendLogTelemetry, BackendTelemetry } from "../../api.ts";
 import { ago, date, int } from "../../format.ts";
 import { Level } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Facts, Section } from "../../section.tsx";
-import { megabytes } from "./backend-text.ts";
+import { fileState, megabytes, movingText } from "./backend-text.ts";
 import { filteredText, logProblems } from "./log-text.ts";
 
 const DOCS = tr(
@@ -13,7 +13,8 @@ const DOCS = tr(
 );
 const when = (at: number | null) => (at === null ? tr("Never", "Nunca") : <span title={date(at)}>{ago(at)}</span>);
 
-const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } }: { telemetry: BackendLogTelemetry }) => {
+const StateOf = ({ telemetry, broken }: { telemetry: BackendLogTelemetry; broken: string | null }) => {
+  const { enabled, credentials, storage, lastAcceptedAt } = telemetry;
   if (!enabled)
     return (
       <Level level="watch">
@@ -32,6 +33,7 @@ const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } 
         )}
       </Level>
     );
+  if (broken) return <Level level="act">{broken}</Level>;
   if (storage.state === "full")
     return (
       <Level level="act">
@@ -57,9 +59,18 @@ const StateOf = ({ telemetry: { enabled, credentials, storage, lastAcceptedAt } 
   return <Level level="ok">{tr("Logs are arriving.", "Llegan registros.")}</Level>;
 };
 
-export const LogReception = ({ telemetry, onRefresh }: { telemetry: BackendLogTelemetry; onRefresh: () => void }) => {
+export const LogReception = ({
+  telemetry,
+  file,
+  onRefresh,
+}: {
+  telemetry: BackendLogTelemetry;
+  file: Pick<BackendTelemetry, "telemetry">;
+  onRefresh: () => void;
+}) => {
   const { week, limits, storage, retentionDays } = telemetry;
   const problems = logProblems(week);
+  const moving = movingText(file);
   const filtered = filteredText(week.filtered);
   return (
     <Section
@@ -72,12 +83,13 @@ export const LogReception = ({ telemetry, onRefresh }: { telemetry: BackendLogTe
       }
     >
       <p>
-        <StateOf telemetry={telemetry} />{" "}
+        <StateOf telemetry={telemetry} broken={fileState(file)} />{" "}
         <a href={DOCS} target="_blank" rel="noopener noreferrer">
           {tr("How to send them", "Cómo enviarlos")}
           <span className="visually-hidden"> {tr("(opens in a new tab)", "(se abre en una pestaña nueva)")}</span>
         </a>
       </p>
+      {moving && <p>{moving}</p>}
       <Facts
         items={[
           { label: tr("Last logs", "Últimos registros"), value: when(telemetry.lastAcceptedAt) },

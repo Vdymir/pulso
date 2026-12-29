@@ -175,7 +175,7 @@ describe("how long spans stay", () => {
     await w.store([{ name: "GET /old", at: -5 * DAY }]);
     w.now += 3 * DAY;
     await w.store([{ name: "GET /new", at: 3 * DAY }]);
-    const sweep = () => Effect.runPromise(w.app.pruneBackendTraces);
+    const sweep = () => Effect.runPromise(w.app.pruneTelemetry);
     expect(await sweep()).toBe(0);
     w.now += 4 * DAY + 1;
     expect(await sweep()).toBe(1);
@@ -183,7 +183,7 @@ describe("how long spans stay", () => {
     w.now += 7 * DAY;
     expect(await sweep()).toBe(1);
     for (const table of ["backend_spans", "backend_operations", "backend_sources"])
-      expect(w.db.prepare(`SELECT COUNT(*) n FROM ${table}`).get()).toEqual({ n: 0 });
+      expect(w.telemetryDb.prepare(`SELECT COUNT(*) n FROM ${table}`).get()).toEqual({ n: 0 });
     const { storage } = (await w.api(`${w.base}/backend-telemetry`)).body;
     expect(storage).toMatchObject({ bytes: 0, serverBytes: 0 });
   });
@@ -192,7 +192,7 @@ describe("how long spans stay", () => {
     const w = await ready();
     await w.store(Array.from({ length: 2_500 }, () => ({})));
     w.now += 8 * DAY;
-    expect(await Effect.runPromise(w.app.pruneBackendTraces)).toBe(2_500);
+    expect(await Effect.runPromise(w.app.pruneTelemetry)).toBe(2_500);
   });
 
   it("ends with the app, and only with that one", async () => {
@@ -204,8 +204,8 @@ describe("how long spans stay", () => {
     expect((await w.api(w.base, { method: "DELETE" })).status).toBe(204);
     expect(w.rows().map((r) => r.name)).toEqual(["GET /mine"]);
     // Nothing without its source either.
-    expect(w.db.prepare("SELECT COUNT(*) n FROM backend_spans").get()).toEqual({ n: 1 });
-    expect(w.db.prepare("SELECT COUNT(*) n FROM backend_operations").get()).toEqual({ n: 1 });
+    expect(w.telemetryDb.prepare("SELECT COUNT(*) n FROM backend_spans").get()).toEqual({ n: 1 });
+    expect(w.telemetryDb.prepare("SELECT COUNT(*) n FROM backend_operations").get()).toEqual({ n: 1 });
     expect((await w.send(w.secret, request([span()]))).status).toBe(401);
   });
 });

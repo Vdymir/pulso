@@ -155,6 +155,24 @@ it("adds the older logs, says how far it looked, and lets go on when one page fa
   expect(screen.queryByRole("button", { name: /Older logs|Go on/ })).toBeNull();
 });
 
+it("tells the logs that a small disk left out from the requests that come again", async () => {
+  const logs = telemetry.logs!;
+  state.telemetry = {
+    ...telemetry,
+    logs: { ...logs, week: { ...logs.week, rejected: { disk_full: 4 }, refused: { disk_full: 2, unavailable: 1 } } },
+  };
+  await show();
+  expect(
+    sectionOf("Reception of logs")
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual([
+    "4 logs under Error, because the disk had little room",
+    "2 requests that the disk had no room for, which backends send again",
+    "1 requests while the file could not be used, which backends send again",
+  ]);
+});
+
 it("explains why there are none, and what is left out", async () => {
   state.pages = [{ ...list, next: null, logs: [] }];
   await show();

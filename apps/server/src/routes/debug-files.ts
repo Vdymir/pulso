@@ -34,7 +34,7 @@ export const debugFileRoutes = ({ add, requireApp, scoped }: Router, { db, symbo
         c.audit.details = { release, platform, file };
         return noContent();
       }),
-    { limit: 25_000_000, guard: "sourcemaps", audit: "sourcemap.upload" },
+    { limit: 25_000_000, guard: "sourcemaps", audit: "sourcemap.upload", stores: true },
   );
 
   scoped("debug-files", (_c, a) => json({ files: symbols.list(a.id), toolchain: symbols.toolchain }));
@@ -69,7 +69,7 @@ export const debugFileRoutes = ({ add, requireApp, scoped }: Router, { db, symbo
         c.audit.target = id;
         return json({ files: [{ id, kind: "r8", release: release.data, build: build.data, mapId: mapping.mapId }] });
       }),
-    { limit: 200_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+    { limit: 200_000_000, guard: "sourcemaps", audit: "debugfile.upload", stores: true },
   );
 
   add(
@@ -100,7 +100,7 @@ export const debugFileRoutes = ({ add, requireApp, scoped }: Router, { db, symbo
         c.audit.details = { kind: "dsym", name, uuids: files.map((f) => f.uuid) };
         return json({ files });
       }),
-    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload", stores: true },
   );
 
   add(
@@ -123,7 +123,7 @@ export const debugFileRoutes = ({ add, requireApp, scoped }: Router, { db, symbo
         c.audit.target = id;
         return json({ files: [{ id, kind: "elf", buildId: file.buildId, arch: file.arch, debugInfo: file.debugInfo }] });
       }),
-    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload" },
+    { limit: 500_000_000, guard: "sourcemaps", audit: "debugfile.upload", stores: true },
   );
 
   add(

@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { canAccessApp, type Principal } from "../access.ts";
-import { eraseApp } from "../erase.ts";
 import { incidents } from "../incidents.ts";
 import { ingestLimitSchema } from "../ingest-limits.ts";
 import { rangeOf } from "../metrics.ts";
@@ -15,7 +14,7 @@ import type { Router } from "./router.ts";
 /** The portfolio, apps and their settings. */
 export const appRoutes = (
   { add, get, requireApp, scoped }: Router,
-  { db, config, privacy, now, limits, metrics, moduleActivity, appById, ota }: Services,
+  { db, config, privacy, now, limits, metrics, moduleActivity, appById, erasures }: Services,
 ) => {
   /** App settings. The RevenueCat webhook secret is only shown to principals that can manage apps. */
   const publicApp = (a: AppRow, principal: Principal | null) => ({
@@ -141,8 +140,8 @@ export const appRoutes = (
       Effect.gen(function* () {
         const a = requireApp(c);
         if (!a) return json({ error: "not found" }, 404);
-        yield* eraseApp(db, a.id);
-        yield* ota.removeFiles(a.id);
+        if (!erasures) return json({ error: "Read only" }, 503);
+        yield* erasures.eraseApp(a.id);
         c.audit.details = { name: a.name };
         return noContent();
       }),

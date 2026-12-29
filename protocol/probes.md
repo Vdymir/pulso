@@ -6,7 +6,7 @@ A probe belongs to the server and not to an app. What it reports is evidence fro
 
 ## Health
 
-`GET /health` is public. It answers 200 `{"ok":true}`, or 503 `{"ok":false}` when the database cannot be read. With `?background=1` the 200 also has `background`: `ok`, or `stalled` when the server has not finished a round of its alerts in 20 minutes, or of its monitors in 5. It is still a 200, because a server that answers should not be restarted for that. A server before 1.21.0 leaves `background` out, which says nothing.
+`GET /health` is public. It answers 200 `{"ok":true}`, or 503 `{"ok":false}` when the database cannot be read. With `?background=1` the 200 also has `background`: `ok`, or `stalled` when the server has not finished a round of its alerts in 20 minutes, or of its monitors in 5. It is still a 200, because a server that answers should not be restarted for that. A server before 1.21.0 leaves `background` out, which says nothing. From 1.25.0 on it also has `disk`: `ok`, `low` when it already refuses some telemetry of backends, or `full` when the apps have to wait.
 
 ## Report
 

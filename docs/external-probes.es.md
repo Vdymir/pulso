@@ -199,7 +199,7 @@ Una sonda que muere tampoco dice nada. Si informa a Pulso, Pulso se da cuenta, y
 - Pulso acepta un informe cada 5 segundos de cada sonda, de 8 KB como máximo, y solo valores de listas cerradas. Con una credencial robada se pueden inventar caídas de esa sonda, o hacer que parezca viva.
 - Los secretos de los destinos se quedan en la máquina de la sonda. No los envía a Pulso, no los imprime, no los escribe en su estado ni los admite como opciones, que podrían leer otros usuarios de la máquina.
 - Solo usa HTTPS fuera de su propia máquina, siempre comprueba los certificados y nunca sigue redirecciones.
-- `/health` es público. Con `?background=1` añade una palabra, `ok` o `stalled`, y nada sobre qué se detuvo.
+- `/health` es público. Con `?background=1` añade una palabra, `ok` o `stalled`, y nada sobre qué se detuvo, y [otra sobre el disco](storage.es.md#mira-cuánto-ocupa): `ok`, `low` o `full`.
 
 ## Límites
 

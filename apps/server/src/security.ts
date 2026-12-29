@@ -28,6 +28,8 @@ export interface SecurityContext {
   backupStatus: (() => BackupStatus) | undefined;
   limitOf: (appId: string) => { effective: number | null; lastThrottledAt: number | null };
   now: () => number;
+  /** What storage.ts says of the disk and of the telemetry. */
+  storage?: Check[];
 }
 
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/;
@@ -51,6 +53,7 @@ export const securityChecks = ({
   backupStatus,
   limitOf,
   now,
+  storage = [],
 }: SecurityContext): Check[] => {
   const at = now();
   const all = <T>(sql: string, ...args: (string | number)[]) => db.prepare(sql).all(...args) as T[];
@@ -149,6 +152,8 @@ export const securityChecks = ({
     level: BACKUP_LEVEL[backup.state],
     data: { state: backup.state, lastAt: backup.last?.at ?? null, error: backup.error?.message ?? null },
   });
+
+  checks.push(...storage);
 
   // Activity.
   const failed = audit.count("auth.login_failed", at - DAY);

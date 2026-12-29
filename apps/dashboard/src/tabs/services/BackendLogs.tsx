@@ -198,7 +198,7 @@ export const BackendLogs = ({ appId, base, query }: { appId: string; base: strin
           />
         </>
       )}
-      {telemetry && <LogReception telemetry={telemetry} onRefresh={reload} />}
+      {telemetry && <LogReception telemetry={telemetry} file={data} onRefresh={reload} />}
       {canManage && <BackendCredentials base={base} onChange={reload} />}
     </div>
   );

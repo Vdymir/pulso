@@ -8,9 +8,10 @@ import { join } from "node:path";
 import { createBackendTraceReport } from "../src/backend-trace-report.ts";
 import { createBackup } from "../src/backup.ts";
 import { openDb } from "../src/db.ts";
+import { openTelemetry } from "../src/telemetry-file.ts";
 import { HOUR, openWorld, request, span, START } from "./helpers/otlp.ts";
 
-const TABLES = ["backend_spans", "backend_operations", "backend_sources", "backend_intake", "backend_credentials"];
+const TABLES = ["backend_intake", "backend_credentials"];
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "pulso-traces-"));
@@ -36,23 +37,23 @@ it("adds its tables to a database that has none, and changes nothing else", asyn
   upgraded.db.close();
 });
 
-it("is part of a backup, credentials included", async () => {
+it("is part of a backup that asks for it, and the credentials always are", async () => {
   const path = join(dir, "pulso.db");
-  const w = openWorld({}, openDb(path));
+  const telemetry = join(dir, "pulso-telemetry.db");
+  const w = openWorld({ telemetry: { path: telemetry } }, openDb(path));
   const { id } = await w.newApp();
   const { secret } = await w.newCredential(id);
   await w.send(secret, request([span(), span()]));
-  const { path: copy } = createBackup(path, join(dir, "backups"), START);
+  const backup = createBackup(path, join(dir, "backups"), START, undefined, telemetry);
   w.db.close();
-  const restored = openWorld({}, openDb(copy));
+  const restored = openWorld({ telemetry: { path: backup.telemetry!.path! } }, openDb(backup.path));
   expect(restored.rows()).toHaveLength(2);
   expect((await restored.send(secret, request([span()]))).rejected).toBeNull();
   restored.db.close();
 });
 
 it("reads the newest spans when there are too many, the same time of every service, and says so", () => {
-  const db = openDb(":memory:");
-  db.exec("INSERT INTO apps (id, name, public_key, rc_webhook_auth, created_at) VALUES ('a', 'A', 'pk_a', 'rc', 0)");
+  const db = openTelemetry(":memory:");
   db.exec(`INSERT INTO backend_sources (id, app_id, environment, service, first_seen, last_seen)
     VALUES (1, 'a', 'production', 'loud', 0, 0), (2, 'a', 'production', 'quiet', 0, 0)`);
   db.exec(

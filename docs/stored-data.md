@@ -2,7 +2,7 @@
 
 English · [Español](stored-data.es.md) · [Privacy and data protection](privacy.md)
 
-Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in Docker. Each row belongs to one app.
+Everything lives in the SQLite file set by `DATABASE_PATH`, `/data/pulso.db` in Docker, except the traces and logs of backends, which have [their own file](storage.md). Each row belongs to one app.
 
 | Data                 | Contents                                                                                                                                                                                                                                                                                                                                                    | Retention setting                                                            |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

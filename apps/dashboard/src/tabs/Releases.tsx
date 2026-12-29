@@ -12,6 +12,7 @@ import { Level, LevelIcon } from "../level.tsx";
 import { decimal, tr } from "../locale.ts";
 import { modulesOf } from "../modules.ts";
 import { crashFreeDomain, Recorder } from "../recorder.tsx";
+import { omittedPlatformsText } from "./releases/omitted.ts";
 import { Change, Loading, Readings, Section, useCompared } from "../section.tsx";
 
 export type Verdict = "regressed" | "improved" | "stable" | "insufficient" | "baseline";
@@ -56,6 +57,8 @@ export interface ReleaseHealth {
     regressions: number;
     releases: Release[];
   }[];
+  /** Less common ones that are left out. */
+  omittedPlatforms?: number;
 }
 
 const unknown = (value: string) => (value === "unknown" ? tr("Unknown", "Desconocida") : value);
@@ -478,6 +481,7 @@ export const ReleasesTab = ({ app, days }: TabProps) => {
           <DataTable rows={p.releases} columns={shown} limit={10} />
         </Section>
       ))}
+      {!!data.omittedPlatforms && <p className="sub">{omittedPlatformsText(data.omittedPlatforms)}</p>}
 
       <details className="card definitions">
         <summary>{tr("How these figures are measured", "Cómo se calculan estas cifras")}</summary>

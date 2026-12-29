@@ -243,6 +243,14 @@ it("says why spans are not stored, and what is wrong with the reception", async 
   state.telemetry = telemetry({ enabled: false });
   await show();
   expect(screen.getByText(/PULSO_TRACES=off/)).toBeTruthy();
+  cleanup();
+  state.telemetry = telemetry({ telemetry: { problem: "corrupt", moving: null } });
+  await show();
+  expect(screen.getByText(/cannot be used now, so nothing is stored/)).toBeTruthy();
+  cleanup();
+  state.telemetry = telemetry({ telemetry: { problem: null, moving: 12 } });
+  await show();
+  expect(screen.getByText(/An update is moving the traces and logs/)).toBeTruthy();
 });
 
 it("keeps the rest of the page when a report fails, and asks again", async () => {

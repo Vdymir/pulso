@@ -2,7 +2,7 @@
 // See protocol/issue-diagnostic.md for what each part means.
 import { type DB, parse, snapshot } from "./db.ts";
 import { topFrame } from "./fingerprint.ts";
-import type { BackendLinks } from "./backend-links.ts";
+import type { TelemetryLinks } from "./telemetry-reads.ts";
 import { createDiagnosticContext } from "./issue-diagnostic-context.ts";
 import { type Cleaner, createCleaner, personOf } from "./issue-diagnostic-privacy.ts";
 import { createDiagnosticRelease, type Declared, declaredBy, EMPTY } from "./issue-diagnostic-release.ts";
@@ -85,7 +85,7 @@ export interface DiagnosticRequest {
 
 export const createIssueDiagnostics = (
   db: DB,
-  { privacy, symbols, links, now }: { privacy: Privacy; symbols: Symbolicator; links: BackendLinks; now: () => number },
+  { privacy, symbols, links, now }: { privacy: Privacy; symbols: Symbolicator; links: TelemetryLinks; now: () => number },
 ) => {
   const { all, get } = reader(db);
   const releases = createDiagnosticRelease(db);

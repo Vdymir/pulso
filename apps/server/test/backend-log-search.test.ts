@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { LOG_LIMITS } from "../src/backend-log-levels.ts";
 import { createBackendLogReport } from "../src/backend-log-report.ts";
 import type { BackendLogList } from "../src/backend-log-schemas.ts";
-import { openDb } from "../src/db.ts";
+import { openTelemetry } from "../src/telemetry-file.ts";
 import { HOUR, SHOP, START, traceId } from "./helpers/otlp.ts";
 import { logs, logWorlds } from "./helpers/otlp-logs.ts";
 
@@ -129,9 +129,8 @@ describe("the search of logs", () => {
 describe("how much a search reads", () => {
   /** A loud service with a log each millisecond, and a quiet one with one each second. */
   const filled = (loud: number, quiet: number) => {
-    const db = openDb(":memory:");
-    db.exec(`INSERT INTO apps (id, name, public_key, rc_webhook_auth, created_at) VALUES ('a', 'A', 'pk_a', 'rc', 0);
-      INSERT INTO backend_log_sources (id, app_id, environment, service, first_seen, last_seen)
+    const db = openTelemetry(":memory:");
+    db.exec(`INSERT INTO backend_log_sources (id, app_id, environment, service, first_seen, last_seen)
         VALUES (1, 'a', 'production', 'loud', 0, 0), (2, 'a', 'production', 'quiet', 0, 0);
       INSERT INTO backend_log_groups (id, source_id, text, logger, event, error_type, last_seen)
         VALUES (1, 1, 'loud text', '', '', '', 0), (2, 2, 'quiet text', '', '', '', 0), (3, 1, 'needle', '', '', '', 0);`);

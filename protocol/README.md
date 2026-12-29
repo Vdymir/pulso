@@ -14,6 +14,10 @@ Keep everything queued with the same IDs and send nothing to those three routes 
 
 `/v1/flags` and `/v1/surveys` are never throttled, because an app must not change its behavior when its analytics are.
 
+### A full disk
+
+When the server has no space left, the same three routes answer 503 with `{ "error": "no space left on the server" }` and `Retry-After`, before they read the body. Nothing was stored, so keep it all and wait as with a 429. Flags and survey definitions still work.
+
 ## Campaign attribution
 
 Clients report where an app open came from with a `track` event named `campaign_open`. Its props may contain only `source`, `medium`, `campaign`, `term` and `content`, the `utm_*` query parameters without their prefix. Each value is a string, trimmed and cut to 100 characters. Drop values that contain `://`, `@`, `?`, `&` or `=`, and skip the event when source, medium and campaign are all missing. Never send the URL, referrer, click IDs or super properties with it. Send it only with analytics consent, in the current session, like any other `track` event. The server applies the same rules and stores nothing else from this event. Older servers store it as an ordinary event.
@@ -44,7 +48,7 @@ The optional `ctx` of an event says which version, build, OTA update, release, d
 
 ## Reserved property diagnostics
 
-The dashboard endpoint `GET /api/apps/:appId/sdk-health` includes `dropped_props` per SDK version and platform. It counts top-level properties removed by the autocapture and campaign filters on valid track events, including retries. A trimmed or shortened value still counts as retained. The counter starts at zero on upgrade and stores neither keys nor values. The client ingest response remains unchanged.
+The dashboard endpoint `GET /api/apps/:appId/sdk-health` includes `dropped_props` per SDK version and platform. It counts top-level properties removed by the autocapture and campaign filters on valid track events, including retries. A trimmed or shortened value still counts as retained. The counter starts at zero on upgrade and stores neither keys nor values. The client ingest response remains unchanged. An app has at most 200 of these rows. Newer combinations count together in one whose `name` is `others`.
 
 ## Autocapture
 

@@ -37,7 +37,7 @@ describe("OTLP reception", () => {
     expect(rows.every((r) => r.service === "shop" && r.environment === "production" && r.version === "1.2.3")).toBe(true);
     expect(rows.map((r) => r.weight)).toEqual([null, null, null, 1, 1, 1]);
     // Nothing that a person or a secret could be found by.
-    const everything = JSON.stringify([rows, w.db.prepare("SELECT * FROM backend_operations").all()]);
+    const everything = JSON.stringify([rows, w.telemetryDb.prepare("SELECT * FROM backend_operations").all()]);
     for (const secret of ["ana", "s3cret", "203.0.113.9", "email", "no row", "/orders/42", "fixture.mjs"])
       expect(everything).not.toContain(secret);
   });
@@ -258,7 +258,7 @@ describe("whose spans they are", () => {
     const letters = (n: number) => String.fromCharCode(97 + (n % 26), 97 + (Math.floor(n / 26) % 26), 97 + Math.floor(n / 676));
     const names = Array.from({ length: BACKEND_LIMITS.operationsPerSource + 50 }, (_, i) => span({ name: `job ${letters(i)}` }));
     await w.send(w.secret, request(names, { ...SHOP, "service.name": "s0" }));
-    const count = w.db.prepare(
+    const count = w.telemetryDb.prepare(
       "SELECT COUNT(*) n FROM backend_spans s JOIN backend_operations o ON o.id = operation_id WHERE name = ?",
     );
     expect((count.get("(other operations)") as { n: number }).n).toBeGreaterThanOrEqual(50);
