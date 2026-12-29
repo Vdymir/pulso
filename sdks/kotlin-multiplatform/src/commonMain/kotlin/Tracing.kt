@@ -61,16 +61,20 @@ internal object Trace {
         return raw.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
-    /** `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins. */
-    fun origin(raw: String): String? {
-        val m = url.find(raw.trim()) ?: return null
-        val scheme = m.groupValues[1].lowercase().takeIf { it == "https" || it == "http" } ?: return null
-        val host = m.groupValues[2].lowercase().takeIf { it.isNotEmpty() } ?: return null
-        val port =
-            m.groupValues[3].toIntOrNull()?.takeUnless {
-                (it == 443 && scheme == "https") || (it == 80 && scheme == "http")
-            }
-        return "$scheme://$host" + (port?.let { ":$it" } ?: "")
+    private val authority = Regex("""^\s*([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)""")
+    private val hostAndPort = Regex("""^(\[[0-9A-Fa-f:.]+]|[A-Za-z0-9._~-]+)(?::(\d{0,5}))?$""")
+
+    /**
+     * `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins. Null when HTTP clients
+     * could read another host than this does, as with a backslash.
+     */
+    fun origin(url: String): String? {
+        val (rawScheme, all) = authority.find(url)?.destructured ?: return null
+        val scheme = rawScheme.lowercase().takeIf { it == "https" || it == "http" } ?: return null
+        if ('\\' in all) return null
+        val (host, port) = hostAndPort.find(all.substringAfterLast('@'))?.destructured ?: return null
+        val number = port.toIntOrNull()?.takeUnless { it == if (scheme == "https") 443 else 80 }
+        return "$scheme://${host.lowercase()}" + (number?.let { ":$it" } ?: "")
     }
 
     /** Host and route of a URL: no query or fragment, and identifier segments replaced by `:id`. */

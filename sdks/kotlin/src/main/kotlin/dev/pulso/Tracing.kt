@@ -78,6 +78,19 @@ internal object Trace {
     }
 }
 
+internal fun Pulso.traceRequest(method: String, url: String, parent: PulsoSpan?): PulsoRequest {
+    val (host, path) = Trace.normalize(url)
+    val attrs = mapOf("method" to method.uppercase().take(16), "host" to host, "path" to path)
+    val span = PulsoSpan(this, "http.request", attrs, parent)
+    val allowed =
+        !worker.isShutdown &&
+            enabled &&
+            performance &&
+            withdrawals.get() == 0 &&
+            Trace.origin(url) in propagationTargets
+    return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
+}
+
 internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: Map<String, Any>) =
     enqueue {
         record(

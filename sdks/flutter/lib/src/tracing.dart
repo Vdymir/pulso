@@ -95,7 +95,9 @@ class _Trace {
     final scheme = url.scheme.toLowerCase();
     if (scheme != 'https' && scheme != 'http') return null;
     final port = url.hasPort && url.port != defaultPort(scheme) ? ':${url.port}' : '';
-    return '$scheme://${url.host.toLowerCase()}$port';
+    final host = url.host.toLowerCase();
+    // Without its brackets, the end of an IPv6 address reads like a port.
+    return '$scheme://${host.contains(':') ? '[$host]' : host}$port';
   }
 
   /// Route of a URL: no query or fragment, and identifier segments replaced by `:id`.

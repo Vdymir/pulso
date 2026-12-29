@@ -11,6 +11,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -81,6 +82,8 @@ class Pulso(
     internal var session = id()
     internal var started = 0L
     internal val access = Access(modules)
+    /** Consent that was withdrawn and the worker has not applied yet. No header goes out meanwhile. */
+    internal val withdrawals = AtomicInteger()
     internal val enabled
         get() = access.analytics
 
@@ -95,7 +98,7 @@ class Pulso(
     internal var nativeCursor = 0L
     @Volatile internal var handlesJvmCrashes = false
     internal val crashFile = directory?.let { File(it, "pulso-$key.crash") }
-    @Volatile private var propagationTargets = emptySet<String>()
+    @Volatile internal var propagationTargets = emptySet<String>()
     internal val exposures = mutableMapOf<String, String>()
 
     internal var ready = false
@@ -229,13 +232,8 @@ class Pulso(
      * Start an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
      * request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
      */
-    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest {
-        val (host, path) = Trace.normalize(url)
-        val attrs = mapOf("method" to method.uppercase().take(16), "host" to host, "path" to path)
-        val span = PulsoSpan(this, "http.request", attrs, parent)
-        val allowed = !worker.isShutdown && enabled && performance && Trace.origin(url) in propagationTargets
-        return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
-    }
+    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest =
+        traceRequest(method, url, parent)
 
     fun <T> measure(name: String, action: () -> T): T {
         val end = startSpan(name)
@@ -358,9 +356,14 @@ class Pulso(
         analytics: Boolean? = null,
         crashes: Boolean? = null,
         performance: Boolean? = null,
-    ) = enqueue {
-        applyConsent(analytics, crashes, performance)
-        changed()
+    ) {
+        val withdrawn = analytics == false || performance == false
+        if (withdrawn) withdrawals.incrementAndGet()
+        enqueue {
+            applyConsent(analytics, crashes, performance)
+            if (withdrawn) withdrawals.decrementAndGet()
+            changed()
+        }
     }
 
     fun consent() =

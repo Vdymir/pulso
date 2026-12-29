@@ -159,7 +159,8 @@ enum Trace {
       let host = url.host?.lowercased(), !host.isEmpty
     else { return nil }
     let port = url.port.flatMap { ($0 == 443 && scheme == "https") || ($0 == 80 && scheme == "http") ? nil : $0 }
-    return "\(scheme)://\(host)" + (port.map { ":\($0)" } ?? "")
+    // Without its brackets, the end of an IPv6 address reads like a port.
+    return "\(scheme)://" + (host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host) + (port.map { ":\($0)" } ?? "")
   }
   /// Host and route of a URL: no query or fragment, and identifier segments replaced by `:id`.
   static func normalize(_ url: URL) -> (host: String, path: String) {

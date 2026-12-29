@@ -1,0 +1,160 @@
+{
+  "about": "Whether a request gets a traceparent header. Every SDK runs these cases: `targets` is the list of the app and `url` the request. `except` names the SDKs that answer the opposite, and `why` says the reason.",
+  "requests": [
+    {
+      "id": "same_origin",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid/orders?id=1#x",
+      "send": true
+    },
+    {
+      "id": "target_with_path",
+      "targets": ["https://api.example.invalid/v1/"],
+      "url": "https://api.example.invalid/v2",
+      "send": true,
+      "why": "Only the origin of a target counts"
+    },
+    {
+      "id": "second_target",
+      "targets": ["https://a.invalid", "https://api.example.invalid"],
+      "url": "https://api.example.invalid/",
+      "send": true
+    },
+    { "id": "no_targets", "targets": [], "url": "https://api.example.invalid/", "send": false },
+    {
+      "id": "invalid_targets",
+      "targets": ["", "api.example.invalid", "*", "https://"],
+      "url": "https://api.example.invalid/",
+      "send": false
+    },
+    { "id": "other_scheme", "targets": ["https://api.example.invalid"], "url": "http://api.example.invalid/", "send": false },
+    { "id": "not_http", "targets": ["ftp://api.example.invalid"], "url": "ftp://api.example.invalid/", "send": false },
+    { "id": "other_port", "targets": ["https://api.example.invalid"], "url": "https://api.example.invalid:8443/", "send": false },
+    {
+      "id": "listed_port",
+      "targets": ["https://api.example.invalid:8443"],
+      "url": "https://api.example.invalid:8443/",
+      "send": true
+    },
+    {
+      "id": "default_port_in_request",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid:443/",
+      "send": true
+    },
+    {
+      "id": "default_port_in_target",
+      "targets": ["http://api.example.invalid:80"],
+      "url": "http://api.example.invalid/",
+      "send": true
+    },
+    {
+      "id": "port_of_the_other_scheme",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid:80/",
+      "send": false
+    },
+    { "id": "subdomain", "targets": ["https://example.invalid"], "url": "https://api.example.invalid/", "send": false },
+    { "id": "parent_domain", "targets": ["https://api.example.invalid"], "url": "https://example.invalid/", "send": false },
+    {
+      "id": "listed_host_as_prefix",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid.evil.invalid/",
+      "send": false
+    },
+    { "id": "upper_case", "targets": ["https://API.example.invalid"], "url": "HTTPS://api.EXAMPLE.invalid/", "send": true },
+    {
+      "id": "trailing_dot",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid./",
+      "send": false,
+      "why": "Browsers treat it as another origin"
+    },
+    {
+      "id": "underscore",
+      "targets": ["http://my_api:3000"],
+      "url": "http://my_api:3000/",
+      "send": true,
+      "except": ["kotlin"],
+      "why": "java.net.URI does not read a host with an underscore"
+    },
+    { "id": "ip_address", "targets": ["http://10.0.2.2:3000"], "url": "http://10.0.2.2:3000/", "send": true },
+    { "id": "ipv6", "targets": ["http://[::1]:3000"], "url": "http://[::1]:3000/", "send": true },
+    { "id": "other_ipv6", "targets": ["http://[::1]:3000"], "url": "http://[2001:db8::1]:3000/", "send": false },
+    {
+      "id": "ipv6_that_ends_like_the_port",
+      "targets": ["http://[::1]:3000"],
+      "url": "http://[::1:3000]/",
+      "send": false
+    },
+    { "id": "other_ipv6_without_port", "targets": ["http://[::1]"], "url": "http://[2001:db8::1]/", "send": false },
+    {
+      "id": "user_info",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://user:secret@api.example.invalid/",
+      "send": true
+    },
+    {
+      "id": "listed_host_as_user",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid@evil.invalid/",
+      "send": false
+    },
+    {
+      "id": "listed_origin_as_user_info",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://api.example.invalid:443@evil.invalid/",
+      "send": false
+    },
+    {
+      "id": "two_at_signs",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://x@api.example.invalid:443@evil.invalid/",
+      "send": false
+    },
+    {
+      "id": "backslash",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://evil.invalid\\@api.example.invalid/",
+      "send": false,
+      "except": ["swift"],
+      "why": "Browsers, OkHttp and Dart go to evil.invalid. Foundation reads the host as api.example.invalid, and sends the request there"
+    },
+    {
+      "id": "listed_origin_in_query",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://evil.invalid/?u=https://api.example.invalid/",
+      "send": false
+    },
+    { "id": "punycode", "targets": ["https://xn--bcher-kva.invalid"], "url": "https://xn--bcher-kva.invalid/", "send": true },
+    {
+      "id": "unicode_host",
+      "targets": ["https://xn--bcher-kva.invalid"],
+      "url": "https://b\u00fccher.invalid/",
+      "send": true,
+      "except": ["kotlin", "kotlin-multiplatform", "flutter"],
+      "why": "Only browsers and Foundation convert the name. List and request the xn-- form in the others"
+    },
+    {
+      "id": "lookalike_host",
+      "targets": ["https://api.example.invalid"],
+      "url": "https://\u0430pi.example.invalid/",
+      "send": false,
+      "why": "The first letter is Cyrillic"
+    },
+    {
+      "id": "relative",
+      "targets": ["https://api.example.invalid"],
+      "url": "/orders",
+      "send": false,
+      "why": "Outside a page nobody knows where it goes"
+    },
+    { "id": "without_scheme", "targets": ["https://api.example.invalid"], "url": "//api.example.invalid/", "send": false }
+  ],
+  "states": [
+    { "id": "all_granted", "analytics": true, "performance": true, "closed": false, "send": true },
+    { "id": "performance_refused", "analytics": true, "performance": false, "closed": false, "send": false },
+    { "id": "analytics_refused", "analytics": false, "performance": true, "closed": false, "send": false },
+    { "id": "closed_client", "analytics": true, "performance": true, "closed": true, "send": false }
+  ]
+}
