@@ -48,15 +48,21 @@ describe("with a known truth, looking once a day for two weeks", () => {
     return (state: string) => runs.filter((states) => (states as string[]).includes(state)).length;
   };
   const app = { people: 600, rate: 0.03 };
+  // One test for each truth, so that a slow machine has the whole time limit for each.
   for (const uneven of [0, 0.9])
-    it(`is right about fixes that do nothing or everything${uneven ? ", when a few people have most errors" : ""}`, () => {
-      const useless = seen({ ...app, uneven, left: 1 });
-      expect([useless("verified"), useless("improved"), useless("regressed")]).toEqual([0, 0, 0]);
-      expect(useless("persists")).toBeGreaterThan(RUNS / 2);
-      const half = seen({ ...app, uneven, left: 0.5 });
-      expect(half("verified")).toBe(0);
-      const perfect = seen({ ...app, uneven, left: 0 });
-      expect([perfect("persists"), perfect("improved"), perfect("regressed")]).toEqual([0, 0, 0]);
-      expect(perfect("verified")).toBeGreaterThan(RUNS / 2);
+    describe(uneven ? "when a few people have most errors" : "when everybody has the same rate", () => {
+      it("does not verify a fix that does nothing", () => {
+        const useless = seen({ ...app, uneven, left: 1 });
+        expect([useless("verified"), useless("improved"), useless("regressed")]).toEqual([0, 0, 0]);
+        expect(useless("persists")).toBeGreaterThan(RUNS / 2);
+      });
+      it("does not verify a fix that leaves half of the errors", () => {
+        expect(seen({ ...app, uneven, left: 0.5 })("verified")).toBe(0);
+      });
+      it("verifies a fix that leaves none", () => {
+        const perfect = seen({ ...app, uneven, left: 0 });
+        expect([perfect("persists"), perfect("improved"), perfect("regressed")]).toEqual([0, 0, 0]);
+        expect(perfect("verified")).toBeGreaterThan(RUNS / 2);
+      });
     });
 });

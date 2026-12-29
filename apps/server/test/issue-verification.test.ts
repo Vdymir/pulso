@@ -186,6 +186,9 @@ describe("when it still happens with the fix", () => {
 describe("the days before", () => {
   it("cannot be replaced once retention removed them", async () => {
     use({ ctx: NEW, from: 10, to: 1 });
+    // The day that 20 days of retention cut in two, before or after its noon depending on the time of this run.
+    for (const [table, at] of Object.entries({ errors: "ts", events: "ts", sessions: "started_at" }))
+      db.prepare(`DELETE FROM ${table} WHERE ${at} BETWEEN ? AND ?`).run(noon(20) - DAY / 2, noon(20) + DAY / 2);
     const keep = async (errorsDays: number | null) => {
       const retention = { analyticsDays: null, errorsDays, feedbackDays: null, screenshotDays: null, revenueDays: null };
       const body = { scrub: true, scrubKeys: [], retention };
