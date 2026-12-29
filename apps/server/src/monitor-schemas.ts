@@ -1,5 +1,7 @@
 // Validators of services and monitors (protocol/monitors.md). protocol/generate.mjs derives the JSON Schemas.
 import { z } from "zod";
+import { certificateSchema } from "./monitor-history-schemas.ts";
+import { INCONCLUSIVE, reasonSchema } from "./monitor-reasons.ts";
 import { identifier } from "./registry-schemas.ts";
 
 export const MONITOR_LIMITS = {
@@ -62,19 +64,13 @@ export const monitorSchema = z
   });
 export type MonitorInput = z.infer<typeof monitorSchema>;
 
+export { type CheckReason, isInconclusive } from "./monitor-reasons.ts";
+
 export const isExpectedStatus = (ranges: readonly string[], status: number) =>
   ranges.some((value) => {
     const [from = "", to = from] = value.split("-");
     return status >= Number(from) && status <= Number(to);
   });
-
-/** What went wrong, as a closed list: details of a connection would turn monitors into a network scanner. */
-const FAILURES = ["status", "text", "timeout", "connection", "tls", "dns_not_found", "bad_response", "redirects"] as const;
-/** Why a check says nothing about the service. */
-const INCONCLUSIVE = ["blocked", "no_network", "dns_unavailable", "internal"] as const;
-export const isInconclusive = (reason: CheckReason) => (INCONCLUSIVE as readonly string[]).includes(reason);
-const reasonSchema = z.enum([...FAILURES, ...INCONCLUSIVE]);
-export type CheckReason = z.infer<typeof reasonSchema>;
 
 const time = z.int().min(0);
 const count = z.int().min(0);
@@ -106,6 +102,8 @@ const monitorViewSchema = z.object({
   checkedAt: time.nullable(),
   nextCheckAt: time.nullable(),
   lastResult: resultSchema.nullable(),
+  /** The last certificate that a check saw. Null when none did, as over plain HTTP. */
+  certificate: certificateSchema.nullable(),
   createdAt: time,
   updatedAt: time,
 });

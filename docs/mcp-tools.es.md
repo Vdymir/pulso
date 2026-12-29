@@ -81,7 +81,7 @@ Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos 
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`. `pulso_fix_verification` dice [si uno funcionó](issue-verification.es.md), de `/fixes/:fixId/verification`.
 
-`pulso_list_services` (`appId`, `environment?`) da el estado de los [servicios de backend](service-monitors.es.md), de `GET /services`, y `pulso_monitor_details` (`appId`, `monitorId`), un monitor con sus últimos resultados, de `GET /monitors/:id`.
+`pulso_list_services` (`appId`, `environment?`) da el estado de los [servicios de backend](service-monitors.es.md), de `GET /services`, y `pulso_monitor_details` (`appId`, `monitorId`), un monitor con sus últimos resultados, de `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`), su [historial](service-history.es.md), de `GET /monitors/:id/history`.
 
 Mejor que `pulso_issue_details` y `pulso_trace_details`, que devuelven el texto tal como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
 

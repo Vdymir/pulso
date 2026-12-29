@@ -17,6 +17,7 @@ self.onmessage = async (event: MessageEvent<QueryJob>) => {
       adminToken: token("adm_"),
       publicUrl: options.publicUrl,
       ...(options.otaDir ? { otaDir: options.otaDir } : {}),
+      ...(options.monitorHistoryDays ? { monitorHistoryDays: options.monitorHistoryDays } : {}),
       readOnly: true,
     });
     result = { ok: true, response: await app.answer(request) };

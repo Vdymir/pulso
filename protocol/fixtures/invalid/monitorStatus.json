@@ -33,6 +33,16 @@
       "status": 503,
       "durationMs": 0
     },
+    "certificate": {
+      "valid": true,
+      "problem": null,
+      "validFrom": 1790683200000,
+      "validTo": 1806235200000,
+      "daysLeft": 90,
+      "redirects": 0,
+      "checkedAt": 1798459230000,
+      "since": 1798459230000
+    },
     "createdAt": 1798459200000,
     "updatedAt": 1798459200000
   },

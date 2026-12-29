@@ -2,7 +2,10 @@
 import { Effect, Option } from "effect";
 import { type Destinations, hostOf, isLoopback, parseIp } from "./monitor-address.ts";
 import { type Answer, CheckFailure, type Resolver, type Transport } from "./monitor-http.ts";
+import type { CheckedCertificate } from "./monitor-certificates.ts";
+import type { CertificateProblem } from "./monitor-history-schemas.ts";
 import { type CheckReason, type CheckResult, isExpectedStatus, isInconclusive, type MonitorInput } from "./monitor-schemas.ts";
+import type { Inspector, SeenCertificate } from "./monitor-tls.ts";
 
 export interface CheckDeps {
   readonly destinations: Destinations;
@@ -12,6 +15,11 @@ export interface CheckDeps {
   readonly now: () => number;
   /** Called before each request, redirects included. */
   readonly onRequest: () => void;
+  /** Called once at most, with the certificate that matters most of those that the check saw. */
+  readonly onCertificate?: (certificate: CheckedCertificate) => void;
+  /** Reads a refused certificate with one more handshake, when `mayInspect` says that it is worth it. */
+  readonly inspect?: Inspector;
+  readonly mayInspect?: (problem: CertificateProblem) => boolean;
 }
 export type CheckTarget = Pick<MonitorInput, "url" | "method" | "timeoutMs" | "expectedStatus" | "expectedText" | "maxRedirects">;
 
@@ -19,6 +27,8 @@ export type CheckTarget = Pick<MonitorInput, "url" | "method" | "timeoutMs" | "e
 const MAX_ADDRESSES = 3;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const MAX_LOCATION = 2_048;
+/** What one more handshake may take, within the timeout of the check. */
+const INSPECT_MS = 3_000;
 
 /** Where a redirect leads, or null when it is not a place that a monitor goes to. */
 const nextUrl = (from: URL, location: string | null) => {
@@ -36,7 +46,9 @@ export const check = Effect.fnUntraced(function* (target: CheckTarget, deps: Che
   let status: number | null = null;
   const refuse = (reason: CheckReason) => Effect.fail(new CheckFailure({ reason }));
 
-  const ask = Effect.fnUntraced(function* (url: URL) {
+  const certificates: (SeenCertificate & { url: URL; address: string; redirects: number })[] = [];
+
+  const ask = Effect.fnUntraced(function* (url: URL, redirects: number) {
     deps.onRequest();
     const host = hostOf(url);
     const addresses = parseIp(host) ? [host] : yield* deps.resolve(host);
@@ -55,6 +67,7 @@ export const check = Effect.fnUntraced(function* (target: CheckTarget, deps: Che
           method: target.method,
           readBody: target.expectedText !== null,
           connectTimeoutMs: Math.max(left / (tries.length - i), 1),
+          onCertificate: (seen) => certificates.push({ ...seen, url, address, redirects }),
         }),
       );
       if (result._tag === "Success") return result.success;
@@ -67,12 +80,12 @@ export const check = Effect.fnUntraced(function* (target: CheckTarget, deps: Che
 
   const verdict = Effect.gen(function* () {
     let url = new URL(target.url);
-    let answer: Answer = yield* ask(url);
+    let answer: Answer = yield* ask(url, 0);
     for (let hop = 0; target.maxRedirects > 0 && REDIRECTS.has(answer.status); hop++) {
       const next = nextUrl(url, answer.location);
       if (!next || hop >= target.maxRedirects) return yield* refuse("redirects");
       url = next;
-      answer = yield* ask(url);
+      answer = yield* ask(url, hop + 1);
     }
     status = answer.status;
     if (!isExpectedStatus(target.expectedStatus, answer.status)) return yield* refuse("status");
@@ -90,6 +103,22 @@ export const check = Effect.fnUntraced(function* (target: CheckTarget, deps: Che
   const unreachable = result !== null && ["timeout", "connection", "dns_not_found", "dns_unavailable"].includes(result);
   const reason = unreachable && !local && !deps.hasNetwork() ? "no_network" : result;
   const at = deps.now();
+
+  // A refused certificate ends the check. Without one, the first that expires is the one to watch.
+  const first = (validTo: number | null) => validTo ?? Number.POSITIVE_INFINITY;
+  const seen =
+    certificates.find((c) => c.problem !== null) ?? certificates.toSorted((a, b) => first(a.validTo) - first(b.validTo))[0];
+  if (seen) {
+    const { url, address, ...certificate } = seen;
+    const left = Math.min(target.timeoutMs - (at - startedAt), INSPECT_MS);
+    const { problem } = seen;
+    const inspected =
+      problem !== null && seen.validTo === null && left > 0 && deps.inspect !== undefined && deps.mayInspect?.(problem) === true;
+    if (inspected) deps.onRequest();
+    const dates = inspected ? yield* deps.inspect({ url, address, timeoutMs: left }) : {};
+    deps.onCertificate?.({ ...certificate, ...dates, inspected });
+  }
+
   return {
     at,
     outcome: reason === null ? "ok" : isInconclusive(reason) ? "inconclusive" : "failed",

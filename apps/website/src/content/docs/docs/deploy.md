@@ -196,10 +196,11 @@ Pulso can tell your team in Slack, Microsoft Teams, Discord, email or your own w
 
 An app can have [monitors](/docs/reference/service-monitors/) that check the URLs of its backend from this server. Without them, Pulso sends no such requests. They only reach public addresses, unless you list others:
 
-| Variable              | Default | Purpose                                                                                                                                   |
-| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `PULSO_MONITORS`      | `on`    | `off` stops every monitor of the server. Use it when you restore a backup on another machine, or the copy will check your services too    |
-| `PULSO_MONITOR_ALLOW` | Unset   | Private hosts, `host:port`, addresses and networks that monitors may reach, separated by commas. Everyone who manages an app can use them |
+| Variable                     | Default | Purpose                                                                                                                                     |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PULSO_MONITORS`             | `on`    | `off` stops every monitor of the server. Use it when you restore a backup on another machine, or the copy will check your services too      |
+| `PULSO_MONITOR_ALLOW`        | Unset   | Private hosts, `host:port`, addresses and networks that monitors may reach, separated by commas. Everyone who manages an app can use them   |
+| `PULSO_MONITOR_HISTORY_DAYS` | `365`   | Days of [history](/docs/reference/service-history/) that monitors keep, from 7 to 1,095. About 75 MiB a year with 300 monitors every minute |
 
 Monitors run on this machine, so they cannot tell when it is down. Watch `/health` from somewhere else.
 

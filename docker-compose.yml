@@ -21,6 +21,8 @@ services:
       # off stops the monitors of backend services. The second one lists private hosts and networks that they may reach.
       PULSO_MONITORS: ${PULSO_MONITORS:-on}
       PULSO_MONITOR_ALLOW: ${PULSO_MONITOR_ALLOW:-}
+      # Days of history that monitors keep, from 7 to 1095. 365 without it.
+      PULSO_MONITOR_HISTORY_DAYS: ${PULSO_MONITOR_HISTORY_DAYS:-}
       # Scheduled backups, off while the directory is empty. /data/backups works, but copy it to another machine.
       PULSO_BACKUP_DIR: ${PULSO_BACKUP_DIR:-}
       PULSO_BACKUP_INTERVAL_HOURS: ${PULSO_BACKUP_INTERVAL_HOURS:-}

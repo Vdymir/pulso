@@ -6,7 +6,8 @@ import { useApi } from "../../hooks.ts";
 import { Level } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Loading } from "../../section.tsx";
-import { durationText, intervalText, resultText, unknownText } from "./text.ts";
+import { History } from "./History.tsx";
+import { certificateNeedsLook, certificateText, durationText, intervalText, resultText, unknownText } from "./text.ts";
 
 const MonitorState = ({ monitor: m }: { monitor: Monitor }) => {
   if (m.state === "paused") return tr("Paused", "En pausa");
@@ -45,6 +46,7 @@ export const Results = ({ base, monitor }: { base: string; monitor: Monitor }) =
       ) : (
         <p className="empty">{tr("It was not checked yet.", "Aún no se ha comprobado.")}</p>
       )}
+      <History base={base} monitor={monitor} />
     </div>
   );
 };
@@ -97,6 +99,11 @@ export const MonitorTable = ({
                 .filter(Boolean)
                 .join(", ")}
             </div>
+            {m.certificate && certificateNeedsLook(m.certificate) && (
+              <div className="sub">
+                {tr("Certificate", "Certificado")}: {certificateText(m.certificate)}
+              </div>
+            )}
           </>
         ) : (
           "—"

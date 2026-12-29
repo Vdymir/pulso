@@ -34,8 +34,10 @@ export interface Config {
     /** Hosts and networks that are not public and may still be monitored (PULSO_MONITOR_ALLOW). */
     allow?: string;
     /** Replaces the network. Injected by tests. */
-    inject?: Partial<Pick<RunnerOptions, "resolve" | "transport" | "hasNetwork" | "random">>;
+    inject?: Partial<Pick<RunnerOptions, "resolve" | "transport" | "inspect" | "hasNetwork" | "random">>;
   };
+  /** Days of history that monitors keep (PULSO_MONITOR_HISTORY_DAYS). A year without it. */
+  monitorHistoryDays?: number;
   /** State of the scheduled backups, for the Security Center. Without it they count as off. */
   backupStatus?: () => BackupStatus;
   /** Events per minute for apps without their own limit (PULSO_INGEST_LIMIT). Null or missing means no limit. */

@@ -170,6 +170,7 @@ Store the admin token securely for future restarts. Use it to set Pulso up and a
 | `PULSO_INGEST_LIMIT`                                | No limit                                                   | Events per minute each app may send, from 60 to 10,000,000. Each app can have [its own](apps/website/src/content/docs/docs/deploy.md#ingest-limits) |
 | `PULSO_MONITORS`                                    | `on`                                                       | `off` stops every [service monitor](docs/service-monitors.md) of the server                                                                         |
 | `PULSO_MONITOR_ALLOW`                               | Unset                                                      | Private hosts and networks that [monitors may reach](docs/service-monitors.md#private-services). Only public addresses otherwise                    |
+| `PULSO_MONITOR_HISTORY_DAYS`                        | `365`                                                      | Days of [history](docs/service-history.md) that monitors keep, from 7 to 1,095                                                                      |
 | `PORT`                                              | `4318`                                                     | HTTP port                                                                                                                                           |
 
 ## Development

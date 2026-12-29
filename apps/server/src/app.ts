@@ -1,4 +1,4 @@
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import type { Config } from "./config.ts";
 import type { DB } from "./db.ts";
@@ -69,7 +69,7 @@ export const createApp = (db: DB, config: Config) => {
   /** Fetch-style entry point. Relative URLs resolve against http://localhost. */
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
-  const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner } = services;
+  const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner, monitorHistory, now } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -85,5 +85,7 @@ export const createApp = (db: DB, config: Config) => {
     releaseAlerts,
     otaAutomation,
     monitorRunner,
+    /** Deletes the history of the monitors that is older than this server keeps. */
+    pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())),
   };
 };

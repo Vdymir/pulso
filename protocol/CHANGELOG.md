@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.18.0
+
+Added the history of monitors ([monitors.md](monitors.md#history)): the read-only admin route `GET /api/apps/:appId/monitors/:id/history` gives the time up, down and unknown, the latency and the errors by reason, by hour or by day of UTC, for one target at a time. Monitors also have `certificate`, with the validity and the dates of the last TLS certificate that a check saw. New schema: `monitorHistory.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.17.0
 
 Added backend services by environment and HTTP monitors that check them from the server ([monitors.md](monitors.md)): admin routes under `/api/apps/:appId/services` and `/api/apps/:appId/monitors`. They only reach public addresses unless whoever runs the server allows others, and answer with a state (`up`, `down`, `unknown` or `paused`) and the last results, whose reasons are a closed list. New schemas: `service.json`, `monitor.json`, `services.json` and `monitorStatus.json`. No SDK or wire change: clients never call these routes.

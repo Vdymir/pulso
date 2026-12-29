@@ -141,6 +141,14 @@ const sources = {
       "Comprueba con datos de producción si un error dejó de ocurrir en las versiones corregidas, cuánto uso hace falta y sus límites.",
     ],
   },
+  "service-history": {
+    files: ["docs/service-history.md", "docs/service-history.es.md"],
+    titles: ["Availability, latency and certificates of your backend", "Disponibilidad, latencia y certificados de tu backend"],
+    descriptions: [
+      "What Pulso counts as up, down and unknown, how it measures the time to answer, and when a TLS certificate expires.",
+      "Qué cuenta Pulso como activo, caído y desconocido, cómo mide el tiempo de respuesta y cuándo caduca un certificado TLS.",
+    ],
+  },
   "service-monitors": {
     files: ["docs/service-monitors.md", "docs/service-monitors.es.md"],
     titles: ["Monitor the backend of your app over HTTP", "Monitoriza por HTTP el backend de tu app"],

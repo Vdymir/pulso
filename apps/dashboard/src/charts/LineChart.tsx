@@ -23,6 +23,7 @@ export function LineChart<T extends { day: string }>({
   height: requestedHeight = 200,
   area = false,
   xLabel,
+  xTitle,
 }: {
   data: T[];
   series: Series[];
@@ -31,9 +32,11 @@ export function LineChart<T extends { day: string }>({
   area?: boolean;
   /** Labels the x values when `day` is not an ISO date, such as "D7" for day marks. */
   xLabel?: (day: string) => string;
+  /** The longer text of the tooltip and of screen readers, when `xLabel` is too short to stand alone. */
+  xTitle?: (day: string) => string;
 }) {
   const axisLabel = xLabel ?? shortDay;
-  const titleOf = xLabel ?? dayTitle;
+  const titleOf = xTitle ?? xLabel ?? dayTitle;
   const [ref, width] = useWidth();
   const height = width < 440 ? Math.min(requestedHeight, 220) : requestedHeight;
   const [hover, setHover] = useState<number | null>(null);

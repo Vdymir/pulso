@@ -146,6 +146,24 @@ describe("MCP data tools against the server", () => {
     expect((await run("pulso_list_services", { environment: "staging" })).services).toEqual([]);
     const details = await run("pulso_monitor_details", { monitorId: services[0].monitors[0].id });
     expect(details).toMatchObject({ service: { name: "checkout-api" }, monitor: { intervalSeconds: 60 }, results: [] });
+    const monitorId = services[0].monitors[0].id;
+    // The largest history: trouble every day, and more changes than fit.
+    const noon = Date.UTC(2026, 11, 28, 12);
+    db.prepare("UPDATE monitor_watch SET since = 0 WHERE monitor_id = ?").run(monitorId);
+    for (let i = 0; i < 365; i++) {
+      const start = Date.UTC(2026, 11, 28 - i);
+      const reasons = JSON.stringify({ status: 100, timeout: 100, connection: 100, tls: 100, no_network: 100, internal: 100 });
+      db.prepare("INSERT INTO monitor_history VALUES (?, 24, ?, 1, 1000, 1000, 1000, 100, ?, NULL)").run(
+        monitorId,
+        start,
+        reasons,
+      );
+      db.prepare("INSERT INTO monitor_changes (monitor_id, at, kind) VALUES (?, ?, 'paused')").run(monitorId, noon - i);
+    }
+    const history = await run("pulso_monitor_history", { monitorId, days: 365 });
+    expect(history).toMatchObject({ days: 365, target: 1, buckets: 365, omittedEventfulBuckets: 325, omittedChanges: 345 });
+    expect(history.eventfulBuckets.at(-1).start).toBe("2026-12-28T00:00:00.000Z");
+    expect(history.totals).toMatchObject({ availability: null, availabilityMissing: "low_coverage", checks: { ok: 36_500 } });
 
     expect([...called].sort()).toEqual(DATA_TOOLS);
   }, 30_000);

@@ -3,6 +3,7 @@
 import { Effect, FiberSet } from "effect";
 import type { DB } from "./db.ts";
 import { check, type CheckDeps } from "./monitor-check.ts";
+import type { CheckedCertificate } from "./monitor-certificates.ts";
 import { type CheckResult, MONITOR_LIMITS as LIMITS } from "./monitor-schemas.ts";
 import { type MonitorRow, type Monitors, settingsOf } from "./monitors.ts";
 import { shortId } from "./util.ts";
@@ -17,7 +18,7 @@ const MINUTE = 60_000;
 
 export type Refusal = "off" | "paused" | "recent" | "busy";
 
-export interface RunnerOptions extends Omit<CheckDeps, "onRequest"> {
+export interface RunnerOptions extends Omit<CheckDeps, "onRequest" | "onCertificate" | "mayInspect"> {
   readonly monitors: Monitors;
   /** From 0 to 1, for the jitter. Injected by tests. */
   readonly random?: () => number;
@@ -70,7 +71,15 @@ export const createMonitorRunner = (db: DB, { monitors, random = Math.random, ..
   const run = (row: MonitorRow, claim: string): Effect.Effect<CheckResult | null> => {
     const settings = settingsOf(row);
     const startedAt = now();
-    return check(settings, { ...deps, onRequest: () => requests.push(now()) }).pipe(
+    let certificate: CheckedCertificate | null = null;
+    return check(settings, {
+      ...deps,
+      onRequest: () => requests.push(now()),
+      onCertificate: (seen) => {
+        certificate = seen;
+      },
+      mayInspect: (problem) => monitors.mayInspect(row.id, problem),
+    }).pipe(
       Effect.catchDefect((defect) =>
         Effect.as(Effect.logError(`Monitor ${row.id} failed`, defect), {
           at: now(),
@@ -84,7 +93,7 @@ export const createMonitorRunner = (db: DB, { monitors, random = Math.random, ..
         const took = now() - startedAt;
         // The machine slept, or its clock moved, in the middle.
         if (took < 0 || took > settings.timeoutMs + GRACE_MS) return null;
-        return monitors.record(row, claim, result) ? result : null;
+        return monitors.record(row, claim, result, certificate) ? result : null;
       }),
       // The database did not take the result. The next check gets another chance.
       Effect.catchDefect((defect) => Effect.as(Effect.logError(`Monitor ${row.id} was not saved`, defect), null)),

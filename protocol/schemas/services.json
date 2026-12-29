@@ -320,6 +320,100 @@
                     }
                   ]
                 },
+                "certificate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "valid": {
+                          "type": "boolean"
+                        },
+                        "problem": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "expired",
+                                "not_yet_valid",
+                                "other_name",
+                                "self_signed",
+                                "untrusted",
+                                "other"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "validFrom": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "validTo": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "daysLeft": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "redirects": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "checkedAt": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "since": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "valid",
+                        "problem",
+                        "validFrom",
+                        "validTo",
+                        "daysLeft",
+                        "redirects",
+                        "checkedAt",
+                        "since"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "createdAt": {
                   "type": "integer",
                   "minimum": 0,
@@ -343,6 +437,7 @@
                 "checkedAt",
                 "nextCheckAt",
                 "lastResult",
+                "certificate",
                 "createdAt",
                 "updatedAt"
               ]

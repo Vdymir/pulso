@@ -24,6 +24,19 @@
 .monitor-results {
   margin-top: 16px;
 }
+.monitor-history {
+  margin-top: 24px;
+}
+.monitor-history h4 {
+  margin-block: 20px 8px;
+}
+.monitor-history-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-block: 12px;
+}
 
 @media (max-width: 900px) {
   .monitor-fields > .field {

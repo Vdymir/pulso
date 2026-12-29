@@ -3,7 +3,7 @@ import { createAlerts } from "./alerts.ts";
 import { createAudit } from "./audit.ts";
 import { createCohorts } from "./cohorts.ts";
 import type { Config } from "./config.ts";
-import { type DB, parse } from "./db.ts";
+import { type DB, parse, tx } from "./db.ts";
 import { createDigests } from "./digests.ts";
 import { createExperiments } from "./experiments.ts";
 import { createExplore } from "./explore.ts";
@@ -21,8 +21,11 @@ import { createSymbolicator } from "./native.ts";
 import { createModuleActivity } from "./modules.ts";
 import { createDestinations } from "./monitor-address.ts";
 import { createTransport, hasNetwork, systemResolver } from "./monitor-http.ts";
+import { createMonitorHistory } from "./monitor-history.ts";
+import { HISTORY_LIMITS } from "./monitor-history-schemas.ts";
 import { createMonitorRunner } from "./monitor-runner.ts";
 import { createMonitors } from "./monitors.ts";
+import { inspectCertificate } from "./monitor-tls.ts";
 import { createOtaAutomation } from "./ota-automation.ts";
 import { createPolicies } from "./ota-policies.ts";
 import { createOta } from "./ota.ts";
@@ -119,12 +122,15 @@ export const createServices = (db: DB, config: Config) => {
   const destinations = createDestinations(config.monitors?.allow);
   // A query worker has the same services, and must never send a request.
   const monitoring = !config.readOnly && (config.monitors?.enabled ?? true);
-  const monitors = createMonitors(db, { destinations, enabled: monitoring, now });
+  const monitorHistory = createMonitorHistory(db, config.monitorHistoryDays ?? HISTORY_LIMITS.days);
+  if (!config.readOnly) tx(db, () => monitorHistory.adopt(now()));
+  const monitors = createMonitors(db, { destinations, enabled: monitoring, now, history: monitorHistory });
   const monitorRunner = createMonitorRunner(db, {
     monitors,
     destinations,
     resolve: systemResolver,
     transport: createTransport(),
+    inspect: inspectCertificate,
     hasNetwork,
     now,
     ...config.monitors?.inject,
@@ -183,6 +189,7 @@ export const createServices = (db: DB, config: Config) => {
     otaAutomation,
     registry,
     monitors,
+    monitorHistory,
     monitorRunner,
     appByKey,
     appById,

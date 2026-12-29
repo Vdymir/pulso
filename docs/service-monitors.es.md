@@ -2,9 +2,9 @@
 
 [English](service-monitors.md) · Español · [Alertas](alerts.es.md) · [Contexto de despliegue](deployment-context.es.md) · [Protocolo](../protocol/monitors.md)
 
-Dile a Pulso qué servicios de backend usa tu app en cada entorno y deja que compruebe sus URL. Ves en un solo sitio si cada uno está activo, caído o en estado desconocido, junto a los errores de la app.
+Dile a Pulso qué servicios de backend usa tu app en cada entorno y deja que compruebe sus URL. Ves en un solo sitio si cada uno está activo, caído o en estado desconocido, junto a los errores de la app, y su [disponibilidad, latencia y certificado](service-history.es.md) con el tiempo.
 
-**Lo que aún no hace.** No envía alertas ni guarda el historial de disponibilidad: solo el estado actual y los últimos 20 resultados. Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, vigila el propio Pulso (`GET /health`) desde otro sitio.
+**Lo que aún no hace.** No envía alertas. Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, vigila el propio Pulso (`GET /health`) desde otro sitio.
 
 Sin monitores, Pulso no envía ninguna petición.
 
@@ -60,7 +60,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
 
 **Comprobar** lo hace al momento. El resultado cuenta como cualquier otro. Puedes pedirlo cada 15 segundos para un monitor y 10 veces por minuto para una app.
 
-Los agentes de IA pueden leer todo esto con las [herramientas MCP](mcp-tools.es.md) `pulso_list_services` y `pulso_monitor_details`. No pueden crear ni cambiar monitores.
+Los agentes de IA pueden leer todo esto con las [herramientas MCP](mcp-tools.es.md) `pulso_list_services`, `pulso_monitor_details` y `pulso_monitor_history`. No pueden crear ni cambiar monitores.
 
 ## Servicios privados
 
@@ -104,4 +104,4 @@ Lo que queda: quien gestiona una app puede saber si un sitio público responde y
 - **Sin cabeceras propias.** No se puede monitorizar una URL que necesite un token. Tampoco lo pongas en la ruta: la URL es visible.
 - 50 servicios y 50 monitores por app. El servidor hace como máximo 300 peticiones por minuto, 20 a la vez y 5 a la vez por app. Si muchos servicios se cuelgan al mismo tiempo, las comprobaciones tardan más en llegar, y el estado lo dice.
 - Un proceso de Pulso por base de datos, como en el resto de Pulso. Dos procesos no repetirían una comprobación, pero cada uno tiene sus propios límites.
-- Borrar un monitor, un servicio o la app borra sus resultados. Las [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad) lo incluyen todo.
+- Borrar un monitor, un servicio o la app borra sus resultados y su historial. Las [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad) lo incluyen todo.

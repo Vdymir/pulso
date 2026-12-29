@@ -81,7 +81,7 @@ With `appId`, `issueId` and `occurrenceId?`, without personal data and with fact
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) gives the 5 newest [fix attempts](issue-fixes.md), from `GET /issues/:issueId/fixes`. `pulso_fix_verification` (the same, with `fixId`) says [whether one worked](issue-verification.md), from `/fixes/:fixId/verification`.
 
-`pulso_list_services` (`appId`, `environment?`) gives the state of the [backend services](service-monitors.md), from `GET /services`, and `pulso_monitor_details` (`appId`, `monitorId`) one monitor with its last results, from `GET /monitors/:id`.
+`pulso_list_services` (`appId`, `environment?`) gives the state of the [backend services](service-monitors.md), from `GET /services`, and `pulso_monitor_details` (`appId`, `monitorId`) one monitor with its last results, from `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`) gives its [availability and latency](service-history.md), from `GET /monitors/:id/history`.
 
 Prefer the issue tools to `pulso_issue_details` and `pulso_trace_details`, which return text as the app sent it. The [audit log](audit-log.md) records each call.
 

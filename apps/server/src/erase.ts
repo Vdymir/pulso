@@ -58,5 +58,10 @@ export const eraseApp = Effect.fn("eraseApp")(function* (db: DB, app: string) {
     const chunk = db.prepare(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE app_id = ? LIMIT ${CHUNK})`);
     while (Number(chunk.run(app).changes) === CHUNK) yield* Effect.yieldNow;
   }
+  // Each monitor takes its history with it, which may be a few thousand rows.
+  for (const { id } of db.prepare("SELECT id FROM monitors WHERE app_id = ?").all(app) as { id: string }[]) {
+    db.prepare("DELETE FROM monitors WHERE id = ?").run(id);
+    yield* Effect.yieldNow;
+  }
   db.prepare("DELETE FROM apps WHERE id = ?").run(app);
 });

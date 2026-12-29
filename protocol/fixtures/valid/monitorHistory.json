@@ -1,0 +1,59 @@
+{
+  "monitorId": "mon_1",
+  "days": 1,
+  "keptDays": 365,
+  "from": 1798459200000,
+  "to": 1798466400000,
+  "bucketHours": 1,
+  "target": 2,
+  "targets": [
+    { "target": 2, "from": 1798459200000, "to": 1798466400000 },
+    { "target": 1, "from": 1798455600000, "to": 1798459200000 }
+  ],
+  "totals": {
+    "upMs": 6900000,
+    "downMs": 120000,
+    "inconclusiveMs": 0,
+    "pausedMs": 0,
+    "unobservedMs": 180000,
+    "checks": { "ok": 115, "failed": 2, "inconclusive": 0 },
+    "reasons": { "timeout": 2 },
+    "p50": 84,
+    "p95": 190,
+    "availability": 0.9829059829059829,
+    "availabilityMissing": null,
+    "coverage": 0.975
+  },
+  "buckets": [
+    {
+      "start": 1798459200000,
+      "upMs": 3600000,
+      "downMs": 0,
+      "inconclusiveMs": 0,
+      "pausedMs": 0,
+      "unobservedMs": 0,
+      "checks": { "ok": 60, "failed": 0, "inconclusive": 0 },
+      "reasons": {},
+      "p50": 82,
+      "p95": 180
+    },
+    {
+      "start": 1798462800000,
+      "upMs": 3300000,
+      "downMs": 120000,
+      "inconclusiveMs": 0,
+      "pausedMs": 0,
+      "unobservedMs": 180000,
+      "checks": { "ok": 55, "failed": 2, "inconclusive": 0 },
+      "reasons": { "timeout": 2 },
+      "p50": 86,
+      "p95": 195
+    }
+  ],
+  "changes": [
+    { "id": 3, "at": 1798459260000, "kind": "state", "from": "unknown", "to": "up" },
+    { "id": 2, "at": 1798459200000, "kind": "target", "target": 2, "fields": ["url"] },
+    { "id": 1, "at": 1798455600000, "kind": "interval", "fromSeconds": 300, "toSeconds": 60 }
+  ],
+  "omittedChanges": 0
+}

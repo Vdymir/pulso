@@ -5,6 +5,7 @@ import type { Config } from "../../src/config.ts";
 import { type DB, openDb } from "../../src/db.ts";
 import { type Answer, CheckFailure, type Exchange } from "../../src/monitor-http.ts";
 import type { CheckReason } from "../../src/monitor-schemas.ts";
+import { NO_DATES } from "../../src/monitor-tls.ts";
 
 export const ADMIN = "adm_test";
 export const URL_OK = "https://api.example.invalid/health";
@@ -16,7 +17,9 @@ export type Serve = (exchange: Exchange) => Effect.Effect<Answer, CheckFailure>;
 export const status = (code: number): Effect.Effect<Answer> => Effect.succeed({ status: code, location: null, body: null });
 export const fails = (reason: CheckReason) => Effect.fail(new CheckFailure({ reason }));
 
-export const monitorServer = async (options: { db?: DB; monitors?: Config["monitors"]; clock?: { now: number } } = {}) => {
+export const monitorServer = async (
+  options: { db?: DB; monitors?: Config["monitors"]; clock?: { now: number }; historyDays?: number } = {},
+) => {
   const db = options.db ?? openDb(":memory:");
   const clock = options.clock ?? { now: START };
   const network = {
@@ -29,6 +32,7 @@ export const monitorServer = async (options: { db?: DB; monitors?: Config["monit
     adminToken: ADMIN,
     publicUrl: "https://pulso.example.invalid",
     now: () => clock.now,
+    ...(options.historyDays === undefined ? {} : { monitorHistoryDays: options.historyDays }),
     monitors: {
       enabled: true,
       inject: {
@@ -37,6 +41,7 @@ export const monitorServer = async (options: { db?: DB; monitors?: Config["monit
           network.sent.push({ url: exchange.url.href, at: clock.now });
           return network.serve(exchange);
         },
+        inspect: () => Effect.succeed(NO_DATES),
         hasNetwork: () => true,
         random: () => network.random,
       },

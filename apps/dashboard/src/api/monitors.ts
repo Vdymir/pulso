@@ -31,6 +31,8 @@ export interface Monitor extends MonitorSettings {
   checkedAt: number | null;
   nextCheckAt: number | null;
   lastResult: CheckResult | null;
+  /** Missing from servers before protocol 1.18.0. */
+  certificate?: MonitorCertificate | null;
 }
 export interface Service {
   id: string;
@@ -52,4 +54,58 @@ export interface MonitorStatus {
   service: Omit<Service, "monitors">;
   monitor: Monitor;
   results: CheckResult[];
+}
+
+export interface MonitorCertificate {
+  valid: boolean;
+  problem: string | null;
+  validFrom: number | null;
+  validTo: number | null;
+  daysLeft: number | null;
+  redirects: number;
+  checkedAt: number;
+  since: number;
+}
+
+/** What an hour, a day or a whole period adds up to. */
+export interface MonitorMeasures {
+  upMs: number;
+  downMs: number;
+  inconclusiveMs: number;
+  pausedMs: number;
+  unobservedMs: number;
+  checks: { ok: number; failed: number; inconclusive: number };
+  reasons: Record<string, number>;
+  p50: number | null;
+  p95: number | null;
+}
+export type MonitorBucket = MonitorMeasures & { start: number };
+export interface MonitorChange {
+  id: number;
+  at: number;
+  kind: string;
+  from?: string;
+  to?: string;
+  target?: number;
+  fields?: string[];
+  fromSeconds?: number;
+  toSeconds?: number;
+}
+/** What GET /api/apps/:appId/monitors/:id/history returns. */
+export interface MonitorHistory {
+  days: number;
+  keptDays: number;
+  from: number;
+  to: number;
+  bucketHours: 1 | 24;
+  target: number;
+  targets: { target: number; from: number; to: number }[];
+  totals: MonitorMeasures & {
+    availability: number | null;
+    availabilityMissing: string | null;
+    coverage: number | null;
+  };
+  buckets: MonitorBucket[];
+  changes: MonitorChange[];
+  omittedChanges: number;
 }

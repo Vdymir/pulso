@@ -10,6 +10,7 @@ import { dashboardLayer } from "./dashboard.ts";
 import { databasePath, openDb } from "./db.ts";
 import { parseIngestLimit } from "./ingest-limits.ts";
 import { createDestinations } from "./monitor-address.ts";
+import { parseHistoryDays } from "./monitor-history.ts";
 import { describeToolchain, resolveToolchain } from "./native.ts";
 import { otaDirectory } from "./ota-files.ts";
 import { createQueryPool } from "./queries.ts";
@@ -65,6 +66,7 @@ if (!["on", "off"].includes(monitorSwitch)) throw new Error("PULSO_MONITORS must
 const monitors = { enabled: monitorSwitch === "on", allow: process.env.PULSO_MONITOR_ALLOW ?? "" };
 // A typo must stop the server here, with its own message.
 createDestinations(monitors.allow);
+const monitorHistoryDays = parseHistoryDays(process.env.PULSO_MONITOR_HISTORY_DAYS);
 
 const backupConfig = parseBackupConfig(process.env);
 const otaDir = otaDirectory(process.env, dbPath);
@@ -73,7 +75,7 @@ const backups = createBackups(dbPath, backupConfig, { otaDir });
 const publicUrl = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
 const db = openDb(dbPath);
 const app = createApp(db, {
-  queries: createQueryPool({ dbPath, publicUrl, otaDir }),
+  queries: createQueryPool({ dbPath, publicUrl, otaDir, monitorHistoryDays }),
   toolchain,
   ...(process.env.PULSO_SYMBOL_CACHE_DIR?.trim() ? { symbolCacheDir: process.env.PULSO_SYMBOL_CACHE_DIR.trim() } : {}),
   otaDir,
@@ -83,6 +85,7 @@ const app = createApp(db, {
   publicUrl,
   alertDestinations,
   monitors,
+  monitorHistoryDays,
   backupStatus: backups.status,
   ingestLimit: parseIngestLimit(process.env.PULSO_INGEST_LIMIT),
 });
@@ -104,6 +107,8 @@ const retention = Layer.effectDiscard(
       }),
     ),
     Effect.catchCause((cause) => Effect.logError("Retention sweep failed", cause)),
+    Effect.andThen(app.pruneMonitors),
+    Effect.catchCause((cause) => Effect.logError("Monitor history sweep failed", cause)),
     Effect.andThen(Effect.sleep("1 hour")),
     Effect.forever,
     Effect.forkScoped,

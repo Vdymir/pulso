@@ -43,6 +43,7 @@ export const DATA_TOOLS = [
   "pulso_live_events",
   "pulso_ltv",
   "pulso_monitor_details",
+  "pulso_monitor_history",
   "pulso_paths",
   "pulso_performance",
   "pulso_performance_by_release",

@@ -5,7 +5,7 @@ import type { Refusal } from "../monitor-runner.ts";
 import { MONITOR_LIMITS, monitorSchema, serviceSchema } from "../monitor-schemas.ts";
 import { MonitorProblem, settingsOf } from "../monitors.ts";
 import type { Services } from "../services.ts";
-import { type Ctx, issueOf, json, noContent } from "./http.ts";
+import { type Ctx, days, issueOf, json, noContent } from "./http.ts";
 import type { Router } from "./router.ts";
 
 const REFUSALS: Record<Refusal, readonly [error: string, status: number]> = {
@@ -20,7 +20,7 @@ const RETRY_AFTER = { "retry-after": String(MONITOR_LIMITS.minGapSeconds) };
  * Services and their monitors (protocol/monitors.md). Everything that changes needs `manage`, because a monitor makes the
  * server send requests to an address that somebody else chose.
  */
-export const monitorRoutes = ({ add, requireApp, scoped }: Router, { audit, monitors, monitorRunner }: Services) => {
+export const monitorRoutes = ({ add, requireApp, scoped, report }: Router, { audit, monitors, monitorRunner }: Services) => {
   const notFound = () => json({ error: "not found" }, 404);
   const problem = ({ error, detail, status }: MonitorProblem) => json({ error, ...(detail ? { detail } : {}) }, status);
   const write = (audit: string) => ({ guard: "manage", audit, limit: 10_000 }) as const;
@@ -35,6 +35,13 @@ export const monitorRoutes = ({ add, requireApp, scoped }: Router, { audit, moni
   scoped("services", (_c, a) => json(monitors.list(a.id)));
   scoped("monitors/:id", (c, a) => {
     const found = monitors.get(a.id, c.param("id"));
+    return found ? json(found) : notFound();
+  });
+
+  report("monitors/:id/history", (c, a) => {
+    const target = c.query("target");
+    const asked = { days: Math.trunc(days(c)) || 30, target: target === undefined ? null : Number(target) };
+    const found = monitors.history(a.id, c.param("id"), asked);
     return found ? json(found) : notFound();
   });
 

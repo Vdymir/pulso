@@ -8,9 +8,11 @@ import https from "node:https";
 // The resolver of the system, which knows Docker and /etc/hosts.
 import { lookup } from "node:dns/promises";
 import { networkInterfaces } from "node:os";
+import type { TLSSocket } from "node:tls";
 import { Data, Effect } from "effect";
 import { hostOf, parseIp } from "./monitor-address.ts";
 import type { CheckReason } from "./monitor-schemas.ts";
+import { datesOf, NO_DATES, problemOf, type SeenCertificate } from "./monitor-tls.ts";
 
 export const MAX_HEADER_BYTES = 16 * 1024;
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -30,6 +32,8 @@ export interface Exchange {
   /** Read the start of the body. Otherwise the connection is closed when the headers arrive. */
   readonly readBody: boolean;
   readonly connectTimeoutMs: number;
+  /** Called with the certificate of this connection, valid or not, before the request goes out. */
+  readonly onCertificate?: (seen: SeenCertificate) => void;
 }
 export interface Answer {
   readonly status: number;
@@ -47,7 +51,7 @@ const TLS_ERROR = /CERT|TLS|SSL|SIGNED|EPROTO/;
 /** `ca` replaces the trusted authorities. Only tests use it. */
 export const createTransport =
   (options: { ca?: string } = {}): Transport =>
-  ({ url, address, method, readBody, connectTimeoutMs }) =>
+  ({ url, address, method, readBody, connectTimeoutMs, onCertificate }) =>
     Effect.callback((resume) => {
       const secure = url.protocol === "https:";
       const host = hostOf(url);
@@ -62,8 +66,11 @@ export const createTransport =
         resume(result);
       };
       const fail = (reason: CheckReason) => finish(Effect.fail(new CheckFailure({ reason, connected })));
-      const onError = (error: NodeJS.ErrnoException) => {
+      const onError = (error: NodeJS.ErrnoException & { cert?: unknown }) => {
         const code = error.code ?? "";
+        const problem = secure && !encrypted && !settled ? problemOf(code) : null;
+        // The runtime only gives the certificate when its name is the problem.
+        if (problem) onCertificate?.({ problem, ...(error.cert ? datesOf(error.cert) : NO_DATES) });
         if (!connected && NO_ROUTE.has(code)) fail("no_network");
         else if (code.startsWith("HPE_")) fail("bad_response");
         else if (secure && !encrypted && (connected || TLS_ERROR.test(code))) fail("tls");
@@ -127,6 +134,7 @@ export const createTransport =
         });
         socket.on("secureConnect", () => {
           encrypted = true;
+          if (!settled) onCertificate?.({ problem: null, ...datesOf((socket as TLSSocket).getPeerCertificate()) });
         });
       });
       request.on("error", onError);

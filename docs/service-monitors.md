@@ -2,9 +2,9 @@
 
 English · [Español](service-monitors.es.md) · [Alerts](alerts.md) · [Deployment context](deployment-context.md) · [Protocol](../protocol/monitors.md)
 
-Tell Pulso which backend services your app uses in each environment, and let it check their URLs. You see in one place whether each one is up, down or unknown, next to the errors of the app.
+Tell Pulso which backend services your app uses in each environment, and let it check their URLs. You see in one place whether each one is up, down or unknown, next to the errors of the app, and its [availability, latency and certificate](service-history.md) over time.
 
-**What it does not do yet.** It sends no alerts and keeps no history of uptime: only the current state and the last 20 results. It checks from the machine where Pulso runs, so it cannot tell when that machine, or its network, is down. For that, watch Pulso itself (`GET /health`) from somewhere else.
+**What it does not do yet.** It sends no alerts. It checks from the machine where Pulso runs, so it cannot tell when that machine, or its network, is down. For that, watch Pulso itself (`GET /health`) from somewhere else.
 
 Without monitors, Pulso sends no requests.
 
@@ -60,7 +60,7 @@ curl -X POST -H "authorization: Bearer $PULSO_API_TOKEN" -H "content-type: appli
 
 **Check now** checks at once. The result counts like any other. You can ask every 15 seconds for one monitor, and 10 times per minute for an app.
 
-AI agents can read all this with the `pulso_list_services` and `pulso_monitor_details` [MCP tools](mcp-tools.md). They cannot create or change monitors.
+AI agents can read all this with the `pulso_list_services`, `pulso_monitor_details` and `pulso_monitor_history` [MCP tools](mcp-tools.md). They cannot create or change monitors.
 
 ## Private services
 
@@ -104,4 +104,4 @@ What is left: someone who manages an app can still learn whether a public site a
 - **No custom headers.** A URL that needs a token cannot be monitored. Do not put the token in the path either: the URL is visible.
 - 50 services and 50 monitors per app. The server makes at most 300 requests per minute, 20 at once and 5 at once per app. If many services hang at the same time, checks take longer to come, and the state says so.
 - One Pulso process per database, as in the rest of Pulso. Two processes would not repeat a check, but each has its own limits.
-- Deleting a monitor, a service or the app deletes its results. [Backups](https://pulso.vdymirlabs.com/docs/deploy/#backups) include all of it.
+- Deleting a monitor, a service or the app deletes its results and its history. [Backups](https://pulso.vdymirlabs.com/docs/deploy/#backups) include all of it.

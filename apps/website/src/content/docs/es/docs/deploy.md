@@ -196,10 +196,11 @@ Pulso puede avisar a tu equipo en Slack, Microsoft Teams, Discord, por email o e
 
 Una app puede tener [monitores](/es/docs/reference/service-monitors/) que comprueban las URL de su backend desde este servidor. Sin ellos, Pulso no envía esas peticiones. Solo llegan a direcciones públicas, salvo que añadas otras:
 
-| Variable              | Por defecto | Para qué                                                                                                                                       |
-| --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PULSO_MONITORS`      | `on`        | `off` detiene todos los monitores del servidor. Úsalo al restaurar una copia en otra máquina, o la copia también comprobará tus servicios      |
-| `PULSO_MONITOR_ALLOW` | Sin definir | Hosts privados, `host:puerto`, direcciones y redes a los que pueden llegar, separados por comas. Puede usarlos cualquiera que gestione una app |
+| Variable                     | Por defecto | Para qué                                                                                                                                           |
+| ---------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PULSO_MONITORS`             | `on`        | `off` detiene todos los monitores del servidor. Úsalo al restaurar una copia en otra máquina, o la copia también comprobará tus servicios          |
+| `PULSO_MONITOR_ALLOW`        | Sin definir | Hosts privados, `host:puerto`, direcciones y redes a los que pueden llegar, separados por comas. Puede usarlos cualquiera que gestione una app     |
+| `PULSO_MONITOR_HISTORY_DAYS` | `365`       | Días de [historial](/es/docs/reference/service-history/) que guardan los monitores, de 7 a 1.095. Unos 75 MiB al año con 300 monitores cada minuto |
 
 Los monitores corren en esta máquina, así que no pueden saber si se cae. Vigila `/health` desde otro sitio.
 
