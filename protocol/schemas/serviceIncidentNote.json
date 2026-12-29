@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^(?:[^\\p{Cc}\\p{Bidi_Control}]|[\\n\\t])*$"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "additionalProperties": false
+}

@@ -362,7 +362,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free', 'metric', 'release')),
+  kind TEXT NOT NULL CHECK (kind IN ('new_issue', 'regression', 'crash_free', 'metric', 'release', 'service')),
   destinations TEXT NOT NULL,
   fatal_only INTEGER NOT NULL DEFAULT 0,
   threshold REAL,
@@ -381,7 +381,9 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   condition TEXT,
   min_baseline REAL,
   -- Only release rules use this.
-  min_action TEXT
+  min_action TEXT,
+  -- Only service rules use this: their settings, as JSON.
+  service_settings TEXT
 );
 CREATE INDEX IF NOT EXISTS alert_rules_app_kind ON alert_rules(app_id, kind);
 

@@ -1,0 +1,41 @@
+{
+  "open": 1,
+  "incidents": [
+    {
+      "id": "inc_2",
+      "state": "closed",
+      "monitorId": "mon_2",
+      "serviceId": "svc_1",
+      "monitor": "Ready",
+      "service": "checkout-api",
+      "environment": "production",
+      "startedAt": 1798453800000,
+      "startedExact": false,
+      "detectedAt": 1798453800000,
+      "lastOkAt": null,
+      "lastFailureAt": 1798459800000,
+      "endedAt": null,
+      "endReason": null,
+      "downMs": 4800000,
+      "upMs": 0,
+      "unobservedMs": 900000,
+      "reopened": 0,
+      "failures": 6,
+      "reasons": {
+        "status": 3,
+        "timeout": 3
+      },
+      "first": {
+        "reason": "status",
+        "status": 503
+      },
+      "last": {
+        "reason": "timeout",
+        "status": null
+      },
+      "inMaintenance": true,
+      "acknowledged": null
+    }
+  ],
+  "next": null
+}

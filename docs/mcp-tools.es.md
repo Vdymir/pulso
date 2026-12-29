@@ -57,14 +57,14 @@ Son de solo lectura y solo se registran con un token. `days?` siempre va de 1 a 
 | ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `pulso_list_issues`             | `appId`, `days?`, `status?`: `open`, `regressed`, `resolved` o `ignored` | `GET /api/apps/:appId/issues`                                                                                                       |
 | `pulso_issue_details`           | `appId`, `issueId`, `days?`                                              | `GET /api/apps/:appId/issues/:issueId`: la última aparición con su traza legible, y las versiones, plataformas y usuarios afectados |
-| `pulso_issues_affecting_payers` | `appId`, `days?`                                                         | `GET /api/apps/:appId/payer-alerts`: las 5 incidencias abiertas que afectan a más suscriptores y compradores                        |
+| `pulso_issues_affecting_payers` | `appId`, `days?`                                                         | `GET /api/apps/:appId/payer-alerts`: las 5 incidencias abiertas que afectan a más compradores                                       |
 | `pulso_release_health`          | `appId`, `days?`                                                         | `GET /api/apps/:appId/release-health`: adopción, tasas sin fallos y veredicto por versión                                           |
 | `pulso_performance`             | `appId`, `days?`                                                         | `GET /api/apps/:appId/performance`: arranque, pantallas, HTTP y métricas propias                                                    |
 | `pulso_performance_by_release`  | `appId`, `name?` (por defecto `app.start`), `days?`                      | `GET /api/apps/:appId/performance/releases`: una métrica por versión y actualización OTA                                            |
 | `pulso_list_traces`             | `appId`, `name?`, `sort?`: `recent` o `slow`, `days?`                    | `GET /api/apps/:appId/traces`: hasta 50 trazas                                                                                      |
-| `pulso_trace_details`           | `appId`, `traceId`                                                       | `GET /api/apps/:appId/traces/:traceId`: sus spans, como mucho los 200 más largos                                                    |
+| `pulso_trace_details`           | `appId`, `traceId`                                                       | `GET /api/apps/:appId/traces/:traceId`: sus spans, 200 máximo                                                                       |
 
-Las trazas de error son legibles si están subidos los source maps, mappings de R8, dSYM o símbolos ELF de la app, igual que en el panel. Las horas son milisegundos epoch y los días son UTC.
+Las trazas de error son legibles si subiste los source maps o símbolos de la app. Horas en milisegundos epoch y días en UTC.
 
 No dan la ficha de cada persona, los miembros de una cohorte, las compras individuales ni los correos y capturas de los comentarios. Si algo se recorta, dice cuánto falta.
 
@@ -81,9 +81,9 @@ Con `appId`, `issueId` y `occurrenceId?`, sin datos personales y con los hechos 
 
 `pulso_issue_fixes` (`appId`, `issueId`, `fixId?`) da los 5 [intentos de corrección](issue-fixes.es.md) más nuevos, de `GET /issues/:issueId/fixes`. `pulso_fix_verification` dice [si uno funcionó](issue-verification.es.md), de `/fixes/:fixId/verification`.
 
-`pulso_list_services` (`appId`, `environment?`) da el estado de los [servicios de backend](service-monitors.es.md), de `GET /services`, y `pulso_monitor_details` (`appId`, `monitorId`), un monitor con sus últimos resultados, de `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`), su [historial](service-history.es.md), de `GET /monitors/:id/history`.
+`pulso_list_services` (`appId`, `environment?`) da el estado de los [servicios de backend](service-monitors.es.md), de `GET /services`, y `pulso_monitor_details` (`appId`, `monitorId`), uno con sus resultados, de `GET /monitors/:id`. `pulso_monitor_history` (`appId`, `monitorId`, `days?`, `target?`), su [historial](service-history.es.md), de `GET /monitors/:id/history`. [Incidentes](service-incidents.es.md): `pulso_list_service_incidents` (`appId`, `state?`, `monitorId?`, `limit?`, `before?`), `pulso_service_incident` (`appId`, `incidentId`) y `pulso_list_maintenance` (`appId`).
 
-Mejor que `pulso_issue_details` y `pulso_trace_details`, que devuelven el texto tal como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
+Mejor que `pulso_issue_details` y `pulso_trace_details`, que dan el texto como lo envió la app. El [registro de actividad](audit-log.es.md) guarda cada llamada.
 
 ### Encuestas, experimentos y atribución
 

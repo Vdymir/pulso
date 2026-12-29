@@ -18,6 +18,7 @@ import { createIssueOccurrences } from "./issue-occurrences.ts";
 import { createLtv } from "./ltv.ts";
 import { createMetrics, type Row } from "./metrics.ts";
 import { createSymbolicator } from "./native.ts";
+import { createMaintenance } from "./maintenance.ts";
 import { createModuleActivity } from "./modules.ts";
 import { createDestinations } from "./monitor-address.ts";
 import { createTransport, hasNetwork, systemResolver } from "./monitor-http.ts";
@@ -39,6 +40,9 @@ import { createReleaseReader } from "./release-reader.ts";
 import { createReleaseRecommendations } from "./release-recommendation.ts";
 import { createReports } from "./reports.ts";
 import { createRevenueCat } from "./revenuecat.ts";
+import { createServiceAlerts } from "./service-alerts.ts";
+import { createServiceIncidentReport } from "./service-incident-report.ts";
+import { createServiceIncidents } from "./service-incidents.ts";
 import { createSurveys } from "./surveys.ts";
 import { createSystem } from "./system.ts";
 import { createTrackingPlan } from "./tracking-plan.ts";
@@ -123,8 +127,35 @@ export const createServices = (db: DB, config: Config) => {
   // A query worker has the same services, and must never send a request.
   const monitoring = !config.readOnly && (config.monitors?.enabled ?? true);
   const monitorHistory = createMonitorHistory(db, config.monitorHistoryDays ?? HISTORY_LIMITS.days);
-  if (!config.readOnly) tx(db, () => monitorHistory.adopt(now()));
-  const monitors = createMonitors(db, { destinations, enabled: monitoring, now, history: monitorHistory });
+  const maintenance = createMaintenance(db, now);
+  const serviceIncidents = createServiceIncidents(db, { maintenance, days: monitorHistory.days });
+  if (!config.readOnly)
+    tx(db, () => {
+      monitorHistory.adopt(now());
+      serviceIncidents.adopt(now());
+    });
+  const monitors = createMonitors(db, {
+    destinations,
+    enabled: monitoring,
+    now,
+    history: monitorHistory,
+    incidents: serviceIncidents,
+    maintenance,
+  });
+  const serviceIncidentReport = createServiceIncidentReport(db, {
+    incidents: serviceIncidents,
+    maintenance,
+    enabled: monitoring,
+    now,
+  });
+  const serviceAlerts = createServiceAlerts(db, {
+    alerts,
+    incidents: serviceIncidents,
+    maintenance,
+    enabled: monitoring,
+    publicUrl: config.publicUrl,
+    now,
+  });
   const monitorRunner = createMonitorRunner(db, {
     monitors,
     destinations,
@@ -191,6 +222,10 @@ export const createServices = (db: DB, config: Config) => {
     monitors,
     monitorHistory,
     monitorRunner,
+    maintenance,
+    serviceIncidents,
+    serviceIncidentReport,
+    serviceAlerts,
     appByKey,
     appById,
     loadFlags,

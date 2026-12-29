@@ -1,6 +1,7 @@
 // A server whose monitors live in a made-up network, with a clock that only moves when a test says so.
 import { Effect } from "effect";
 import { createApp } from "../../src/app.ts";
+import { parseDestinations } from "../../src/alerts.ts";
 import type { Config } from "../../src/config.ts";
 import { type DB, openDb } from "../../src/db.ts";
 import { type Answer, CheckFailure, type Exchange } from "../../src/monitor-http.ts";
@@ -18,7 +19,13 @@ export const status = (code: number): Effect.Effect<Answer> => Effect.succeed({ 
 export const fails = (reason: CheckReason) => Effect.fail(new CheckFailure({ reason }));
 
 export const monitorServer = async (
-  options: { db?: DB; monitors?: Config["monitors"]; clock?: { now: number }; historyDays?: number } = {},
+  options: {
+    db?: DB;
+    monitors?: Config["monitors"];
+    clock?: { now: number };
+    historyDays?: number;
+    destinations?: object[];
+  } = {},
 ) => {
   const db = options.db ?? openDb(":memory:");
   const clock = options.clock ?? { now: START };
@@ -28,7 +35,18 @@ export const monitorServer = async (
     random: 0.5,
     sent: [] as { url: string; at: number }[],
   };
+  /** What would have been sent, and what each destination answers: an HTTP status, or no answer at all. */
+  const mail = { sent: [] as { url: string; body: any; raw: string }[], answer: (_url: string): number | "hang up" => 200 };
   const app = createApp(db, {
+    alertDestinations: parseDestinations(JSON.stringify(options.destinations ?? [])),
+    alertFetch: async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const answer = mail.answer(request.url);
+      if (answer === "hang up") throw new Error("connection reset");
+      const raw = await request.text();
+      if (answer < 300) mail.sent.push({ url: request.url, body: JSON.parse(raw), raw });
+      return new Response(null, { status: answer });
+    },
     adminToken: ADMIN,
     publicUrl: "https://pulso.example.invalid",
     now: () => clock.now,
@@ -73,5 +91,5 @@ export const monitorServer = async (
       await tick();
     }
   };
-  return { db, app, clock, network, call, createApplication, service, monitor, show, tick, pass };
+  return { db, app, clock, network, mail, call, createApplication, service, monitor, show, tick, pass };
 };

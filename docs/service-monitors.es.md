@@ -4,7 +4,9 @@
 
 Dile a Pulso qué servicios de backend usa tu app en cada entorno y deja que compruebe sus URL. Ves en un solo sitio si cada uno está activo, caído o en estado desconocido, junto a los errores de la app, y su [disponibilidad, latencia y certificado](service-history.es.md) con el tiempo.
 
-**Lo que aún no hace.** No envía alertas. Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, vigila el propio Pulso (`GET /health`) desde otro sitio.
+Cuando uno se cae, Pulso anota un [incidente y puede avisarte](service-incidents.es.md).
+
+**Lo que no puede ver.** Comprueba desde la máquina donde corre Pulso, así que no puede saber si esa máquina, o su red, se cae. Para eso, vigila el propio Pulso (`GET /health`) desde otro sitio.
 
 Sin monitores, Pulso no envía ninguna petición.
 
@@ -104,4 +106,4 @@ Lo que queda: quien gestiona una app puede saber si un sitio público responde y
 - **Sin cabeceras propias.** No se puede monitorizar una URL que necesite un token. Tampoco lo pongas en la ruta: la URL es visible.
 - 50 servicios y 50 monitores por app. El servidor hace como máximo 300 peticiones por minuto, 20 a la vez y 5 a la vez por app. Si muchos servicios se cuelgan al mismo tiempo, las comprobaciones tardan más en llegar, y el estado lo dice.
 - Un proceso de Pulso por base de datos, como en el resto de Pulso. Dos procesos no repetirían una comprobación, pero cada uno tiene sus propios límites.
-- Borrar un monitor, un servicio o la app borra sus resultados y su historial. Las [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad) lo incluyen todo.
+- Borrar un monitor, un servicio o la app borra sus resultados y su historial. Sus [incidentes](service-incidents.es.md) se quedan hasta que se borra la app. Las [copias de seguridad](https://pulso.vdymirlabs.com/es/docs/deploy/#copias-de-seguridad) lo incluyen todo.

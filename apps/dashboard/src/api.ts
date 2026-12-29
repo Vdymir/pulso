@@ -17,6 +17,7 @@ export type * from "./api/ota-policy.ts";
 export type * from "./api/release-comparison.ts";
 export type * from "./api/release-recommendation.ts";
 export type * from "./api/reports.ts";
+export type * from "./api/service-incidents.ts";
 export type * from "./api/surveys.ts";
 
 /** Sent on every request. The server refuses cookie-authenticated writes without it (CSRF guard). */
@@ -108,6 +109,25 @@ const messages: Record<string, string> = {
   "Too many checks right now. Try again in a minute": tr(
     "Too many checks right now. Try again in a minute.",
     "Hay demasiadas comprobaciones ahora. Prueba en un minuto.",
+  ),
+  "Invalid note": tr("Write a note of up to 500 characters", "Escribe una nota de hasta 500 caracteres"),
+  "That incident already ended": tr("That incident already ended", "Ese incidente ya terminó"),
+  "An incident can have at most 20 notes": tr(
+    "An incident can have at most 20 notes",
+    "Un incidente puede tener como máximo 20 notas",
+  ),
+  "Invalid maintenance": tr(
+    "Check the times: the end goes after the start and after now, 14 days later at most",
+    "Revisa las horas: el final va después del inicio y de ahora, 14 días más tarde como máximo",
+  ),
+  "That maintenance already ended": tr("That maintenance already ended", "Ese mantenimiento ya terminó"),
+  "Someone changed that maintenance meanwhile": tr(
+    "Someone changed that maintenance meanwhile. Open it again.",
+    "Alguien cambió ese mantenimiento mientras tanto. Ábrelo de nuevo.",
+  ),
+  "An app can have at most 100 maintenance windows ahead": tr(
+    "An app can have at most 100 maintenance windows ahead",
+    "Una app puede tener como máximo 100 mantenimientos por delante",
   ),
   "Confirm the user ID": tr("Confirm the user ID", "Confirma el identificador del usuario"),
   "not found": tr("Not found", "No encontrado"),

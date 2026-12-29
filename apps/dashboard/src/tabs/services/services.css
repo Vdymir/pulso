@@ -21,6 +21,13 @@
   max-width: 48ch;
   overflow-wrap: anywhere;
 }
+.incident-timeline > li {
+  margin-block: 6px;
+}
+.incident-note {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
 .monitor-results {
   margin-top: 16px;
 }

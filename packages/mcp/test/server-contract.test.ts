@@ -165,6 +165,34 @@ describe("MCP data tools against the server", () => {
     expect(history.eventfulBuckets.at(-1).start).toBe("2026-12-28T00:00:00.000Z");
     expect(history.totals).toMatchObject({ availability: null, availabilityMissing: "low_coverage", checks: { ok: 36_500 } });
 
+    // As many incidents, notes and windows as an app may have at once.
+    const at = Date.UTC(2026, 11, 28, 11);
+    for (let i = 0; i < 40; i++)
+      db.prepare(
+        `INSERT INTO service_incidents (id, app_id, monitor_id, service_id, service, environment, monitor, target, started_at,
+           started_exact, detected_at, last_failure_at, failures, reasons, in_maintenance, ended_at, end_reason)
+         VALUES (?, ?, ?, ?, ?, 'production', ?, 1, ?, 1, ?, ?, 9, '{"status":5,"timeout":4}', 0, ?, ?)`,
+      ).run(
+        ...[`inc-${i}`, appId, i ? null : monitorId, service.id, "s".repeat(80), "m".repeat(80), at - i, at - i, at],
+        ...(i ? [at, "recovered"] : [null, null]),
+      );
+    const note = (text: string) => admin(`/api/apps/${appId}/service-incidents/inc-0/notes`, { text });
+    for (let i = 0; i < 20; i++) await note("n".repeat(500));
+    for (let i = 0; i < 60; i++)
+      await admin(`/api/apps/${appId}/maintenance`, { serviceId: service.id, endsAt: at + 7_200_000, note: "w".repeat(200) });
+    const list = await run("pulso_list_service_incidents", { limit: 25 });
+    expect(list).toMatchObject({ open: 1, omitted: 1, next: null });
+    expect(list.incidents).toHaveLength(25);
+    expect(list.incidents[0]).toMatchObject({ id: "inc-0", endedAt: null, acknowledged: false });
+    expect((await run("pulso_list_service_incidents", { state: "open", monitorId })).incidents).toHaveLength(1);
+    const incident = await run("pulso_service_incident", { incidentId: "inc-0" });
+    expect(incident).toMatchObject({ incident: { reasons: { status: 5 } }, notices: [] });
+    expect(incident.timeline).toHaveLength(20);
+    const maintenance = await run("pulso_list_maintenance");
+    expect([maintenance.total, maintenance.windows.length]).toEqual([60, 40]);
+    const [busy] = (await run("pulso_list_services")).services[0].monitors.filter((m: any) => m.id === monitorId);
+    expect(busy).toMatchObject({ incidentId: "inc-0", maintenanceUntil: at + 7_200_000 });
+
     expect([...called].sort()).toEqual(DATA_TOOLS);
   }, 30_000);
 

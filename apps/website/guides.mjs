@@ -149,6 +149,14 @@ const sources = {
       "Qué cuenta Pulso como activo, caído y desconocido, cómo mide el tiempo de respuesta y cuándo caduca un certificado TLS.",
     ],
   },
+  "service-incidents": {
+    files: ["docs/service-incidents.md", "docs/service-incidents.es.md"],
+    titles: ["Incidents, maintenance and notices of your backend", "Incidentes, mantenimiento y avisos de tu backend"],
+    descriptions: [
+      "When an outage of your backend begins and ends for Pulso, who takes care of it, and when it notifies you, or stays quiet.",
+      "Cuándo empieza y termina para Pulso una caída de tu backend, quién se ocupa y cuándo te avisa o se queda en silencio.",
+    ],
+  },
   "service-monitors": {
     files: ["docs/service-monitors.md", "docs/service-monitors.es.md"],
     titles: ["Monitor the backend of your app over HTTP", "Monitoriza por HTTP el backend de tu app"],

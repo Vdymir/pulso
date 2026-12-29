@@ -2,8 +2,9 @@
 
 import { z } from "zod";
 import { parse } from "./db.ts";
+import { identifier } from "./registry-schemas.ts";
 
-export const ALERT_KINDS = ["new_issue", "regression", "crash_free", "metric", "release"] as const;
+export const ALERT_KINDS = ["new_issue", "regression", "crash_free", "metric", "release", "service"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export const ALERT_METRICS = ["events", "sessions", "active_users", "errors", "revenue"] as const;
@@ -67,6 +68,16 @@ export const ruleSchema = z.discriminatedUnion("kind", [
     /** The calmest recommendation that is worth a notification. */
     minAction: z.enum(ALERT_ACTIONS).default("investigate"),
   }),
+  z.object({
+    ...ruleBase,
+    kind: z.literal("service"),
+    /** Only the services of this environment. Null for all. */
+    environment: identifier.nullable().default(null),
+    /** Whether to insist, up to three times, while nobody acknowledges an incident. */
+    reminders: z.boolean().default(true),
+    /** Whether to warn about TLS certificates too. */
+    certificates: z.boolean().default(true),
+  }),
 ]);
 export type RuleInput = z.infer<typeof ruleSchema>;
 
@@ -92,7 +103,15 @@ export type RuleRow = {
   condition: AlertCondition | null;
   min_baseline: number | null;
   min_action: AlertAction | null;
+  service_settings: string | null;
 };
+
+export const serviceSettings = (r: Pick<RuleRow, "service_settings">) => ({
+  environment: null as string | null,
+  reminders: true,
+  certificates: true,
+  ...parse<{ environment: string | null; reminders: boolean; certificates: boolean }>(r.service_settings),
+});
 
 export const metricSettings = (r: RuleRow) => {
   const condition = r.condition ?? "above";
@@ -118,7 +137,9 @@ export const ruleOf = (r: RuleRow) => ({
       ? metricSettings(r)
       : r.kind === "release"
         ? { minAction: r.min_action ?? "investigate" }
-        : { fatalOnly: r.fatal_only === 1 }),
+        : r.kind === "service"
+          ? serviceSettings(r)
+          : { fatalOnly: r.fatal_only === 1 }),
   state: r.state,
   lastValue: r.last_value,
   lastEvaluatedAt: r.last_evaluated_at,

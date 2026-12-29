@@ -9,6 +9,7 @@ import { REGISTRY_SCHEMA } from "./registry-schema.ts";
 import { RECOMMENDATION_SCHEMA } from "./release-recommendation-tables.ts";
 import { ADDED_COLUMNS, INDEXES_ON_ADDED_COLUMNS, MIGRATIONS, REPLACED_INDEXES } from "./schema-changes.ts";
 import { SCHEMA } from "./schema.ts";
+import { SERVICE_INCIDENT_SCHEMA } from "./service-incident-tables.ts";
 
 /**
  * Storage: embedded SQLite (node:sqlite, no native dependencies). The schema is in schema.ts and only the server
@@ -44,6 +45,7 @@ CREATE INDEX IF NOT EXISTS debug_files_build ON debug_files(app_id, kind, releas
 const ADDED_RULE_KINDS = [
   { kind: "'metric'", after: "'crash_free'" },
   { kind: "'release'", after: "'metric'" },
+  { kind: "'service'", after: "'release'" },
 ];
 
 /**
@@ -91,6 +93,7 @@ export const openDb = (path: string): DB => {
   db.exec(ISSUE_FIX_SCHEMA);
   db.exec(ISSUE_FIX_REVIEW_SCHEMA);
   db.exec(MONITOR_SCHEMA);
+  db.exec(SERVICE_INCIDENT_SCHEMA);
   db.exec(REPLACED_INDEXES);
   allowElfDebugFiles(db);
   allowNewRuleKinds(db);

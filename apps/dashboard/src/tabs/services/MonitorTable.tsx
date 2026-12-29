@@ -7,6 +7,7 @@ import { Level } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Loading } from "../../section.tsx";
 import { History } from "./History.tsx";
+import { utcText } from "./incident-text.ts";
 import { certificateNeedsLook, certificateText, durationText, intervalText, resultText, unknownText } from "./text.ts";
 
 const MonitorState = ({ monitor: m }: { monitor: Monitor }) => {
@@ -86,7 +87,20 @@ export const MonitorTable = ({
         </>
       ),
     },
-    { key: "state", label: tr("State", "Estado"), render: (m) => <MonitorState monitor={m} /> },
+    {
+      key: "state",
+      label: tr("State", "Estado"),
+      render: (m) => (
+        <>
+          <MonitorState monitor={m} />
+          {m.maintenanceUntil && (
+            <div className="sub">
+              {tr(`In maintenance until ${utcText(m.maintenanceUntil)}`, `En mantenimiento hasta ${utcText(m.maintenanceUntil)}`)}
+            </div>
+          )}
+        </>
+      ),
+    },
     {
       key: "last",
       label: tr("Last result", "Último resultado"),

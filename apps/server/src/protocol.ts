@@ -15,6 +15,14 @@ import {
   recommendationSettingsSchema,
   releaseRecommendationSchema,
 } from "./release-recommendation-schemas.ts";
+import {
+  maintenanceChangeSchema,
+  maintenanceSchema,
+  maintenanceWindowSchema,
+  serviceIncidentNoteSchema,
+  serviceIncidentSchema,
+  serviceIncidentsSchema,
+} from "./service-incident-schemas.ts";
 import { questionSchema, surveyResponseSchema, surveysRequestSchema } from "./surveys.ts";
 import { planCheckSchema, trackingPlanSchema } from "./tracking-plan.ts";
 
@@ -76,6 +84,15 @@ export const contracts = {
   monitorStatus: monitorStatusSchema,
   /** What the admin route GET /api/apps/:appId/monitors/:id/history answers. */
   monitorHistory: monitorHistorySchema,
+  /** What the admin routes GET /api/apps/:appId/service-incidents and GET …/service-incidents/:id answer. */
+  serviceIncidents: serviceIncidentsSchema,
+  serviceIncident: serviceIncidentSchema,
+  /** The body of the admin route POST …/service-incidents/:id/notes. */
+  serviceIncidentNote: serviceIncidentNoteSchema,
+  /** The bodies of the admin routes POST and PUT under /api/apps/:appId/maintenance, and what GET answers there. */
+  maintenanceWindow: maintenanceWindowSchema,
+  maintenanceChange: maintenanceChangeSchema,
+  maintenance: maintenanceSchema,
 };
 
 export const schemas = Object.fromEntries(

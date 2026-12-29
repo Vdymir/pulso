@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import type { Config } from "./config.ts";
-import type { DB } from "./db.ts";
+import { type DB, tx } from "./db.ts";
 import { alertRoutes } from "./routes/alerts.ts";
 import { analyticsRoutes } from "./routes/analytics.ts";
 import { appRoutes } from "./routes/apps.ts";
@@ -23,6 +23,7 @@ import { releaseComparisonRoutes } from "./routes/release-comparison.ts";
 import { releaseRecommendationRoutes } from "./routes/release-recommendation.ts";
 import { reportRoutes } from "./routes/reports.ts";
 import { sdkRoutes } from "./routes/sdk.ts";
+import { serviceIncidentRoutes } from "./routes/service-incidents.ts";
 import { surveyRoutes } from "./routes/surveys.ts";
 import { systemRoutes } from "./routes/system.ts";
 import { userRoutes } from "./routes/users.ts";
@@ -56,6 +57,7 @@ const routeGroups = [
   releaseComparisonRoutes,
   releaseRecommendationRoutes,
   monitorRoutes,
+  serviceIncidentRoutes,
 ];
 
 export const createApp = (db: DB, config: Config) => {
@@ -70,6 +72,7 @@ export const createApp = (db: DB, config: Config) => {
   const request = (input: string | URL | Request, init?: RequestInit) =>
     web.handler(input instanceof Request ? input : new Request(new URL(String(input), "http://localhost").href, init));
   const { privacy, audit, alerts, digests, releaseAlerts, otaAutomation, monitorRunner, monitorHistory, now } = services;
+  const { serviceAlerts, serviceIncidents } = services;
   const { routes, answer } = router;
   return {
     layer,
@@ -85,7 +88,10 @@ export const createApp = (db: DB, config: Config) => {
     releaseAlerts,
     otaAutomation,
     monitorRunner,
-    /** Deletes the history of the monitors that is older than this server keeps. */
-    pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())),
+    serviceAlerts,
+    /** Deletes the history and the incidents of the monitors that are older than this server keeps. */
+    pruneMonitors: Effect.suspend(() => monitorHistory.prune(now())).pipe(
+      Effect.map((deleted) => deleted + tx(db, () => serviceIncidents.prune(now()))),
+    ),
   };
 };

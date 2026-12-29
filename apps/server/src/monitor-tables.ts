@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS services (
 
 -- What to ask (settings, as JSON) and what is known. revision grows when what is asked changes, so that a check that
 -- was already running does not count. claim and claimed_until belong to the check that runs now. conclusive_at is the
--- last check that said something about the service, and state only changes after several of them in a row.
+-- last check that said something about the service, and state only changes after several of them in a row, the first of
+-- them at streak_since.
 CREATE TABLE IF NOT EXISTS monitors (
   id TEXT PRIMARY KEY,
   app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS monitors (
   successes INTEGER NOT NULL DEFAULT 0,
   failures INTEGER NOT NULL DEFAULT 0,
   conclusive_at INTEGER,
+  streak_since INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   UNIQUE (service_id, name)

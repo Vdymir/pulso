@@ -54,7 +54,7 @@ const servicesView = (data: unknown, environment: string | undefined) => {
         id: service.id,
         name: service.name,
         environment: service.environment,
-        monitors: service.monitors.map(({ id, name, url, state, unknownReason, since, lastResult, certificate }) => ({
+        monitors: service.monitors.map(({ id, name, url, state, unknownReason, since, lastResult, certificate, ...m }) => ({
           id,
           name,
           url,
@@ -63,6 +63,8 @@ const servicesView = (data: unknown, environment: string | undefined) => {
           since,
           lastResult,
           certificate: certificateView(certificate),
+          incidentId: (m.incident as Row | null)?.id ?? null,
+          maintenanceUntil: m.maintenanceUntil,
         })),
       })),
   };

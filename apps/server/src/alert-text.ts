@@ -2,8 +2,11 @@
 
 import { describeRelease } from "./release-alert-text.ts";
 import type { AlertCondition, AlertKind, AlertMetric } from "./alert-rules.ts";
+import { describeService, type ServiceFacts, type ServiceKind } from "./service-alert-text.ts";
 
-export type NotificationKind = AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
+/** A `service` rule sends notifications of several kinds, and none with its own name. */
+export type NotificationKind =
+  Exclude<AlertKind, "service"> | ServiceKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
 
 /**
  * A number of a digest and the same one for the previous period. `null` means there is no data, never zero.
@@ -49,11 +52,12 @@ type NotificationBase = {
 export type Notification = NotificationBase &
   (
     | {
-        kind: Exclude<NotificationKind, "digest">;
+        kind: Exclude<NotificationKind, "digest" | ServiceKind>;
         /** Facts the text is built from: issue type, scrubbed message, release, rate… */
         facts: Record<string, string | number | null>;
       }
     | { kind: "digest"; facts: DigestFacts }
+    | { kind: ServiceKind; facts: ServiceFacts }
   );
 
 const esNumber = new Intl.NumberFormat("es", { maximumFractionDigits: 6 });
@@ -194,10 +198,14 @@ const describeDigest = (app: string, f: DigestFacts, locale: "en" | "es") => {
   return { title, lines, open: TEXT[locale].open };
 };
 
+const isAboutServices = (n: Notification): n is NotificationBase & { kind: ServiceKind; facts: ServiceFacts } =>
+  n.kind === "certificate" || n.kind.startsWith("service_");
+
 /** Title and plain-text lines of a notification in the destination's language. */
 export const describe = (n: Notification, locale: "en" | "es" = "en") => {
   if (n.kind === "digest") return describeDigest(n.app.name, n.facts, locale);
   const t = TEXT[locale];
+  if (isAboutServices(n)) return { ...describeService(n.app.name, n.kind, n.facts, locale), open: t.open };
   const f = n.facts;
   if (n.kind === "release") return { ...describeRelease(n.app.name, f, locale), open: t.open };
   const title = `[${n.app.name}] ${t[n.kind]}`;

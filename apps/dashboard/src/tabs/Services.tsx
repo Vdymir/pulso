@@ -1,6 +1,6 @@
 import "../styles/setup.css";
 import "./services/services.css";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { TabProps } from "../AppView.tsx";
 import { api, type Monitor, type Service, type ServicesState } from "../api.ts";
 import { Dialog } from "../Dialog.tsx";
@@ -9,10 +9,11 @@ import { tr } from "../locale.ts";
 import { Loading, PageAction, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { MonitorForm, ServiceForm } from "./services/forms.tsx";
+import { IncidentDetail } from "./services/IncidentDetail.tsx";
+import { Incidents } from "./services/Incidents.tsx";
+import { Maintenance } from "./services/Maintenance.tsx";
 import { MonitorTable, Results } from "./services/MonitorTable.tsx";
-
-/** Often enough to see a new result soon after it arrives. */
-const REFRESH_MS = 30_000;
+import { useRefresh } from "./services/refresh.ts";
 
 type Editing = { service: Service | null; monitor?: Monitor | null } | null;
 interface Target {
@@ -23,8 +24,17 @@ interface Target {
 }
 
 /** Backend services by environment, and what their monitors say (protocol/monitors.md). */
-export const ServicesTab = ({ app }: Pick<TabProps, "app">) => {
+export const ServicesTab = ({ app, sub }: Pick<TabProps, "app"> & Partial<Pick<TabProps, "sub">>) => {
   const base = `/api/apps/${encodeURIComponent(app.id)}`;
+  const [view, id] = sub ?? [];
+  return view === "incidents" && id ? (
+    <IncidentDetail key={id} appId={app.id} base={base} id={id} />
+  ) : (
+    <AllServices appId={app.id} base={base} />
+  );
+};
+
+const AllServices = ({ appId, base }: { appId: string; base: string }) => {
   const { data, error: loadError, reload } = useApi<ServicesState>(`${base}/services`);
   const canManage = useAccess().can("manage");
   const [editing, setEditing] = useState<Editing>(null);
@@ -35,12 +45,7 @@ export const ServicesTab = ({ app }: Pick<TabProps, "app">) => {
   const [busy, setBusy] = useState(false);
   const deleteTitle = useId();
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden) reload();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [reload]);
+  useRefresh(reload);
 
   const run = async (action: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -96,9 +101,10 @@ export const ServicesTab = ({ app }: Pick<TabProps, "app">) => {
       )}
       <p className="muted">
         {tr(
-          "Pulso asks these URLs from its own server, so it cannot tell when that server is down. Nothing here sends alerts yet.",
-          "Pulso consulta estas URL desde su propio servidor, así que no puede saber si ese servidor se cae. Nada de aquí envía alertas todavía.",
+          "Pulso asks these URLs from its own server, so it cannot tell when that server is down. To be notified, create a rule for services in ",
+          "Pulso consulta estas URL desde su propio servidor, así que no puede saber si ese servidor se cae. Para recibir avisos, crea una regla de servicios en ",
         )}
+        <a href={`#/apps/${encodeURIComponent(appId)}/alerts`}>{tr("Alerts", "Alertas")}</a>.
       </p>
       {data && !data.monitoring.enabled && (
         <div className="notice" role="status">
@@ -215,6 +221,9 @@ export const ServicesTab = ({ app }: Pick<TabProps, "app">) => {
                 </Section>
               );
             })}
+      {/* The incidents of a deleted service stay. */}
+      {data && <Incidents appId={appId} base={base} />}
+      {data && data.services.length > 0 && <Maintenance base={base} services={data.services} onChange={reload} />}
       {deleting && (
         <Dialog labelledBy={deleteTitle} onClose={() => !busy && setDeleting(null)}>
           <h2 id={deleteTitle}>{tr(`Delete “${deleting.name}”?`, `¿Borrar «${deleting.name}»?`)}</h2>

@@ -8,7 +8,7 @@ export interface AlertDestination {
   type: DestinationType;
 }
 
-export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric" | "release";
+export type AlertKind = "new_issue" | "regression" | "crash_free" | "metric" | "release" | "service";
 /** The calmest release recommendation that a rule notifies about. */
 export type AlertAction = "investigate" | "pause" | "consider_rollback";
 export type AlertMetric = "events" | "sessions" | "active_users" | "errors" | "revenue";
@@ -38,7 +38,17 @@ export type AlertRuleInput =
       windowHours: number;
       minBaseline?: number;
     }
-  | { kind: "release"; name: string; destinations: string[]; enabled: boolean; minAction: AlertAction };
+  | { kind: "release"; name: string; destinations: string[]; enabled: boolean; minAction: AlertAction }
+  | {
+      kind: "service";
+      name: string;
+      destinations: string[];
+      enabled: boolean;
+      /** Null for every environment. */
+      environment: string | null;
+      reminders: boolean;
+      certificates: boolean;
+    };
 
 export type AlertRule = AlertRuleInput & {
   id: string;
@@ -54,7 +64,17 @@ export interface AlertDelivery {
   id: string;
   ruleId: string | null;
   destination: string;
-  kind: AlertKind | "crash_free_recovered" | "metric_recovered" | "test" | "digest";
+  kind:
+    | Exclude<AlertKind, "service">
+    | "crash_free_recovered"
+    | "metric_recovered"
+    | "service_down"
+    | "service_reminder"
+    | "service_recovered"
+    | "service_ended"
+    | "certificate"
+    | "test"
+    | "digest";
   status: "pending" | "sent" | "failed" | "suppressed";
   attempts: number;
   nextAttemptAt: number | null;

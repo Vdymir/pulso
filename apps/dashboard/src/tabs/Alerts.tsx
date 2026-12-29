@@ -14,7 +14,7 @@ import { JumpLinks, Loading, Section } from "../section.tsx";
 import { useAccess } from "../session.tsx";
 import { Digests } from "./Digests.tsx";
 import { Outcome } from "./Settings.tsx";
-import { condition, errorText, isTracker, KIND_LABEL, kindsFor, TYPE_LABEL } from "./alerts/rules.ts";
+import { condition, errorText, isTracker, KIND_LABEL, TYPE_LABEL } from "./alerts/rules.ts";
 import { RuleForm } from "./alerts/RuleForm.tsx";
 
 export { condition, toInput } from "./alerts/rules.ts";
@@ -24,6 +24,11 @@ const DELIVERY_KIND: Record<AlertDelivery["kind"], string> = {
   ...KIND_LABEL,
   crash_free_recovered: tr("Recovered", "Recuperado"),
   metric_recovered: tr("Recovered", "Recuperado"),
+  service_down: tr("Service down", "Servicio caído"),
+  service_reminder: tr("Service still down", "El servicio sigue caído"),
+  service_recovered: tr("Service recovered", "Servicio recuperado"),
+  service_ended: tr("Service not watched any more", "El servicio ya no se vigila"),
+  certificate: tr("TLS certificate", "Certificado TLS"),
   test: tr("Test", "Prueba"),
   digest: tr("Digest", "Resumen"),
 };
@@ -37,6 +42,8 @@ const DELIVERY_STATUS: Record<AlertDelivery["status"], string> = {
 
 /** "Delivered", or in red "Failed: HTTP 404". A pending one that already failed says why it is still waiting. */
 const DeliveryStatus = ({ delivery: { status, lastError } }: { delivery: AlertDelivery }) => {
+  // Something newer said it all, such as a recovery when the fall never arrived.
+  if (status === "suppressed" && lastError) return tr("Not sent: it was no longer true", "Sin enviar: ya no era cierto");
   const text = lastError ? `${DELIVERY_STATUS[status]}: ${lastError}` : DELIVERY_STATUS[status];
   return status === "failed" ? (
     <span className="status act">
@@ -59,8 +66,6 @@ const AlertsView = ({
   state: AlertsState;
   reload: () => void;
 }) => {
-  /** Errors, usage and revenue are what a rule can watch. */
-  const watchable = kindsFor(modules).length > 0;
   const canManage = useAccess().can("manage");
   const [editing, setEditing] = useState<AlertRule | "new" | null>(null);
   const [deleting, setDeletingRule] = useState<AlertRule | null>(null);
@@ -272,7 +277,6 @@ const AlertsView = ({
         title={tr("Rules", "Reglas")}
         tools={
           canManage &&
-          watchable &&
           !first && (
             // Kept in place while the form is open, so focus can come back to it.
             <button type="button" className="primary" hidden={editing !== null} onClick={() => setEditing("new")}>
@@ -285,15 +289,10 @@ const AlertsView = ({
           <div className="set-empty">
             <h3>{tr("No alert rules yet", "Todavía no hay reglas de alerta")}</h3>
             <p>
-              {watchable
-                ? tr(
-                    "A rule tells you when something breaks or a number moves, so you do not have to look here to find out.",
-                    "Una regla te avisa cuando algo falla o cambia una cifra, sin que tengas que venir a mirarlo.",
-                  )
-                : tr(
-                    "Rules watch errors, analytics and revenue, and this app uses none of them.",
-                    "Las reglas vigilan errores, analítica e ingresos, y esta app no usa ninguno.",
-                  )}
+              {tr(
+                "A rule tells you when something breaks or a number moves, so you do not have to look here to find out.",
+                "Una regla te avisa cuando algo falla o cambia una cifra, sin que tengas que venir a mirarlo.",
+              )}
             </p>
           </div>
         ) : (

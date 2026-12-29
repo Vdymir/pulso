@@ -33,6 +33,8 @@ export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["alert_rules", "condition", "TEXT"],
   ["alert_rules", "min_baseline", "REAL"],
   ["alert_rules", "min_action", "TEXT"],
+  ["alert_rules", "service_settings", "TEXT"],
+  ["monitors", "streak_since", "INTEGER"],
   // Deleting a digest drops its deliveries, as deleting a rule does.
   ["alert_deliveries", "digest_id", "TEXT REFERENCES alert_digests(id) ON DELETE CASCADE"],
 ];

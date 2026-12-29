@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "bun:test";
 import type { AlertRule, AlertsState, Principal } from "../src/api.ts";
 import { AppView } from "../src/AppView.tsx";
@@ -337,6 +337,29 @@ it("creates a rule about release recommendations", async () => {
   });
 });
 
+it("creates a rule about services, whatever the app uses", async () => {
+  const calls = serve({
+    "GET /api/apps/app_1": () => Response.json({ ...app, modules: [] }),
+    "GET /api/apps/app_1/alerts": () => Response.json(state()),
+    "POST /api/apps/app_1/alerts": () => Response.json({}, { status: 201 }),
+  });
+  renderTab(admin);
+  fireEvent.click(await screen.findByRole("button", { name: "New rule" }));
+  fireEvent.change(screen.getByLabelText("Environment (optional)"), { target: { value: " production " } });
+  fireEvent.click(screen.getByLabelText(/^Certificates/));
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Backend" } });
+  const [destination] = within(screen.getByRole("group", { name: "Send to" })).getAllByRole("checkbox") as HTMLInputElement[];
+  if (!destination!.checked) fireEvent.click(destination!);
+  fireEvent.click(screen.getByRole("button", { name: "Create rule" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+  expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({
+    kind: "service",
+    environment: "production",
+    reminders: true,
+    certificates: false,
+  });
+});
+
 it("offers only what the app uses, and keeps what a rule already watches", async () => {
   const options = (name: string) =>
     within(screen.getByRole("combobox", { name }) as HTMLElement)
@@ -358,14 +381,15 @@ it("offers only what the app uses, and keeps what a rule already watches", async
     "Crash-free sessions",
     "Number of errors",
     "Release recommendation",
+    "Backend services",
   ]);
   fireEvent.change(screen.getByRole("combobox", { name: "Notify on" }), { target: { value: "metric" } });
   expect(options("Metric")).toEqual(["Errors"]);
 
   await open(["revenue"], "New rule");
-  expect(options("Notify on")).toEqual(["Usage or revenue metric"]);
+  expect(options("Notify on")).toEqual(["Usage or revenue metric", "Backend services"]);
   expect(options("Metric")).toEqual(["Net revenue (USD)"]);
 
   await open(["revenue"], "Edit Crash-free 99%", [crashRule]);
-  expect(options("Notify on")).toEqual(["Crash-free sessions", "Usage or revenue metric"]);
+  expect(options("Notify on")).toEqual(["Crash-free sessions", "Usage or revenue metric", "Backend services"]);
 });

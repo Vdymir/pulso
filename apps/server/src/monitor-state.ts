@@ -8,12 +8,21 @@ export interface MonitorState {
   readonly failures: number;
   /** The last result that said something about the service. */
   readonly conclusiveAt: number | null;
+  /** The first of those results in a row. */
+  readonly streakSince: number | null;
 }
-export const UNKNOWN: MonitorState = { state: "unknown", since: null, successes: 0, failures: 0, conclusiveAt: null };
+export const UNKNOWN: MonitorState = {
+  state: "unknown",
+  since: null,
+  successes: 0,
+  failures: 0,
+  conclusiveAt: null,
+  streakSince: null,
+};
 
 /** How long the last conclusive result stands: three intervals, and a minute for checks that wait their turn. */
 export const staleAfterMs = (intervalSeconds: number) => (3 * intervalSeconds + 60) * 1000;
-const isStale = (s: MonitorState, intervalSeconds: number, at: number) =>
+export const isStale = (s: Pick<MonitorState, "conclusiveAt">, intervalSeconds: number, at: number) =>
   s.conclusiveAt === null || at - s.conclusiveAt > staleAfterMs(intervalSeconds);
 
 export interface StateRules {
@@ -33,7 +42,8 @@ export const nextState = (before: MonitorState, result: CheckResult, rules: Stat
   const reached = ok ? successes >= rules.recoverAfter : failures >= rules.failAfter;
   const state = reached ? (ok ? "up" : "down") : last.state;
   const since = state === last.state ? last.since : result.at;
-  return { state, since, successes, failures, conclusiveAt: result.at };
+  const streakSince = successes + failures === 1 ? result.at : last.streakSince;
+  return { state, since, successes, failures, conclusiveAt: result.at, streakSince };
 };
 
 /** What to show now, which also depends on how long ago the last result was. */

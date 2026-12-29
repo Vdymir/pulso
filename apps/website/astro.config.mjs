@@ -60,6 +60,7 @@ export default defineConfig({
             "docs/reference/modules",
             "docs/reference/service-monitors",
             "docs/reference/service-history",
+            "docs/reference/service-incidents",
             "docs/reference/alerts",
             "docs/reference/alert-destinations",
             "docs/reference/digests",

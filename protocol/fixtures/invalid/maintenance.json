@@ -1,0 +1,21 @@
+{
+  "windows": [
+    {
+      "id": "mnt_1",
+      "state": "cancelled",
+      "monitor": null,
+      "service": {
+        "id": "svc_1",
+        "name": "checkout-api",
+        "environment": "production"
+      },
+      "startsAt": 1798452000000,
+      "endsAt": 1798462800000,
+      "note": "New database",
+      "createdBy": "Ana",
+      "createdAt": 1798448400000,
+      "updatedAt": 1798448400000,
+      "revision": 1
+    }
+  ]
+}

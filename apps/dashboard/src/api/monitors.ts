@@ -33,6 +33,9 @@ export interface Monitor extends MonitorSettings {
   lastResult: CheckResult | null;
   /** Missing from servers before protocol 1.18.0. */
   certificate?: MonitorCertificate | null;
+  /** The one that is open, and until when nobody is notified. Missing from servers before protocol 1.19.0. */
+  incident?: { id: string; startedAt: number; acknowledged: boolean } | null;
+  maintenanceUntil?: number | null;
 }
 export interface Service {
   id: string;

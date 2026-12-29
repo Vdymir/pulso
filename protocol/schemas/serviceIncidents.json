@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "open": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "incidents": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "down",
+              "unknown",
+              "ended"
+            ]
+          },
+          "monitorId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "serviceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitor": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "service": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startedExact": {
+            "type": "boolean"
+          },
+          "detectedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastOkAt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastFailureAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recovered",
+                  "paused",
+                  "target_changed",
+                  "deleted",
+                  "unobserved"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "downMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "upMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unobservedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reopened": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reasons": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "status",
+                "text",
+                "timeout",
+                "connection",
+                "tls",
+                "dns_not_found",
+                "bad_response",
+                "redirects",
+                "blocked",
+                "no_network",
+                "dns_unavailable",
+                "internal"
+              ]
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "first": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "status",
+                      "text",
+                      "timeout",
+                      "connection",
+                      "tls",
+                      "dns_not_found",
+                      "bad_response",
+                      "redirects",
+                      "blocked",
+                      "no_network",
+                      "dns_unavailable",
+                      "internal"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "reason",
+              "status"
+            ]
+          },
+          "last": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "status",
+                      "text",
+                      "timeout",
+                      "connection",
+                      "tls",
+                      "dns_not_found",
+                      "bad_response",
+                      "redirects",
+                      "blocked",
+                      "no_network",
+                      "dns_unavailable",
+                      "internal"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "reason",
+              "status"
+            ]
+          },
+          "inMaintenance": {
+            "type": "boolean"
+          },
+          "acknowledged": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "by": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "by"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "monitorId",
+          "serviceId",
+          "monitor",
+          "service",
+          "environment",
+          "startedAt",
+          "startedExact",
+          "detectedAt",
+          "lastOkAt",
+          "lastFailureAt",
+          "endedAt",
+          "endReason",
+          "downMs",
+          "upMs",
+          "unobservedMs",
+          "reopened",
+          "failures",
+          "reasons",
+          "first",
+          "last",
+          "inMaintenance",
+          "acknowledged"
+        ]
+      }
+    },
+    "next": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "open",
+    "incidents",
+    "next"
+  ]
+}

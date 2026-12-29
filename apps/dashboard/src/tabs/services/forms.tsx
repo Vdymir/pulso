@@ -6,7 +6,7 @@ import { useFormFocus } from "../Settings.tsx";
 import { intervalText, settingsOf } from "./text.ts";
 
 /** Sends the form and shows what the server says about it. */
-const Form = ({
+export const Form = ({
   title,
   action,
   send,

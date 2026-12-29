@@ -31,6 +31,7 @@ import {
   TYPE_LABEL,
 } from "./rules.ts";
 import { Preview } from "./Preview.tsx";
+import { ServiceFields } from "./ServiceFields.tsx";
 
 /** Same limits as `ruleSchema` in apps/server/src/alerts.ts. */
 export const MAX_DESTINATIONS = 5;
@@ -326,6 +327,8 @@ export const RuleForm = ({
               ),
             }}
           />
+        ) : draft.kind === "service" ? (
+          <ServiceFields draft={draft} update={update} />
         ) : (
           <label className="choice">
             <input type="checkbox" checked={draft.fatalOnly} onChange={(e) => update({ fatalOnly: e.target.checked })} />

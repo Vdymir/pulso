@@ -4,6 +4,7 @@ import { DEFAULT_URL, LEGACY_TOKEN_ENV, resolveBaseUrl, type ServerOptions, TOKE
 import { registerDataTools } from "./data-tools.ts";
 import { registerDiagnosticTools } from "./diagnostic-tools.ts";
 import { registerFixTools, registerFixWriteTools } from "./fix-tools.ts";
+import { registerIncidentTools } from "./incident-tools.ts";
 import { registerMonitorTools } from "./monitor-tools.ts";
 import { registerProductTools } from "./product-tools.ts";
 import { registerPublicTools } from "./public-tools.ts";
@@ -58,6 +59,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
   registerDiagnosticTools(server, api);
   registerFixTools(server, api);
   registerMonitorTools(server, api);
+  registerIncidentTools(server, api);
   registerProductTools(server, api);
   if (!writes) return server;
   registerWriteTools(server, api);

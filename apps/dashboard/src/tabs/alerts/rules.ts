@@ -28,7 +28,7 @@ export const metricsFor = (modules: Module[], current?: AlertMetric) =>
   (Object.keys(METRIC_MODULE) as AlertMetric[]).filter((m) => m === current || modules.includes(METRIC_MODULE[m]));
 export const kindsFor = (modules: Module[], current?: AlertKind) =>
   (Object.keys(KIND_LABEL) as AlertKind[]).filter(
-    (k) => k === current || (k === "metric" ? metricsFor(modules).length > 0 : modules.includes("errors")),
+    (k) => k === current || k === "service" || (k === "metric" ? metricsFor(modules).length > 0 : modules.includes("errors")),
   );
 
 export const KIND_LABEL: Record<AlertKind, string> = {
@@ -37,6 +37,7 @@ export const KIND_LABEL: Record<AlertKind, string> = {
   crash_free: tr("Crash-free sessions", "Sesiones sin fallos"),
   metric: tr("Usage or revenue metric", "Métrica de uso o ingresos"),
   release: tr("Release recommendation", "Recomendación sobre una versión"),
+  service: tr("Backend services", "Servicios del backend"),
 };
 
 /** As they read after "Notify when the recommendation is to". */
@@ -94,6 +95,10 @@ const KIND_HINT: Record<AlertKind, string> = {
     "When an OTA update does worse than the one before it. One notification per update and recommendation, and again only if it gets more urgent. Checked every 6 hours.",
     "Cuando una actualización OTA va peor que la anterior. Un aviso por actualización y recomendación, y otro solo si se vuelve más urgente. Se comprueba cada 6 horas.",
   ),
+  service: tr(
+    "When a monitor of a service is down, and again when it recovers. What falls together is told together, and nothing is sent during maintenance.",
+    "Cuando un monitor de un servicio se cae, y otra vez cuando se recupera. Lo que cae a la vez se avisa junto, y no se envía nada durante un mantenimiento.",
+  ),
 };
 
 export const TYPE_LABEL: Record<DestinationType, string> = {
@@ -137,6 +142,13 @@ const metricCondition = (rule: Extract<AlertRuleInput, { kind: "metric" }>) => {
       );
 };
 
+const serviceCondition = (rule: Extract<AlertRuleInput, { kind: "service" }>) =>
+  [
+    rule.environment === null ? tr("Every environment", "Todos los entornos") : rule.environment,
+    rule.reminders ? tr("with reminders", "con recordatorios") : tr("without reminders", "sin recordatorios"),
+    rule.certificates ? tr("with certificates", "con certificados") : tr("without certificates", "sin certificados"),
+  ].join(", ");
+
 /** A short sentence describing when a rule fires. */
 export const condition = (rule: AlertRuleInput) =>
   rule.kind === "metric"
@@ -148,9 +160,11 @@ export const condition = (rule: AlertRuleInput) =>
         )
       : rule.kind === "release"
         ? tr(`When to ${ACTION_LABEL[rule.minAction]}`, `Cuando toque ${ACTION_LABEL[rule.minAction]}`)
-        : rule.fatalOnly
-          ? tr("Crashes only", "Solo cierres")
-          : tr("Errors and crashes", "Errores y cierres");
+        : rule.kind === "service"
+          ? serviceCondition(rule)
+          : rule.fatalOnly
+            ? tr("Crashes only", "Solo cierres")
+            : tr("Errors and crashes", "Errores y cierres");
 
 export type Draft = {
   name: string;
@@ -168,6 +182,10 @@ export type Draft = {
   limit: string;
   minBaseline: string;
   minAction: AlertAction;
+  /** Empty for every environment. */
+  environment: string;
+  reminders: boolean;
+  certificates: boolean;
 };
 
 /** What a new rule starts with. The only destination there is comes chosen, if it takes the first kind of rule. */
@@ -189,6 +207,9 @@ export const blank = (destinations: AlertDestination[], modules: Module[]): Draf
   limit: "50",
   minBaseline: String(DEFAULT_MIN_BASELINE),
   minAction: "investigate",
+  environment: "",
+  reminders: true,
+  certificates: true,
 });
 
 export const draftOf = (rule: AlertRule): Draft => {
@@ -217,6 +238,8 @@ export const draftOf = (rule: AlertRule): Draft => {
       minBaseline: String(rule.minBaseline ?? DEFAULT_MIN_BASELINE),
     };
   if (rule.kind === "release") return { ...draft, minAction: rule.minAction };
+  if (rule.kind === "service")
+    return { ...draft, environment: rule.environment ?? "", reminders: rule.reminders, certificates: rule.certificates };
   return { ...draft, fatalOnly: rule.fatalOnly };
 };
 
@@ -264,6 +287,10 @@ export const triggerOf = (d: Draft): Problem | { trigger: Trigger } => {
     };
   }
   if (d.kind === "release") return { trigger: { kind: d.kind, minAction: d.minAction } };
+  if (d.kind === "service") {
+    const { kind, reminders, certificates } = d;
+    return { trigger: { kind, environment: d.environment.trim() || null, reminders, certificates } };
+  }
   if (d.kind !== "crash_free") return { trigger: { kind: d.kind, fatalOnly: d.fatalOnly } };
   const threshold = Number(d.threshold);
   const minSessions = Number(d.minSessions);

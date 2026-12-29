@@ -63,7 +63,7 @@ The body, the headers, the resolved addresses and the text of errors are never s
 | `blocked`, `no_network`, `dns_unavailable`, `internal` | The same, and this is what the last checks said                                             |
 | `monitoring_off`                                       | Whoever runs the server set `PULSO_MONITORS=off`                                            |
 
-`paused` is a state of its own. `since` is when it became `up` or `down`, and `null` otherwise.
+`paused` is a state of its own. `since` is when it became `up` or `down`, and `null` otherwise. `incident` is the open [incident](service-incidents.md) of the monitor, or `null`, and `maintenanceUntil` until when a maintenance window covers it now.
 
 ## Schedule
 

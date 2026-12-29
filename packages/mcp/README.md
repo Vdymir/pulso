@@ -124,26 +124,26 @@ Read-only data tools, registered only when a token is set. They issue `GET` requ
 
 Apps, usage and revenue:
 
-| Tool                        | Arguments                                                                         | Result                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `pulso_list_apps`           | none                                                                              | Apps the token can read: ID, name, public key, modules, RevenueCat webhook URL.                 |
-| `pulso_portfolio`           | `days?`                                                                           | Users, sessions, crash-free rates, errors and revenue of every app.                             |
-| `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                              | Users, sessions, crash-free rates and revenue summary.                                          |
-| `pulso_top_events`          | `appId`, `days?`                                                                  | The most common events and screens.                                                             |
-| `pulso_event_details`       | `appId`, `name`, `prop?`, `days?`                                                 | Daily counts of an event, its properties and the values of one.                                 |
-| `pulso_retention`           | `appId`, `weeks?` (2–26)                                                          | Weekly retention cohorts.                                                                       |
-| `pulso_funnel`              | `appId`, `steps`, `days?`, `windowHours?`, `mode?`, `by?`                         | Conversion through 2 to 10 steps, also by platform or version.                                  |
-| `pulso_paths`               | `appId`, `event`, `where?`, `direction?`, `depth?`, `branches?`, `kind?`, `days?` | What people do after or before an event.                                                        |
-| `pulso_revenue`             | `appId`, `days?`, `sandbox?`                                                      | Revenue, MRR, trials and churn, without individual purchases.                                   |
-| `pulso_ltv`                 | `appId`, `group?`, `cohort?`, `from?`, `to?`                                      | Net revenue per user by days since first seen.                                                  |
-| `pulso_list_cohorts`        | `appId`                                                                           | Saved cohorts and their conditions, without members.                                            |
-| `pulso_list_feedback`       | `appId`, `status?`, `limit?` (1–200)                                              | What people wrote from the app, without email addresses.                                        |
-| `pulso_list_reports`        | `appId`                                                                           | Shared custom reports.                                                                          |
-| `pulso_report_results`      | `appId`, `reportId`                                                               | The data of each widget of a report.                                                            |
-| `pulso_live_events`         | `appId`                                                                           | The latest 50 events. Use it to verify a new integration.                                       |
-| `pulso_sdk_health`          | `appId`                                                                           | Accepted and rejected events, latency and updates by SDK and platform.                          |
-| `pulso_list_flags`          | `appId`                                                                           | Feature flag definitions with defaults, rules and rollouts.                                     |
-| `pulso_check_tracking_plan` | `appId`, `plan`, `days?` (1–90, default 30)                                       | Compares the plan with stored `track` events: missing events, prop drift and unexpected events. |
+| Tool                        | Arguments                                                                         | Result                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `pulso_list_apps`           | none                                                                              | Apps the token can read: ID, name, public key, modules, RevenueCat webhook URL. |
+| `pulso_portfolio`           | `days?`                                                                           | Users, sessions, crash-free rates, errors and revenue of every app.             |
+| `pulso_app_overview`        | `appId`, `days?` (1–365, default 30)                                              | Users, sessions, crash-free rates and revenue summary.                          |
+| `pulso_top_events`          | `appId`, `days?`                                                                  | The most common events and screens.                                             |
+| `pulso_event_details`       | `appId`, `name`, `prop?`, `days?`                                                 | Daily counts of an event, its properties and the values of one.                 |
+| `pulso_retention`           | `appId`, `weeks?` (2–26)                                                          | Weekly retention cohorts.                                                       |
+| `pulso_funnel`              | `appId`, `steps`, `days?`, `windowHours?`, `mode?`, `by?`                         | Conversion through 2 to 10 steps, also by platform or version.                  |
+| `pulso_paths`               | `appId`, `event`, `where?`, `direction?`, `depth?`, `branches?`, `kind?`, `days?` | What people do after or before an event.                                        |
+| `pulso_revenue`             | `appId`, `days?`, `sandbox?`                                                      | Revenue, MRR, trials and churn, without individual purchases.                   |
+| `pulso_ltv`                 | `appId`, `group?`, `cohort?`, `from?`, `to?`                                      | Net revenue per user by days since first seen.                                  |
+| `pulso_list_cohorts`        | `appId`                                                                           | Saved cohorts and their conditions, without members.                            |
+| `pulso_list_feedback`       | `appId`, `status?`, `limit?` (1–200)                                              | What people wrote from the app, without email addresses.                        |
+| `pulso_list_reports`        | `appId`                                                                           | Shared custom reports.                                                          |
+| `pulso_report_results`      | `appId`, `reportId`                                                               | The data of each widget of a report.                                            |
+| `pulso_live_events`         | `appId`                                                                           | The latest 50 events. Use it to verify a new integration.                       |
+| `pulso_sdk_health`          | `appId`                                                                           | Accepted and rejected events, latency and updates by SDK and platform.          |
+| `pulso_list_flags`          | `appId`                                                                           | Feature flag definitions with defaults, rules and rollouts.                     |
+| `pulso_check_tracking_plan` | `appId`, `plan`, `days?` (1–90, default 30)                                       | Compares the plan with stored `track` events.                                   |
 
 Errors, releases and performance:
 
@@ -160,7 +160,7 @@ Errors, releases and performance:
 
 For one issue, `pulso_issue_diagnostic`, `pulso_issue_occurrences`, `pulso_issue_timeline`, `pulso_issue_traces` and `pulso_issue_release` take `appId`, `issueId` and `occurrenceId?`. They omit personal data and are [audited](https://github.com/Vdymir/pulso/blob/main/docs/issue-diagnostics.md#investigate-with-an-agent). `pulso_issue_fixes` lists [its fixes](https://github.com/Vdymir/pulso/blob/main/docs/issue-fixes.md) and `pulso_fix_verification`, [if one worked](https://github.com/Vdymir/pulso/blob/main/docs/issue-verification.md).
 
-`pulso_list_services`, `pulso_monitor_details`, `pulso_monitor_history`: [monitors](https://github.com/Vdymir/pulso/blob/main/docs/service-monitors.md).
+Backend services: `pulso_list_services`, `pulso_monitor_details`, `pulso_monitor_history`, `pulso_list_service_incidents`, `pulso_service_incident` and `pulso_list_maintenance`. See [MCP tools](https://github.com/Vdymir/pulso/blob/main/docs/mcp-tools.md).
 
 Surveys, experiments and attribution, also read-only:
 

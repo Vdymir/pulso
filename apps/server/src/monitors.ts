@@ -3,6 +3,7 @@
 import { type DB, parse, tx } from "./db.ts";
 import type { Destinations } from "./monitor-address.ts";
 import { type CheckedCertificate, createMonitorCertificates } from "./monitor-certificates.ts";
+import type { Maintenance } from "./maintenance.ts";
 import type { MonitorHistory } from "./monitor-history.ts";
 import { createHistoryReport } from "./monitor-history-report.ts";
 import type { CertificateProblem } from "./monitor-history-schemas.ts";
@@ -15,6 +16,7 @@ import {
   type ServiceInput,
 } from "./monitor-schemas.ts";
 import { type MonitorState, nextState, shownState, UNKNOWN } from "./monitor-state.ts";
+import type { ServiceIncidents } from "./service-incidents.ts";
 import { shortId } from "./util.ts";
 
 type ServiceRow = {
@@ -42,6 +44,7 @@ export type MonitorRow = {
   successes: number;
   failures: number;
   conclusive_at: number | null;
+  streak_since: number | null;
   created_at: number;
   updated_at: number;
 };
@@ -84,6 +87,7 @@ const stateOf = (row: MonitorRow): MonitorState => ({
   successes: row.successes,
   failures: row.failures,
   conclusiveAt: row.conclusive_at,
+  streakSince: row.streak_since,
 });
 export const settingsOf = (row: MonitorRow) => parse<MonitorInput>(row.settings)!;
 
@@ -98,9 +102,11 @@ export interface MonitorsOptions {
   readonly enabled: boolean;
   readonly now: () => number;
   readonly history: MonitorHistory;
+  readonly incidents: ServiceIncidents;
+  readonly maintenance: Maintenance;
 }
 
-export const createMonitors = (db: DB, { destinations, enabled, now, history }: MonitorsOptions) => {
+export const createMonitors = (db: DB, { destinations, enabled, now, history, incidents, maintenance }: MonitorsOptions) => {
   const certificates = createMonitorCertificates(db);
   const report = createHistoryReport(db, history);
   const q = {
@@ -120,6 +126,7 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
   const viewOf = (row: MonitorRow, last = results(row.id, 1)[0] ?? null): MonitorView => {
     const settings = settingsOf(row);
     const paused = row.paused === 1;
+    const incident = incidents.openOf(row.id);
     return {
       id: row.id,
       ...settings,
@@ -130,6 +137,10 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
       nextCheckAt: paused || !enabled ? null : row.next_check_at,
       lastResult: last,
       certificate: certificates.view(row.id, now()),
+      incident: incident
+        ? { id: incident.id, startedAt: incident.started_at, acknowledged: incident.acknowledged_at !== null }
+        : null,
+      maintenanceUntil: maintenance.until(row.id, row.service_id, now()),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -180,15 +191,18 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
         `INSERT INTO services (id, app_id, environment, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET environment = excluded.environment, name = excluded.name, updated_at = excluded.updated_at`,
       ).run(saved, appId, input.environment, input.name, now(), now());
+      incidents.renameService(saved, input.name, input.environment);
       return serviceOf(service(appId, saved)!);
     });
 
-  const removeService = (appId: string, id: string) => {
-    const row = service(appId, id);
-    if (!row) return null;
-    db.prepare("DELETE FROM services WHERE app_id = ? AND id = ?").run(appId, id);
-    return serviceOf(row);
-  };
+  const removeService = (appId: string, id: string) =>
+    tx(db, () => {
+      const row = service(appId, id);
+      if (!row) return null;
+      for (const m of q.monitors.all(appId) as MonitorRow[]) if (m.service_id === id) incidents.stop(m.id, "deleted", now());
+      db.prepare("DELETE FROM services WHERE app_id = ? AND id = ?").run(appId, id);
+      return serviceOf(row);
+    });
 
   /** Why a monitor cannot be saved like this, or null. */
   const refusal = (appId: string, serviceId: string, input: MonitorInput, before?: MonitorRow) => {
@@ -255,6 +269,9 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
       // The check that may be running now asked for something else, or before a pause. It no longer counts.
       if (retarget || old.paused !== input.paused) db.prepare("UPDATE monitors SET revision = revision + 1 WHERE id = ?").run(id);
       if (retarget || old.paused !== input.paused) history.close(id, now());
+      // Nobody will see this incident recover: what is watched from now on is something else, or nothing.
+      if (retarget || input.paused) incidents.stop(id, retarget ? "target_changed" : "paused", now());
+      if (changed.includes("name")) incidents.rename(id, input.name);
       if (retarget) {
         const fields = TARGET.filter((key) => changed.includes(key));
         db.prepare("DELETE FROM monitor_results WHERE monitor_id = ?").run(id);
@@ -272,15 +289,19 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
 
   const saveState = (id: string, s: MonitorState) =>
     db
-      .prepare("UPDATE monitors SET state = ?, state_since = ?, successes = ?, failures = ?, conclusive_at = ? WHERE id = ?")
-      .run(s.state, s.since, s.successes, s.failures, s.conclusiveAt, id);
+      .prepare(
+        "UPDATE monitors SET state = ?, state_since = ?, successes = ?, failures = ?, conclusive_at = ?, streak_since = ? WHERE id = ?",
+      )
+      .run(s.state, s.since, s.successes, s.failures, s.conclusiveAt, s.streakSince, id);
 
-  const removeMonitor = (appId: string, id: string) => {
-    const row = monitor(appId, id);
-    if (!row) return null;
-    db.prepare("DELETE FROM monitors WHERE app_id = ? AND id = ?").run(appId, id);
-    return viewOf(row, null);
-  };
+  const removeMonitor = (appId: string, id: string) =>
+    tx(db, () => {
+      const row = monitor(appId, id);
+      if (!row) return null;
+      incidents.stop(id, "deleted", now());
+      db.prepare("DELETE FROM monitors WHERE app_id = ? AND id = ?").run(appId, id);
+      return viewOf(row, null);
+    });
 
   /** Keeps a result with what it adds to the history and the certificate that it saw, unless the monitor changed, was paused or was deleted while it was being checked. */
   const record = (row: MonitorRow, claim: string, result: CheckResult, certificate: CheckedCertificate | null) =>
@@ -304,6 +325,7 @@ export const createMonitors = (db: DB, { destinations, enabled, now, history }: 
         `DELETE FROM monitor_results WHERE monitor_id = ?1 AND id <= (
            SELECT id FROM monitor_results WHERE monitor_id = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)`,
       ).run(row.id, LIMITS.results);
+      incidents.observe(current, state, result, settings);
       return true;
     });
 

@@ -43,6 +43,8 @@
       "checkedAt": 1798459230000,
       "since": 1798459230000
     },
+    "incident": null,
+    "maintenanceUntil": null,
     "createdAt": 1798459200000,
     "updatedAt": 1798459200000
   },

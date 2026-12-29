@@ -1,0 +1,53 @@
+// What the activity log says about monitored services, their incidents and their maintenance.
+import type { AuditEntry } from "../api.ts";
+import { tr } from "../locale.ts";
+import { quote } from "./text.ts";
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+const utc = (at: unknown) => (typeof at === "number" ? `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC` : "?");
+
+/** A sentence, or null when the entry is about something else. */
+export const describeService = ({ action, details, target }: AuditEntry): string | null => {
+  const d = details ?? {};
+  const name = quote(text(d.name) || (target ?? ""));
+  const service = text(d.service);
+  const incident = tr(
+    `the incident of ${name}${service && ` in ${service}`}`,
+    `el incidente de ${name}${service && ` en ${service}`}`,
+  );
+  switch (action) {
+    case "service.create":
+      return tr(`Created service ${name}`, `Creó el servicio ${name}`);
+    case "service.update":
+      return tr(`Changed service ${name}`, `Cambió el servicio ${name}`);
+    case "service.delete":
+      return tr(`Deleted service ${name}`, `Borró el servicio ${name}`);
+    case "monitor.create":
+      return tr(`Created monitor ${name}`, `Creó el monitor ${name}`);
+    case "monitor.update":
+      return tr(`Changed monitor ${name}`, `Cambió el monitor ${name}`);
+    case "monitor.delete":
+      return tr(`Deleted monitor ${name}`, `Borró el monitor ${name}`);
+    case "monitor.check":
+      return tr(`Checked monitor ${name}`, `Comprobó el monitor ${name}`);
+    case "service_incident.acknowledge":
+      return tr(`Acknowledged ${incident}`, `Reconoció ${incident}`);
+    case "service_incident.unacknowledge":
+      return tr(`Withdrew the acknowledgement of ${incident}`, `Quitó el reconocimiento de ${incident}`);
+    case "service_incident.note":
+      return tr(`Wrote a note in ${incident}`, `Escribió una nota en ${incident}`);
+    case "service_incident.note_delete":
+      return tr(`Deleted a note of ${incident}`, `Borró una nota de ${incident}`);
+    case "maintenance.create":
+    case "maintenance.update": {
+      const span = tr(`from ${utc(d.startsAt)} to ${utc(d.endsAt)}`, `de ${utc(d.startsAt)} a ${utc(d.endsAt)}`);
+      return action === "maintenance.create"
+        ? tr(`Planned maintenance of ${name} ${span}`, `Planificó el mantenimiento de ${name} ${span}`)
+        : tr(`Changed the maintenance of ${name}: ${span}`, `Cambió el mantenimiento de ${name}: ${span}`);
+    }
+    case "maintenance.end":
+      return tr(`Ended or cancelled the maintenance of ${name}`, `Terminó o canceló el mantenimiento de ${name}`);
+    default:
+      return null;
+  }
+};

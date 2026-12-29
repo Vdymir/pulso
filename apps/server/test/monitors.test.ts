@@ -197,7 +197,7 @@ describe("storage", () => {
   it("is added to a database of an earlier version, and opening it again keeps what is there", async () => {
     const path = `${process.env.TMPDIR ?? "/tmp"}/pulso-monitors-${shortId()}.db`;
     const old = openDb(path);
-    old.exec("DROP TABLE monitor_results; DROP TABLE monitors; DROP TABLE services;");
+    old.exec("PRAGMA foreign_keys = OFF; DROP TABLE monitor_results; DROP TABLE monitors; DROP TABLE services;");
     old.close();
     try {
       const s = await setup({ db: openDb(path) });

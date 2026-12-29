@@ -104,6 +104,10 @@ const monitorViewSchema = z.object({
   lastResult: resultSchema.nullable(),
   /** The last certificate that a check saw. Null when none did, as over plain HTTP. */
   certificate: certificateSchema.nullable(),
+  /** The incident that goes on, if there is one (protocol/service-incidents.md). */
+  incident: z.object({ id, startedAt: time, acknowledged: z.boolean() }).nullable(),
+  /** When the maintenance that goes on ends. Null without one. */
+  maintenanceUntil: time.nullable(),
   createdAt: time,
   updatedAt: time,
 });

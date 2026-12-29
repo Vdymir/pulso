@@ -121,7 +121,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
 
   const overLimit = (ruleId: string) => {
     const rule = db.prepare("SELECT kind FROM alert_rules WHERE id = ?").get(ruleId) as { kind: AlertKind } | undefined;
-    if (rule?.kind === "crash_free" || rule?.kind === "metric" || rule?.kind === "release") return false;
+    if (rule?.kind === "crash_free" || rule?.kind === "metric") return false;
+    if (rule?.kind === "release" || rule?.kind === "service") return false;
     return Number((q.ruleSentSince.get(ruleId, now() - 3_600_000) as { n: number }).n) >= RULE_HOURLY_LIMIT;
   };
 
@@ -266,6 +267,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
     const crash = input.kind === "crash_free" ? input : null;
     const metric = input.kind === "metric" ? input : null;
     const release = input.kind === "release" ? input : null;
+    const service = input.kind === "service" ? input : null;
     const issue = input.kind === "new_issue" || input.kind === "regression" ? input : null;
     const threshold = crash?.threshold ?? metric?.threshold ?? null;
     const windowHours = crash?.windowHours ?? metric?.windowHours ?? null;
@@ -283,12 +285,13 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
           existing.min_baseline !== minBaseline));
     db.prepare(
       `INSERT INTO alert_rules (id, app_id, name, kind, destinations, fatal_only, threshold, window_hours, min_sessions,
-         metric, event_name, condition, min_baseline, min_action, enabled, state, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)
+         metric, event_name, condition, min_baseline, min_action, service_settings, enabled, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, destinations = excluded.destinations,
          fatal_only = excluded.fatal_only, threshold = excluded.threshold, window_hours = excluded.window_hours,
          min_sessions = excluded.min_sessions, metric = excluded.metric, event_name = excluded.event_name,
          condition = excluded.condition, min_baseline = excluded.min_baseline, min_action = excluded.min_action,
+         service_settings = excluded.service_settings,
          enabled = excluded.enabled, updated_at = excluded.updated_at,
          state = CASE WHEN ? THEN 'ok' ELSE alert_rules.state END,
          last_fired_at = CASE WHEN alert_rules.kind = excluded.kind THEN alert_rules.last_fired_at END`,
@@ -307,6 +310,8 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
       metric?.condition ?? null,
       minBaseline,
       release?.minAction ?? null,
+      service &&
+        JSON.stringify({ environment: service.environment, reminders: service.reminders, certificates: service.certificates }),
       input.enabled ? 1 : 0,
       at,
       at,
@@ -386,7 +391,7 @@ export const createAlerts = (db: DB, opts: AlertsOptions) => {
 
   return {
     destinations: opts.destinations.map(publicDestination),
-    /** For the rules that are evaluated elsewhere (release-alerts.ts). */
+    /** For the rules that are evaluated elsewhere (release-alerts.ts and service-alerts.ts). */
     enqueue,
     appOf,
     onIssue,

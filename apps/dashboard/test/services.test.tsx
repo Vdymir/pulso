@@ -46,7 +46,10 @@ beforeEach(() => {
     services: [{ id: "s1", name: "checkout-api", environment: "production", monitors: [monitor()] }],
   };
   sent = [];
-  answers = {};
+  answers = {
+    "GET /api/apps/app/service-incidents": () => Response.json({ open: 0, incidents: [], next: null }),
+    "GET /api/apps/app/maintenance": () => Response.json({ windows: [] }),
+  };
   vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     const path = String(input);

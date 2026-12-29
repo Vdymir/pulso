@@ -1,5 +1,9 @@
 # Protocol changelog
 
+## 1.19.0
+
+Added the incidents of monitored services and their maintenance ([service-incidents.md](service-incidents.md)): admin routes under `/api/apps/:appId/service-incidents` and `/api/apps/:appId/maintenance`. An incident goes from the first failure to the first success of a monitor, keeps apart the time that nobody looked, and takes an acknowledgement and notes. Alert rules have a new kind, `service`, with `environment`, `reminders` and `certificates`. Monitors also have `incident` and `maintenanceUntil`. External incidents do not change. New schemas: `serviceIncidents.json`, `serviceIncident.json`, `serviceIncidentNote.json`, `maintenance.json`, `maintenanceWindow.json` and `maintenanceChange.json`. No SDK or wire change: clients never call these routes.
+
 ## 1.18.0
 
 Added the history of monitors ([monitors.md](monitors.md#history)): the read-only admin route `GET /api/apps/:appId/monitors/:id/history` gives the time up, down and unknown, the latency and the errors by reason, by hour or by day of UTC, for one target at a time. Monitors also have `certificate`, with the validity and the dates of the last TLS certificate that a check saw. New schema: `monitorHistory.json`. No SDK or wire change: clients never call these routes.
