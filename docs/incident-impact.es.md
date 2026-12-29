@@ -21,15 +21,16 @@ Cambiarlo necesita permiso para gestionar la app (`manage`) y queda en el [regis
 
 ### Qué se puede unir hoy
 
-| Datos                               | Se unen al servicio por                                   |
-| ----------------------------------- | --------------------------------------------------------- |
-| Peticiones de la app                | Su host y su ruta                                         |
-| Errores y cierres inesperados       | Solo por el momento y el entorno                          |
-| Conversión                          | Solo por el momento, el entorno y los flujos que elegiste |
-| Plataforma y versión                | Dividen todo lo anterior                                  |
-| Trazas                              | Son ejemplos de peticiones fallidas, vistas desde la app  |
-| Compras                             | Solo por el momento. Llegan tarde y no deciden nada       |
-| País, logs y lo que hizo el backend | No se unen. Tu backend no envía su telemetría a Pulso     |
+| Datos                         | Se unen al servicio por                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| Peticiones de la app          | Su host y su ruta                                                                 |
+| Errores y cierres inesperados | Solo por el momento y el entorno                                                  |
+| Conversión                    | Solo por el momento, el entorno y los flujos que elegiste                         |
+| Plataforma y versión          | Dividen todo lo anterior                                                          |
+| Trazas                        | Son ejemplos de peticiones fallidas, vistas desde la app                          |
+| Compras                       | Solo por el momento. Llegan tarde y no deciden nada                               |
+| País y logs                   | No se unen                                                                        |
+| Lo que hizo el backend        | Solo en las peticiones fallidas que [llevaban la traza](distributed-traces.es.md) |
 
 ## Qué significa cada nivel
 
@@ -78,7 +79,9 @@ Una petición lenta es la de una persona cuyas peticiones tardaron, de media, m�
 | Algunos días anteriores no se vigilaban            | Nada. El servicio pudo estar caído en ellos, y entonces la comparación es menos clara                 |
 | Solo se mide la primera parte                      | Nada. Hay más de 40.000 filas de un tipo en un día, y se usa la misma parte de cada día               |
 
-Las [trazas de tu backend](backend-traces.es.md) tampoco se usan aquí: a menudo son una muestra, y un backend caído no envía ninguna. El incidente enlaza a las de ese momento.
+Las [trazas de tu backend](backend-traces.es.md) tampoco cambian el nivel: a menudo son una muestra, y un backend caído no envía ninguna. El incidente enlaza a las de ese momento.
+
+Si tus peticiones [llevan la traza](distributed-traces.es.md), **Peticiones fallidas en tus backends** dice cuántas llegaron a un backend. Que no se haya recibido ningún span no prueba que la petición no llegara, así que léelo junto a cuántas llevaban la traza. Mira 2.000 peticiones fallidas como máximo, y no aparece cuando los spans de ese momento ya caducaron.
 
 ## Desde una incidencia
 
@@ -110,7 +113,7 @@ Los agentes lo leen con `pulso_incident_impact` y `pulso_issue_service_incidents
 ## Privacidad y límites
 
 - Solo usa datos que las personas permitieron. Cuando [borras a una persona](privacy.es.md) o sus datos caducan, también salen de las respuestas sobre el pasado.
-- No muestra ninguna persona, URL ni identificador: los hosts y rutas son los que elegiste, y las trazas son las que ya ves en **Rendimiento**.
+- No muestra ninguna persona, URL ni identificador: los hosts y rutas son los que elegiste, y las trazas son las que ya ves en **Rendimiento**, y solo se abren con permiso para leer la app.
 - No se puede medir un incidente más antiguo que los datos de la app. Entonces la respuesta es **No se sabe**.
 - No dice nada de quien no pudo abrir la app, o de cuyos datos nunca llegaron.
 - Una pregunta lee 15 días de datos, así que se calcula aparte de lo que envían tus apps, y la página solo pregunta cuando la abres o eliges **Volver a calcular**.

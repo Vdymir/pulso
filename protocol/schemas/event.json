@@ -468,6 +468,9 @@
             "ok",
             "error"
           ]
+        },
+        "propagated": {
+          "type": "boolean"
         }
       },
       "required": [

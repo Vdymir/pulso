@@ -17,6 +17,7 @@ import { go, useApi } from "../hooks.ts";
 import { Level, LevelIcon } from "../level.tsx";
 import { locale, tr } from "../locale.ts";
 import { Facts, Loading, Section } from "../section.tsx";
+import { traceLink } from "./services/backend-text.ts";
 
 export type SessionItemKind = "track" | "screen" | "error" | "crash" | "perf" | "feedback";
 
@@ -27,6 +28,8 @@ export interface SessionItem {
   title: string;
   detail: string | null;
   ref: string | null;
+  /** Of a request that a backend may have continued. */
+  traceId?: string;
 }
 
 export interface SessionTimelineData {
@@ -382,7 +385,9 @@ export const SessionTimeline = ({
                 ? `#/apps/${appId}/errors/${encodeURIComponent(t.ref)}`
                 : t.kind === "feedback"
                   ? `#/apps/${appId}/feedback`
-                  : undefined,
+                  : t.traceId
+                    ? traceLink(appId, t.traceId)
+                    : undefined,
           }))}
         />
         {moreError && (

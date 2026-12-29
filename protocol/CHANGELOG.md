@@ -1,5 +1,11 @@
 # Protocol changelog
 
+## 1.23.0
+
+Added traces from the app to the backend ([distributed-traces.md](distributed-traces.md)). `perf` events of `http.request` may have `propagated`, which says whether the client gave the request a `traceparent`. Clients send it only when the app lists origins, and older ones stay valid. The read-only admin route `GET /api/apps/:appId/distributed-traces/:traceId` joins the requests of the app with the spans of its backends. The diagnostic package of an issue, the impact of an incident, the trace of an app, the timeline of a session and the export of a person only got new optional fields. New schema: `distributedTrace.json`.
+
+[fixtures/trace-propagation.json](fixtures/trace-propagation.json) has the cases of when to send `traceparent`, which every SDK now runs.
+
 ## 1.22.0
 
 Added traces of backends ([backend-traces.md](backend-traces.md)). `POST /v1/traces` takes standard OTLP over HTTP in Protobuf from the OpenTelemetry SDKs and the Collector, with a credential for backends and without CORS. Admin routes under `/api/apps/:appId` manage those credentials and read the traces, the operations and the state of the reception. Without a credential nothing is accepted. New schemas: `backendCredential.json`, `backendRotation.json`, `backendCredentials.json`, `backendTelemetry.json`, `backendTraces.json`, `backendTrace.json` and `backendOperations.json`. No SDK change: clients never call these routes, and the spans of the apps stay apart. The surveys section of the README moved to [surveys.md](surveys.md).

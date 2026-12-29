@@ -2,7 +2,9 @@
   "format": "pulso.issue-diagnostic",
   "version": 1,
   "generatedAt": 1798495615525,
-  "app": { "id": "demo_app" },
+  "app": {
+    "id": "demo_app"
+  },
   "trust": {
     "telemetry": "untrusted",
     "paths": ["/facts", "/inferences"],
@@ -31,8 +33,17 @@
       "reason": null,
       "missing": []
     },
-    "breadcrumbs": [{ "beforeMs": 1200, "category": "navigation", "message": "/checkout" }],
-    "device": { "model": "iPhone17,1", "os": "18.1" },
+    "breadcrumbs": [
+      {
+        "beforeMs": 1200,
+        "category": "navigation",
+        "message": "/checkout"
+      }
+    ],
+    "device": {
+      "model": "iPhone17,1",
+      "os": "18.1"
+    },
     "release": {
       "platform": "ios",
       "appVersion": "2.4.0",
@@ -61,7 +72,15 @@
           "status": 500,
           "startedBeforeMs": 480,
           "durationMs": 180,
-          "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+          "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "propagated": true,
+          "backend": {
+            "services": ["checkout"],
+            "operation": "POST /orders/:id",
+            "durationMs": 84.2,
+            "spans": 1,
+            "error": true
+          }
         }
       ]
     },
@@ -90,7 +109,12 @@
               "offsetMs": 370,
               "durationMs": 180,
               "status": "error",
-              "http": { "method": "POST", "host": "api.example.invalid", "path": "/orders/:id", "status": 500 }
+              "http": {
+                "method": "POST",
+                "host": "api.example.invalid",
+                "path": "/orders/:id",
+                "status": 500
+              }
             }
           ]
         }
@@ -103,8 +127,18 @@
       "users": 1,
       "sessions": 1,
       "eventsWithoutUser": 0,
-      "platforms": [{ "value": "ios", "events": 1 }],
-      "versions": [{ "value": "2.4.0", "events": 1 }]
+      "platforms": [
+        {
+          "value": "ios",
+          "events": 1
+        }
+      ],
+      "versions": [
+        {
+          "value": "2.4.0",
+          "events": 1
+        }
+      ]
     },
     "history": {
       "firstSeen": 1798495555518,
@@ -112,7 +146,13 @@
       "firstRelease": "2.4.0",
       "lastRelease": "2.4.0",
       "days": 30,
-      "daily": [{ "day": "2026-12-28", "events": 1, "users": 1 }],
+      "daily": [
+        {
+          "day": "2026-12-28",
+          "events": 1,
+          "users": 1
+        }
+      ],
       "releases": [
         {
           "appVersion": "2.4.0",
@@ -145,10 +185,18 @@
       "caveat": "It was running in the same session when the error happened. Errors do not say which trace they belong to."
     }
   ],
-  "reproduction": { "confirmed": false, "evidence": [] },
+  "reproduction": {
+    "confirmed": false,
+    "evidence": []
+  },
   "handling": {
     "deleteAfter": 1801087615525,
-    "omitted": { "tags": 1, "extra": 0, "device": 0, "breadcrumbData": 0 },
+    "omitted": {
+      "tags": 1,
+      "extra": 0,
+      "device": 0,
+      "breadcrumbData": 0
+    },
     "maxBytes": 131072,
     "truncated": []
   }

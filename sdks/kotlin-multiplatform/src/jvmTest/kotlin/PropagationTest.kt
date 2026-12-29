@@ -41,4 +41,19 @@ class PropagationTest {
             sdk.close()
         }
     }
+
+    @Test
+    fun spansSayWhetherTheHeaderWent() {
+        val sdk = client()
+        sdk.startRequest("GET", api).end(200)
+        sdk.setTracePropagationTargets(listOf(api))
+        sdk.startRequest("GET", api).end(200)
+        sdk.startRequest("GET", "https://other.invalid").end(200)
+        val spans =
+            sdk.inspect().getValue("events").jsonArray.map { it.jsonObject }.filter {
+                it["name"]?.jsonPrimitive?.content == "http.request"
+            }
+        assertEquals(listOf(null, true, false), spans.map { it["propagated"]?.jsonPrimitive?.boolean })
+        sdk.close()
+    }
 }

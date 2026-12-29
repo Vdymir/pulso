@@ -7,10 +7,13 @@ class PulsoSpan {
   final String? parentSpanId;
   final Data _attrs;
   final bool _record;
+
+  /// Whether the request got a `traceparent`. Null when the app lists no origin, or it is not a request.
+  final bool? _propagated;
   final _clock = Stopwatch()..start();
   double? _duration;
   PulsoSpan._(this._client, this.name, this._attrs, PulsoSpan? parent,
-      [this._record = true])
+      [this._record = true, this._propagated])
       : traceId = parent?.traceId ?? _Trace.id(16),
         spanId = _Trace.id(8),
         parentSpanId = parent?.spanId;
@@ -59,8 +62,9 @@ class PulsoHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final traced = pulso.startRequest(request.method, request.url);
-    traced.headers.forEach((k, v) => request.headers.putIfAbsent(k, () => v));
+    final traced = pulso._traceRequest(request.method, request.url,
+        carries: request.headers.containsKey('traceparent'));
+    request.headers.addAll(traced.headers);
     try {
       final response = await _inner.send(request);
       traced.end(response.statusCode);
@@ -112,6 +116,32 @@ class _Trace {
 
 /// Records what the spans measure.
 extension _SpanRecorder on Pulso {
+  /// [carries]: the app already put its own `traceparent` in the request, which stays.
+  PulsoRequest _traceRequest(String method, Uri url,
+      {PulsoSpan? parent, bool carries = false}) {
+    final upper = method.toUpperCase();
+    final allowed = !carries &&
+        !_closed &&
+        _enabled &&
+        _performance &&
+        _propagation.contains(_Trace.origin(url.toString()));
+    final span = PulsoSpan._(
+        this,
+        'http.request',
+        {
+          'method': upper.substring(0, min(upper.length, 16)),
+          'host': url.hasPort && url.port != _Trace.defaultPort(url.scheme)
+              ? '${url.host}:${url.port}'
+              : url.host,
+          'path': _Trace.path(url)
+        },
+        parent,
+        true,
+        _propagation.isEmpty ? null : allowed);
+    return PulsoRequest._(
+        span, allowed ? {'traceparent': span.traceparent} : const {});
+  }
+
   void _recordSpan(PulsoSpan span, double duration, String status, Data attrs) =>
       _record('perf', {
         'name': span.name,
@@ -121,6 +151,7 @@ extension _SpanRecorder on Pulso {
         'traceId': span.traceId,
         'spanId': span.spanId,
         if (span.parentSpanId != null) 'parentSpanId': span.parentSpanId,
-        'status': status
+        'status': status,
+        if (span._propagated != null) 'propagated': span._propagated
       });
 }

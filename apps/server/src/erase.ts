@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { createBackendLinks } from "./backend-links.ts";
 import { eraseBackendTraces } from "./backend-traces.ts";
 import { tx, type DB } from "./db.ts";
 
@@ -19,6 +20,13 @@ export function eraseUser(db: DB, app: string, user: string) {
   tx(db, () => {
     const keys = userKeys(db, app, user);
     const affected = new Set<string>();
+    const spans = db.prepare(
+      `SELECT trace_id traceId, COALESCE(span_id, '') spanId FROM perf WHERE app_id=? AND user_key=? AND trace_id IS NOT NULL`,
+    );
+    createBackendLinks(db).unlink(
+      app,
+      [...keys].flatMap((key) => spans.all(app, key) as { traceId: string; spanId: string }[]),
+    );
     for (const key of keys) {
       for (const r of db.prepare("SELECT DISTINCT issue_id FROM errors WHERE app_id=? AND user_key=?").all(app, key))
         affected.add(String(r.issue_id));

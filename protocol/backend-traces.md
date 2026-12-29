@@ -96,16 +96,16 @@ The server keeps every span that it takes. When the sampler that chose a span wr
 
 All are under `/api/apps/:appId`. Times are Unix milliseconds.
 
-| Route                                    | Permission | Answer                                                                                                                          |
-| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /backend-traces`                    | `read`     | [Up to 50 traces](schemas/backendTraces.json), by the span with which each one enters a service                                 |
-| `GET /backend-traces/:traceId`           | `read`     | [The first 1,000 spans](schemas/backendTrace.json) of a trace, or 404                                                           |
-| `GET /backend-operations`                | `read`     | [The 100 most common operations](schemas/backendOperations.json), with their percentiles                                        |
-| `GET /backend-telemetry`                 | `read`     | [The state of the reception](schemas/backendTelemetry.json): last spans, reasons of 7 days, limits, space                       |
-| `GET /backend-credentials`               | `manage`   | [The credentials](schemas/backendCredentials.json), without their secrets                                                       |
-| `POST /backend-credentials`              | `manage`   | 201 with `credential` and `secret`, shown once. [Body](schemas/backendCredential.json). 409 with 20                             |
-| `POST /backend-credentials/:id/rotation` | `manage`   | 200 with a new `secret`. [`overlapHours`](schemas/backendRotation.json), 0 to 168, is how long the old one works: 24 by default |
-| `DELETE /backend-credentials/:id`        | `manage`   | 204. It stops at once, and its spans stay                                                                                       |
+| Route                                    | Permission | Answer                                                                                                                               |
+| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /backend-traces`                    | `read`     | [Up to 50 traces](schemas/backendTraces.json), by the span with which each one enters a service                                      |
+| `GET /backend-traces/:traceId`           | `read`     | [The first 1,000 spans](schemas/backendTrace.json) of a trace, or 404. [Joined with the app](distributed-traces.md) in another route |
+| `GET /backend-operations`                | `read`     | [The 100 most common operations](schemas/backendOperations.json), with their percentiles                                             |
+| `GET /backend-telemetry`                 | `read`     | [The state of the reception](schemas/backendTelemetry.json): last spans, reasons of 7 days, limits, space                            |
+| `GET /backend-credentials`               | `manage`   | [The credentials](schemas/backendCredentials.json), without their secrets                                                            |
+| `POST /backend-credentials`              | `manage`   | 201 with `credential` and `secret`, shown once. [Body](schemas/backendCredential.json). 409 with 20                                  |
+| `POST /backend-credentials/:id/rotation` | `manage`   | 200 with a new `secret`. [`overlapHours`](schemas/backendRotation.json), 0 to 168, is how long the old one works: 24 by default      |
+| `DELETE /backend-credentials/:id`        | `manage`   | 204. It stops at once, and its spans stay                                                                                            |
 
 The first and the third take `environment`, `service`, `from` and `to`. The list also takes `operation`, `minMs`, `errors=1` and `sort` (`recent` or `slow`). Without `from` they cover 24 hours. Other parameters are a 400.
 

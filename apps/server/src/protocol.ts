@@ -8,6 +8,7 @@ import {
   backendTraceSchema,
   backendTracesSchema,
 } from "./backend-trace-schemas.ts";
+import { distributedTraceSchema } from "./distributed-trace-schemas.ts";
 import { eventSchema, batchSchema, feedbackSchema } from "./ingest.ts";
 import { incidentImpactSchema, issueServiceIncidentsSchema } from "./incident-impact-schemas.ts";
 import { issueDiagnosticSchema } from "./issue-diagnostic-schemas.ts";
@@ -125,6 +126,8 @@ export const contracts = {
   backendTraces: backendTracesSchema,
   backendTrace: backendTraceSchema,
   backendOperations: backendOperationsSchema,
+  /** What the admin route GET …/distributed-traces/:traceId answers. */
+  distributedTrace: distributedTraceSchema,
 };
 
 export const schemas = Object.fromEntries(

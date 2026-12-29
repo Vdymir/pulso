@@ -219,7 +219,10 @@ load.end();
 
 `traceparent` is only added for origins in `performance.tracePropagationTargets` (empty by default)
 and only with analytics and performance consent. With `instrumentFetch: true` every `fetch` becomes an
-`http.request` span automatically. See `docs/performance.md`.
+`http.request` span automatically. See `docs/performance.md`. Before you list an origin, check that the
+backend allows `traceparent` in `Access-Control-Allow-Headers`, or browsers block the request, and that its
+OpenTelemetry sampler is not `parentbased_*`, which keeps every request of the app. To see both sides in
+Pulso, follow `docs/distributed-traces.md`.
 
 Web Vitals (LCP, INP, CLS, FCP, TTFB) are collected in browsers. Use `beforeSend(event)` to drop
 (`return null`) or scrub events; default redaction already masks common secret keys, emails and

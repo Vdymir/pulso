@@ -538,6 +538,52 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "propagated": {
+                    "type": "boolean"
+                  },
+                  "backend": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "services": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "operation": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "durationMs": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "spans": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "error": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "services",
+                          "operation",
+                          "durationMs",
+                          "spans",
+                          "error"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [

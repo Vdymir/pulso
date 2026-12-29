@@ -6,7 +6,6 @@ import type {
   BackendCredential,
   BackendOperation,
   BackendTelemetry,
-  BackendTrace,
   BackendTraceSummary,
   Permission,
   Principal,
@@ -55,6 +54,7 @@ const operation = (over: Partial<BackendOperation> = {}): BackendOperation => ({
   p99: 30,
   ...over,
 });
+const joined = await Bun.file(new URL("../../../protocol/fixtures/valid/distributedTrace.json", import.meta.url)).json();
 const summary: BackendTraceSummary = {
   traceId: TRACE,
   spanId: "051581bf3cb55c13",
@@ -68,28 +68,6 @@ const summary: BackendTraceSummary = {
   spans: 2,
   errors: 1,
   services: ["shop", "stock"],
-};
-const span = { service: "shop", environment: "production", version: null, status: null, attrs: {} } as const;
-const trace: BackendTrace = {
-  traceId: TRACE,
-  startedAt: AT,
-  durationMs: 84,
-  omittedSpans: 3,
-  missingParents: 1,
-  spans: [
-    { ...span, spanId: "a", parentSpanId: "gone", name: "GET /orders/:id", kind: "server", offsetMs: 0, durationMs: 84 },
-    {
-      ...span,
-      spanId: "b",
-      parentSpanId: "a",
-      name: "SELECT orders",
-      kind: "client",
-      offsetMs: 10,
-      durationMs: 20,
-      status: "error",
-      attrs: { "db.system.name": "postgresql", "server.address": "db.internal", "server.port": 5432, "error.type": "Timeout" },
-    },
-  ],
 };
 const credential = (over: Partial<BackendCredential> = {}): BackendCredential => ({
   id: "c1",
@@ -119,7 +97,7 @@ const answers: [RegExp, () => unknown][] = [
   [/\/backend-telemetry$/, () => state.telemetry],
   [/\/backend-operations\?/, () => ({ from: 0, to: AT, onlyFrom: AT, omittedOperations: 0, operations: state.operations })],
   [/\/backend-traces\?/, () => ({ from: 0, to: AT, onlyFrom: null, traces: state.traces })],
-  [/\/backend-traces\/\w+$/, () => trace],
+  [/\/distributed-traces\/\w+$/, () => ({ ...joined, traceId: TRACE })],
   [/\/backend-credentials$/, () => ({ credentials: state.credentials })],
 ];
 beforeEach(() => {
@@ -231,21 +209,21 @@ it("changes the address with the filters, and asks for them", async () => {
   expect(location.hash).toBe(tracesLink("a", { from: 1000, to: 2000 }));
 });
 
-it("shows a trace with its tree, what is missing and texts as they are", async () => {
-  await show();
+it("opens a trace in the address, over the same lists, and texts stay as they are", async () => {
+  const go = await show("sort=slow");
   // What a backend sends is text and never HTML.
   expect(document.querySelector("img")).toBeNull();
   const row = screen.getByText("<img src=x onerror=alert(1)>").closest("tr")!;
   row.focus();
   await act(async () => void fireEvent.click(row));
+  expect(location.hash).toBe(tracesLink("a", { sort: "slow", trace: TRACE }));
+  const before = asked.length;
+  await go(`sort=slow&trace=${TRACE}`);
+  expect(asked.slice(before)).toEqual([`/api/apps/a/distributed-traces/${TRACE}`]);
   expect(document.activeElement?.textContent).toBe("Trace 5b8aa5a2");
-  const detail = within(screen.getByRole("region", { name: "Trace detail" }));
-  expect(detail.getByText(/3 more spans/)).toBeTruthy();
-  expect(detail.getByText(/came without the one that started it/)).toBeTruthy();
-  const spans = detail.getAllByRole("listitem").map((li) => li.textContent);
-  expect(spans[1]).toContain("SELECT orders Error shop, call, postgresql, db.internal:5432, Timeout");
   await press("Close");
   expect(document.activeElement).toBe(row);
+  expect(location.hash).toBe(tracesLink("a", { sort: "slow" }));
 });
 
 it("says why spans are not stored, and what is wrong with the reception", async () => {

@@ -16,16 +16,20 @@ export interface TraceContext {
   sampled: boolean;
 }
 
-const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
+const TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(-.*)?$/;
 
 /** `00-<traceId>-<spanId>-<flags>`: the version 00 header understood by OpenTelemetry and most tracing backends. */
 export const formatTraceparent = (c: TraceContext) => `00-${c.traceId}-${c.spanId}-${c.sampled ? "01" : "00"}`;
 
-/** Parses a version 00 traceparent header; returns null for malformed or all-zero IDs. */
+/**
+ * Reads a traceparent header. Null for what W3C calls invalid, such as upper case or IDs that are all zeros. A later
+ * version may add fields after the flags, and its known part is read as version 00.
+ */
 export const parseTraceparent = (header: string): TraceContext | null => {
-  const m = TRACEPARENT.exec(header.trim().toLowerCase());
-  if (!m || /^0+$/.test(m[1]!) || /^0+$/.test(m[2]!)) return null;
-  return { traceId: m[1]!, spanId: m[2]!, sampled: (parseInt(m[3]!, 16) & 1) === 1 };
+  const [, version, traceId = "", spanId = "", flags = "", more] = TRACEPARENT.exec(header.trim()) ?? [];
+  if (!version || version === "ff" || (version === "00" && more !== undefined)) return null;
+  if (/^0+$/.test(traceId) || /^0+$/.test(spanId)) return null;
+  return { traceId, spanId, sampled: (parseInt(flags, 16) & 1) === 1 };
 };
 
 const pageUrl = () => (globalThis as { location?: { href?: string } }).location?.href;

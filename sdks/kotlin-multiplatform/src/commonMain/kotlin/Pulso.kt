@@ -77,7 +77,7 @@ class Pulso(
         get() = access.performance
 
     internal var closed = false
-    private var propagationTargets = emptySet<String>()
+    internal var propagationTargets = emptySet<String>()
     internal val events = mutableListOf<JsonObject>()
     internal val encoded = EncodedEvents()
     internal val outbox = mutableListOf<JsonObject>()
@@ -289,17 +289,8 @@ class Pulso(
      * Start an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
      * request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
      */
-    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest {
-        val (host, path) = Trace.normalize(url)
-        val attrs = buildJsonObject {
-            put("method", method.uppercase().take(16))
-            put("host", host)
-            put("path", path)
-        }
-        val span = PulsoSpan(this, "http.request", attrs, parent)
-        val allowed = !closed && enabled && performance && Trace.origin(url) in propagationTargets
-        return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
-    }
+    fun startRequest(method: String, url: String, parent: PulsoSpan? = null): PulsoRequest =
+        traceRequest(method, url, parent)
 
     fun startSpan(name: String, attrs: JsonObject = empty): () -> Double {
         val start = TimeSource.Monotonic.markNow()

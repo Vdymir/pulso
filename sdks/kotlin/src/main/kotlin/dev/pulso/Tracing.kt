@@ -13,6 +13,8 @@ internal constructor(
     private val attrs: Map<String, Any>,
     parent: PulsoSpan?,
     private val record: Boolean = true,
+    /** Whether the request got a `traceparent`. Null when the app lists no origin, or it is not a request. */
+    internal val propagated: Boolean? = null,
 ) {
     val traceId: String = parent?.traceId ?: Trace.id(16)
     val spanId: String = Trace.id(8)
@@ -60,13 +62,20 @@ internal object Trace {
 
     private fun parse(url: String) = runCatching { URI(url) }.getOrNull()
 
-    /** `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins. */
+    private val authority = Regex("""^\s*([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)""")
+    private val hostAndPort = Regex("""^(\[[0-9A-Fa-f:.]+]|[A-Za-z0-9._~-]+)(?::(\d{0,5}))?$""")
+
+    /**
+     * `scheme://host[:port]` of an http(s) URL, without default ports, as browsers define origins. Null when HTTP clients
+     * could read another host than this does, as with a backslash.
+     */
     fun origin(url: String): String? {
-        val uri = parse(url) ?: return null
-        val scheme = uri.scheme?.lowercase()?.takeIf { it == "https" || it == "http" } ?: return null
-        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-        val port = uri.port.takeUnless { it == -1 || (it == 443 && scheme == "https") || (it == 80 && scheme == "http") }
-        return "$scheme://$host" + (port?.let { ":$it" } ?: "")
+        val (rawScheme, all) = authority.find(url)?.destructured ?: return null
+        val scheme = rawScheme.lowercase().takeIf { it == "https" || it == "http" } ?: return null
+        if ('\\' in all) return null
+        val (host, port) = hostAndPort.find(all.substringAfterLast('@'))?.destructured ?: return null
+        val number = port.toIntOrNull()?.takeUnless { it == if (scheme == "https") 443 else 80 }
+        return "$scheme://${host.lowercase()}" + (number?.let { ":$it" } ?: "")
     }
 
     /** Host and route of a URL: no query or fragment, and identifier segments replaced by `:id`. */
@@ -81,13 +90,14 @@ internal object Trace {
 internal fun Pulso.traceRequest(method: String, url: String, parent: PulsoSpan?): PulsoRequest {
     val (host, path) = Trace.normalize(url)
     val attrs = mapOf("method" to method.uppercase().take(16), "host" to host, "path" to path)
-    val span = PulsoSpan(this, "http.request", attrs, parent)
     val allowed =
         !worker.isShutdown &&
             enabled &&
             performance &&
             withdrawals.get() == 0 &&
             Trace.origin(url) in propagationTargets
+    val propagated = if (propagationTargets.isEmpty()) null else allowed
+    val span = PulsoSpan(this, "http.request", attrs, parent, propagated = propagated)
     return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
 }
 
@@ -103,7 +113,8 @@ internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String,
                 .put("traceId", span.traceId)
                 .put("spanId", span.spanId)
                 .put("parentSpanId", span.parentSpanId)
-                .put("status", status),
+                .put("status", status)
+                .put("propagated", span.propagated),
         )
     }
 

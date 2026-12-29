@@ -44,6 +44,8 @@ export const eventSchema = z.discriminatedUnion("kind", [
     spanId: spanId.optional(),
     parentSpanId: spanId.optional(),
     status: z.enum(["ok", "error"]).optional(),
+    /** In a request of an app that lists origins: whether the SDK gave it a `traceparent`. */
+    propagated: z.boolean().optional(),
   }),
   z.object({
     ...base,
@@ -181,8 +183,8 @@ export const createIngest = (
        WHERE id = ?4`,
     ),
     insertPerf: db.prepare(
-      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status, ${CONTEXT_SQL})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS})`,
+      `INSERT OR IGNORE INTO perf (id, app_id, ts, name, value, unit, session_id, user_key, platform, app_version, attrs, trace_id, span_id, parent_span_id, status, propagated, ${CONTEXT_SQL})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${CONTEXT_MARKS})`,
     ),
     upsertAlias: db.prepare(
       `INSERT INTO rc_aliases (app_id, rc_app_user_id, user_key, updated_at) VALUES (?, ?, ?, ?)
@@ -314,6 +316,7 @@ export const createIngest = (
               e.traceId && e.spanId ? e.spanId : null,
               e.traceId && e.spanId ? (e.parentSpanId ?? null) : null,
               e.status ?? null,
+              e.propagated === undefined ? null : Number(e.propagated),
               ...context,
             );
             break;

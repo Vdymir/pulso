@@ -21,15 +21,16 @@ Changing this needs permission to manage the app (`manage`), and stays in the [a
 
 ### What can be joined today
 
-| Data                                   | Joined to the service by                                      |
-| -------------------------------------- | ------------------------------------------------------------- |
-| Requests of the app                    | Their host and path                                           |
-| Errors and crashes                     | Only by time and environment                                  |
-| Conversion                             | Only by time, environment and the flows that you chose        |
-| Platform and version                   | They split all of the above                                   |
-| Traces                                 | They are samples of failed requests, seen from the app        |
-| Purchases                              | Only by time. They arrive late, and decide nothing            |
-| Country, logs and what the backend did | Not joined. Your backend does not send its telemetry to Pulso |
+| Data                 | Joined to the service by                                                 |
+| -------------------- | ------------------------------------------------------------------------ |
+| Requests of the app  | Their host and path                                                      |
+| Errors and crashes   | Only by time and environment                                             |
+| Conversion           | Only by time, environment and the flows that you chose                   |
+| Platform and version | They split all of the above                                              |
+| Traces               | They are samples of failed requests, seen from the app                   |
+| Purchases            | Only by time. They arrive late, and decide nothing                       |
+| Country and logs     | Not joined                                                               |
+| What the backend did | Only for failed requests that [carried the trace](distributed-traces.md) |
 
 ## What each level means
 
@@ -78,7 +79,9 @@ A slow request is one of a person whose requests took longer, on average, than t
 | Some days before were not monitored               | Nothing. The service may have been down on them, and then the comparison is less clear                 |
 | Only the first part is measured                   | Nothing. There are more than 40,000 rows of a kind in one day, and the same part of each day is used   |
 
-The [traces of your backend](backend-traces.md) are not used here either: they are often a sample, and a backend that is down sends none. The incident links to those of that time.
+The [traces of your backend](backend-traces.md) do not change the level either: they are often a sample, and a backend that is down sends none. The incident links to those of that time.
+
+If your requests [carry the trace](distributed-traces.md), **Failed requests in your backends** says how many of them reached a backend. "Not received" does not prove that a request did not arrive, so read it next to how many carried the trace. It looks at 2,000 failed requests at most, and is not shown once the spans of that time have expired.
 
 ## From an issue
 
@@ -110,7 +113,7 @@ Agents read it with `pulso_incident_impact` and `pulso_issue_service_incidents`.
 ## Privacy and limits
 
 - It uses only data that people allowed. When you [erase a person](privacy.md) or their data expires, they also leave the answers about the past.
-- It shows no person, URL or identifier: hosts and paths are the ones that you chose, and traces are the ones that you already see in **Performance**.
+- It shows no person, URL or identifier: hosts and paths are the ones that you chose, and traces are the ones that you already see in **Performance**, and open only with permission to read the app.
 - An incident older than the data of the app cannot be measured. By then the answer is **Not known**.
 - It says nothing about people who could not open the app, or whose data never arrived.
 - One question reads 15 days of data, so it runs apart from the data that your apps send, and the page only asks when you open it or choose **Work it out again**.

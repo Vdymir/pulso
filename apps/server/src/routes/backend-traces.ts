@@ -15,7 +15,7 @@ import type { Router } from "./router.ts";
 /** What backends sent, what they send it with and how the reception goes (protocol/backend-traces.md). */
 export const backendTraceRoutes = (
   { add, report, requireApp, scoped }: Router,
-  { backendCredentials, backendLimits, backendTraces, backendTraceReport }: Services,
+  { backendCredentials, backendLimits, backendTraces, backendTraceReport, distributedTraces }: Services,
 ) => {
   const notFound = () => json({ error: "not found" }, 404);
   const query = (read: (appId: string, query: BackendQuery) => object) => (c: Ctx, a: AppRow) => {
@@ -29,6 +29,12 @@ export const backendTraceRoutes = (
   report("backend-traces/:traceId", (c, a) => {
     const traceId = c.param("traceId").toLowerCase();
     const found = /^[0-9a-f]{32}$/.test(traceId) ? backendTraceReport.trace(a.id, traceId) : null;
+    return found ? json(found) : notFound();
+  });
+  // It says whose request it was, as the routes of sessions do, and asks for the same role.
+  report("distributed-traces/:traceId", (c, a) => {
+    const traceId = c.param("traceId").toLowerCase();
+    const found = /^[0-9a-f]{32}$/.test(traceId) ? distributedTraces.get(a.id, traceId) : null;
     return found ? json(found) : notFound();
   });
   scoped("backend-telemetry", (_c, a) => json(backendTraces.status(a.id)));

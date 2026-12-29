@@ -87,6 +87,8 @@ En **Trazas de tus backends** tienes:
 
 Cada servicio tiene un enlace a sus trazas, y cada [incidente](service-incidents.es.md), uno a las trazas de ese momento. Funcionan si el servicio tiene en Pulso el mismo nombre y entorno que en OpenTelemetry. Pulso no añade servicios por ti.
 
+Para ver cada petición de tu app junto a lo que hizo tu backend, [une los dos lados](distributed-traces.es.md).
+
 Los agentes pueden leer todo esto con las [herramientas MCP](mcp-service-tools.es.md).
 
 ## Envía solo una parte: el muestreo
@@ -125,9 +127,11 @@ Añade el que elijas al pipeline, como `processors: [probabilistic_sampler]` o `
 **En el SDK.** Lo más sencillo, sin Collector:
 
 ```sh
-export OTEL_TRACES_SAMPLER=parentbased_traceidratio
+export OTEL_TRACES_SAMPLER=traceidratio
 export OTEL_TRACES_SAMPLER_ARG=0.1
 ```
+
+En un servicio al que solo llaman tus propios backends, usa `parentbased_traceidratio`, para que guarde las mismas trazas que ellos. No lo uses donde llaman tus apps u otras personas: guarda todas las peticiones que [lo piden](distributed-traces.es.md#muestreo-revísalo-antes-de-publicar), diga lo que diga el número.
 
 ### Qué significan entonces las cifras
 
@@ -157,7 +161,7 @@ Los nombres también se limpian: `GET /users/42?token=x` queda en `GET /users/:i
 
 **Quién es responsable.** El consentimiento que dan las personas en tu app es sobre tu app. No dice nada de lo que tu backend registra de sus peticiones, y Pulso no puede saberlo. Tú decides si lo envías y con qué base.
 
-**Borrar a una persona.** Pulso no guarda ningún usuario en estos spans, así que no puede encontrar, exportar ni borrar los de alguien. Caducan en unos días. Por la misma razón no se unen con las personas ni con las trazas de tus apps.
+**Borrar a una persona.** Pulso no guarda ningún usuario en estos spans. Solo conoce los que continuaron una petición de tu app, cuando [unes los dos lados](distributed-traces.es.md#privacidad): esos están en la exportación de la persona, y al borrarla se rompe la relación. El resto no puede encontrarlos. Todos caducan en unos días.
 
 ## Límites
 
@@ -194,23 +198,22 @@ Si un proxy delante de Pulso limita el tamaño de las peticiones, deja que acept
 
 Mira primero **Recepción de trazas**: dice qué no se guardó en los últimos 7 días. Si no dice nada, las peticiones no llegan a Pulso con una credencial válida. En Node.js, `OTEL_LOG_LEVEL=info` muestra lo que hace el exportador. El Collector escribe la respuesta de Pulso en su propio log.
 
-| Qué ves                                | Solución                                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 401                                    | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS` |
-| 403                                    | El servidor tiene `PULSO_TRACES=off`                                                                         |
-| 404 o una página web                   | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/traces`                                     |
-| 413                                    | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                          |
-| 415                                    | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                 |
-| 429                                    | Demasiados spans. Envía una muestra                                                                          |
-| 503                                    | Demasiadas peticiones a la vez: baja `num_consumers`. Quien envía lo intenta otra vez por su cuenta          |
-| Spans de otro entorno o servicio       | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                |
-| Spans sin `service.name`               | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                             |
-| Spans del futuro, o demasiado antiguos | El reloj de esa máquina va mal, o una cola esperó días                                                       |
-| Todas las operaciones se llaman `GET`  | Falta la instrumentación de tu framework, que es la que conoce la ruta                                       |
-| Un span sin el que lo inició           | Aún puede llegar. O quien llama es una app, o un servicio que no envía aquí sus trazas                       |
+| Qué ves                                | Solución                                                                                                                                                              |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401                                    | La credencial es incorrecta, se reemplazó o se revocó. Revisa el `Bearer%20` de `OTEL_EXPORTER_OTLP_HEADERS`                                                          |
+| 403                                    | El servidor tiene `PULSO_TRACES=off`                                                                                                                                  |
+| 404 o una página web                   | `OTEL_EXPORTER_OTLP_ENDPOINT` es la dirección de Pulso, sin `/v1/traces`                                                                                              |
+| 413                                    | Un lote más pequeño, o un proxy con un límite menor que el de Pulso                                                                                                   |
+| 415                                    | Pon `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, y gzip o nada de compresión                                                                                          |
+| 429                                    | Demasiados spans. Envía una muestra                                                                                                                                   |
+| 503                                    | Demasiadas peticiones a la vez: baja `num_consumers`. Quien envía lo intenta otra vez por su cuenta                                                                   |
+| Spans de otro entorno o servicio       | Pon `deployment.environment.name` y `service.name` igual que en la credencial                                                                                         |
+| Spans sin `service.name`               | Define `OTEL_SERVICE_NAME`, o elige el servicio en la credencial                                                                                                      |
+| Spans del futuro, o demasiado antiguos | El reloj de esa máquina va mal, o una cola esperó días                                                                                                                |
+| Todas las operaciones se llaman `GET`  | Falta la instrumentación de tu framework, que es la que conoce la ruta                                                                                                |
+| Un span sin el que lo inició           | Aún puede llegar. O quien llama es una app sin [consentimiento o cabecera](distributed-traces.es.md#cuando-falta-un-lado), o un servicio que no envía aquí sus trazas |
 
 ## Lo que aún no hace
 
-- No une las trazas de tus apps con las de tus backends.
-- El [impacto de un incidente](incident-impact.es.md) no usa estos spans. A menudo son una muestra, y un backend caído no envía ninguno.
+- El [impacto de un incidente](incident-impact.es.md) dice cuántas peticiones fallidas tienen estos spans, pero no los usa para decidir su nivel. A menudo son una muestra, y un backend caído no envía ninguno.
 - No recibe logs ni métricas, ni envía alertas sobre ellos.

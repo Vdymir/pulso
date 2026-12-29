@@ -70,14 +70,7 @@
       "send": false,
       "why": "Browsers treat it as another origin"
     },
-    {
-      "id": "underscore",
-      "targets": ["http://my_api:3000"],
-      "url": "http://my_api:3000/",
-      "send": true,
-      "except": ["kotlin"],
-      "why": "java.net.URI does not read a host with an underscore"
-    },
+    { "id": "underscore", "targets": ["http://my_api:3000"], "url": "http://my_api:3000/", "send": true },
     { "id": "ip_address", "targets": ["http://10.0.2.2:3000"], "url": "http://10.0.2.2:3000/", "send": true },
     { "id": "ipv6", "targets": ["http://[::1]:3000"], "url": "http://[::1]:3000/", "send": true },
     { "id": "other_ipv6", "targets": ["http://[::1]:3000"], "url": "http://[2001:db8::1]:3000/", "send": false },

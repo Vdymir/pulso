@@ -52,6 +52,7 @@ for (const name of [
   "backendTraces",
   "backendTrace",
   "backendOperations",
+  "distributedTrace",
 ] as const) {
   it("checks shared " + name + " examples", async () => {
     expect(contracts[name].safeParse(await fixture("valid", name)).success).toBe(true);
@@ -70,8 +71,8 @@ it("accepts all event kinds and counts invalid rows independently", async () => 
   const batch = await fixture("valid", "batch");
   batch.events.push(...(await fixture("invalid", "batch")).events);
   const resp = await app.request("/v1/ingest?key=" + publicKey, { method: "POST", body: JSON.stringify(batch) });
-  expect(await resp.json()).toEqual({ accepted: 8, rejected: 3 });
+  expect(await resp.json()).toEqual({ accepted: 9, rejected: 3 });
   const rows = db.prepare("SELECT name,accepted,rejected FROM sdk_health").all();
-  expect(rows).toEqual([{ name: "pulso-test", accepted: 8, rejected: 3 }]);
+  expect(rows).toEqual([{ name: "pulso-test", accepted: 9, rejected: 3 }]);
   db.close();
 });

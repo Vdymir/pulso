@@ -61,7 +61,7 @@ Una petición que falla justo antes del error es una pista, no la causa. El agen
 | `reproduction` | Si alguien consiguió que el error volviera a ocurrir. Por ahora siempre dice que no: el resultado de [`pulso reproduce`](issue-reproduction.es.md) se puede vincular a la incidencia como [intento de corrección](issue-fixes.es.md), no aquí |
 | `handling`     | Qué se dejó fuera o se recortó, y cuándo borrar el archivo                                                                                                                                                                                    |
 
-Las peticiones y las trazas de rendimiento son de la misma persona y sesión, en los 5 minutos anteriores al error. Que estén ahí no las convierte en su causa.
+Las peticiones y las trazas de rendimiento son de la misma persona y sesión, en los 5 minutos anteriores al error. Que estén ahí no las convierte en su causa. Si tu backend [continúa la traza](distributed-traces.es.md), cada petición dice además qué servicio respondió, cuánto tardó y si falló allí.
 
 Para sacarle más partido:
 

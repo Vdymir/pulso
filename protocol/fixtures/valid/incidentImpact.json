@@ -454,6 +454,14 @@
     ],
     "omitted": 0
   },
+  "reach": {
+    "failed": 120,
+    "reached": 70,
+    "notReceived": 20,
+    "noContext": 10,
+    "unknown": 20,
+    "notChecked": 0
+  },
   "traces": [
     {
       "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa241c",

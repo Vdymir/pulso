@@ -12,6 +12,8 @@ internal constructor(
     private val attrs: JsonObject,
     parent: PulsoSpan?,
     private val record: Boolean = true,
+    /** Whether the request got a `traceparent`. Null when the app lists no origin, or it is not a request. */
+    internal val propagated: Boolean? = null,
 ) {
     val traceId: String = parent?.traceId ?: Trace.id(16)
     val spanId: String = Trace.id(8)
@@ -86,6 +88,19 @@ internal object Trace {
     }
 }
 
+internal fun Pulso.traceRequest(method: String, url: String, parent: PulsoSpan?): PulsoRequest {
+    val (host, path) = Trace.normalize(url)
+    val attrs = buildJsonObject {
+        put("method", method.uppercase().take(16))
+        put("host", host)
+        put("path", path)
+    }
+    val allowed = !closed && enabled && performance && Trace.origin(url) in propagationTargets
+    val propagated = if (propagationTargets.isEmpty()) null else allowed
+    val span = PulsoSpan(this, "http.request", attrs, parent, propagated = propagated)
+    return PulsoRequest(span, if (allowed) mapOf("traceparent" to span.traceparent) else emptyMap())
+}
+
 internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String, attrs: JsonObject) {
     if (!duration.isFinite()) return
     record(
@@ -99,6 +114,7 @@ internal fun Pulso.recordSpan(span: PulsoSpan, duration: Double, status: String,
             put("spanId", span.spanId)
             span.parentSpanId?.let { put("parentSpanId", it) }
             put("status", status)
+            span.propagated?.let { put("propagated", it) }
         },
     )
 }

@@ -121,7 +121,7 @@ pulso.setConsent({ analytics: true, performance: true });
 pulso.setConsent({ performance: false }); // stops spans and metrics and drops queued ones
 ```
 
-Trace propagation is off by default and limited to the origins you list. Pulso adds only `traceparent`: never `tracestate`, baggage, cookies, keys or user identifiers. Request and response headers are never recorded.
+Trace propagation is off by default and limited to the origins you list. Pulso adds only `traceparent`: never `tracestate`, baggage, cookies, keys or user identifiers. Request and response headers are never recorded. In web apps, allow `traceparent` in the CORS settings of your backend first, or the browser blocks the request. Read also about [sampling and redirects](https://pulso.vdymirlabs.com/docs/reference/distributed-traces/).
 
 ## Documentation
 

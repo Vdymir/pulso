@@ -1,0 +1,100 @@
+{
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "app": {
+    "startedAt": 1798455600000,
+    "spans": 1,
+    "omittedSpans": 0,
+    "repeatedSpans": 0
+  },
+  "backend": {
+    "spans": 2,
+    "omittedSpans": 0,
+    "services": ["checkout"]
+  },
+  "durationMs": 180,
+  "requests": [
+    {
+      "spanId": "53995c3f42cd8ad8",
+      "name": "http.request",
+      "method": "POST",
+      "host": "api.example.invalid",
+      "path": "/orders/:id",
+      "httpStatus": 500,
+      "durationMs": 180,
+      "propagated": true,
+      "session": {
+        "id": "session-1",
+        "userKey": "user-1"
+      },
+      "backend": {
+        "state": "received",
+        "services": ["checkout"],
+        "entries": 1,
+        "spans": 1,
+        "errors": 1,
+        "durationMs": 84,
+        "outsideMs": 96,
+        "answer": "backend_failed"
+      }
+    }
+  ],
+  "spans": [
+    {
+      "side": "app",
+      "spanId": "53995c3f42cd8ad8",
+      "parentSpanId": null,
+      "name": "http.request",
+      "offsetMs": 0,
+      "durationMs": 180,
+      "status": "error",
+      "attrs": {
+        "method": "POST",
+        "host": "api.example.invalid",
+        "path": "/orders/:id",
+        "status": 500
+      },
+      "platform": "ios",
+      "appVersion": "2.4.0",
+      "sessionId": "session-1"
+    },
+    {
+      "side": "backend",
+      "spanId": "051581bf3cb55c13",
+      "parentSpanId": "53995c3f42cd8ad8",
+      "name": "POST /orders/:id",
+      "offsetMs": 48,
+      "durationMs": 84,
+      "status": "error",
+      "attrs": {
+        "http.response.status_code": 500
+      },
+      "service": "checkout",
+      "environment": "production",
+      "version": "2.4.0",
+      "kind": "server",
+      "placed": "centered"
+    }
+  ],
+  "unlinked": {
+    "startedAt": 1798455600900,
+    "durationMs": 12,
+    "reasons": ["no_parent"],
+    "spans": [
+      {
+        "side": "backend",
+        "spanId": "5fb397be34d26b51",
+        "parentSpanId": null,
+        "name": "send receipt",
+        "offsetMs": 0,
+        "durationMs": 12,
+        "status": null,
+        "attrs": {},
+        "service": "checkout",
+        "environment": "production",
+        "version": null,
+        "kind": "internal",
+        "placed": "clock"
+      }
+    ]
+  }
+}

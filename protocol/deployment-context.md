@@ -54,4 +54,4 @@ On a pull request, `GITHUB_SHA` is a temporary merge commit. Use the head commit
 | `serviceName`            | The service that did the work. Reserved: clients and `/v1/ingest` do not have it | `service.name`                                            |
 | `appVersion`             | The version of the app or the service                                            | `service.version`                                         |
 
-Trace fields belong to `perf` events, not to `ctx`, and say nothing about a deployment by themselves: a trace crosses services with their own releases. Until Pulso receives backend traces, the app identifies itself with its public key and `platform`, and `serviceName` only names the [services](monitors.md) that people add by hand.
+Trace fields belong to `perf` events, not to `ctx`, and say nothing about a deployment by themselves: a trace crosses services with their own releases. The app identifies itself with its public key and `platform`. `serviceName` comes with the [traces of backends](backend-traces.md), and also names the [services](monitors.md) that people add by hand.

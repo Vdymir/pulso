@@ -56,6 +56,8 @@ An app without `http.request` spans, because it does not record requests or beca
 | `service_requests` | Requests to the service failed more or were slower                                                                  |
 | `service_only`     | The same, clearly more than other requests, and nothing in `against` that `blocks`                                  |
 
+`reach` says how many of the `failed` requests to the service `reached` a backend, by its [spans](distributed-traces.md): `notReceived` carried the trace and have none, `noContext` did not carry it, `unknown` do not say, and `notChecked` are the ones after the first 2,000 that were read. It is null without backends or when their spans have expired, and never changes the level.
+
 `against` is what makes a coincidence more likely. The ones that keep it from `service_only` have `blocks`:
 
 | Code                      | Blocks | When                                                                                   |

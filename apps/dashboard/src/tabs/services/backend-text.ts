@@ -1,6 +1,6 @@
 // What people ask about the traces of the backends, as the address of the page, and what the server says, in words.
-import type { BackendOperation, BackendSpan, BackendTelemetry, ServiceIncident } from "../../api.ts";
-import { counted, int } from "../../format.ts";
+import type { BackendOperation, BackendTelemetry, JoinedBackendSpan, ServiceIncident } from "../../api.ts";
+import { int } from "../../format.ts";
 import { tr } from "../../locale.ts";
 
 export const HOURS = [1, 24, 168] as const;
@@ -15,6 +15,8 @@ export interface Filters {
   hours: number;
   from: number | null;
   to: number | null;
+  /** The one that is open. */
+  trace: string;
 }
 const NONE: Filters = {
   environment: "",
@@ -26,6 +28,7 @@ const NONE: Filters = {
   hours: 24,
   from: null,
   to: null,
+  trace: "",
 };
 
 export const readFilters = (query: string): Filters => {
@@ -42,6 +45,7 @@ export const readFilters = (query: string): Filters => {
     hours: HOURS.some((h) => h === hours) ? hours : NONE.hours,
     from: time("from"),
     to: time("to"),
+    trace: /^[0-9a-f]{32}$/.test(q.get("trace") ?? "") ? q.get("trace")! : "",
   };
 };
 const write = (filters: Filters, keys: readonly (keyof Filters)[]) => {
@@ -53,13 +57,16 @@ const write = (filters: Filters, keys: readonly (keyof Filters)[]) => {
   return q;
 };
 const SOURCE = ["environment", "service"] as const;
-const ALL = [...SOURCE, "operation", "minMs", "errors", "sort", "hours", "from", "to"] as const;
+const ALL = [...SOURCE, "operation", "minMs", "errors", "sort", "hours", "from", "to", "trace"] as const;
 
 /** The address of the page with those filters. They are one part of the path, so that their slashes do not cut it. */
 export const tracesLink = (appId: string, filters: Partial<Filters> = {}) => {
   const query = write({ ...NONE, ...filters }, ALL).toString();
   return `#/apps/${encodeURIComponent(appId)}/services/traces${query && `/${encodeURIComponent(query)}`}`;
 };
+
+/** One trace, with the request of the app and what the backends did. */
+export const traceLink = (appId: string, traceId: string) => tracesLink(appId, { trace: traceId });
 
 const AROUND_MS = 5 * 60_000;
 export const incidentTraces = (appId: string, { environment, service, startedAt, endedAt }: ServiceIncident) =>
@@ -80,7 +87,7 @@ export const questions = (filters: Filters, now: number) => {
   return {
     traces: `backend-traces?${write(
       timed,
-      ALL.filter((key) => key !== "hours"),
+      ALL.filter((key) => key !== "hours" && key !== "trace"),
     ).toString()}`,
     operations: `backend-operations?${write(timed, [...SOURCE, "from", "to"]).toString()}`,
   };
@@ -133,7 +140,7 @@ export const countText = ({ received, estimated, sampling }: BackendOperation) =
       : tr(`${int(received)} arrived`, `llegaron ${int(received)}`);
 
 /** Says what a span did with the little that is kept of it. */
-export const spanDetail = ({ attrs, service, kind }: BackendSpan) => {
+export const spanDetail = ({ attrs, service, kind }: Pick<JoinedBackendSpan, "attrs" | "service" | "kind">) => {
   const has = (key: string) => (attrs[key] === undefined ? "" : String(attrs[key]));
   const status = has("http.response.status_code") || has("rpc.response.status_code");
   const where = has("server.address") && `${has("server.address")}${has("server.port") && `:${has("server.port")}`}`;
@@ -150,4 +157,3 @@ export const spanDetail = ({ attrs, service, kind }: BackendSpan) => {
     .filter(Boolean)
     .join(", ");
 };
-export const spansText = (n: number) => counted(n, "span", "spans");

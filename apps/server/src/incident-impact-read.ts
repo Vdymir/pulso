@@ -158,6 +158,13 @@ const slowOf = (speeds: Record<Phase, Speed>) => {
   return units;
 };
 
+/** The failed ones to the service in the outage. The first `refs` are looked for in the spans of the backends. */
+export interface FailedRequests {
+  count: number;
+  noContext: number;
+  refs: { traceId: string; spanId: string; propagated: boolean }[];
+}
+
 /** The requests to the service, and the ones to other places to compare with. */
 export const readRequests = ({ scope, windows, days }: Read, isService: (host: string, path: string) => boolean) => {
   const { each, appId, environment, personOf } = scope;
@@ -169,6 +176,7 @@ export const readRequests = ({ scope, windows, days }: Read, isService: (host: s
   const segments: Segments = new Map();
   const latency = { outage: [] as number[], usual: [] as number[] };
   const traces: { traceId: string; at: number; nested: boolean }[] = [];
+  const failed: FailedRequests = { count: 0, noContext: 0, refs: [] };
   const phases = phasesOf(windows);
   for (const [i, day] of days.entries()) {
     const { from, to } = shift(extentOf(windows), day);
@@ -184,9 +192,12 @@ export const readRequests = ({ scope, windows, days }: Read, isService: (host: s
       status: string | null;
       trace: string | null;
       parent: string | null;
+      span: string | null;
+      propagated: number | null;
     }>(
       sql`SELECT ts, user_key user, value, platform, app_version version, json_extract(attrs, '$.host') host,
-            json_extract(attrs, '$.path') path, json_extract(attrs, '$.status') code, status, trace_id trace, parent_span_id parent
+            json_extract(attrs, '$.path') path, json_extract(attrs, '$.status') code, status, trace_id trace, parent_span_id parent,
+            span_id span, propagated
           FROM perf WHERE app_id = ${appId} AND name = 'http.request' AND ts >= ${from} AND ts < ${to}
             AND user_key IS NOT NULL AND ${environment}`,
     )) {
@@ -197,11 +208,11 @@ export const readRequests = ({ scope, windows, days }: Read, isService: (host: s
       // Nobody knows where a request without a host went, unless its path is one that people chose.
       if (!mine && host === "") continue;
       const { failures, speeds } = mine ? service : other;
-      const failed = x.code === null ? x.status === "error" : x.code === 0 || x.code >= 500;
+      const hasFailed = x.code === null ? x.status === "error" : x.code === 0 || x.code >= 500;
       const person = personOf(x.user);
       for (const phase of found) {
-        failures[phase].add(person, i, failed);
-        if (!failed) {
+        failures[phase].add(person, i, hasFailed);
+        if (!hasFailed) {
           const speed = speeds[phase].get(unitOf(person, i));
           if (speed) {
             speed.n++;
@@ -210,9 +221,16 @@ export const readRequests = ({ scope, windows, days }: Read, isService: (host: s
         }
         if (phase !== "outage" || !mine) continue;
         segments.set(unitOf(person, i), segmentOf(x.platform, x.version));
-        if (!failed) latency[i === 0 ? "outage" : "usual"].push(x.value);
-        else if (i === 0 && x.trace !== null && traces.length < 200)
-          traces.push({ traceId: x.trace, at: x.ts, nested: x.parent !== null });
+        if (!hasFailed) {
+          latency[i === 0 ? "outage" : "usual"].push(x.value);
+          continue;
+        }
+        if (i !== 0) continue;
+        failed.count++;
+        if (x.propagated === 0) failed.noContext++;
+        else if (failed.refs.length < LIMITS.reach)
+          failed.refs.push({ traceId: x.trace ?? "", spanId: x.span ?? "", propagated: x.propagated === 1 });
+        if (x.trace !== null && traces.length < 200) traces.push({ traceId: x.trace, at: x.ts, nested: x.parent !== null });
       }
     }
   }
@@ -227,6 +245,7 @@ export const readRequests = ({ scope, windows, days }: Read, isService: (host: s
     other: { failures: other.failures, slow: slowOf(other.speeds) },
     segments,
     latency: { outage: summary(latency.outage), usual: summary(latency.usual) },
+    failed,
     traces: [...shown].slice(0, LIMITS.related).map(([traceId, at]) => ({ traceId, at })),
   };
 };

@@ -1,27 +1,17 @@
 // The traces that backends send with OpenTelemetry (protocol/backend-traces.md): how long each operation takes, a list and
 // the spans of one. The address of the page has the filters, so that a service or an incident can link to its own.
 import { useEffect, useRef, useState } from "react";
-import type { BackendOperations, BackendTelemetry, BackendTrace, BackendTraceList } from "../../api.ts";
+import type { BackendOperations, BackendTelemetry, BackendTraceList } from "../../api.ts";
 import { DataTable } from "../../charts.tsx";
 import { ago, counted, date, int, ms } from "../../format.ts";
 import { useApi } from "../../hooks.ts";
 import { tr } from "../../locale.ts";
 import { Loading, Section } from "../../section.tsx";
 import { useAccess } from "../../session.tsx";
-import { Waterfall } from "../waterfall.tsx";
+import { JoinedTrace } from "../JoinedTrace.tsx";
 import { BackendCredentials } from "./BackendCredentials.tsx";
 import { BackendReception } from "./BackendReception.tsx";
-import {
-  countText,
-  type Filters,
-  HOURS,
-  kindText,
-  questions,
-  readFilters,
-  spanDetail,
-  spansText,
-  tracesLink,
-} from "./backend-text.ts";
+import { countText, type Filters, HOURS, kindText, questions, readFilters, tracesLink } from "./backend-text.ts";
 
 const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
   <div className="error-box" role="alert">
@@ -38,64 +28,6 @@ const periodText = (hours: number) =>
     : hours === 24
       ? tr("Last 24 hours", "Últimas 24 horas")
       : tr("Last 7 days", "Últimos 7 días");
-
-/** Of one trace, under the list. Its title takes the focus, and the page moves there with it. */
-const TraceOf = ({ base, traceId, onClose }: { base: string; traceId: string; onClose: () => void }) => {
-  const { data: loaded, error, reload } = useApi<BackendTrace>(`${base}/backend-traces/${encodeURIComponent(traceId)}`);
-  const data = loaded?.traceId === traceId ? loaded : null;
-  useEffect(() => {
-    document.querySelector<HTMLElement>("#backend-trace h2")?.focus();
-  }, [traceId]);
-  return (
-    <Section
-      id="backend-trace"
-      label={tr("Trace detail", "Detalle de la traza")}
-      title={
-        <>
-          {tr("Trace", "Traza")} <code>{traceId.slice(0, 8)}</code>
-        </>
-      }
-      note={data && `${date(data.startedAt)}, ${ms(data.durationMs)}, ${spansText(data.spans.length + data.omittedSpans)}`}
-      tools={
-        <button type="button" onClick={onClose}>
-          {tr("Close", "Cerrar")}
-        </button>
-      }
-    >
-      {error ? (
-        <Failed error={error} retry={reload} />
-      ) : !data ? (
-        <Loading rows={4} height={32} />
-      ) : (
-        <>
-          {data.omittedSpans > 0 && (
-            <p className="notice">
-              {tr(
-                `It has ${int(data.omittedSpans)} more spans that are not shown.`,
-                `Tiene ${int(data.omittedSpans)} spans más que no se muestran.`,
-              )}
-            </p>
-          )}
-          {data.missingParents > 0 && (
-            <p className="muted">
-              {tr(
-                `${counted(data.missingParents, "span", "spans")} came without the one that started it. It may arrive later, or belong to an app or a service that does not send its spans here.`,
-                `${counted(data.missingParents, "span llegó", "spans llegaron")} sin el que lo inició. Puede llegar más tarde, o ser de una app o un servicio que no envía sus spans aquí.`,
-              )}
-            </p>
-          )}
-          <Waterfall
-            spans={data.spans}
-            durationMs={data.durationMs}
-            failed={(span) => span.status === "error"}
-            label={(span) => span.name}
-            detail={spanDetail}
-          />
-        </>
-      )}
-    </Section>
-  );
-};
 
 const Choice = ({
   label,
@@ -267,13 +199,15 @@ export const BackendTraces = ({ appId, base, query }: { appId: string; base: str
   const some = (telemetry.data?.sources.length ?? 0) > 0;
   const operations = useApi<BackendOperations>(some ? `${base}/${ask.operations}` : null);
   const list = useApi<BackendTraceList>(some ? `${base}/${ask.traces}` : null);
-  const [selected, setSelected] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const canManage = useAccess().can("manage");
   const change = (next: Partial<Filters>) => {
     setAsked(Date.now());
-    setSelected(null);
-    location.hash = tracesLink(appId, { ...filters, ...next });
+    location.hash = tracesLink(appId, { ...filters, trace: "", ...next });
+  };
+  /** The lists stay as they are. */
+  const setOpen = (trace: string) => {
+    location.hash = tracesLink(appId, { ...filters, trace });
   };
 
   return (
@@ -326,7 +260,7 @@ export const BackendTraces = ({ appId, base, query }: { appId: string; base: str
                   limit={10}
                   onRowClick={(t) => {
                     opener.current = document.activeElement as HTMLElement | null;
-                    setSelected(t.traceId);
+                    setOpen(t.traceId);
                   }}
                   columns={[
                     {
@@ -353,17 +287,17 @@ export const BackendTraces = ({ appId, base, query }: { appId: string; base: str
               </>
             )}
           </Section>
-          {selected && (
-            <TraceOf
-              base={base}
-              traceId={selected}
-              onClose={() => {
-                setSelected(null);
-                if (opener.current?.isConnected) opener.current.focus();
-              }}
-            />
-          )}
         </>
+      )}
+      {filters.trace && (telemetry.data || telemetry.error) && (
+        <JoinedTrace
+          appId={appId}
+          traceId={filters.trace}
+          onClose={() => {
+            setOpen("");
+            if (opener.current?.isConnected) opener.current.focus();
+          }}
+        />
       )}
       {telemetry.data && <BackendReception telemetry={telemetry.data} onRefresh={telemetry.reload} />}
       {canManage && <BackendCredentials base={base} onChange={telemetry.reload} />}

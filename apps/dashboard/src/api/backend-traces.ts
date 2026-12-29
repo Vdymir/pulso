@@ -98,24 +98,3 @@ export interface BackendOperations extends Period {
   omittedOperations: number;
   operations: BackendOperation[];
 }
-export interface BackendSpan {
-  spanId: string;
-  parentSpanId: string | null;
-  service: string;
-  environment: string;
-  version: string | null;
-  name: string;
-  kind: BackendKind;
-  offsetMs: number;
-  durationMs: number;
-  status: "error" | null;
-  attrs: Record<string, string | number>;
-}
-export interface BackendTrace {
-  traceId: string;
-  startedAt: number;
-  durationMs: number;
-  omittedSpans: number;
-  missingParents: number;
-  spans: BackendSpan[];
-}

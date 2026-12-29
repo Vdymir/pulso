@@ -112,7 +112,7 @@ pulso.markAppReady();
 
 ## Propagate trace context to your backend
 
-Your backend can join the trace when your requests carry a `traceparent` header (OpenTelemetry and most tracing systems read it). Propagation is **off by default** and limited to origins you list:
+Your backend can join the trace when your requests carry a `traceparent` header (OpenTelemetry and most tracing systems read it). If it also sends its traces to Pulso, you see [both sides together](distributed-traces.md). Propagation is **off by default** and limited to origins you list:
 
 ```ts
 createPulso({ /* … */ performance: { tracePropagationTargets: ["https://api.example.invalid"] } });
@@ -136,6 +136,8 @@ A request gets the header only when all of these hold:
 2. Analytics and performance consent are granted and the client is open.
 3. The app has not already set a `traceparent` header on that request.
 
+Before you list an origin, read about [CORS](distributed-traces.md#cors-do-this-before-in-web-apps), because a browser blocks the request if your backend does not allow the header, and about [sampling](distributed-traces.md#sampling-check-this-before-you-publish), because your backend may keep many more traces. The HTTP client may also take the header along in a [redirect](distributed-traces.md#redirects).
+
 Only `traceparent` is added. Pulso never adds `tracestate`, baggage, cookies, keys or user identifiers to your requests. Each span starts a trace unless you pass a parent; a `traceparent` value can also be the parent in JavaScript (`beginSpan("work", undefined, header)`), for example to continue a trace started by a web view.
 
 ## Sampling
@@ -146,12 +148,13 @@ In JavaScript, `performance.sampleRate` applies per trace: a trace is kept or dr
 
 The Performance tab shows [each version against the one before it](#compare-versions), startup percentiles by type, `screen.load` percentiles by screen, the slowest HTTP routes and the 50 most recent or slowest traces. Select a trace to see its spans as a waterfall; children are indented under their parent and failed spans are highlighted.
 
-| Endpoint                                             | Returns                                                   |
-| ---------------------------------------------------- | --------------------------------------------------------- |
-| `GET /api/apps/:id/performance?days=`                | Metrics, HTTP routes, trends, `startup` and `screens`     |
-| `GET /api/apps/:id/performance/releases?days=&name=` | One time measurement by platform, version and update      |
-| `GET /api/apps/:id/traces?days=&sort=`               | Recent traces (`sort=slow` for slowest), optional `name=` |
-| `GET /api/apps/:id/traces/:traceId`                  | Every span of one trace with offsets, or 404              |
+| Endpoint                                             | Returns                                                                 |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/apps/:id/performance?days=`                | Metrics, HTTP routes, trends, `startup` and `screens`                   |
+| `GET /api/apps/:id/performance/releases?days=&name=` | One time measurement by platform, version and update                    |
+| `GET /api/apps/:id/traces?days=&sort=`               | Recent traces (`sort=slow` for slowest), optional `name=`               |
+| `GET /api/apps/:id/traces/:traceId`                  | Every span of one trace with offsets, or 404                            |
+| `GET /api/apps/:id/distributed-traces/:traceId`      | The same trace with the [spans of your backends](distributed-traces.md) |
 
 ## Compare versions
 
@@ -178,4 +181,4 @@ A new version reaches some users first, often the ones with newer phones, so the
 - Screen loads end when you call `end()`; no SDK detects "screen ready" on its own.
 - Native SDKs do not instrument `URLSession`, OkHttp or other clients automatically; use `startRequest`.
 - In native SDKs a parent must be a `PulsoSpan`; only JavaScript accepts a `traceparent` string as a parent.
-- Pulso stores spans from your apps only. Backend spans stay in your tracing system; the shared trace ID is what links them.
+- Pulso shows what your backend did only if it [sends its traces](backend-traces.md) and your requests [carry the header](distributed-traces.md).

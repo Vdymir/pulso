@@ -221,7 +221,10 @@ describe("MCP data tools against the server", () => {
     ]);
     const found = await run("pulso_backend_traces", { ...window, onlyErrors: true });
     expect(found.traces).toMatchObject([{ traceId: OTLP_TRACE, service: "shop", error: true }]);
-    expect((await run("pulso_backend_trace", { traceId: OTLP_TRACE })).spans).toMatchObject([{ status: "error" }]);
+    expect(await run("pulso_backend_trace", { traceId: OTLP_TRACE })).toMatchObject({
+      app: null,
+      unlinked: { reasons: ["no_parent"], spans: [{ status: "error" }] },
+    });
     expect(await run("pulso_backend_telemetry")).toMatchObject({ credentials: 1, week: { accepted: 1 } });
 
     expect([...called].sort()).toEqual(DATA_TOOLS);

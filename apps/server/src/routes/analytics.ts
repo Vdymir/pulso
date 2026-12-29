@@ -21,7 +21,19 @@ import type { Router } from "./router.ts";
 /** Reports over events, sessions, errors and purchases. */
 export const analyticsRoutes = (
   { add, requireApp, scoped, report }: Router,
-  { db, health, metrics, explore, symbols, releaseHealth, performanceReleases, cohorts, ltv, trackingPlan }: Services,
+  {
+    db,
+    backendLinks,
+    health,
+    metrics,
+    explore,
+    symbols,
+    releaseHealth,
+    performanceReleases,
+    cohorts,
+    ltv,
+    trackingPlan,
+  }: Services,
 ) => {
   scoped("sdk-health", (c, a) => json(health.list(a.id)));
   scoped("live", (c, a) =>
@@ -106,7 +118,10 @@ export const analyticsRoutes = (
   scoped("traces/:traceId", (c, a) => {
     const traceId = c.param("traceId") ?? "";
     const result = /^[0-9a-f]{32}$/.test(traceId) ? metrics.trace(a.id, traceId) : null;
-    return result ? json(result) : json({ error: "not found" }, 404);
+    if (!result) return json({ error: "not found" }, 404);
+    // Whether distributed-traces/:traceId has more to say than this one.
+    const joined = result.spans.some((s) => s.propagated) || backendLinks.present(a.id, [traceId]).size > 0;
+    return json(joined ? { ...result, joined } : result);
   });
   report("release-health", (c, a) => json(releaseHealth(a.id, rangeOf(days(c)))));
   report("revenue", (c, a) => json(metrics.revenue(a.id, rangeOf(days(c)), c.query("sandbox") === "1")));

@@ -87,6 +87,8 @@ In **Traces of your backends** you find:
 
 Each service has a link to its traces, and each [incident](service-incidents.md) one to the traces of that time. Both work when the service in Pulso has the same name and environment as in OpenTelemetry. Pulso does not add services for you.
 
+To see each request of your app together with what your backend did, [join both sides](distributed-traces.md).
+
 Agents can read all this with the [MCP tools](mcp-service-tools.md).
 
 ## Send only a part: sampling
@@ -125,9 +127,11 @@ Add the one that you choose to the pipeline, as `processors: [probabilistic_samp
 **In the SDK.** The simplest, without a Collector:
 
 ```sh
-export OTEL_TRACES_SAMPLER=parentbased_traceidratio
+export OTEL_TRACES_SAMPLER=traceidratio
 export OTEL_TRACES_SAMPLER_ARG=0.1
 ```
+
+In a service that only your own backends call, use `parentbased_traceidratio`, so that it keeps the same traces as they do. Do not use it where your apps or other people call: it keeps every request that [asks for it](distributed-traces.md#sampling-check-this-before-you-publish), whatever the number says.
 
 ### What the figures mean then
 
@@ -157,7 +161,7 @@ Names are cleaned too: `GET /users/42?token=x` becomes `GET /users/:id`, and a w
 
 **Who is responsible.** The consent that people give in your app is about your app. It says nothing about what your backend records of their requests, and Pulso cannot know it. You decide whether to send it and on what basis.
 
-**Erasing a person.** Pulso keeps no user in these spans, so it cannot find, export or erase the ones of somebody. They expire in a few days. For the same reason they are not joined with the people or the traces of your apps.
+**Erasing a person.** Pulso keeps no user in these spans. It only knows the ones that continued a request of your app, when you [join both sides](distributed-traces.md#privacy): those are in the export of the person, and erasing them breaks the link. It cannot find the rest. All of them expire in a few days.
 
 ## Limits
 
@@ -194,23 +198,22 @@ If a proxy in front of Pulso limits the size of requests, let it take 8 MiB in `
 
 Look at **Reception of traces** first: it says what was not stored in the last 7 days. If it says nothing at all, the requests do not get to Pulso with a valid credential. In Node.js, `OTEL_LOG_LEVEL=info` shows what the exporter does. The Collector writes the answer of Pulso in its own log.
 
-| What you see                            | Solution                                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 401                                     | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS` |
-| 403                                     | The server has `PULSO_TRACES=off`                                                                   |
-| 404 or a web page                       | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/traces`                         |
-| 413                                     | A smaller batch, or a proxy with a lower limit than Pulso                                           |
-| 415                                     | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                         |
-| 429                                     | Too many spans. Send a sample                                                                       |
-| 503                                     | Too many requests at once: lower `num_consumers`. The sender tries again by itself                  |
-| Spans of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                 |
-| Spans without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                    |
-| Spans from the future, or too old       | The clock of that machine is wrong, or a queue waited for days                                      |
-| Every operation is called `GET`         | The instrumentation of your framework is missing, and it is the one that knows the route            |
-| A span without the one that started it  | It may still arrive. Or the caller is an app, or a service that does not send its traces here       |
+| What you see                            | Solution                                                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401                                     | The credential is wrong, replaced or revoked. Check the `Bearer%20` in `OTEL_EXPORTER_OTLP_HEADERS`                                                                       |
+| 403                                     | The server has `PULSO_TRACES=off`                                                                                                                                         |
+| 404 or a web page                       | `OTEL_EXPORTER_OTLP_ENDPOINT` is the address of Pulso, without `/v1/traces`                                                                                               |
+| 413                                     | A smaller batch, or a proxy with a lower limit than Pulso                                                                                                                 |
+| 415                                     | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and gzip or no compression                                                                                               |
+| 429                                     | Too many spans. Send a sample                                                                                                                                             |
+| 503                                     | Too many requests at once: lower `num_consumers`. The sender tries again by itself                                                                                        |
+| Spans of another environment or service | Make `deployment.environment.name` and `service.name` the same as in the credential                                                                                       |
+| Spans without `service.name`            | Set `OTEL_SERVICE_NAME`, or choose the service in the credential                                                                                                          |
+| Spans from the future, or too old       | The clock of that machine is wrong, or a queue waited for days                                                                                                            |
+| Every operation is called `GET`         | The instrumentation of your framework is missing, and it is the one that knows the route                                                                                  |
+| A span without the one that started it  | It may still arrive. Or the caller is an app without [consent or header](distributed-traces.md#when-one-side-is-missing), or a service that does not send its traces here |
 
 ## What it does not do yet
 
-- It does not join the traces of your apps with the ones of your backends.
-- The [impact of an incident](incident-impact.md) does not use these spans. They are often a sample, and a backend that is down sends none.
+- The [impact of an incident](incident-impact.md) says how many failed requests have these spans, but does not use them to decide its level. They are often a sample, and a backend that is down sends none.
 - It takes no logs or metrics, and sends no alerts about them.

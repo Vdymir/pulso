@@ -31,18 +31,18 @@ One JSON document with what an engineer or an agent needs to investigate an issu
 
 ## Facts
 
-| Field         | Contents                                                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `issue`       | `id`, `fingerprint` (the SHA-1 that groups its events), `type` and `status`                                                                                                                                  |
-| `occurrence`  | `id`, `at`, `type`, `message`, `fatal`, `handled` and `mechanism`. `null` when none is kept, and then only `issue`, `impact` and `history` say something                                                     |
-| `stack`       | `text`, resolved with source maps, R8, dSYM or ELF files when they exist. `status` says how much of it (`symbolicated`, `partial` or `raw`), `reason` why not, and `missing` the images without a debug file |
-| `breadcrumbs` | The last 50, with the milliseconds before the error                                                                                                                                                          |
-| `device`      | Model, system and browser                                                                                                                                                                                    |
-| `release`     | The `ctx` of the occurrence ([deployment-context.md](deployment-context.md)), and `source`, its commit                                                                                                       |
-| `network`     | The last 20 requests of the same person and session that started in the 5 minutes before the error: method, host, path, status and duration                                                                  |
-| `traces`      | The last 3 traces of that session, with up to 40 spans each. A request on its own is only in `network`                                                                                                       |
-| `impact`      | `totalEvents` and `totalFatal` since the issue exists. Everything else is over the occurrences still kept                                                                                                    |
-| `history`     | First and last time and release, events by day and by version and OTA update                                                                                                                                 |
+| Field         | Contents                                                                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issue`       | `id`, `fingerprint` (the SHA-1 that groups its events), `type` and `status`                                                                                                                                                   |
+| `occurrence`  | `id`, `at`, `type`, `message`, `fatal`, `handled` and `mechanism`. `null` when none is kept, and then only `issue`, `impact` and `history` say something                                                                      |
+| `stack`       | `text`, resolved with source maps, R8, dSYM or ELF files when they exist. `status` says how much of it (`symbolicated`, `partial` or `raw`), `reason` why not, and `missing` the images without a debug file                  |
+| `breadcrumbs` | The last 50, with the milliseconds before the error                                                                                                                                                                           |
+| `device`      | Model, system and browser                                                                                                                                                                                                     |
+| `release`     | The `ctx` of the occurrence ([deployment-context.md](deployment-context.md)), and `source`, its commit                                                                                                                        |
+| `network`     | The last 20 requests of the same person and session that started in the 5 minutes before the error: method, host, path, status and duration. Also `propagated`, and what a `backend` did, [when known](distributed-traces.md) |
+| `traces`      | The last 3 traces of that session, with up to 40 spans each. A request on its own is only in `network`                                                                                                                        |
+| `impact`      | `totalEvents` and `totalFatal` since the issue exists. Everything else is over the occurrences still kept                                                                                                                     |
+| `history`     | First and last time and release, events by day and by version and OTA update                                                                                                                                                  |
 
 `network.status` and `traces.status` tell apart a session with nothing recorded (`none_recorded`) from an occurrence without a session (`no_session`), such as a native crash sent on the next launch. Nothing is attached to those by its time alone.
 

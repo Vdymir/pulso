@@ -122,6 +122,8 @@ export interface PerfEvent extends BaseEvent {
   spanId?: string;
   parentSpanId?: string;
   status?: SpanStatus;
+  /** Whether the request got a `traceparent`. */
+  propagated?: boolean;
 }
 export interface ErrorEvent extends BaseEvent {
   kind: "error";

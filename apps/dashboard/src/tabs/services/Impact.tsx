@@ -7,6 +7,7 @@ import { useApi } from "../../hooks.ts";
 import { Level } from "../../level.tsx";
 import { tr } from "../../locale.ts";
 import { Facts, Loading, Section } from "../../section.tsx";
+import { traceLink } from "./backend-text.ts";
 import {
   activityText,
   againstText,
@@ -15,6 +16,7 @@ import {
   levelText,
   limitText,
   measureText,
+  reachText,
   releaseKind,
   requestText,
   resultText,
@@ -82,7 +84,8 @@ const List = ({ title, items }: { title: string; items: string[] }) => {
   );
 };
 
-const Found = ({ app, impact: x }: { app: string; impact: IncidentImpact }) => {
+const Found = ({ appId, impact: x }: { appId: string; impact: IncidentImpact }) => {
+  const app = `#/apps/${encodeURIComponent(appId)}`;
   const { label, level, text } = levelText(x.evidence.level);
   const issueColumns: Column<IncidentImpact["issues"][number]>[] = [
     {
@@ -217,14 +220,22 @@ const Found = ({ app, impact: x }: { app: string; impact: IncidentImpact }) => {
                 },
               ]
             : []),
+          ...(x.reach && x.reach.failed > 0
+            ? [
+                {
+                  label: tr("Failed requests in your backends", "Peticiones fallidas en tus backends"),
+                  value: reachText(x.reach),
+                },
+              ]
+            : []),
           ...(x.traces.length > 0
             ? [
                 {
                   label: tr("Traces with a failed request", "Trazas con una petición fallida"),
                   value: x.traces.map((t) => (
-                    <span key={t.traceId} className="impact-link">
+                    <a key={t.traceId} className="impact-link" href={traceLink(appId, t.traceId)}>
                       <code>{t.traceId.slice(0, 8)}</code> {date(t.at)}
-                    </span>
+                    </a>
                   )),
                 },
               ]
@@ -270,7 +281,7 @@ export const Impact = ({ appId, path }: { appId: string; path: string }) => {
           </button>
         </div>
       )}
-      {data ? <Found app={`#/apps/${encodeURIComponent(appId)}`} impact={data} /> : !error && <Loading />}
+      {data ? <Found appId={appId} impact={data} /> : !error && <Loading />}
     </Section>
   );
 };

@@ -27,6 +27,7 @@ export const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["perf", "span_id", "TEXT"],
   ["perf", "parent_span_id", "TEXT"],
   ["perf", "status", "TEXT"],
+  ["perf", "propagated", "INTEGER"],
   ...CONTEXT_TABLES.flatMap((table) => CONTEXT_COLUMNS.map((column): [string, string, string] => [table, column, "TEXT"])),
   ["alert_rules", "metric", "TEXT"],
   ["alert_rules", "event_name", "TEXT"],

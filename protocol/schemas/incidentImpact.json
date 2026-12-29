@@ -994,6 +994,56 @@
         "omitted"
       ]
     },
+    "reach": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "failed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reached": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "notReceived": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "noContext": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "notChecked": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "failed",
+            "reached",
+            "notReceived",
+            "noContext",
+            "unknown",
+            "notChecked"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "traces": {
       "type": "array",
       "items": {
@@ -1176,6 +1226,7 @@
     "latency",
     "issues",
     "segments",
+    "reach",
     "traces",
     "releases",
     "externalIncidents",

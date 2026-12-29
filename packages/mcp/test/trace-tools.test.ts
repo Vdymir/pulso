@@ -42,26 +42,52 @@ describe("tools for the traces of backends", () => {
     expect(operations[0]).toMatchObject({ received: 2_950, estimated: 11_800, sampling: "sampled" });
   });
 
+  it("give a trace with both sides, and never who the person is", async () => {
+    const { fetch, calls } = fakeFetch(() => Response.json(fixture("distributedTrace")));
+    const { call, client } = await connect({ apiToken: TOKEN, fetch });
+    const { text } = await call("pulso_backend_trace", { appId: "a", traceId: "t" });
+    expect(new URL(calls[0]!.url).pathname).toBe("/api/apps/a/distributed-traces/t");
+    const one = JSON.parse(text);
+    expect(one.requests).toMatchObject([{ sessionId: "session-1", backend: { answer: "backend_failed", outsideMs: 96 } }]);
+    expect(one.spans.map((s: { side: string }) => s.side)).toEqual(["app", "backend"]);
+    expect(one.unlinked).toMatchObject({ reasons: ["no_parent"], omittedSpans: 0 });
+    expect(text).not.toContain("user-1");
+    const tool = (await client.listTools()).tools.find((t) => t.name === "pulso_backend_trace")!;
+    expect(tool.description).toContain("never call it network time");
+  });
+
   it("stay short with the largest answers, and say what they leave out", async () => {
     const long = "x".repeat(200);
     const times = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
-    const [trace, traces, operations, telemetry] = ["backendTrace", "backendTraces", "backendOperations", "backendTelemetry"].map(
-      fixture,
-    );
-    const [span] = trace.spans;
+    const [trace, traces, operations, telemetry] = [
+      "distributedTrace",
+      "backendTraces",
+      "backendOperations",
+      "backendTelemetry",
+    ].map(fixture);
+    const [, span] = trace.spans;
+    const [request] = trace.requests;
     const attrs = Object.fromEntries(times(17, (i) => [`attribute.${i}`, long]));
+    const many = times(1_000, (i) => ({
+      ...span,
+      spanId: String(i).padStart(16, "0"),
+      name: long,
+      durationMs: i,
+      status: i === 3 ? "error" : null,
+      attrs: i > 990 ? attrs : span.attrs,
+    }));
     const answers: Record<string, unknown> = {
-      "/backend-traces/t": {
+      "/distributed-traces/t": {
         ...trace,
-        omittedSpans: 5,
-        spans: times(1_000, (i) => ({
-          ...span,
-          spanId: String(i).padStart(16, "0"),
+        requests: times(1_000, (i) => ({
+          ...request,
           name: long,
-          durationMs: i,
-          status: i === 3 ? "error" : null,
-          attrs: i > 990 ? attrs : span.attrs,
+          host: long,
+          path: long,
+          backend: i === 700 ? request.backend : { ...request.backend, answer: "both", services: times(3, () => "s".repeat(80)) },
         })),
+        spans: many,
+        unlinked: { ...trace.unlinked, spans: many },
       },
       "/backend-traces": {
         ...traces,
@@ -78,7 +104,13 @@ describe("tools for the traces of backends", () => {
       return JSON.parse(text);
     };
     const one = await run("pulso_backend_trace", { traceId: "t" });
-    expect([one.spans.length, one.omittedSpans]).toEqual([50, 955]);
+    // Fewer than usual, because every name is as long as it can be.
+    expect(one.spans.length).toBeGreaterThanOrEqual(5);
+    expect(one.spans.length + one.omittedSpans).toBe(1_000);
+    expect(one.unlinked.spans.length + one.unlinked.omittedSpans).toBe(1_000);
+    expect(one.requests.length + one.omittedRequests).toBe(1_000);
+    // The one with a problem goes first.
+    expect(one.requests[0].backend.answer).toBe("backend_failed");
     expect(one.spans[0]).toMatchObject({ durationMs: 3, status: "error" });
     expect(one.spans.at(-1).durationMs).toBe(999);
     expect(await run("pulso_backend_traces", { limit: 25 })).toMatchObject({ more: true });

@@ -113,7 +113,8 @@ export function registerQualityTools(server: McpServer, { get }: Api): void {
       title: "Trace details",
       description:
         "The spans of one trace with offset, duration, status and attributes, to see where the time goes. A trace of more than " +
-        `${MAX_SPANS} spans comes with the longest ones and omittedSpans.`,
+        `${MAX_SPANS} spans comes with the longest ones and omittedSpans. With \`joined\`, pulso_backend_trace also has what the ` +
+        "backends did.",
       inputSchema: {
         appId,
         traceId: z

@@ -6,6 +6,7 @@ import { ago, counted, int, ms, platformName } from "../format.ts";
 import { useApi } from "../hooks.ts";
 import { tr } from "../locale.ts";
 import { Loading, Section } from "../section.tsx";
+import { JoinedTrace } from "./JoinedTrace.tsx";
 import { Waterfall } from "./waterfall.tsx";
 
 /** Readable names for the spans the SDKs record on their own. */
@@ -17,7 +18,7 @@ export const spanLabel = (name: string) =>
   })[name] ?? name;
 
 /** Short description of a span from its safe attributes: screen, route or startup type. */
-const spanDetail = (s: TraceSpan) => {
+export const spanDetail = (s: Pick<TraceSpan, "name" | "attrs">) => {
   const a = s.attrs;
   if (s.name === "http.request")
     return `${String(a.method ?? "")} ${String(a.host ?? "")}${String(a.path ?? "")} → ${a.status || "—"}`;
@@ -26,7 +27,7 @@ const spanDetail = (s: TraceSpan) => {
   return "";
 };
 
-const failed = (s: TraceSpan) =>
+export const failed = (s: Pick<TraceSpan, "name" | "attrs" | "status">) =>
   s.status === "error" || (s.name === "http.request" && (Number(s.attrs.status) === 0 || Number(s.attrs.status) >= 500));
 
 const Failed = ({ error, retry }: { error: string; retry: () => void }) => (
@@ -45,6 +46,7 @@ const TraceOf = ({ appId, traceId, onClose }: { appId: string; traceId: string; 
   useEffect(() => {
     document.querySelector<HTMLElement>("#trace-detail h2")?.focus();
   }, [traceId]);
+  if (data?.joined) return <JoinedTrace appId={appId} traceId={traceId} onClose={onClose} />;
   return (
     <Section
       id="trace-detail"

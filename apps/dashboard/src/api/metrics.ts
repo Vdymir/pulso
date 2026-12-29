@@ -238,6 +238,8 @@ export interface TraceSpan {
 
 export interface TraceDetail {
   traceId: string;
+  /** Some backend may have continued it, so distributed-traces/:traceId says more. */
+  joined?: boolean;
   startedAt: number;
   durationMs: number;
   spans: TraceSpan[];

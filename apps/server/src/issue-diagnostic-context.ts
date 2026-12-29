@@ -1,5 +1,6 @@
 // What the same person did in the same session shortly before an error: requests and traces. Being close in time does
 // not make them its cause, so whatever is concluded from them goes in the inferences.
+import type { BackendLinks } from "./backend-links.ts";
 import { type DB, parse } from "./db.ts";
 import type { Cleaner } from "./issue-diagnostic-privacy.ts";
 import type { DiagnosticFacts, DiagnosticHttp } from "./issue-diagnostic-schemas.ts";
@@ -35,7 +36,7 @@ const httpOf = (attrs: unknown, clean: Cleaner): DiagnosticHttp => {
   };
 };
 
-export const createDiagnosticContext = (db: DB) => {
+export const createDiagnosticContext = (db: DB, links: BackendLinks) => {
   const { all } = reader(db);
   // Two people can share a session, and only the records of the one who had the error belong here. Unary + keeps SQLite
   // on the index of the session.
@@ -53,18 +54,29 @@ export const createDiagnosticContext = (db: DB) => {
     const scope = [appId, sessionId, userKey, Math.max(at - BEFORE_MS, keptSince), at + AFTER_MS] as string[];
 
     const latest = all(
-      `SELECT ts, value, attrs, trace_id FROM perf WHERE ${IN_SESSION} AND name = 'http.request' AND ts - value <= ?
+      `SELECT ts, value, attrs, trace_id, span_id, propagated FROM perf WHERE ${IN_SESSION} AND name = 'http.request' AND ts - value <= ?
        ORDER BY ts - value DESC, rowid DESC LIMIT ${MAX_REQUESTS + 1}`,
       ...scope,
       at,
     );
-    const requests = latest
-      .slice(0, MAX_REQUESTS)
+    const shown = latest.slice(0, MAX_REQUESTS);
+    const reached = links.reached(
+      appId,
+      shown.map((r) => ({ traceId: String(r.trace_id), spanId: String(r.span_id) })),
+    );
+    const hasBackend = links.exists(appId);
+    const backendOf = (r: (typeof shown)[number]) => {
+      const found = reached.get(`${String(r.trace_id)}:${String(r.span_id)}`);
+      return found ? { ...found, operation: clean.text(found.operation, 120) } : null;
+    };
+    const requests = shown
       .map((r) => ({
         ...httpOf(r.attrs, clean),
         startedBeforeMs: round(at - (Number(r.ts) - Number(r.value))),
         durationMs: round(Number(r.value)),
         traceId: (r.trace_id as string | null) ?? null,
+        ...(r.propagated === null ? {} : { propagated: r.propagated === 1 }),
+        ...(hasBackend ? { backend: backendOf(r) } : {}),
       }))
       .toReversed();
 

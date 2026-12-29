@@ -4,12 +4,14 @@ import { createAudit } from "./audit.ts";
 import { createCohorts } from "./cohorts.ts";
 import type { Config } from "./config.ts";
 import { createBackendCredentials } from "./backend-credentials.ts";
+import { createBackendLinks } from "./backend-links.ts";
 import { createBackendLimits, DEFAULT_BACKEND } from "./backend-limits.ts";
 import { createBackendTraceReport } from "./backend-trace-report.ts";
 import { createBackendTraces } from "./backend-traces.ts";
 import { createBackground } from "./background.ts";
 import { type DB, parse, tx } from "./db.ts";
 import { createDigests } from "./digests.ts";
+import { createDistributedTraces } from "./distributed-trace.ts";
 import { createExperiments } from "./experiments.ts";
 import { createExplore } from "./explore.ts";
 import type { FlagDef } from "./flags.ts";
@@ -92,7 +94,9 @@ export const createServices = (db: DB, config: Config) => {
     ...(config.symbolCacheDir ? { cacheDir: config.symbolCacheDir } : {}),
     now,
   });
-  const issueDiagnostics = createIssueDiagnostics(db, { privacy, symbols, now });
+  const backendConfig = config.backend ?? DEFAULT_BACKEND;
+  const backendLinks = createBackendLinks(db);
+  const issueDiagnostics = createIssueDiagnostics(db, { privacy, symbols, links: backendLinks, now });
   const issueOccurrences = createIssueOccurrences(db, { privacy, now });
   const issueFixes = createIssueFixes(db, now);
   const releaseHealth = createReleaseHealth(db);
@@ -158,7 +162,12 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const serviceTelemetry = createServiceTelemetry(db, now);
-  const incidentImpact = createIncidentImpact(db, { telemetry: serviceTelemetry, now });
+  const incidentImpact = createIncidentImpact(db, {
+    telemetry: serviceTelemetry,
+    links: backendLinks,
+    backendDays: backendConfig.days,
+    now,
+  });
   const serviceAlerts = createServiceAlerts(db, {
     alerts,
     incidents: serviceIncidents,
@@ -169,7 +178,6 @@ export const createServices = (db: DB, config: Config) => {
   });
   const probes = createProbes(db, now);
   const probeAlerts = createProbeAlerts(db, { probes, alerts, audit, publicUrl: config.publicUrl, now });
-  const backendConfig = config.backend ?? DEFAULT_BACKEND;
   const backendCredentials = createBackendCredentials(db, now);
   const backendLimits = createBackendLimits(backendConfig, now);
   const backendTraces = createBackendTraces(db, {
@@ -180,6 +188,7 @@ export const createServices = (db: DB, config: Config) => {
     now,
   });
   const backendTraceReport = createBackendTraceReport(db, { days: backendConfig.days, now });
+  const distributedTraces = createDistributedTraces(db, { links: backendLinks, days: backendConfig.days, now });
   const background = createBackground(config.elapsed);
   const monitorRunner = createMonitorRunner(db, {
     monitors,
@@ -261,6 +270,8 @@ export const createServices = (db: DB, config: Config) => {
     backendLimits,
     backendTraces,
     backendTraceReport,
+    backendLinks,
+    distributedTraces,
     background,
     appByKey,
     appById,

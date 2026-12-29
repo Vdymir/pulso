@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
+import { exportBackendSpans } from "../backend-export.ts";
 import { eraseUser } from "../erase.ts";
 import type { Services } from "../services.ts";
 import { sessionTimelines } from "../session-timeline.ts";
@@ -7,7 +8,7 @@ import { json, noContent } from "./http.ts";
 import type { Router } from "./router.ts";
 
 /** One user: timeline, sessions, export and erasure. */
-export const userRoutes = ({ add, get, requireApp, report }: Router, { db, privacy, metrics }: Services) => {
+export const userRoutes = ({ add, get, requireApp, report }: Router, { db, privacy, metrics, backendLinks }: Services) => {
   add(
     "DELETE",
     "/api/apps/:appId/users/:userKey",
@@ -24,7 +25,7 @@ export const userRoutes = ({ add, get, requireApp, report }: Router, { db, priva
     { guard: "manage", audit: "user.erase" },
   );
   report("users/:userKey", (c, a) => json(metrics.userTimeline(a.id, c.param("userKey") ?? "")));
-  const sessions = sessionTimelines(db);
+  const sessions = sessionTimelines(db, backendLinks);
   // Session drill-down, scoped to the user's own rows. Pages forward with ?afterTs=&afterKey= from `next`.
   report("users/:userKey/sessions", (c, a) =>
     json(sessions.list(a.id, c.param("userKey") ?? "", c.query("limit") ? Number(c.query("limit")) : undefined)),
@@ -48,7 +49,8 @@ export const userRoutes = ({ add, get, requireApp, report }: Router, { db, priva
       if (!a) return json({ error: "not found" }, 404);
       const user = c.param("userKey");
       const name = `pulso-${a.id}-${user.replace(/[^\w.-]+/g, "_").slice(0, 80)}.json`;
-      return json(privacy.exportUser(a.id, user)).pipe(
+      const backendSpans = exportBackendSpans(db, backendLinks, a.id, user);
+      return json({ ...privacy.exportUser(a.id, user), ...(backendSpans && { backendSpans }) }).pipe(
         HttpServerResponse.setHeaders({ "cache-control": "no-store", "content-disposition": `attachment; filename="${name}"` }),
       );
     },

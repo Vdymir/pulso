@@ -98,11 +98,18 @@ export interface HttpInfo {
   durationMs: number;
 }
 
-/** Lets the caller trace each request: headers to add before it is sent and a callback when it settles. */
+/**
+ * Lets the caller trace each request: headers to add before it is sent and a callback when it settles. `carries` says that
+ * the app already put a `traceparent` in it.
+ */
 export type RequestTracer = (
   method: string,
   url: string,
+  carries: boolean,
 ) => { headers: Readonly<Record<string, string>>; end: (status: number) => void } | undefined;
+
+const headersOf = (input: Parameters<FetchLike>[0], init: Parameters<FetchLike>[1]) =>
+  init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined);
 
 /** Copies the request headers and adds the tracer's, without replacing a header the app already set. */
 const withHeaders = (
@@ -112,7 +119,7 @@ const withHeaders = (
 ) => {
   const H = (globalThis as { Headers?: typeof Headers }).Headers;
   if (!H || Object.keys(extra).length === 0) return init;
-  const headers = new H(init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined));
+  const headers = new H(headersOf(input, init));
   for (const [k, v] of Object.entries(extra)) if (!headers.has(k)) headers.set(k, v);
   return { ...init, headers };
 };
@@ -132,7 +139,8 @@ export const instrumentFetch = (skipPrefix: string, onRequest: (info: HttpInfo) 
     const start = monotonic();
     let traced: ReturnType<RequestTracer>;
     try {
-      traced = trace?.(method, url);
+      const H = (globalThis as { Headers?: typeof Headers }).Headers;
+      traced = trace?.(method, url, H !== undefined && new H(headersOf(input, init)).has("traceparent"));
       if (traced) init = withHeaders(input, init, traced.headers);
     } catch {
       traced = undefined;

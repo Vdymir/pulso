@@ -33,6 +33,20 @@
       "spanId": "00f067aa0ba902b7",
       "status": "ok"
     },
+    {
+      "kind": "perf",
+      "name": "http.request",
+      "value": 60,
+      "unit": "ms",
+      "id": "ev9",
+      "ts": 1700000000006,
+      "attrs": { "method": "GET", "host": "api.example.invalid", "path": "/items/:id", "status": 200 },
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "53995c3f42cd8ad8",
+      "parentSpanId": "00f067aa0ba902b7",
+      "status": "ok",
+      "propagated": true
+    },
     { "kind": "error", "type": "Error", "message": "Test", "fatal": false, "id": "ev8", "ts": 1700000000007 }
   ]
 }

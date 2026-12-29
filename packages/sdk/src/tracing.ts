@@ -38,7 +38,13 @@ export const createTracing = (core: ClientCore) => {
   };
 
   /** Spans are sampled once per trace (sampleRate), so a trace is either complete or absent. */
-  const makeSpan = (name: string, attrs: Attrs | undefined, parent: SpanParent | undefined, record = true): Span => {
+  const makeSpan = (
+    name: string,
+    attrs: Attrs | undefined,
+    parent: SpanParent | undefined,
+    record = true,
+    propagated?: boolean,
+  ): Span => {
     const from = parentContext(parent);
     const context: TraceContext = {
       traceId: from?.traceId ?? hexId(16),
@@ -69,6 +75,7 @@ export const createTracing = (core: ClientCore) => {
             spanId: context.spanId,
             ...(from ? { parentSpanId: from.spanId } : {}),
             status,
+            ...(propagated === undefined ? {} : { propagated }),
           });
         }
         return duration;
@@ -78,12 +85,19 @@ export const createTracing = (core: ClientCore) => {
   };
   const startSpan = (name: string, attrs?: Attrs, parent?: SpanParent): Span => makeSpan(name, attrs, parent);
 
-  const startRequest = (method: string, url: string, parent?: SpanParent): RequestSpan => {
+  /** `carries`: the app already put its own `traceparent` in the request, which stays. */
+  const traceRequest = (method: string, url: string, parent?: SpanParent, carries = false): RequestSpan => {
     const verb = clip(String(method || "GET").toUpperCase(), 16);
-    const span = makeSpan("http.request", { method: verb, ...normalizeUrl(url) }, parent);
     // Only the traceparent header, only to origins the app listed, only with performance consent.
-    const headers: Record<string, string> =
-      performanceOn() && allowsPropagation(propagation, url) ? { traceparent: span.traceparent } : {};
+    const allowed = !carries && performanceOn() && allowsPropagation(propagation, url);
+    const span = makeSpan(
+      "http.request",
+      { method: verb, ...normalizeUrl(url) },
+      parent,
+      true,
+      propagation?.length ? allowed : undefined,
+    );
+    const headers: Record<string, string> = allowed ? { traceparent: span.traceparent } : {};
     return {
       traceId: span.traceId,
       spanId: span.spanId,
@@ -96,6 +110,8 @@ export const createTracing = (core: ClientCore) => {
       },
     };
   };
+
+  const startRequest = (method: string, url: string, parent?: SpanParent) => traceRequest(method, url, parent);
 
   /** Web Vitals and `fetch` timing, loaded only when the app uses them. */
   const instrument = () => {
@@ -115,7 +131,7 @@ export const createTracing = (core: ClientCore) => {
                   if (!state.analytics || !state.performanceAllowed) return;
                   breadcrumbs.add("http", `${info.method} ${info.host}${info.path} → ${info.status || "network error"}`);
                 },
-                (method, url) => (performanceOn() ? startRequest(method, url) : undefined),
+                (method, url, carries) => (performanceOn() ? traceRequest(method, url, undefined, carries) : undefined),
               ),
             );
           }

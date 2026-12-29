@@ -32,6 +32,8 @@ export const IMPACT_LIMITS = {
   platforms: 4,
   versions: 6,
   related: 5,
+  /** Failed requests that are looked for in the spans of the backends. */
+  reach: 2_000,
 } as const;
 
 const time = z.int().min(0);
@@ -196,7 +198,24 @@ export const incidentImpactSchema = z.object({
     /** Left out because they have few people, or there are too many. */
     omitted: count,
   }),
-  /** Traces of the apps with a failed request to the service. They do not show what the service did. */
+  /**
+   * The failed requests to the service during the outage, by what the backends sent about them. It adds up to `failed`
+   * and changes no level. Null when no backend sends spans to the app, or they may have expired.
+   */
+  reach: z
+    .object({
+      failed: count,
+      /** A span of some backend came under the request. */
+      reached: count,
+      /** The request carried a `traceparent` and nothing came, which does not say that it did not arrive. */
+      notReceived: count,
+      noContext: count,
+      /** Nothing came, and the SDK does not say whether it carried one. */
+      unknown: count,
+      notChecked: count,
+    })
+    .nullable(),
+  /** Traces of the apps with a failed request to the service. */
   traces: z.array(z.object({ traceId: z.string(), at: time })),
   releases: z.array(
     z.object({

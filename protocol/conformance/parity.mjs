@@ -17,6 +17,7 @@ async function reference() {
     refreshIntervalMs: 0,
     debug: true,
     launch: { processAgeMs: 1500 },
+    performance: { tracePropagationTargets: ["https://api.example.invalid"] },
     deployment: { releaseId: " checkout-2.1.0 ", deploymentId: "deploy-7", environment: "preview" },
     fetch: async (url, init) => {
       if (new URL(url).pathname === "/v1/flags") return Response.json({ flags: { test: "A" }, etag: "v1" });
@@ -117,6 +118,8 @@ function check(raw) {
   assert.notEqual(request.spanId, load.spanId);
   assert.deepEqual(request.attrs, { method: "GET", host: "api.example.invalid", path: "/items/:id", status: 200 });
   assert.equal(request.status, "ok");
+  // Which requests get the header is in fixtures/trace-propagation.json. Here, that the span says so.
+  assert.equal(request.propagated, true, sdk.name + " propagated");
   assert.equal(one("track", "experiment_exposure").props.variant, "A");
   assert.equal(one("alias").externalId, "rc");
   assert.deepEqual(one("track", "subscription_status").props.entitlements, ["pro"]);

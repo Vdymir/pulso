@@ -162,6 +162,28 @@ const LIMITS: Record<string, string> = {
   ),
   in_maintenance: tr("It began during maintenance.", "Empezó durante un mantenimiento."),
 };
+/** What the backends sent about the failed requests. Nothing received does not say that a request did not arrive. */
+export const reachText = (r: NonNullable<IncidentImpact["reach"]>) =>
+  [
+    tr(
+      `Of ${int(r.failed)}, ${int(r.reached)} reached a backend`,
+      `De ${int(r.failed)}, ${int(r.reached)} llegaron a un backend`,
+    ),
+    r.notReceived > 0 &&
+      tr(
+        `${int(r.notReceived)} carried the trace and no span was received, which does not prove that they did not arrive`,
+        `${int(r.notReceived)} llevaban la traza y no se ha recibido ningún span, lo que no prueba que no llegaran`,
+      ),
+    r.noContext + r.unknown > 0 &&
+      tr(
+        `${int(r.noContext + r.unknown)} did not carry it, or the SDK does not say`,
+        `${int(r.noContext + r.unknown)} no la llevaban, o el SDK no lo dice`,
+      ),
+    r.notChecked > 0 && tr(`${int(r.notChecked)} were not looked at`, `${int(r.notChecked)} no se han mirado`),
+  ]
+    .filter(Boolean)
+    .join("; ");
+
 export const limitText = (code: string) => word(LIMITS, code);
 
 const DAYS: Record<string, string> = {

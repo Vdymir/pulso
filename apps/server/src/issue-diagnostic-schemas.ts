@@ -28,6 +28,16 @@ const httpSchema = z.object({
   status: z.number().int().min(0).max(999).nullable(),
 });
 
+/** The spans of backends right under a request. That none came does not say that the backend did nothing. */
+const backendReachSchema = z.object({
+  services: z.array(text(200)).max(20),
+  /** The name of the longest one, and how long it took by the clock of the backend. */
+  operation: text(120),
+  durationMs: z.number().min(0),
+  spans: count,
+  error: z.boolean(),
+});
+
 export const scalar = z.union([text(200), z.number(), z.boolean()]);
 
 export const occurrenceSchema = z.object({
@@ -125,7 +135,17 @@ const factsSchema = z.object({
   network: z.object({
     status: availability,
     requests: z
-      .array(httpSchema.extend({ startedBeforeMs: z.number(), durationMs: z.number(), traceId: text(32).nullable() }))
+      .array(
+        httpSchema.extend({
+          startedBeforeMs: z.number(),
+          durationMs: z.number(),
+          traceId: text(32).nullable(),
+          /** Whether the SDK gave the request a `traceparent`. Missing when it does not say. */
+          propagated: z.boolean().optional(),
+          /** What backends sent about it. Missing when none sends its spans to the app, and null when nothing came. */
+          backend: backendReachSchema.nullable().optional(),
+        }),
+      )
       .max(20),
   }),
   traces: z.object({

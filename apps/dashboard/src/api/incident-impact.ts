@@ -72,6 +72,15 @@ export interface IncidentImpact {
   latency: { outage: Percentiles; usual: Percentiles } | null;
   issues: { id: string; type: string; message: string; isNew: boolean; people: number; share: number; usualShare: number }[];
   segments: { measure: string; rows: ImpactSegment[]; omitted: number };
+  /** The failed requests to the service, by what the backends sent about them. */
+  reach: {
+    failed: number;
+    reached: number;
+    notReceived: number;
+    noContext: number;
+    unknown: number;
+    notChecked: number;
+  } | null;
   traces: { traceId: string; at: number }[];
   releases: { kind: string; name: string; platform: string | null; at: number | null }[];
   externalIncidents: { id: string; title: string }[];

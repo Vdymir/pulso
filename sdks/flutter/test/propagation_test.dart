@@ -21,6 +21,10 @@ void main() {
         client: MockClient((_) async => http.Response('', 503)));
   }
 
+  List<dynamic> requests(Pulso sdk) => (sdk.inspect()['events'] as List)
+      .where((e) => e['name'] == 'http.request')
+      .toList();
+
   test('follows the shared cases', () async {
     for (final item in cases['requests'] as List) {
       final sdk = await client();
@@ -52,5 +56,32 @@ void main() {
           reason: item['id'] as String);
       sdk.close();
     }
+  });
+  test('says in the span whether the request got the header', () async {
+    final sdk = await client();
+    sdk.startRequest('GET', Uri.parse(api)).end(200);
+    sdk.setTracePropagationTargets([api]);
+    sdk.startRequest('GET', Uri.parse(api)).end(200);
+    sdk.startRequest('GET', Uri.parse('https://other.invalid')).end(200);
+    expect(requests(sdk).map((e) => e['propagated']), [null, true, false]);
+    sdk.close();
+  });
+  test('leaves the header of the app in a request', () async {
+    final sdk = await client();
+    sdk.setTracePropagationTargets([api]);
+    final sent = <String?>[];
+    final wrapped = PulsoHttpClient(sdk, MockClient((request) async {
+      sent.add(request.headers['traceparent']);
+      return http.Response('', 200);
+    }));
+    await wrapped.get(Uri.parse(api), headers: {'Traceparent': 'of-the-app'});
+    await wrapped.get(Uri.parse(api));
+    final spans = requests(sdk);
+    expect(sent, [
+      'of-the-app',
+      '00-${spans[1]['traceId']}-${spans[1]['spanId']}-01'
+    ]);
+    expect(spans.map((e) => e['propagated']), [false, true]);
+    sdk.close();
   });
 }

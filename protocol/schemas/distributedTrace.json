@@ -1,0 +1,618 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "traceId": {
+      "type": "string"
+    },
+    "app": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "startedAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "spans": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "omittedSpans": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "repeatedSpans": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "startedAt",
+            "spans",
+            "omittedSpans",
+            "repeatedSpans"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "backend": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "spans": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "omittedSpans": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "services": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "spans",
+            "omittedSpans",
+            "services"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "durationMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "spanId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "httpStatus": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "propagated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "userKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "userKey"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backend": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "received"
+                  },
+                  "services": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "spans": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "errors": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "durationMs": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "outsideMs": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "backend_failed",
+                      "lost_after_backend",
+                      "failed_between",
+                      "mostly_backend",
+                      "mostly_outside",
+                      "both",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "services",
+                  "entries",
+                  "spans",
+                  "errors",
+                  "durationMs",
+                  "outsideMs",
+                  "answer"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "not_received"
+                  },
+                  "reasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "no_context",
+                        "context_unknown",
+                        "no_backend_telemetry",
+                        "expired",
+                        "still_arriving",
+                        "network",
+                        "sampled_out",
+                        "not_instrumented",
+                        "not_stored",
+                        "omitted"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "reasons"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "spanId",
+          "name",
+          "method",
+          "host",
+          "path",
+          "httpStatus",
+          "durationMs",
+          "propagated",
+          "session",
+          "backend"
+        ]
+      }
+    },
+    "spans": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "side": {
+                "type": "string",
+                "const": "app"
+              },
+              "spanId": {
+                "type": "string"
+              },
+              "parentSpanId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "offsetMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "error"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "attrs": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "platform": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "appVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "side",
+              "spanId",
+              "parentSpanId",
+              "name",
+              "offsetMs",
+              "durationMs",
+              "status",
+              "attrs",
+              "platform",
+              "appVersion",
+              "sessionId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "side": {
+                "type": "string",
+                "const": "backend"
+              },
+              "spanId": {
+                "type": "string"
+              },
+              "parentSpanId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "offsetMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "durationMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "error"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "attrs": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "service": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "server",
+                  "client",
+                  "producer",
+                  "consumer"
+                ]
+              },
+              "placed": {
+                "type": "string",
+                "enum": [
+                  "clock",
+                  "centered",
+                  "start"
+                ]
+              }
+            },
+            "required": [
+              "side",
+              "spanId",
+              "parentSpanId",
+              "name",
+              "offsetMs",
+              "durationMs",
+              "status",
+              "attrs",
+              "service",
+              "environment",
+              "version",
+              "kind",
+              "placed"
+            ]
+          }
+        ]
+      }
+    },
+    "unlinked": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "startedAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "durationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "no_parent",
+                  "parent_missing",
+                  "not_recorded",
+                  "still_arriving",
+                  "deleted",
+                  "other_caller",
+                  "omitted"
+                ]
+              }
+            },
+            "spans": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "const": "backend"
+                  },
+                  "spanId": {
+                    "type": "string"
+                  },
+                  "parentSpanId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "offsetMs": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "durationMs": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "error"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "attrs": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "internal",
+                      "server",
+                      "client",
+                      "producer",
+                      "consumer"
+                    ]
+                  },
+                  "placed": {
+                    "type": "string",
+                    "enum": [
+                      "clock",
+                      "centered",
+                      "start"
+                    ]
+                  }
+                },
+                "required": [
+                  "side",
+                  "spanId",
+                  "parentSpanId",
+                  "name",
+                  "offsetMs",
+                  "durationMs",
+                  "status",
+                  "attrs",
+                  "service",
+                  "environment",
+                  "version",
+                  "kind",
+                  "placed"
+                ]
+              }
+            }
+          },
+          "required": [
+            "startedAt",
+            "durationMs",
+            "reasons",
+            "spans"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "traceId",
+    "app",
+    "backend",
+    "durationMs",
+    "requests",
+    "spans",
+    "unlinked"
+  ]
+}

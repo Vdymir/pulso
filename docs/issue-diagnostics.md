@@ -61,7 +61,7 @@ A failed request right before the error is a clue, not the cause. The agent only
 | `reproduction` | Whether somebody made the error happen again. For now it always says no: the result of [`pulso reproduce`](issue-reproduction.md) can be linked to the issue as a [fix attempt](issue-fixes.md), not here |
 | `handling`     | What was left out or cut, and when to delete the file                                                                                                                                                     |
 
-Requests and traces come from the same person and session, in the 5 minutes before the error. Being there does not make them its cause.
+Requests and traces come from the same person and session, in the 5 minutes before the error. Being there does not make them its cause. If your backend [continues the trace](distributed-traces.md), each request also says which service answered, how long it took and whether it failed there.
 
 To get more out of it:
 

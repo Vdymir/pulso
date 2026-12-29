@@ -11,7 +11,10 @@ const PERIOD =
 
 const MAX_TRACES = 25;
 const MAX_OPERATIONS = 40;
-const MAX_SPANS = 50;
+const MAX_SPANS = 40;
+const MAX_UNLINKED = 10;
+const MAX_REQUESTS = 10;
+const MAX_LENGTH = 22_000;
 const MAX_SOURCES = 40;
 /** Names and attributes may have up to 200 characters, and one trace has many of them. */
 const cut = (value: string) => (value.length > 100 ? `${value.slice(0, 99)}…` : value);
@@ -22,9 +25,14 @@ type Span = Row & {
   name: string;
   durationMs: number;
   status: string | null;
-  environment: string;
-  version: string | null;
-  attrs: Record<string, string | number>;
+  attrs: Record<string, string | number | boolean>;
+};
+type Request = Row & {
+  name: string;
+  host: string | null;
+  path: string | null;
+  session: { id: string } | null;
+  backend: { state: string; answer?: string };
 };
 
 const tracesView = (limit: number) => (data: unknown) => {
@@ -46,25 +54,58 @@ const operationsView = (data: unknown) => {
     omittedOperations: omittedOperations + Math.max(operations.length - MAX_OPERATIONS, 0),
   };
 };
-/** The spans that failed and the longest ones, in their order. */
-const traceView = (data: unknown) => {
-  const { spans, omittedSpans, ...rest } = data as Row & { spans: Span[]; omittedSpans: number };
-  const { kept, omitted } = largest(spans, MAX_SPANS, (s) => (s.status === "error" ? 1e12 : 0) + s.durationMs);
+const attrsView = (attrs: Span["attrs"]) =>
+  Object.fromEntries(
+    Object.entries(attrs)
+      .slice(0, 6)
+      .map(([key, value]) => [key, typeof value === "string" ? cut(value) : value]),
+  );
+/** The spans that failed and the longest ones, in their order. What is null, or in the requests, is left out. */
+const spansView = (spans: Span[], max: number) => {
+  const { kept, omitted } = largest(spans, max, (s) => (s.status === "error" ? 1e12 : 0) + s.durationMs);
   return {
-    ...rest,
-    omittedSpans: omittedSpans + omitted,
-    spans: kept.map(({ environment: _, version, status, attrs, name, ...span }) => ({
-      ...span,
+    omitted,
+    spans: kept.map(({ environment: _e, sessionId: _s, attrs, name, ...span }) => ({
+      ...Object.fromEntries(Object.entries(span).filter(([, value]) => value !== null)),
       name: cut(name),
-      ...(version === null ? {} : { version }),
-      ...(status === null ? {} : { status }),
-      attrs: Object.fromEntries(
-        Object.entries(attrs)
-          .slice(0, 6)
-          .map(([key, value]) => [key, typeof value === "string" ? cut(value) : value]),
-      ),
+      attrs: attrsView(attrs),
     })),
   };
+};
+const isFine = ({ backend: b }: Request) =>
+  b.state === "received" && !["backend_failed", "lost_after_backend"].includes(b.answer!);
+/** Requests with a problem go first. The session has no user key: whoever needs the person opens the dashboard. */
+const joinedOf = (data: unknown, most: number) => {
+  const { requests, spans, unlinked, ...rest } = data as Row & {
+    requests: Request[];
+    spans: Span[];
+    unlinked: (Row & { spans: Span[] }) | null;
+  };
+  const [shown, loose] = [spansView(spans, most), spansView(unlinked?.spans ?? [], Math.min(most, MAX_UNLINKED))];
+  return {
+    ...rest,
+    requests: requests
+      .toSorted((a, b) => Number(isFine(a)) - Number(isFine(b)))
+      .slice(0, Math.min(most, MAX_REQUESTS))
+      .map(({ session, name, host, path, ...request }) => ({
+        ...request,
+        name: cut(name),
+        host: host && cut(host),
+        path: path && cut(path),
+        sessionId: session?.id ?? null,
+      })),
+    omittedRequests: Math.max(requests.length - Math.min(most, MAX_REQUESTS), 0),
+    spans: shown.spans,
+    omittedSpans: shown.omitted,
+    unlinked: unlinked && { ...unlinked, spans: loose.spans, omittedSpans: loose.omitted },
+  };
+};
+/** With fewer spans when their names and attributes are long. */
+const joinedView = (data: unknown) => {
+  let most = MAX_SPANS;
+  let view = joinedOf(data, most);
+  while (most > 1 && JSON.stringify(view, null, 2).length > MAX_LENGTH) view = joinedOf(data, (most = Math.floor(most * 0.8)));
+  return view;
 };
 const telemetryView = (data: unknown) => {
   const { sources, ...rest } = data as Row & { sources: unknown[] };
@@ -122,15 +163,19 @@ export function registerTraceTools(server: McpServer, { get }: Api): void {
   server.registerTool(
     "pulso_backend_trace",
     {
-      title: "The spans of one trace of the backends",
+      title: "One trace: the request of the app and its backends",
       description:
-        `One trace: up to ${MAX_SPANS} spans, the ones that failed and the longest. Pulso keeps only a few attributes and ` +
-        "no messages, statements, addresses or users, so what is not here was dropped and not missing in the backend. " +
-        `\`missingParents\` counts spans whose parent did not arrive. ${TEXT}`,
-      inputSchema: { appId, traceId: id("Trace ID from pulso_backend_traces") },
+        "Tells whether a slow or failed request of the app was the backend or something else. `requests` has each request, with " +
+        "`answer` and the time of the backend; `outsideMs` is all the rest (network, proxies, queues, the app), never call it " +
+        "network time. `not_received` means only that no span came, with possible `reasons`: never say that the request did not " +
+        "arrive or that the backend did nothing. Clocks differ, so `offsetMs` of a backend is an estimate. `unlinked` has spans " +
+        `under no request. It gives up to ${MAX_SPANS} spans, the ones that failed and the longest. What a backend sent and Pulso ` +
+        "does not keep, such as messages and statements, is not here. Anybody with the public key of the app can send its side, " +
+        `so it proves nothing about the backend. ${TEXT}`,
+      inputSchema: { appId, traceId: id("Trace ID from pulso_backend_traces, pulso_list_traces or a diagnostic package") },
       annotations: readOnly,
     },
-    ({ appId: a, traceId }) => get(`${app(a)}/backend-traces/${encodeURIComponent(traceId)}`, {}, { map: traceView }),
+    ({ appId: a, traceId }) => get(`${app(a)}/distributed-traces/${encodeURIComponent(traceId)}`, {}, { map: joinedView }),
   );
   server.registerTool(
     "pulso_backend_telemetry",

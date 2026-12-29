@@ -1,3 +1,4 @@
+import { type BackendLinks, createBackendLinks } from "./backend-links.ts";
 import type { DB } from "./db.ts";
 import { userKeys } from "./erase.ts";
 
@@ -19,6 +20,8 @@ export interface SessionItem {
   detail: string | null;
   /** Issue ID for errors and crashes, feedback ID for feedback. */
   ref: string | null;
+  /** Only in measurements of a request that a backend may have continued: the trace to look at. */
+  traceId?: string;
 }
 
 export interface SessionSummary {
@@ -50,12 +53,31 @@ const str = (v: string | number | null | undefined) => (v === null || v === unde
  * `session` is the stored session row only while it belongs to this user: it follows whoever was signed in
  * last, so after a hand-over it is null and `window` (the span of the user's own rows) describes the session.
  */
-export const sessionTimelines = (db: DB) => {
+export const sessionTimelines = (db: DB, links: BackendLinks = createBackendLinks(db)) => {
   const all = (sql: string, ...params: (string | number)[]) => db.prepare(sql).all(...params) as Row[];
   const get = (sql: string, ...params: (string | number)[]) => (db.prepare(sql).get(...params) ?? {}) as Row;
 
   const keysOf = (appId: string, userKey: string) => [...userKeys(db, appId, userKey)];
   const inList = (n: number) => Array.from({ length: n }, () => "?").join(",");
+
+  /** The traces of the measurements of a page that a backend continued, or was asked to. */
+  const tracesOf = (appId: string, items: readonly SessionItem[]) => {
+    const ids = items.filter((i) => i.kind === "perf").map((i) => i.key.slice(2));
+    if (ids.length === 0) return new Map<string, string>();
+    const rows = all(
+      "SELECT id, trace_id, propagated FROM perf WHERE id IN (SELECT value FROM json_each(?)) AND trace_id IS NOT NULL",
+      JSON.stringify(ids),
+    );
+    const present = links.present(
+      appId,
+      rows.map((r) => String(r.trace_id)),
+    );
+    return new Map(
+      rows
+        .filter((r) => r.propagated === 1 || present.has(String(r.trace_id)))
+        .map((r) => [`p:${String(r.id)}`, String(r.trace_id)]),
+    );
+  };
 
   const summary = (r: Row): SessionSummary => ({
     id: String(r.id),
@@ -155,6 +177,11 @@ export const sessionTimelines = (db: DB) => {
       detail: str(r.detail),
       ref: str(r.ref),
     }));
+    const traces = tracesOf(appId, items);
+    for (const item of items) {
+      const traceId = traces.get(item.key);
+      if (traceId !== undefined) item.traceId = traceId;
+    }
     const last = items.at(-1);
 
     // The window the session covers: its stored bounds, widened by any item outside them.

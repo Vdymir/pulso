@@ -18,6 +18,7 @@ import type { ReleaseHealth } from "../Releases.tsx";
 import { Diagnostic } from "./Diagnostic.tsx";
 import { Fixes } from "./Fixes.tsx";
 import { DAY, Failed, STATUS, WhoCounts } from "./who.tsx";
+import { Requests } from "./Requests.tsx";
 import { ServiceIncidents } from "./ServiceIncidents.tsx";
 import { isList, place } from "./Issues.tsx";
 import { StackTrace } from "./StackTrace.tsx";
@@ -456,6 +457,7 @@ const Loaded = ({
           <DataTable rows={data.releases} columns={releaseColumns} limit={10} />
         </Section>
       )}
+      {latest && <Requests appId={app.id} latest={latest} />}
       <ServiceIncidents appId={app.id} issueId={issue.id} />
       <Fixes appId={app.id} issueId={issue.id} />
       <Diagnostic appId={app.id} issueId={issue.id} days={days} />

@@ -50,6 +50,19 @@ final class PropagationTests: XCTestCase {
     }
   }
 
+  func testSpansSayWhetherTheHeaderWent() async throws {
+    let client = try client()
+    let api = URL(string: "https://api.example.invalid/x")!
+    await client.startRequest("GET", url: api).end(status: 200)
+    await client.setTracePropagationTargets(["https://api.example.invalid"])
+    await client.startRequest("GET", url: api).end(status: 200)
+    await client.startRequest("GET", url: URL(string: "https://other.invalid")!).end(status: 200)
+    let events = await client.inspect()["events"] as! [Properties]
+    let sent = events.filter { $0["name"] as? String == "http.request" }.map { $0["propagated"] as? Bool }
+    XCTAssertEqual(sent, [nil, true, false])
+    await client.close()
+  }
+
   func testTheHeaderOfTheAppStays() async throws {
     let client = try client()
     let api = URL(string: "https://api.example.invalid/x")!

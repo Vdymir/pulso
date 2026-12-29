@@ -69,6 +69,7 @@ it("tells what was seen, what makes it doubtful and where to look", async () => 
   expect(hrefs(region)).toEqual([
     "#/apps/app/errors/iss_1",
     "#/apps/app/releases",
+    "#/apps/app/services/traces/trace%3Daaaaaaaaaaaaaaaaaaaaaaaaaaaa241c",
     "#/apps/app/performance",
     "#/apps/app/errors",
     "#/apps/app/funnels",

@@ -30,7 +30,9 @@ export function registerImpactTools(server: McpServer, { get }: Api): void {
         "Compares the requests, errors, crashes and flows of the people of the app during an outage of a service with the same " +
         `hours of the days before, and says how strong the evidence is. ${READING} Shares count people, once a day. \`usual\` is ` +
         "the days before, `ruledOut` whether a rise of 5 points can be left out, and `settlesAt` until when late data may " +
-        `change it. Times are Unix milliseconds. Follow up with pulso_issue_diagnostic or pulso_trace_details. ${TEXT}`,
+        `change it. Times are Unix milliseconds. Follow up with pulso_issue_diagnostic or pulso_backend_trace. ` +
+        "`reach` counts the failed requests that reached a backend; `notReceived` does not prove that the rest did not. " +
+        `${TEXT}`,
       inputSchema: { appId, incidentId: id("Incident ID from pulso_list_service_incidents or pulso_list_services") },
       annotations: readOnly,
     },

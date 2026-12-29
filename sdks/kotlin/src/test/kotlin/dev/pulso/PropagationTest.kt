@@ -58,4 +58,16 @@ class PropagationTest {
         assertEquals(setOf("traceparent"), sdk.startRequest("GET", api).headers.keys)
         sdk.close()
     }
+
+    @Test
+    fun spansSayWhetherTheHeaderWent() {
+        val sdk = client()
+        sdk.startRequest("GET", api).end(200)
+        sdk.setTracePropagationTargets(listOf(api))
+        sdk.startRequest("GET", api).end(200)
+        sdk.startRequest("GET", "https://other.invalid").end(200)
+        val spans = sdk.inspect().get().getJSONArray("events").objects().filter { it.optString("name") == "http.request" }
+        assertEquals(listOf(null, true, false), spans.map { it.opt("propagated") })
+        sdk.close()
+    }
 }

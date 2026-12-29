@@ -187,7 +187,7 @@ export const createPerformanceMetrics = (db: DB) => {
   /** Every span of one trace with its offset from the trace start, or null when the trace is unknown. */
   const trace = (appId: string, traceId: string) => {
     const rows = all(
-      `SELECT span_id, parent_span_id, name, ts, value, status, attrs, platform, app_version, session_id
+      `SELECT span_id, parent_span_id, name, ts, value, status, attrs, platform, app_version, session_id, propagated
        FROM perf WHERE app_id = ? AND trace_id = ? ORDER BY ts - value, ts LIMIT 1000`,
       appId,
       traceId,
@@ -210,6 +210,7 @@ export const createPerformanceMetrics = (db: DB) => {
         platform: s.platform ?? null,
         appVersion: s.app_version ?? null,
         sessionId: s.session_id ?? null,
+        ...(s.propagated === null ? {} : { propagated: s.propagated === 1 }),
       })),
     };
   };

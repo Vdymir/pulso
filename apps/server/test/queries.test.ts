@@ -99,6 +99,8 @@ describe("query workers", () => {
       [`${app}/backend-traces?sort=name`],
       [`${app}/backend-traces/${traceId(1)}`],
       [`${app}/backend-traces/missing`],
+      [`${app}/distributed-traces/${traceId(1)}`],
+      [`${app}/distributed-traces/missing`],
       [`${app}/backend-operations?${traces}`],
       ["/api/portfolio?days=7"],
       ["/api/portfolio/incidents"],

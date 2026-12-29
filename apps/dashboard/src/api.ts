@@ -6,6 +6,7 @@ export type * from "./api/access.ts";
 export type * from "./api/admin.ts";
 export type * from "./api/alerts.ts";
 export type * from "./api/backend-traces.ts";
+export type * from "./api/distributed-traces.ts";
 export type * from "./api/cohorts.ts";
 export type * from "./api/errors.ts";
 export type * from "./api/experiments.ts";

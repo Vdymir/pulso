@@ -346,26 +346,8 @@ class Pulso with WidgetsBindingObserver {
 
   /// Starts an `http.request` span for a request your code sends. Add [PulsoRequest.headers] to the
   /// request and call [PulsoRequest.end] when it finishes. Only the host and route are recorded.
-  PulsoRequest startRequest(String method, Uri url, {PulsoSpan? parent}) {
-    final upper = method.toUpperCase();
-    final span = PulsoSpan._(
-        this,
-        'http.request',
-        {
-          'method': upper.substring(0, min(upper.length, 16)),
-          'host': url.hasPort && url.port != _Trace.defaultPort(url.scheme)
-              ? '${url.host}:${url.port}'
-              : url.host,
-          'path': _Trace.path(url)
-        },
-        parent);
-    final allowed = !_closed &&
-        _enabled &&
-        _performance &&
-        _propagation.contains(_Trace.origin(url.toString()));
-    return PulsoRequest._(
-        span, allowed ? {'traceparent': span.traceparent} : const {});
-  }
+  PulsoRequest startRequest(String method, Uri url, {PulsoSpan? parent}) =>
+      _traceRequest(method, url, parent: parent);
 
   double Function() startSpan(String name, {Data attrs = const {}}) {
     final clock = Stopwatch()..start();

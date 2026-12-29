@@ -53,13 +53,13 @@ extension Pulso {
   /// `apply(to:)`) and `end(status:)` when it finishes. Only the host and route are recorded.
   public func startRequest(_ method: String, url: URL, parent: PulsoSpan? = nil) -> PulsoRequest {
     let (host, path) = Trace.normalize(url)
-    let span = PulsoSpan(
-      client: self, name: "http.request",
-      attrs: ["method": String(method.uppercased().prefix(16)), "host": host, "path": path],
-      parent: parent)
     let allowed =
       !closed && enabled && performance
       && Trace.origin(url).map(propagationTargets.contains) == true
+    let span = PulsoSpan(
+      client: self, name: "http.request",
+      attrs: ["method": String(method.uppercased().prefix(16)), "host": host, "path": path],
+      parent: parent, propagated: propagationTargets.isEmpty ? nil : allowed)
     return PulsoRequest(span: span, headers: allowed ? ["traceparent": span.traceparent] : [:])
   }
   func recordSpan(_ span: PulsoSpan, duration: Double, status: String, attrs: Properties) {
@@ -68,6 +68,7 @@ extension Pulso {
       "traceId": span.traceId, "spanId": span.spanId, "status": status,
     ]
     fields["parentSpanId"] = span.parentSpanId
+    fields["propagated"] = span.propagated
     record("perf", fields)
   }
   public func measure<T>(_ name: String, attrs: Properties = [:], _ action: () async throws -> T)
@@ -98,13 +99,19 @@ public actor PulsoSpan {
   /// `traceparent` header value for this span.
   public nonisolated var traceparent: String { "00-\(traceId)-\(spanId)-01" }
   nonisolated let client: Pulso
+  /// Whether the request got a `traceparent`. Nil when the app lists no origin, or it is not a request.
+  nonisolated let propagated: Bool?
   let start = ProcessInfo.processInfo.systemUptime, attrs: Properties, record: Bool
   private var duration: Double?
-  init(client: Pulso, name: String, attrs: Properties, parent: PulsoSpan?, record: Bool = true) {
+  init(
+    client: Pulso, name: String, attrs: Properties, parent: PulsoSpan?, record: Bool = true,
+    propagated: Bool? = nil
+  ) {
     self.client = client
     self.name = name
     self.attrs = attrs
     self.record = record
+    self.propagated = propagated
     traceId = parent?.traceId ?? Trace.id(16)
     spanId = Trace.id(8)
     parentSpanId = parent?.spanId

@@ -1,12 +1,14 @@
 // What happened in the apps while a service was down (protocol/incident-impact.md): the same people, hours and measures
 // against the days before, and how strong the evidence is. Everything is worked out when somebody asks, so late telemetry
 // and corrections count. Only what joins a service to its requests is kept (service-telemetry.ts).
+import type { BackendLinks } from "./backend-links.ts";
 import { type DB, parse, snapshot } from "./db.ts";
 import { createImpactDays } from "./incident-impact-days.ts";
 import { type Counted, decide, LOOKS, measure } from "./incident-impact-evidence.ts";
 import {
   countBuyers,
   createEach,
+  type FailedRequests,
   fitting,
   readErrors,
   readFlow,
@@ -44,7 +46,15 @@ const rangeOf = (counts: readonly number[]) => {
   return { low: sorted[0] ?? 0, median: sorted[Math.floor((sorted.length - 1) / 2)] ?? 0, high: sorted.at(-1) ?? 0 };
 };
 
-export const createIncidentImpact = (db: DB, { telemetry, now }: { telemetry: ServiceTelemetryStore; now: () => number }) => {
+export const createIncidentImpact = (
+  db: DB,
+  {
+    telemetry,
+    links,
+    backendDays,
+    now,
+  }: { telemetry: ServiceTelemetryStore; links: BackendLinks; backendDays: number; now: () => number },
+) => {
   const each = createEach(db);
   const days = createImpactDays(db);
   const q = {
@@ -168,6 +178,21 @@ export const createIncidentImpact = (db: DB, { telemetry, now }: { telemetry: Se
     return { state, people: here, usual };
   };
 
+  const reachOf = (appId: string, from: number, failed: FailedRequests): IncidentImpact["reach"] => {
+    if (!links.exists(appId) || from < now() - backendDays * DAY) return null;
+    const found = links.reached(appId, failed.refs);
+    const missing = failed.refs.filter((x) => !found.has(`${x.traceId}:${x.spanId}`));
+    const notReceived = missing.filter((x) => x.propagated).length;
+    return {
+      failed: failed.count,
+      reached: failed.refs.length - missing.length,
+      notReceived,
+      noContext: failed.noContext,
+      unknown: missing.length - notReceived,
+      notChecked: failed.count - failed.noContext - failed.refs.length,
+    };
+  };
+
   const read = (appId: string, row: Row): IncidentImpact => {
     const at = now();
     const outage = outageRow(row);
@@ -202,6 +227,7 @@ export const createIncidentImpact = (db: DB, { telemetry, now }: { telemetry: Se
         latency: null,
         issues: [],
         segments: { measure: "errors", rows: [], omitted: 0 },
+        reach: null,
         traces: [],
         releases: [],
         externalIncidents: [],
@@ -276,6 +302,7 @@ export const createIncidentImpact = (db: DB, { telemetry, now }: { telemetry: Se
       segments: isByRequest
         ? { measure: "service_failures", ...segmentsOf(requests.service.failures.outage, requests.segments) }
         : { measure: "errors", ...segmentsOf(errors.outage, segments) },
+      reach: isJoined ? reachOf(appId, row.started_at, requests.failed) : null,
       traces: requests.traces,
       ...around,
       purchases: buyers + usualBuyers.high > 0 ? { buyers, usual: usualBuyers } : null,

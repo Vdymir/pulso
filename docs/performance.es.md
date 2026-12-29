@@ -112,7 +112,7 @@ pulso.markAppReady();
 
 ## Propagar el contexto de traza a tu backend
 
-Tu backend puede unirse a la traza si tus peticiones llevan la cabecera `traceparent` (OpenTelemetry y la mayoría de sistemas de trazas la leen). La propagación está **desactivada por defecto** y limitada a los orígenes que indiques:
+Tu backend puede unirse a la traza si tus peticiones llevan la cabecera `traceparent` (OpenTelemetry y la mayoría de sistemas de trazas la leen). Si además envía sus trazas a Pulso, ves [los dos lados juntos](distributed-traces.es.md). La propagación está **desactivada por defecto** y limitada a los orígenes que indiques:
 
 ```ts
 createPulso({ /* … */ performance: { tracePropagationTargets: ["https://api.example.invalid"] } });
@@ -136,6 +136,8 @@ Una petición recibe la cabecera solo si se cumple todo esto:
 2. Hay consentimiento de analítica y de rendimiento y el cliente no está cerrado.
 3. La app no puso ya una cabecera `traceparent` en esa petición.
 
+Antes de indicar un origen, lee lo que dice la guía sobre [CORS](distributed-traces.es.md#cors-hazlo-antes-en-las-apps-web), porque un navegador bloquea la petición si tu backend no permite la cabecera, y sobre el [muestreo](distributed-traces.es.md#muestreo-revísalo-antes-de-publicar), porque tu backend puede guardar muchas más trazas. El cliente HTTP también puede llevarse la cabecera en una [redirección](distributed-traces.es.md#redirecciones).
+
 Solo se añade `traceparent`. Pulso nunca añade `tracestate`, baggage, cookies, claves ni identificadores de usuario a tus peticiones. Cada span empieza una traza salvo que le pases un padre; en JavaScript el padre también puede ser un valor `traceparent` (`beginSpan("work", undefined, header)`), por ejemplo para continuar una traza iniciada en un web view.
 
 ## Muestreo
@@ -146,12 +148,13 @@ En JavaScript, `performance.sampleRate` se aplica por traza: una traza se guarda
 
 La pestaña Rendimiento muestra [cada versión frente a la anterior](#comparar-versiones), los percentiles de arranque por tipo, los de `screen.load` por pantalla, las rutas HTTP más lentas y las 50 trazas más recientes o más lentas. Al elegir una traza ves sus spans en cascada: los hijos aparecen sangrados bajo su padre y los fallidos se resaltan.
 
-| Endpoint                                             | Devuelve                                                             |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/apps/:id/performance?days=`                | Métricas, rutas HTTP, tendencias, `startup` y `screens`              |
-| `GET /api/apps/:id/performance/releases?days=&name=` | Una medida de tiempo por plataforma, versión y update                |
-| `GET /api/apps/:id/traces?days=&sort=`               | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional |
-| `GET /api/apps/:id/traces/:traceId`                  | Todos los spans de una traza con su desplazamiento, o 404            |
+| Endpoint                                             | Devuelve                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| `GET /api/apps/:id/performance?days=`                | Métricas, rutas HTTP, tendencias, `startup` y `screens`                  |
+| `GET /api/apps/:id/performance/releases?days=&name=` | Una medida de tiempo por plataforma, versión y update                    |
+| `GET /api/apps/:id/traces?days=&sort=`               | Trazas recientes (`sort=slow` para las más lentas), `name=` opcional     |
+| `GET /api/apps/:id/traces/:traceId`                  | Todos los spans de una traza con su desplazamiento, o 404                |
+| `GET /api/apps/:id/distributed-traces/:traceId`      | La misma traza con los [spans de tus backends](distributed-traces.es.md) |
 
 ## Comparar versiones
 
@@ -178,4 +181,4 @@ Una versión nueva llega primero a algunos usuarios, a menudo los que tienen tel
 - La carga de pantalla termina cuando llamas a `end()`; ningún SDK detecta por sí solo cuándo está lista.
 - Los SDK nativos no instrumentan `URLSession`, OkHttp ni otros clientes automáticamente; usa `startRequest`.
 - En los SDK nativos el padre debe ser un `PulsoSpan`; solo JavaScript acepta una cadena `traceparent` como padre.
-- Pulso guarda solo los spans de tus apps. Los spans del backend se quedan en tu sistema de trazas; el ID de traza compartido es lo que los une.
+- Pulso muestra lo que hizo tu backend solo si este [envía sus trazas](backend-traces.es.md) y tus peticiones [llevan la cabecera](distributed-traces.es.md).
