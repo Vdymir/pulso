@@ -65,12 +65,11 @@ internal fun Pulso.restoreConfig() {
 }
 
 internal fun Pulso.applyConfig(version: Long, entries: Map<String, ConfigEntry>, etag: String?) {
-    // Rollbacks create new versions, so a lower one arriving late is stale: keep what we have.
-    if (version < configState.version) return
+    // Requests never overlap, so the last reply is the newest. A lower version is a server restored from a backup.
     configState.version = version
     configState.entries = entries
     configState.merged = overlayConfig(configState.defaults, entries)
-    if (etag != null) configState.etag = etag
+    configState.etag = etag
     configState.hasCache = true
     configState.listeners.toList().forEach { runCatching { it() } }
     persistConfig()

@@ -100,7 +100,7 @@ extension PulsoConfig on Pulso {
     _loadConfigCache();
     if (_configRefreshInterval > Duration.zero) {
       _configTimer = Timer.periodic(
-          _configRefreshInterval, (_) => unawaited(_refreshConfig()));
+          _configRefreshInterval, (_) => unawaited(_refreshConfig(force: true)));
     }
     unawaited(_refreshConfig());
   }
@@ -126,7 +126,8 @@ extension PulsoConfig on Pulso {
     if (!_configEnabled || _closed) return;
     final current = _configFetch;
     if (current != null) return current;
-    final now = _now();
+    // Monotonic: a change of the device's clock never stops the refreshes.
+    final now = _clock.elapsedMilliseconds;
     if (!force &&
         _configLastAttempt >= 0 &&
         now - _configLastAttempt < _configRefreshInterval.inMilliseconds)
@@ -138,18 +139,14 @@ extension PulsoConfig on Pulso {
             await _http.get(Uri.parse('$endpoint/v1/config'), headers: {
           'x-pulso-config-key': configKey!.trim(),
           if (_configEtag != null) 'if-none-match': _configEtag!,
-        });
-        if (_closed ||
-            response.statusCode == 304 ||
-            response.statusCode == 401 ||
-            response.statusCode != 200) return;
-        final body = jsonDecode(response.body);
+        }).timeout(const Duration(seconds: 15));
+        // 304: the cache already has the server's version. Any other status keeps it too.
+        if (_closed || response.statusCode != 200) return;
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
         if (body is! Map ||
             body['version'] is! num ||
             !(body['version'] as num).isFinite ||
             body['values'] is! Map) return;
-        final version = (body['version'] as num).toInt();
-        if (version < _configVersion) return;
         final next = <String, dynamic>{};
         (body['values'] as Map).forEach((key, value) {
           if (key is String && _validConfigEntry(value)) next[key] = value;
@@ -157,8 +154,9 @@ extension PulsoConfig on Pulso {
         _configValues
           ..clear()
           ..addAll(next);
-        _configVersion = version;
-        _configEtag = response.headers['etag'] ?? _configEtag;
+        // Requests never overlap, so the last reply is the newest. A lower version is a server restored from a backup.
+        _configVersion = (body['version'] as num).toInt();
+        _configEtag = response.headers['etag'];
         unawaited(_storage.setString(
             _configCacheKey,
             jsonEncode({

@@ -199,7 +199,8 @@ extension Pulso {
       screen(name)
     case .foreground:
       trackReserved("app_opened", ["fromBackground": true])
-      await foreground()
+      // Not awaited: a slow server must not hold the signals that come next, such as going to the background.
+      Task { [weak self] in await self?.foreground() }
     case .background:
       trackReserved("app_backgrounded", [:])
       await background()

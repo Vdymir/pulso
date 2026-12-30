@@ -5,12 +5,10 @@ import kotlinx.serialization.json.*
 
 internal val Pulso.configActive get() = !closed && configState.key != null && access.config
 
-internal fun Pulso.startConfigRefresh() {
-    if (configActive) refreshConfigNow(force = true)
-}
-
+/** Asks the server now, on the calling thread. Call it on the client's worker after creating the client. */
 fun Pulso.refreshConfig(): Boolean = refreshConfigNow(force = true)
 
+/** Asks the server if the interval has passed. Call it on the worker when the app comes to the foreground. */
 fun Pulso.foreground(): Boolean = refreshConfigNow()
 
 fun Pulso.getBoolean(key: String, fallback: Boolean? = null) =
@@ -80,12 +78,11 @@ private fun Pulso.handleConfigReply(reply: PulsoConfigResponse): Boolean {
 }
 
 internal fun Pulso.applyConfig(version: Long, entries: Map<String, ConfigEntry>, etag: String?) {
-    // Rollbacks create new versions, so a lower one arriving late is stale: keep what we have.
-    if (version < configState.version) return
+    // Requests never overlap, so the last reply is the newest. A lower version is a server restored from a backup.
     configState.version = version
     configState.entries = entries
     configState.merged = overlayConfig(configState.defaults, entries)
-    if (etag != null) configState.etag = etag
+    configState.etag = etag
     configState.hasCache = true
     configState.listeners.toList().forEach { runCatching { it() } }
     save()
@@ -135,11 +132,4 @@ internal fun Pulso.configSnapshotForStorage(): JsonObject? {
     if (id != null && configState.hasCache) all[id] = ConfigCache(configState.version, configState.entries, configState.etag)
     if (all.isEmpty()) return null
     return JsonObject(all.mapValues { (_, cache) -> cacheJson(cache) })
-}
-
-internal fun Pulso.configIntervalDue(): Boolean {
-    val interval = configRefreshIntervalMs
-    if (interval <= 0) return true
-    val last = configState.lastAttempt ?: return true
-    return (clock.markNow() - last) >= interval.milliseconds
 }

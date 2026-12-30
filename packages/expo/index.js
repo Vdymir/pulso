@@ -8,7 +8,7 @@ import * as Updates from "expo-updates";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { createPulso, PulsoProvider as Provider } from "@vdymirlabs/pulso/react";
-import { config as configModule, createClient } from "@vdymirlabs/pulso/modules";
+import { analytics, config as configModule, createClient, errors, feedback, flags, performance } from "@vdymirlabs/pulso/modules";
 
 /** What pulso-native knows about this launch. Null without it (Expo Go, web), or after a JavaScript reload. */
 function readLaunch() {
@@ -91,8 +91,21 @@ export function createExpoPulso(options) {
       },
     ],
   };
-  // Remote config is opt-in: without `config` the client is the plain one, with no extra requests.
-  const client = config ? createClient({ ...base, modules: [configModule(config)] }) : createPulso(base);
+  // Remote config is opt-in: without `config` the client is the plain one, with no extra requests. With it, the client
+  // has the modules of `createPulso` and one more.
+  const client = config
+    ? createClient({
+        ...base,
+        modules: [
+          analytics(),
+          errors(),
+          performance(),
+          flags(rest.defaults ? { defaults: rest.defaults } : {}),
+          feedback(),
+          configModule(config),
+        ],
+      })
+    : createPulso(base);
   tracking.set(client, autoTrack);
   return client;
 }

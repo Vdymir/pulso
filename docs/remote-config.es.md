@@ -4,7 +4,7 @@
 
 Remote Config guarda ajustes tipados por app y entorno y los publica como snapshots inmutables. Es independiente de los [feature flags](../protocol/README.md): la API existente `/api/apps/:appId/flags` y la evaluación `/v1/flags` no cambian.
 
-Este documento describe el contrato real del backend de la etapa 1. El SDK y el dashboard usan la API admin para editar/publicar y `GET /v1/config` para leer.
+El dashboard escribe los valores con la API admin y los SDK los leen con `GET /v1/config`. Para leerlos en una app, consulta la [guía del SDK](remote-config-sdk.es.md).
 
 ## Entornos
 
@@ -26,7 +26,7 @@ Las claves son definiciones tipadas compartidas por todos los entornos de una ap
 | `POST`  | `/api/apps/:appId/config/keys`      | `{key,type,defaultValue,description?,archived?}` → `201 Key`; clave duplicada `409`                                                                                  |
 | `PATCH` | `/api/apps/:appId/config/keys/:key` | `{type?,defaultValue?,description?,archived?,expectedRevision?}` → `200 Key`; inexistente `404`; cambio de tipo `400`; revisión obsoleta `409` con `currentRevision` |
 
-`key` cumple `^[a-zA-Z0-9_.:-]{1,80}$`. `type` es `boolean`, `string`, `number` o `json` y es **inmutable** tras crearlo. Los valores `number` deben ser finitos. `json` acepta cualquier valor JSON válido (incluidos `null`, arrays y objetos) y rechaza números no finitos y valores no JSON. `description` admite hasta 500 caracteres; una cadena vacía se guarda como omitida y `null` la borra en `PATCH`. `message` admite hasta 500 caracteres.
+`key` cumple `^[a-zA-Z0-9_.:-]{1,80}$`. `type` es `boolean`, `string`, `number` o `json` y es **inmutable** tras crearlo. Los valores `number` deben ser finitos. `json` acepta un objeto o un array, con cualquier JSON dentro, y rechaza números no finitos. Usa los otros tipos para un solo texto, número o booleano: los SDK tienen un getter para cada uno. `description` admite hasta 500 caracteres; una cadena vacía se guarda como omitida y `null` la borra en `PATCH`. `message` admite hasta 500 caracteres.
 
 Una `Key` devuelta es:
 
@@ -138,10 +138,11 @@ El módulo añade cuatro tablas mediante `openDb`: `config_keys`, `config_envs`,
 
 ## Notas de contrato para clientes
 
-Estos detalles son intencionales y amplían la forma mínima acordada:
+Estos detalles importan a los clientes:
 
 - Publicar y hacer rollback devuelven `201` (se añade una versión nueva).
 - `expectedVersion` en publish/rollback y `expectedRevision` en `PATCH /keys/:key` son campos opcionales de concurrencia.
 - Las respuestas admin `Version` incluyen `message`, `createdAt` y, en rollbacks, `rollbackOf`.
 - El `POST` de clave pública acepta un `name` opcional; la respuesta incluye `id`, `key`, `env`, `name` y `createdAt`.
+- Los números de versión solo crecen en un mismo servidor. Uno restaurado de una copia de seguridad responde con uno menor, así que el cliente siempre toma el último `200`.
 - El rollback copia claves archivadas si el snapshot destino las contenía y las informa en `archivedKeys`; archivar solo afecta a publicaciones nuevas.

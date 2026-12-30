@@ -129,6 +129,20 @@ describe("keys and publishing", () => {
     expect(
       (await api(keysPath(a.id), { method: "POST", body: { key: "j", type: "json", defaultValue: undefined } })).status,
     ).toBe(400);
+    // The SDKs only read objects and arrays from a json key, so anything else would never reach an app.
+    for (const defaultValue of ["text", 5, true, null]) {
+      const scalar = await api(keysPath(a.id), { method: "POST", body: { key: "scalar", type: "json", defaultValue } });
+      expect(scalar.status).toBe(400);
+      expect(scalar.body.error).toContain("an object or an array");
+      const patched = await api(`${keysPath(a.id)}/payload`, { method: "PATCH", body: { defaultValue } });
+      expect(patched.status).toBe(400);
+      const published = await api(`${base(a.id)}/versions`, {
+        method: "POST",
+        body: { values: { payload: { value: defaultValue } } },
+      });
+      expect(published.status).toBe(400);
+      expect(published.body.error).toContain("an object or an array");
+    }
     const inf = await api(keysPath(a.id), {
       method: "POST",
       raw: '{"key":"inf","type":"number","defaultValue":1e400}',

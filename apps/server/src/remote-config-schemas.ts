@@ -25,6 +25,10 @@ export const CONFIG_DESCRIPTION_MAX = 500;
 
 export const configKeyNameSchema = z.string().regex(CONFIG_KEY_PATTERN, "Invalid key (letters, numbers, _ . : -)");
 
+/** SDKs have their own getters for booleans, strings and numbers, so a JSON value is always an object or an array. */
+export const CONFIG_JSON_MESSAGE = "JSON value must be an object or an array";
+const jsonContainer = z.union([z.record(z.string(), z.json()), z.array(z.json())], { error: CONFIG_JSON_MESSAGE });
+
 const finiteNumber = z.number().refine(Number.isFinite, "Number must be finite");
 
 export const configKeySchema = z.discriminatedUnion("type", [
@@ -52,7 +56,7 @@ export const configKeySchema = z.discriminatedUnion("type", [
   z.object({
     key: configKeyNameSchema,
     type: z.literal("json"),
-    defaultValue: z.json(),
+    defaultValue: jsonContainer,
     description: z.string().max(CONFIG_DESCRIPTION_MAX).optional(),
     archived: z.boolean().optional(),
   }),
@@ -125,8 +129,11 @@ export const configValueValid = (type: ConfigKeyType, value: unknown): boolean =
   if (type === "boolean") return typeof value === "boolean";
   if (type === "string") return typeof value === "string";
   if (type === "number") return typeof value === "number" && Number.isFinite(value);
-  return isJsonValue(value);
+  return typeof value === "object" && value !== null && isJsonValue(value);
 };
+
+/** What a value of this type has to be, for error messages. */
+export const configTypeLabel = (type: ConfigKeyType): string => (type === "json" ? "json (an object or an array)" : type);
 
 const isJsonValue = (value: unknown, depth = 0): boolean => {
   if (depth > 128) return false;

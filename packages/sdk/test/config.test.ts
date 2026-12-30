@@ -122,19 +122,21 @@ describe("config store", () => {
     expect(s.store.version()).toBe(2);
   });
 
-  it("keeps the newer version when a stale reply arrives", async () => {
+  it("follows a server restored from a backup to its lower version, and forgets an ETag it no longer sends", async () => {
     let n = 0;
     const s = store({ throttleMs: 0 }, () => {
       n++;
       return n === 1
-        ? { json: { version: 5, values: { on: { type: "boolean", value: true } } } }
+        ? { json: { version: 5, values: { on: { type: "boolean", value: true } } }, headers: { etag: '"cfg-5"' } }
         : { json: { version: 3, values: { on: { type: "boolean", value: false } } } };
     });
     await s.store.refresh();
-    n = 1;
     await s.store.refresh(true);
-    expect(s.store.version()).toBe(5);
-    expect(s.store.getValues()).toEqual({ on: true });
+    expect(s.gets[1]?.headers["if-none-match"]).toBe('"cfg-5"');
+    expect(s.store.version()).toBe(3);
+    expect(s.store.getValues()).toEqual({ on: false });
+    await s.store.refresh(true);
+    expect(s.gets[2]?.headers["if-none-match"]).toBeUndefined();
   });
 
   it("salvages the valid entries of a half-corrupt cache and drops the rest", () => {

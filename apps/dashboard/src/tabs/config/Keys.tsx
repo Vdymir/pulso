@@ -208,7 +208,10 @@ export const Keys = ({
       notice(
         key.archived
           ? tr(`Key “${key.key}” restored.`, `Clave «${key.key}» restaurada.`)
-          : tr(`Key “${key.key}” archived.`, `Clave «${key.key}» archivada.`),
+          : tr(
+              `Key “${key.key}” archived. Apps stop receiving it when you publish each environment.`,
+              `Clave «${key.key}» archivada. Las apps dejan de recibirla cuando publicas cada entorno.`,
+            ),
       );
     } catch (err) {
       setFailure(errorText(err));

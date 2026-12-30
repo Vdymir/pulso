@@ -52,6 +52,21 @@ class ConfigTest {
         assertEquals(0, calls)
     }
 
+    @Test fun followsAServerRestoredFromABackupToItsLowerVersion() {
+        val dir = Files.createTempDirectory("pulso-config").toFile()
+        val version = java.util.concurrent.atomic.AtomicInteger(9)
+        client(dir, fetch = { _, _ ->
+            val v = version.get()
+            PulsoConfigResponse(200, """{"version":$v,"values":{"title":{"type":"string","value":"v$v"}}}""", "e$v")
+        }).use { sdk ->
+            assertTrue(sdk.refreshConfig().get())
+            assertEquals("v9", sdk.getString("title"))
+            version.set(5)
+            assertTrue(sdk.refreshConfig().get())
+            assertEquals("v5", sdk.getString("title"))
+        }
+    }
+
     @Test fun cacheIsScopedAndRestoredBeforeOfflineRefresh() {
         val dir = Files.createTempDirectory("pulso-config").toFile()
         client(dir, fetch = { _, _ -> PulsoConfigResponse(200, """{"version":2,"values":{"title":{"type":"string","value":"cached"}}}""", "etag-2") }).use {

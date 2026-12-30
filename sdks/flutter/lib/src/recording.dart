@@ -7,6 +7,7 @@ extension _PulsoRecording on Pulso {
     if (sample &&
         kind == 'track' &&
         _rng.nextDouble() >= (_rates[fields['name']] ?? 1)) return;
+    // Reports of an earlier process never belong to the current session.
     final detached = native || fields['fatal'] == true;
     final named = !detached && _access.identity;
     if (!detached && _enabled && _started == null) {

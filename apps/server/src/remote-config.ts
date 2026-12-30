@@ -8,6 +8,7 @@ import {
   type ConfigKeyInput,
   type ConfigKeyPatch,
   type ConfigKeyType,
+  configTypeLabel,
   configValueValid,
   type ConfigPublishInput,
   type ConfigRollbackInput,
@@ -230,7 +231,8 @@ export const createRemoteConfig = (db: DB, options: { now?: () => number; audit?
 
   const createKey = (appId: string, input: ConfigKeyInput): ConfigResult<ConfigKey> => {
     if (!CONFIG_KEY_PATTERN.test(input.key)) return fail(400, "Invalid key (letters, numbers, _ . : -)");
-    if (!configValueValid(input.type, input.defaultValue)) return fail(400, `Default value must be a valid ${input.type}`);
+    if (!configValueValid(input.type, input.defaultValue))
+      return fail(400, `Default value must be a valid ${configTypeLabel(input.type)}`);
     if (keyRow.get(appId, input.key)) return fail(409, "Config key already exists");
     const at = now();
     insertKey.run(
@@ -255,7 +257,8 @@ export const createRemoteConfig = (db: DB, options: { now?: () => number; audit?
       if (input.type !== undefined && input.type !== previous.type) return fail(400, "Config key type is immutable");
       const previousDefault = parse(previous.default_value);
       const nextDefault = input.defaultValue !== undefined ? input.defaultValue : previousDefault;
-      if (!configValueValid(previous.type, nextDefault)) return fail(400, `Default value must be a valid ${previous.type}`);
+      if (!configValueValid(previous.type, nextDefault))
+        return fail(400, `Default value must be a valid ${configTypeLabel(previous.type)}`);
       const description = input.description !== undefined ? cleanDescription(input.description) : previous.description;
       const archived = input.archived !== undefined ? input.archived : previous.archived === 1;
       const changed =
@@ -315,7 +318,7 @@ export const createRemoteConfig = (db: DB, options: { now?: () => number; audit?
         if (!def) return fail(400, `Unknown config key: ${key}`);
         if (def.archived === 1) return fail(400, `Config key ${key} is archived`);
         if (entry.value !== undefined && !configValueValid(def.type, entry.value))
-          return fail(400, `Invalid value for config key ${key}: expected ${def.type}`);
+          return fail(400, `Invalid value for config key ${key}: expected ${configTypeLabel(def.type)}`);
       }
       const currentSnapshot = activeVersion(appId, env);
       const entries: [string, ConfigSnapshotEntry][] = [];
@@ -329,8 +332,8 @@ export const createRemoteConfig = (db: DB, options: { now?: () => number; audit?
           return fail(
             400,
             prior
-              ? `Invalid value for config key ${def.key}: expected ${def.type}`
-              : `Invalid default value for config key ${def.key}: expected ${def.type}`,
+              ? `Invalid value for config key ${def.key}: expected ${configTypeLabel(def.type)}`
+              : `Invalid default value for config key ${def.key}: expected ${configTypeLabel(def.type)}`,
           );
         }
         const enabled = patch?.enabled !== undefined ? patch.enabled : (prior?.enabled ?? true);

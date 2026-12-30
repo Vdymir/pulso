@@ -74,7 +74,7 @@ export const pulso = createClient({
 });
 ```
 
-The modules are `errors()`, `analytics()`, `performance()`, `flags()`, `feedback()` and, opt-in, `config()` for remote values. Each one takes its own options. They share one queue, one identity and one consent. `createPulso` is the same client with all of them, so existing apps change nothing.
+The modules are `errors()`, `analytics()`, `performance()`, `flags()`, `feedback()` and, opt-in, `config()` for remote values. Each one takes its own options. They share one queue, one identity and one consent. `createPulso` is the same client with all of them except `config()`, so existing apps change nothing.
 
 The CLI does either for you: `npx @vdymirlabs/pulso-cli init --only errors` or `--only errors,flags`.
 

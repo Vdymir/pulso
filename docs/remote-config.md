@@ -4,7 +4,7 @@ English · [Español](remote-config.es.md)
 
 Remote Config stores typed application settings per app and environment and publishes them as immutable snapshots. It is independent of [feature flags](../protocol/README.md): the existing `/api/apps/:appId/flags` API and `/v1/flags` evaluation are unchanged.
 
-This document describes the backend contract implemented in stage 1. SDK and dashboard clients use the admin contract for authoring and `GET /v1/config` for delivery.
+The dashboard writes the values with the admin API, and the SDKs read them with `GET /v1/config`. To read them in an app, see the [SDK guide](remote-config-sdk.md).
 
 ## Environments
 
@@ -26,7 +26,7 @@ Keys are typed definitions shared by every environment of an app.
 | `POST`  | `/api/apps/:appId/config/keys`      | `{key,type,defaultValue,description?,archived?}` → `201 Key`; duplicate key `409`                                                                                     |
 | `PATCH` | `/api/apps/:appId/config/keys/:key` | `{type?,defaultValue?,description?,archived?,expectedRevision?}` → `200 Key`; unknown `404`; type change `400`; stale `expectedRevision` `409` with `currentRevision` |
 
-`key` matches `^[a-zA-Z0-9_.:-]{1,80}$`. `type` is `boolean`, `string`, `number` or `json` and is **immutable** after creation. `number` values must be finite. `json` accepts any valid JSON value (including `null`, arrays and objects) and rejects non-finite numbers and non-JSON values. `description` is up to 500 characters; an empty string is stored as omitted and `null` clears it on `PATCH`. `message` is up to 500 characters.
+`key` matches `^[a-zA-Z0-9_.:-]{1,80}$`. `type` is `boolean`, `string`, `number` or `json` and is **immutable** after creation. `number` values must be finite. `json` accepts an object or an array, with any JSON inside, and rejects non-finite numbers. Use the other types for a single text, number or boolean: the SDKs have a getter for each. `description` is up to 500 characters; an empty string is stored as omitted and `null` clears it on `PATCH`. `message` is up to 500 characters.
 
 A returned `Key` is:
 
@@ -138,10 +138,11 @@ The module adds four tables through `openDb`: `config_keys`, `config_envs`, `con
 
 ## Contract notes for clients
 
-These are intentional details beyond the minimal agreed shape:
+These details matter to clients:
 
 - Publish and rollback return `201` (a new version is appended).
 - `expectedVersion` on publish/rollback and `expectedRevision` on `PATCH /keys/:key` are optional concurrency fields.
 - Admin `Version` responses include `message`, `createdAt` and, for rollbacks, `rollbackOf`.
 - Public key `POST` accepts an optional `name`; the response includes `id`, `key`, `env`, `name` and `createdAt`.
+- Version numbers only grow on one server. A server restored from a backup answers with a lower one, so a client always takes the last `200`.
 - Rollback copies archived keys if the target snapshot contained them and reports them in `archivedKeys`; archiving only affects new publishes.

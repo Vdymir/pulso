@@ -1,8 +1,8 @@
 # Protocol changelog
 
-## Unreleased
+## 1.26.0
 
-Added app-scoped Remote Config with typed values, immutable published versions, environment keys and rollback. Existing feature flags and experiment contracts are unchanged.
+Added Remote Config ([README](README.md#remote-config)). `GET /v1/config` answers the values published for one app and environment, with its own public key (`pck_…`) in `x-pulso-config-key`, and 304 when the `If-None-Match` still matches. A `json` value is an object or an array. Clients take the last 200 even when its `version` is lower, because the server may have been restored from a backup. Flags and experiments stay the same.
 
 ## 1.25.0
 

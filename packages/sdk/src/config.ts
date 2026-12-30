@@ -204,11 +204,10 @@ export const createConfigStore = (opts: {
   };
 
   const apply = (next: { version: number; values: ConfigSnapshot; etag?: string }) => {
-    // Rollbacks create new versions, so a lower one arriving late is stale: keep what we have.
-    if (next.version < version) return;
+    // Requests never overlap, so the last reply is the newest. A lower version is a server restored from a backup.
     version = next.version;
     overlay(next.values);
-    if (next.etag !== undefined) etag = next.etag;
+    etag = next.etag;
     notify();
     void opts.writer.json(opts.cacheKey, () => cache());
   };

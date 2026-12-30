@@ -98,6 +98,49 @@ final class RemoteConfigTests: XCTestCase {
     await second.close()
   }
 
+  func testAServerRestoredFromABackupIsFollowedToItsLowerVersion() async throws {
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let count = Counter()
+    let client = try Pulso(
+      publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      config: PulsoConfig(configKey: "pck_demo", refreshIntervalMs: 0),
+      responseTransport: { _ in
+        await count.increment()
+        let version = await count.value == 1 ? 9 : 5
+        return PulsoResponse(
+          status: 200,
+          body: Data(#"{"version":\#(version),"values":{"title":{"type":"string","value":"v\#(version)"}}}"#.utf8))
+      })
+    await client.waitForConfigStartup()
+    let first = await client.configString("title")
+    await client.refreshConfig()
+    let second = await client.configString("title")
+    let version = await client.configVersion
+    XCTAssertEqual([first, second], ["v9", "v5"])
+    XCTAssertEqual(version, 5)
+    await client.close()
+  }
+
+  func testASlowConfigServerDoesNotHoldTheLifecycle() async throws {
+    let suite = UUID().uuidString
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let gate = Gate()
+    let client = try Pulso(
+      publicKey: "pk_demo", endpoint: URL(string: "https://example.invalid")!, suite: suite,
+      config: PulsoConfig(configKey: "pck_demo", refreshIntervalMs: 0),
+      responseTransport: { request in
+        if request.url?.path == "/v1/config" { await gate.wait() }
+        return PulsoResponse(status: 304)
+      })
+    // Returns while the config request is still waiting; before, it hung here until the server answered.
+    await client.autocaptured(.foreground)
+    await client.autocaptured(.screen("Home"))
+    await gate.open()
+    await client.waitForConfigStartup()
+    await client.close()
+  }
+
   func testConcurrentManualRefreshesShareRequestAndCloseStopsListeners() async throws {
     let suite = UUID().uuidString
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -120,6 +163,19 @@ final class RemoteConfigTests: XCTestCase {
     let token = await client.onConfigChange {}
     await client.close()
     await client.removeConfigListener(token)
+  }
+}
+
+private actor Gate {
+  private var isOpen = false
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+  func wait() async {
+    if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+  }
+  func open() {
+    isOpen = true
+    waiting.forEach { $0.resume() }
+    waiting = []
   }
 }
 

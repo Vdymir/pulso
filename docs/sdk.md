@@ -173,47 +173,7 @@ declare module "@vdymirlabs/pulso" {
 
 ### Remote config
 
-Values the dashboard publishes per app and environment, separate from flags. The module is opt-in: add `config()` from `@vdymirlabs/pulso/modules` to a `createClient` client, or pass `config` to `createExpoPulso`. Apps without it make no config requests.
-
-```ts
-import { createClient, config } from "@vdymirlabs/pulso/modules";
-
-export const pulso = createClient({
-  endpoint: "https://pulso.example.invalid",
-  publicKey: "pk_demo",
-  modules: [
-    config({
-      configKey: "pck_demo", // the app/environment key from Remote Config, shown once
-      defaults: { "checkout-new": false, greeting: "Hello", maxItems: 3, theme: { dark: true } },
-    }),
-  ],
-});
-
-pulso.getBoolean("checkout-new"); // boolean, false when unknown
-pulso.getString("greeting"); // string, "" when unknown
-pulso.getNumber("maxItems"); // number, 0 when unknown
-pulso.getJson<{ sort?: string }>("theme", {}); // object or array, undefined when unknown
-pulso.getValue("greeting"); // the value or the default
-pulso.getValues(); // every value: defaults overlaid with the server's
-const stop = pulso.onConfigChange(() => console.log(pulso.getValues()));
-await pulso.refreshConfig(); // ask again now, even after a fresh refresh
-```
-
-Getters never throw. A published entry reaches a getter only when its declared type (`boolean`, `string`, `number` or `json`) matches the value and the number is finite; anything else — a mismatched type, a corrupt cache, a missing key — answers the default, then the fallback, then the zero value (`false`, `""`, `0`, `undefined`). Type the keys once, from the defaults, and unknown or wrong-kind keys become compile errors:
-
-```ts
-declare module "@vdymirlabs/pulso" {
-  interface Register {
-    config: { "checkout-new": boolean; greeting: string; maxItems: number; theme: { dark: boolean } };
-  }
-}
-```
-
-In React, `useConfig(key, fallback?)` rerenders when the value changes and `useConfigValues()` lists them all, from `@vdymirlabs/pulso/react`.
-
-The config key must start with `pck_` (the per-app, per-environment key created in Remote Config). A missing key, an app public key (`pk_…`) or a secret disables the module: it returns the defaults and makes no requests. The client fetches once at startup, again when the app comes to the foreground or the connection returns, and polls every `refreshIntervalMs` (five minutes by default, zero to never poll). Automatic refreshes wait at least one interval since the last attempt, concurrent ones share a single request, and `refreshConfig()` skips the wait. The snapshot and its ETag are cached in storage under a hash of endpoint, app key and config key — the key itself is never stored or logged — so the next launch answers from the cache before the network and revalidates with `If-None-Match`. A `401` keeps the defaults or last cache and writes nothing for the rejected key.
-
-The Android and Kotlin Multiplatform clients use the same opt-in key and typed getters. Android accepts `configKey`, `configDefaults`, and `configRefreshIntervalMs` in `Pulso`; the KMP host also supplies `configFetch`, an adapter for GET that returns status, body and ETag. Import the getter extensions from `dev.pulso` or `dev.pulso.shared`. Both expose `getBoolean`, `getString`, `getNumber`, `getJson`, `getValue`, `getValues`, `onConfigChange`, and `refreshConfig`. KMP calls the host adapter at startup and from `foreground()`; Android uses its built-in GET transport and refreshes on foreground and its polling interval.
+Values the dashboard publishes per app and environment, separate from flags. Add the `config()` module to `createClient`, or pass `config` to `createExpoPulso`. See [Remote Config in your app](remote-config-sdk.md).
 
 ## Privacy and sampling
 
@@ -248,12 +208,8 @@ All SDK requests use POST with `?key=pk_…`. The default body is JSON sent as `
 | `/v1/feedback` | `{ id, kind, message, … }`                                    | `{ id }` or HTTP 422 with a message                  |
 | `/v1/config`   | GET with `x-pulso-config-key`, `If-None-Match` when cached    | 200 `{ version, values }`, enabled keys only, or 304 |
 
-`/v1/config` is the one GET: it carries no `?key=` query and authenticates with the app/environment config key header instead, so browsers send a CORS preflight and the server must allow `OPTIONS` with those two headers. A 304 keeps the cached snapshot; a 200 replaces it when its `version` is not older than the current one, which never goes back after a rollback.
+`/v1/config` is the one GET: it carries no `?key=` query and authenticates with the app/environment config key header instead, so browsers send a CORS preflight and the server must allow `OPTIONS` with those two headers. A 304 keeps the cached snapshot; a 200 always replaces it. A rollback publishes a new, higher `version`; a lower one means the server was restored from a backup.
 
 Event IDs allow the server to deduplicate retries. The SDK treats unexpected HTML responses from captive portals as delivery failures.
 
 When `/v1/ingest`, `/v1/feedback` or `/v1/surveys/responses` answers 429 or 503 with a `Retry-After` in whole seconds, the SDK sends nothing from those three queues until that time passes (one hour at most), not even from `flush()` or when the page closes, and then resumes by itself. Flags and survey fetches are not affected. The pause is kept in memory, and any other header value, such as a date, keeps the usual backoff. A custom `fetch` has to return the response headers.
-
-## Flutter Remote Config
-
-See the [Flutter Remote Config guide](remote-config-flutter.md) for typed getters, cache behavior and refresh options.

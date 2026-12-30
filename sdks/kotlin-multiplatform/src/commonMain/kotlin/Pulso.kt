@@ -151,7 +151,6 @@ class Pulso(
             restore(it)
             restoreConfig(Json.parseToJsonElement(it).jsonObject)
         }
-        startConfigRefresh()
     }
 
     fun subscribe(listener: () -> Unit): () -> Unit {
@@ -530,7 +529,7 @@ class Pulso(
 
     /**
      * Send one event batch and pending messages. The host schedules retries. Returns false without
-     * sending while a `Retry-After` pause lasts.
+     * sending while a `Retry-After` pause lasts. Also refreshes Remote Config when its interval has passed.
      */
-    fun flush() = sendQueues()
+    fun flush() = sendQueues().also { if (configRefreshIntervalMs > 0) foreground() }
 }

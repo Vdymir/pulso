@@ -13,6 +13,7 @@ import {
   ENV_LABEL,
   errorText,
   isConflict,
+  pendingKeysOf,
   reconcileDraft,
   sameDraft,
   toText,
@@ -88,6 +89,8 @@ export const Environment = ({
   const changes = useMemo(() => changesOf(keys, baseSnapshot, draft), [keys, baseSnapshot, draft]);
   const dirtyKeys = useMemo(() => new Set([...Object.keys(changes.values), ...Object.keys(changes.errors)]), [changes]);
   const dirty = dirtyKeys.size > 0;
+  const pending = useMemo(() => pendingKeysOf(keys, baseSnapshot), [keys, baseSnapshot]);
+  const publishable = dirty || pending.added.length > 0 || pending.removed.length > 0;
   const newerActive = !!baseSnapshot && !!active.data && active.data.version !== baseSnapshot.version;
 
   const update = (key: string, patch: Partial<Draft[string]>) => {
@@ -135,7 +138,7 @@ export const Environment = ({
 
   const publish = async () => {
     if (!canWrite || busy || stale || !baseSnapshot) return;
-    if (Object.keys(changes.errors).length > 0 || !dirty) {
+    if (Object.keys(changes.errors).length > 0 || !publishable) {
       if (Object.keys(changes.errors).length > 0) {
         setError(tr("Fix the highlighted values before publishing.", "Corrige los valores marcados antes de publicar."));
         form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -206,8 +209,8 @@ export const Environment = ({
       <Section
         title={tr("Values", "Valores")}
         note={tr(
-          `Editing ${ENV_LABEL[env]} · active version v${baseSnapshot.version} · publishing saves only your changes over the active snapshot`,
-          `Editando ${ENV_LABEL[env]} · versión activa v${baseSnapshot.version} · publicar guarda solo tus cambios sobre la instantánea activa`,
+          `Editing ${ENV_LABEL[env]} · active version v${baseSnapshot.version} · publishing keeps the values you did not change`,
+          `Editando ${ENV_LABEL[env]} · versión activa v${baseSnapshot.version} · publicar conserva los valores que no cambiaste`,
         )}
         tools={
           <button type="button" disabled={busy} onClick={active.reload}>
@@ -233,7 +236,7 @@ export const Environment = ({
             </button>
           </div>
         )}
-        {visibleKeys.length === 0 ? (
+        {visibleKeys.length === 0 && pending.removed.length === 0 ? (
           <div className="set-empty">
             <h3>{tr("No active config keys", "No hay claves de configuración activas")}</h3>
             <p>
@@ -338,6 +341,22 @@ export const Environment = ({
                     {error}
                   </div>
                 )}
+                {pending.added.length > 0 && (
+                  <p className="sub">
+                    {tr(
+                      `Publishing also adds: ${pending.added.join(", ")}.`,
+                      `Al publicar también se añaden: ${pending.added.join(", ")}.`,
+                    )}
+                  </p>
+                )}
+                {pending.removed.length > 0 && (
+                  <p className="sub">
+                    {tr(
+                      `Publishing also removes the archived keys: ${pending.removed.join(", ")}.`,
+                      `Al publicar también se quitan las claves archivadas: ${pending.removed.join(", ")}.`,
+                    )}
+                  </p>
+                )}
                 <div className="config-publish">
                   <label className="field" htmlFor={`${id}-message`}>
                     <span>{tr("Publish message (optional)", "Mensaje de publicación (opcional)")}</span>
@@ -353,8 +372,8 @@ export const Environment = ({
                     <button
                       type="submit"
                       className="primary"
-                      disabled={busy || stale || !dirty}
-                      aria-disabled={busy || stale || !dirty || undefined}
+                      disabled={busy || stale || !publishable}
+                      aria-disabled={busy || stale || !publishable || undefined}
                     >
                       {busy ? tr("Publishing…", "Publicando…") : tr("Publish changes", "Publicar cambios")}
                     </button>

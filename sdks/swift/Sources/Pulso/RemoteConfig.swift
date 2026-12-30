@@ -13,7 +13,7 @@ public struct PulsoConfig {
   public let configKey: String
   /// Local values used until the first fetch and whenever the server has no valid value for a key.
   public let defaults: Properties
-  /// Milliseconds between automatic refreshes (startup, foreground, background) and polls.
+  /// Milliseconds between automatic refreshes (startup and foreground) and polls.
   /// Defaults to five minutes; zero polls never and does not throttle automatic triggers.
   public let refreshIntervalMs: Double
 
@@ -162,11 +162,6 @@ extension Pulso {
     await refreshConfigInternal(force: false)
   }
 
-  /// Automatic refresh used by startup, background and foreground.
-  func refreshConfigAutomatically() async {
-    await refreshConfigInternal(force: false)
-  }
-
   /// Starts the automatic startup refresh and poll timer once. Internal so tests can await it.
   func startConfig() async {
     guard let state = configState, !closed else { return }
@@ -259,11 +254,10 @@ extension Pulso {
 
   private func applyConfig(version: Int, values: [String: ConfigEntry], etag: String?) {
     guard var state = configState else { return }
-    // Rollbacks append a new version, so a lower version arriving late is stale: keep what we have.
-    if version < state.version { return }
+    // Requests never overlap, so the last reply is the newest. A lower version is a server restored from a backup.
     state.version = version
     state.values = values
-    if let etag { state.etag = etag }
+    state.etag = etag
     rebuildConfigMerged(&state)
     configState = state
     let callbacks = Array(state.listeners.values)

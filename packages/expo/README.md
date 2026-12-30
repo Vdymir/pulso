@@ -122,7 +122,7 @@ pulso.getString("greeting"); // string, "" when unknown
 pulso.getJson<{ dark?: boolean }>("theme", {}); // object or array, undefined when unknown
 ```
 
-The config key is public, starts with `pck_` and is specific to this app and environment, so development, preview and production never share values. Any other key disables config without network requests. Without the `config` option the client is the plain one and asks for no config. It caches the snapshot and ETag in storage per endpoint, app and config key — the key itself is never stored or logged — revalidates with `If-None-Match`, refreshes at startup, on foreground and every five minutes (`config.refreshIntervalMs`, zero to never poll), and dedupes concurrent refreshes. Read the values in components with `useConfig` and `useConfigValues` from `@vdymirlabs/pulso/react`.
+The config key is public, starts with `pck_` and is specific to this app and environment, so development, preview and production never share values. Any other key disables config without network requests. With it, the client keeps events, errors, performance, flags and feedback as before. Without it, the client is the plain one and asks for no config. It caches the snapshot and ETag in storage per endpoint, app and config key — the key itself is never stored or logged — revalidates with `If-None-Match`, refreshes at startup, on foreground and every five minutes (`config.refreshIntervalMs`, zero to never poll), and dedupes concurrent refreshes. Read the values in components with `useConfig` and `useConfigValues` from `@vdymirlabs/pulso/react`.
 
 ### Performance and tracing
 

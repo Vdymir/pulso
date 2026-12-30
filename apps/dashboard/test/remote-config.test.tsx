@@ -42,6 +42,8 @@ it("parses typed values, validates JSON and builds partial publish patches", () 
   expect(parseValue("number", "")).toHaveProperty("error");
   expect(parseValue("json", '{"a":[1]}')).toEqual({ value: { a: [1] } });
   expect(parseValue("json", "{bad")).toHaveProperty("error");
+  // No SDK reads a scalar from a json key.
+  for (const scalar of ['"text"', "5", "true", "null"]) expect(parseValue("json", scalar)).toHaveProperty("error");
 
   const keys = [...KEYS, { key: "promo", type: "json" as const, defaultValue: { on: true } }];
   const draft = draftOf(keys, DEV_ACTIVE);
@@ -169,6 +171,29 @@ it("switches environment, drops the previous draft and requests that environment
   await click(screen.getByRole("tab", { name: "Production" }));
   await screen.findByText(/Editing Production/);
   expect(mock.calls.some((call) => call.path === "/api/apps/app_1/config/envs/production/active")).toBe(true);
+});
+
+it("publishes a new key with its default and nothing else to change", async () => {
+  const mock = createMock();
+  mock.state.keys.push({ ...KEYS[0]!, key: "subtitle", defaultValue: "Welcome" });
+  await open(editor, mock);
+  expect(screen.getByText("Publishing also adds: subtitle.")).toBeTruthy();
+  await click(screen.getByRole("button", { name: "Publish changes" }));
+  await screen.findByText(/Published version 5 to Development/);
+  expect(mock.calls.find((call) => call.method === "POST")?.body).toEqual({ values: {}, expectedVersion: 4 });
+  expect(mock.state.envs.development.active.values.subtitle).toEqual({ type: "string", value: "Welcome", enabled: true });
+  expect(screen.queryByText(/Publishing also adds/)).toBeNull();
+  expect((screen.getByRole("button", { name: "Publish changes" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("removes archived keys with a publish, even when none is left", async () => {
+  const mock = createMock();
+  for (const key of mock.state.keys) key.archived = true;
+  await open(editor, mock);
+  expect(screen.getByText(/Publishing also removes the archived keys: greeting, max_items, show_banner, theme\./)).toBeTruthy();
+  await click(screen.getByRole("button", { name: "Publish changes" }));
+  await screen.findByText("No active config keys");
+  expect(mock.state.envs.development.active.values).toEqual({});
 });
 
 it("warns and reports when a rollback restores a snapshot containing an archived key", async () => {

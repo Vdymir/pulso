@@ -84,7 +84,12 @@ it("adds remote config only when asked, with the config key header and no key in
     path === "/v1/config" ? { json: { version: 1, values: { on: { type: "boolean", value: true } } } } : { json: {} },
   );
   const withConfig = createExpoPulso(
-    options({ app: {}, fetch: server.fetch, config: { configKey: "pck_demo", defaults: { on: false } } }),
+    options({
+      app: {},
+      fetch: server.fetch,
+      defaults: { beta: true },
+      config: { configKey: "pck_demo", defaults: { on: false } },
+    }),
   );
   await withConfig.ready;
   await withConfig.refreshConfig();
@@ -93,11 +98,19 @@ it("adds remote config only when asked, with the config key header and no key in
   expect(call.method).toBe("GET");
   expect(call.headers["x-pulso-config-key"]).toBe("pck_demo");
   expect(call.key).toBeNull();
-  withConfig.close();
-  // Without the option, the client is the plain one and asks for no config.
+  // The rest of Pulso stays: the same methods and consents as the plain client, with events and flags on the wire.
+  withConfig.track("purchase");
+  await withConfig.refreshFlags();
+  await withConfig.flush();
+  expect(server.events().map((e) => e.name)).toContain("purchase");
+  expect(withConfig.getFlag("beta")).toBe(true);
   const before = server.calls.filter((c) => c.path === "/v1/config").length;
+  // Without the option, the client is the plain one and asks for no config.
   const plain = createExpoPulso(options({ app: {}, fetch: server.fetch }));
   await plain.ready;
+  expect(Object.keys(plain).filter((method) => !(method in withConfig))).toEqual([]);
+  expect(withConfig.getConsent()).toEqual(plain.getConsent());
+  withConfig.close();
   await plain.flush();
   plain.close();
   expect(server.calls.filter((c) => c.path === "/v1/config")).toHaveLength(before);

@@ -16,7 +16,9 @@ The Kotlin, Flutter and Kotlin Multiplatform clients are source integrations. Se
 
 Pass `deployment` to every client to record the [release, deployment and environment](deployment-context.md) of each event.
 
-### Swift remote config
+An app that only needs part of Pulso, such as errors, passes [`modules`](modules.md#install-only-what-you-use) when it creates the client.
+
+### Remote config
 
 Remote config is opt-in and separate from experiment flags. Pass the per-app, per-environment `pck_…` key to `PulsoConfig`; clients without this option make no config requests. Values are available from typed actor getters and fall back to local defaults:
 
@@ -37,7 +39,19 @@ let theme = await client.configJSON("theme") as? [String: Bool]
 await client.refreshConfig()
 ```
 
-An app that only needs part of Pulso, such as errors, passes [`modules`](modules.md#install-only-what-you-use) when it creates the client.
+In Android, the options are parameters of the client. [Flutter](remote-config-flutter.md) and [Kotlin Multiplatform](../sdks/kotlin-multiplatform/README.md#remote-config) have their own guides:
+
+```kotlin
+val client = Pulso(
+    publicKey = "pk_demo",
+    endpoint = "https://example.invalid",
+    directory = context.filesDir,
+    configKey = "pck_demo",
+    configDefaults = mapOf("checkout-new" to false, "greeting" to "Hello"),
+)
+val enabled = client.getBoolean("checkout-new")
+val greeting = client.getString("greeting")
+```
 
 ## Retries and rate limits
 

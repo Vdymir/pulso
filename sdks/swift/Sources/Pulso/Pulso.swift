@@ -402,7 +402,6 @@ public actor Pulso {
     session = UUID().uuidString
     exposures = [:]
     await flush()
-    await refreshConfigAutomatically()
   }
   public func refreshFlags() async throws {
     var c = context

@@ -18,7 +18,7 @@ The host schedules flushing and retries. The queue holds the latest 1,000 events
 
 ## Remote Config
 
-Remote Config is opt-in: pass `PulsoModule.CONFIG`, a `pck_…` app/environment key, and (optionally) typed JSON defaults. Supply `configFetch` as the host's GET adapter; it receives the `/v1/config` URL and request headers and must return status, body, and ETag, including 304. The constructor calls it synchronously at startup, before returning, when the module and a valid key are present; `foreground()` and `refreshConfig()` trigger later calls. The cache is stored in the client's existing persisted state under a hash of endpoint, app key, and config key. Invalid keys or an omitted module make no config requests.
+Remote Config is opt-in: pass `PulsoModule.CONFIG`, a `pck_…` app/environment key, and (optionally) typed JSON defaults. Supply `configFetch` as the host's GET adapter; it receives the `/v1/config` URL and request headers and must return status, body, and ETag, including 304. Creating the client never uses the network. Call `refreshConfig()` on the worker right after creating it, and `foreground()` when the app comes back (autocapture does it for you). `flush()` also refreshes when `configRefreshIntervalMs` (five minutes by default, zero to never do it) has passed. Each call runs on the calling thread. The cache is stored in the client's existing persisted state under a hash of endpoint, app key, and config key. Invalid keys or an omitted module make no config requests.
 
 ```kotlin
 import dev.pulso.shared.*
@@ -35,6 +35,7 @@ val pulso = Pulso(
     configFetch = hostConfigGet,
     post = hostPost,
 )
+pulso.refreshConfig() // on the worker; until it answers, getters use the cache or the defaults
 val enabled = pulso.getBoolean("checkout-new")
 ```
 

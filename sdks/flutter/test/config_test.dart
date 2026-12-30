@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -149,6 +150,56 @@ void main() {
     expect(ctx['releaseId'], 'checkout-2.1.0');
     expect(ctx['deploymentId'], 'deploy-7');
     expect(ctx['environment'], 'preview');
+    sdk.close();
+  });
+
+  test('follows a restored server and reads UTF-8 without a charset', () async {
+    SharedPreferences.setMockInitialValues({});
+    var version = 9;
+    final sdk = await Pulso.create(
+      publicKey: 'pk_demo',
+      endpoint: 'https://example.invalid',
+      observe: false,
+      configKey: 'pck_demo',
+      configRefreshInterval: Duration.zero,
+      client: MockClient((_) async => http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'version': version,
+            'values': {
+              'title': {'type': 'string', 'value': 'Configuración $version'}
+            }
+          })),
+          200,
+          headers: {'content-type': 'text/plain'})),
+    );
+    await sdk.refreshConfig();
+    expect(sdk.getString('title'), 'Configuración 9');
+    version = 5; // the server went back to a backup
+    await sdk.refreshConfig();
+    expect(sdk.getString('title'), 'Configuración 5');
+    sdk.close();
+  });
+
+  testWidgets('a request that hangs does not block the next ones',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var calls = 0;
+    final sdk = await Pulso.create(
+      publicKey: 'pk_demo',
+      endpoint: 'https://example.invalid',
+      observe: false,
+      configKey: 'pck_demo',
+      configRefreshInterval: Duration.zero,
+      client: MockClient((_) {
+        calls++;
+        return calls == 1
+            ? Completer<http.Response>().future
+            : Future.value(http.Response('', 304));
+      }),
+    );
+    await tester.pump(const Duration(seconds: 16));
+    await sdk.refreshConfig();
+    expect(calls, 2);
     sdk.close();
   });
 

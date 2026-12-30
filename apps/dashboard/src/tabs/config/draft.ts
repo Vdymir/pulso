@@ -94,7 +94,9 @@ export const parseValue = (type: ConfigType, text: string): { value: ConfigValue
     }
     case "json":
       try {
-        return { value: JSON.parse(text) as ConfigValue };
+        const value = JSON.parse(text) as ConfigValue;
+        if (typeof value === "object" && value !== null) return { value };
+        return { error: tr("Enter a JSON object or array.", "Escribe un objeto o una lista JSON.") };
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
         return { error: tr(`Invalid JSON: ${detail}`, `JSON no válido: ${detail}`) };
@@ -187,6 +189,15 @@ export const changesOf = (keys: readonly ConfigKey[], snapshot: ConfigSnapshot |
     count++;
   }
   return { values, errors, count };
+};
+
+/** What the next publish does besides the draft: adds the keys not published yet and removes the archived ones. */
+export const pendingKeysOf = (keys: readonly ConfigKey[], snapshot: ConfigSnapshot | null) => {
+  const published = (key: ConfigKey) => Object.hasOwn(snapshot?.values ?? {}, key.key);
+  return {
+    added: keys.filter((key) => !key.archived && !published(key)).map((key) => key.key),
+    removed: keys.filter((key) => key.archived && published(key)).map((key) => key.key),
+  };
 };
 
 /** The fields that differ between two snapshots, always from `before` to `after`. */

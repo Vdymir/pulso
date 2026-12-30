@@ -124,12 +124,14 @@ const variant = pulso.getFlag("new-paywall"); // "control" | "v2"
 Opt-in values the dashboard publishes per app and environment, separate from flags. Add the `config()` module to a [`createClient`](#only-some-modules) client; apps without it make no config requests. Getters never throw and fall back to the defaults:
 
 ```ts
-import { createClient, config } from "@vdymirlabs/pulso/modules";
+import { analytics, config, createClient, errors } from "@vdymirlabs/pulso/modules";
 
 export const pulso = createClient({
   endpoint: "https://pulso.example.invalid",
   publicKey: "pk_demo",
   modules: [
+    analytics(), // a client only has the modules in this list
+    errors(),
     config({
       configKey: "pck_demo", // the app/environment key from Remote Config, shown once
       defaults: { "checkout-new": false, greeting: "Hello", theme: { dark: true } },
@@ -143,7 +145,7 @@ pulso.getJson<{ dark?: boolean }>("theme", {}); // object or array, undefined wh
 await pulso.refreshConfig();
 ```
 
-The config key must start with `pck_`, created per app and environment in Remote Config; any other key disables the module without network requests. It caches the snapshot and ETag per endpoint, app and config key, revalidates with `If-None-Match`, refreshes at startup, on foreground and every five minutes (`refreshIntervalMs`, zero to never poll), and dedupes concurrent refreshes. See [Remote config](https://github.com/Vdymir/pulso/blob/main/docs/sdk.md#remote-config) for the getters, the React hooks and the typed registry.
+The config key must start with `pck_`, created per app and environment in Remote Config; any other key disables the module without network requests. It caches the snapshot and ETag per endpoint, app and config key, revalidates with `If-None-Match`, refreshes at startup, on foreground and every five minutes (`refreshIntervalMs`, zero to never poll), and dedupes concurrent refreshes. See [Remote config](https://github.com/Vdymir/pulso/blob/main/docs/remote-config-sdk.md) for the getters, the React hooks and the typed registry.
 
 ### Errors and breadcrumbs
 

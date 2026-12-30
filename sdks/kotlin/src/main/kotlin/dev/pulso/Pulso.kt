@@ -413,7 +413,6 @@ class Pulso(
         drain()
     }
 
-
     fun refreshFlags(): Future<Boolean> =
         worker.submit<Boolean> {
             access.flags &&
