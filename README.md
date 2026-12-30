@@ -64,15 +64,15 @@ The core SDK has no runtime dependencies. It batches events, persists an offline
 
 ## What you can measure
 
-| Area        | Dashboard                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Portfolio   | Net revenue, MRR, active users, subscriptions and open issues across apps                                                         |
-| Engagement  | DAU, WAU, MAU, sessions, screens, funnels, weekly retention and user timelines                                                    |
-| Reliability | Crash-free users and sessions by release, grouped errors, regressions, breadcrumbs and affected paying users                      |
-| Performance | Startup, screen loads, Web Vitals, traced spans, HTTP latency and error rates                                                     |
-| Revenue     | Sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU, revenue by product, store, country, platform, cohort LTV |
-| Product     | Feature flags, gradual rollouts, A/B experiments, live events and feedback with optional screenshots                              |
-| Reports     | Saved dashboards per app with numbers, trends, top lists, filters and date ranges, private or shared                              |
+| Area        | Dashboard                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portfolio   | Net revenue, MRR, active users, subscriptions and open issues across apps                                                                    |
+| Engagement  | DAU, WAU, MAU, sessions, screens, funnels, weekly retention and user timelines                                                               |
+| Reliability | Crash-free users and sessions by release, grouped errors, regressions, breadcrumbs and affected paying users                                 |
+| Performance | Startup, screen loads, Web Vitals, traced spans, HTTP latency and error rates                                                                |
+| Revenue     | Sales, refunds, proceeds, MRR, ARR, churn, trials, billing issues, ARPU, revenue by product, store, country, platform, cohort LTV            |
+| Product     | Feature flags, gradual rollouts, [Remote Config](docs/remote-config.md), A/B experiments, live events and feedback with optional screenshots |
+| Reports     | Saved dashboards per app with numbers, trends, top lists, filters and date ranges, private or shared                                         |
 
 Funnels can be open or closed, filter steps on event properties and split by platform or app version; session paths show what users do before or after any event. See [Funnels and paths](docs/funnels.md).
 
@@ -120,6 +120,9 @@ All screenshots use the simulated demo data from `apps/server/src/seed.ts`.
   <tr>
     <td width="50%"><img src="docs/screenshots/16-sdk-health.png" alt="SDK health for the JavaScript, Swift and Kotlin SDKs"><br><sub>SDK health</sub></td>
     <td width="50%"><img src="docs/screenshots/17-settings.png" alt="Settings with the public key and SDK snippets"><br><sub>Settings</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/19-remote-config.png" alt="Remote Config values of the production environment, with their active and new values"><br><sub>Remote Config</sub></td>
   </tr>
 </table>
 
