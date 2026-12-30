@@ -32,6 +32,21 @@ const sameFlags = (a: Flags, b: Flags) => {
   return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
 };
 
+/** A value a server may serve for a flag; anything else comes from a broken reply or cache and is dropped. */
+const isFlagValue = (v: unknown): v is FlagValue =>
+  typeof v === "boolean" || typeof v === "string" || (typeof v === "number" && Number.isFinite(v));
+
+/** Keeps only the entries whose value has the right shape, so a broken reply or cache cannot poison the store. */
+const clean = (record: unknown): Flags => {
+  const out: Flags = {};
+  if (!isRecord(record)) return out;
+  for (const [k, v] of Object.entries(record)) if (isFlagValue(v)) out[k] = v;
+  return out;
+};
+
+/** Server ETags are 16 characters; a longer string cannot be one and would only fill the cache. */
+const cleanEtag = (v: unknown): string | undefined => (typeof v === "string" && v.length <= 64 ? v : undefined);
+
 export const createFlagStore = (opts: {
   defaults: Flags;
   transport: Transport;
@@ -73,8 +88,8 @@ export const createFlagStore = (opts: {
       if (!isRecord(body)) throw new Error("invalid flag response");
       if (body.notModified === true) return;
       if (!isRecord(body.flags)) throw new Error("invalid flag response");
-      const remote = body.flags as Flags;
-      etag = typeof body.etag === "string" ? body.etag : undefined;
+      const remote = clean(body.flags);
+      etag = cleanEtag(body.etag);
       assigned = remote;
       set(remote);
       await opts.writer.json(opts.key, () => ({ flags: remote, etag, fetchedAt: Date.now(), ctx }));
@@ -110,8 +125,9 @@ export const createFlagStore = (opts: {
     load(cached: unknown) {
       if (!isRecord(cached) || !isRecord(cached.flags)) return;
       if (cached.ctx !== ctxKey()) return;
-      if (typeof cached.etag === "string") etag = cached.etag;
-      assigned = cached.flags as Flags;
+      const stored = cleanEtag(cached.etag);
+      if (stored !== undefined) etag = stored;
+      assigned = clean(cached.flags);
       set(assigned);
     },
     resetEtag() {
