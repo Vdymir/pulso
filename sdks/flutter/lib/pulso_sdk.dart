@@ -33,7 +33,7 @@ int _now() => DateTime.now().millisecondsSinceEpoch;
 
 const _sdk = {
   'name': 'pulso-flutter',
-  'version': '0.15.0',
+  'version': '0.16.0',
   'language': 'dart',
   'protocol': 1
 };
