@@ -120,7 +120,7 @@ el último precio de cada suscripción activa (sin contar trials).
 | Calidad     | Sesiones y usuarios sin crash (global y **por versión**), incidencias agrupadas con stack, breadcrumbs, versiones y plataformas afectadas; regresiones (una incidencia resuelta que reaparece) |
 | Rendimiento | Arranque de la app, carga por pantalla, Web Vitals (LCP, INP, CLS, FCP, TTFB), trazas W3C, rutas HTTP (p50/p95, tasa de error)                                                                 |
 | Ingresos    | Brutos, reembolsos, netos, proceeds, MRR/ARR, suscripciones, trials y su conversión, churn, fallos de cobro, MRR en riesgo, ARPU/ARPPU, por producto/tienda/país/plataforma, LTV por cohorte   |
-| Producto    | Feature flags con reglas y rollouts por porcentaje; feedback (bugs con captura, ideas)                                                                                                         |
+| Producto    | Feature flags con reglas y rollouts por porcentaje; [configuración remota](docs/remote-config.es.md) por entorno; feedback (bugs con captura, ideas)                                           |
 | Portafolio  | Todas tus apps lado a lado: ingresos, MRR, usuarios, salud, incidencias                                                                                                                        |
 | Informes    | Paneles guardados por app con cifras, tendencias, listas y desgloses, filtros y rangos de fechas, privados o compartidos ([guía](docs/reports.es.md))                                          |
 
@@ -170,6 +170,9 @@ Las capturas usan los datos simulados de `apps/server/src/seed.ts`. Salvo la de 
   <tr>
     <td width="50%"><img src="docs/screenshots/16-sdk-health.png" alt="Salud de los SDK de JavaScript, Swift y Kotlin"><br><sub>Salud del SDK</sub></td>
     <td width="50%"><img src="docs/screenshots/17-settings.png" alt="Ajustes con la clave pública y los fragmentos del SDK"><br><sub>Ajustes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/20-remote-config-es.png" alt="Valores de configuración remota del entorno de producción, con el valor activo y el nuevo"><br><sub>Configuración remota</sub></td>
   </tr>
 </table>
 
